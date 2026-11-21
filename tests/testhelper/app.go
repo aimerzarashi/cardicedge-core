@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"net/http/httptest"
+	"os"
+	"strconv"
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventdriven"
@@ -41,12 +43,12 @@ func StartApp(ctx context.Context) (*App, error) {
 }
 
 func (a *App) start(ctx context.Context) error {
-	studioDB, studioDSN, dropStudio, err := rdbtest.CloneDatabase(ctx)
+	studioDB, _, dropStudio, err := rdbtest.CloneDatabase(ctx)
 	if err != nil {
 		return err
 	}
 	a.cleanup = append(a.cleanup, dropStudio)
-	gameDB, gameDSN, dropGame, err := rdbtest.CloneDatabase(ctx)
+	gameDB, _, dropGame, err := rdbtest.CloneDatabase(ctx)
 	if err != nil {
 		return err
 	}
@@ -69,12 +71,15 @@ func (a *App) start(ctx context.Context) error {
 	gameConfig := game.Config{Verifier: gameVerifier, Issuer: idptest.GameIssuer, MatchProgressInterval: MatchProgressInterval}
 	// ポリシーの待てば直る失敗（マスタの公開前に登録した場合等）を短い間隔で確かめるため、やり直しの間隔を短くし、
 	// その分デッドレターにならないよう回数を増やす（本番の設定とは別）
-	eventDriven := eventdriven.Options{WorkerCount: 4, PollInterval: time.Second, RetryInterval: 100 * time.Millisecond, MaxFailures: 100}
+	// 新しいイベントを拾う間隔は本番（1 秒）より短くする。NPC の対戦は、ポリシーの操作が出したイベントを拾って次の操作をするので、
+	// 本番の間隔だと 1 戦に数分かかるため。版が変わらずに残った行（ポリシーのやり直し）は、やり直しの間隔に合わせて短めに拾う
+	eventDriven := eventdriven.Options{
+		WorkerCount: 4, PollInterval: pollIntervalOf(), FullPollInterval: time.Second,
+		RetryInterval: 100 * time.Millisecond, MaxFailures: 100,
+	}
 	app, err := wiring.Start(ctx, wiring.Config{
 		StudioDB:             studioDB,
-		StudioDSN:            studioDSN,
 		GameDB:               gameDB,
-		GameDSN:              gameDSN,
 		Version:              "test",
 		Studio:               studioConfig,
 		Game:                 gameConfig,
@@ -92,6 +97,16 @@ func (a *App) start(ctx context.Context) error {
 	a.cleanup = append(a.cleanup, app.CloseSubscriptions)
 	a.URL, a.StudioDB, a.GameDB, a.Key = server.URL, studioDB, gameDB, key
 	return nil
+}
+
+// 新しいイベントを拾う間隔。性能の計測（tests/integration/game の TestBench）で本番と同じ間隔でも測れるよう、
+// CORE_TEST_POLL_INTERVAL_MS（ミリ秒）で変えられる。core の EVENT_POLL_INTERVAL_MS を読まないのは、
+// make test が開発の core のコンテナで動き、開発の値（本番と同じ 500）を引き継ぐため
+func pollIntervalOf() time.Duration {
+	if ms, err := strconv.Atoi(os.Getenv("CORE_TEST_POLL_INTERVAL_MS")); err == nil && ms > 0 {
+		return time.Duration(ms) * time.Millisecond
+	}
+	return 50 * time.Millisecond
 }
 
 // 用意した順の逆に止める

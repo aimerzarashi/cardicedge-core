@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,12 +26,12 @@ type MatchHead struct {
 	RewardsCompleted bool
 }
 
-// DB から対戦の最新のイベントを読み直す。通知を待たずに読むので、通知の取りこぼしを埋められる
+// DB から対戦の最新のイベントを読み直す
 type LoadMatchHeadFunc func(ctx context.Context, id match.ID) (MatchHead, error)
 
-// つないでいる購読者に対戦の進みを配る。複数台の core では各台が自分の Hub で通知を受けるので、この台につないでいる購読者だけに配る。
-// 通知は起こす合図としてだけ使い、送る値は起きるたびに DB から読み直す。購読者が遅くても版を取りこぼさず、間の版はまとまり、
-// 古い版を送り直さない（版ごとに溜めると、遅い購読者の分が増え続けるため）
+// つないでいる購読者に対戦の進みを配る。送る値は間隔ごとに DB から読み直し、変わらなくても送る。
+// イベントの通知を受けて読み直さないのは、通知のために DB の LISTEN/NOTIFY に頼らないため（core#198。画面に届くのは最大で間隔の分だけ遅れる）。
+// 購読者が遅くても、送るのは送るときに読んだ最新の版だけで、間の版はまとまる（版ごとに溜めると、遅い購読者の分が増え続けるため）
 type MatchProgressBroker struct {
 	authorize AuthorizeMatchFunc
 	loadHead  LoadMatchHeadFunc
@@ -40,27 +39,23 @@ type MatchProgressBroker struct {
 
 	mu          sync.Mutex
 	closed      bool
-	subscribers map[match.ID]map[*matchProgressSubscriber]struct{}
+	subscribers map[*matchProgressSubscriber]struct{}
 }
 
-// interval は、変わらなくても送り直す間隔。0 以下なら送り直さない（通知の取りこぼしを埋め、何も流れない時間で切る中継にも切られないため）
+// interval は、読み直して送る間隔（正の値）。何も流れない時間で切る中継に切られないよう、それより十分短くする
 func NewMatchProgressBroker(authorize AuthorizeMatchFunc, loadHead LoadMatchHeadFunc, interval time.Duration) *MatchProgressBroker {
 	return &MatchProgressBroker{
 		authorize: authorize, loadHead: loadHead, interval: interval,
-		subscribers: make(map[match.ID]map[*matchProgressSubscriber]struct{}),
+		subscribers: make(map[*matchProgressSubscriber]struct{}),
 	}
 }
 
 type matchProgressSubscriber struct {
-	// 通知を受けた合図。溜めずに 1 つにまとめる
-	wake chan struct{}
-	// 通知で知った最新の版
-	notified atomic.Int64
 	// 配り役を閉じた
 	closed chan struct{}
 }
 
-// 参加していない・無い対戦は ErrMatchNotFound。返したチャネルへ、つないだ直後に今の版を、その後は進むたびと interval ごとに送る。
+// 参加していない・無い対戦は ErrMatchNotFound。返したチャネルへ、つないだ直後に今の版を、その後は interval ごとに読み直した最新の版を送る。
 // 全員が戦利品を受け取り終えたら、その版を送ってから閉じる。ctx が終わるか配り役を閉じても閉じる。
 // 受け手は、チャネルが閉じるまで読み続けること（読まなくなると送る側が待つので、ctx を取り消して止める）
 func (b *MatchProgressBroker) Subscribe(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (<-chan MatchProgress, error) {
@@ -68,16 +63,15 @@ func (b *MatchProgressBroker) Subscribe(ctx context.Context, playerID uuid.UUID,
 	if err != nil {
 		return nil, err
 	}
-	subscriber := &matchProgressSubscriber{wake: make(chan struct{}, 1), closed: make(chan struct{})}
-	// 最初に読む前に登録する（読んでから登録すると、その間の通知を逃す）
-	if !b.add(id, subscriber) {
+	subscriber := &matchProgressSubscriber{closed: make(chan struct{})}
+	if !b.add(subscriber) {
 		closed := make(chan MatchProgress)
 		close(closed)
 		return closed, nil
 	}
 	head, err := b.loadHead(ctx, id)
 	if err != nil {
-		b.remove(id, subscriber)
+		b.remove(subscriber)
 		return nil, err
 	}
 	out := make(chan MatchProgress)
@@ -87,29 +81,18 @@ func (b *MatchProgressBroker) Subscribe(ctx context.Context, playerID uuid.UUID,
 
 func (b *MatchProgressBroker) serve(ctx context.Context, id match.ID, matchID uuid.UUID, subscriber *matchProgressSubscriber, head MatchHead, out chan<- MatchProgress) {
 	defer close(out)
-	defer b.remove(id, subscriber)
-	timer := time.NewTimer(b.interval)
-	defer timer.Stop()
-	// 間隔が 0 以下なら送り直さない（0 のままタイマーを回すと、読み直しと送りが止まらなくなる）
-	var heartbeats <-chan time.Time
-	if b.interval > 0 {
-		heartbeats = timer.C
-	}
+	defer b.remove(subscriber)
+	ticker := time.NewTicker(b.interval)
+	defer ticker.Stop()
 	for {
-		// 受け手が受け取るまでの間に版が進んだら、送る値を最新に取り替える（古い版を送らない）
+		// 受け手が受け取るまでの間も間隔ごとに読み直し、送る値を最新に取り替える（古い版を送らない）
 	sending:
 		for {
 			select {
 			case out <- MatchProgress{ID: matchID, Revision: head.Revision, OccurredAt: head.OccurredAt}:
 				break sending
-			case <-subscriber.wake:
-				if subscriber.notified.Load() > head.Revision {
-					if latest, err := b.loadHead(ctx, id); err == nil {
-						head = latest
-					} else {
-						slog.WarnContext(ctx, "failed to reload match progress", "error", err)
-					}
-				}
+			case <-ticker.C:
+				head = b.reload(ctx, id, head)
 			case <-ctx.Done():
 				return
 			case <-subscriber.closed:
@@ -119,54 +102,25 @@ func (b *MatchProgressBroker) serve(ctx context.Context, id match.ID, matchID uu
 		if head.RewardsCompleted {
 			return
 		}
-		timer.Reset(b.interval)
-		sent := head.Revision
-		for {
-			var heartbeat bool
-			select {
-			case <-subscriber.wake:
-				// 送った版以下の通知は、すでに送った分
-				if subscriber.notified.Load() <= sent {
-					continue
-				}
-			case <-heartbeats:
-				heartbeat = true
-			case <-ctx.Done():
-				return
-			case <-subscriber.closed:
-				return
-			}
-			latest, err := b.loadHead(ctx, id)
-			if err != nil {
-				// 読めなければ、次の通知か間隔でやり直す（つないだ後の一時的な DB の失敗で購読を落とさない）
-				slog.WarnContext(ctx, "failed to reload match progress", "error", err)
-				timer.Reset(b.interval)
-				continue
-			}
-			if latest.Revision > sent || heartbeat {
-				head = latest
-				break
-			}
+		select {
+		case <-ticker.C:
+			head = b.reload(ctx, id, head)
+		case <-ctx.Done():
+			return
+		case <-subscriber.closed:
+			return
 		}
 	}
 }
 
-// 通知を受けた台で、Hub から呼ぶ。待たずに返す（Listener の受信を止めないため）
-func (b *MatchProgressBroker) Notify(id match.ID, revision int64) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	for subscriber := range b.subscribers[id] {
-		for {
-			current := subscriber.notified.Load()
-			if revision <= current || subscriber.notified.CompareAndSwap(current, revision) {
-				break
-			}
-		}
-		select {
-		case subscriber.wake <- struct{}{}:
-		default:
-		}
+// 読めなければ前の値のまま送り、次の間隔でやり直す（つないだ後の一時的な DB の失敗で購読を落とさない）
+func (b *MatchProgressBroker) reload(ctx context.Context, id match.ID, head MatchHead) MatchHead {
+	latest, err := b.loadHead(ctx, id)
+	if err != nil {
+		slog.WarnContext(ctx, "failed to reload match progress", "error", err)
+		return head
 	}
+	return latest
 }
 
 // すべての購読を閉じる。止めるとき、つなぎっぱなしの接続でシャットダウンの時間を使い切らないために先に呼ぶ。
@@ -178,31 +132,23 @@ func (b *MatchProgressBroker) Close() {
 		return
 	}
 	b.closed = true
-	for _, group := range b.subscribers {
-		for subscriber := range group {
-			close(subscriber.closed)
-		}
+	for subscriber := range b.subscribers {
+		close(subscriber.closed)
 	}
 }
 
-func (b *MatchProgressBroker) add(id match.ID, subscriber *matchProgressSubscriber) bool {
+func (b *MatchProgressBroker) add(subscriber *matchProgressSubscriber) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed {
 		return false
 	}
-	if b.subscribers[id] == nil {
-		b.subscribers[id] = make(map[*matchProgressSubscriber]struct{})
-	}
-	b.subscribers[id][subscriber] = struct{}{}
+	b.subscribers[subscriber] = struct{}{}
 	return true
 }
 
-func (b *MatchProgressBroker) remove(id match.ID, subscriber *matchProgressSubscriber) {
+func (b *MatchProgressBroker) remove(subscriber *matchProgressSubscriber) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	delete(b.subscribers[id], subscriber)
-	if len(b.subscribers[id]) == 0 {
-		delete(b.subscribers, id)
-	}
+	delete(b.subscribers, subscriber)
 }

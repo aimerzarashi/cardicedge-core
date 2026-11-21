@@ -119,7 +119,7 @@ func newPolicyFixture(t *testing.T, options eventdriven.Options, policy *fakePol
 }
 
 func policyOptions(retryInterval time.Duration, maxFailures int) eventdriven.Options {
-	return eventdriven.Options{WorkerCount: 1, PollInterval: 20 * time.Millisecond, RetryInterval: retryInterval, MaxFailures: maxFailures}
+	return eventdriven.Options{WorkerCount: 1, PollInterval: 20 * time.Millisecond, FullPollInterval: 20 * time.Millisecond, RetryInterval: retryInterval, MaxFailures: maxFailures}
 }
 
 func (f hubFixture) sync(t *testing.T) {
@@ -422,8 +422,8 @@ func TestRegisterPolicy_RejectsInvalidSpec(t *testing.T) {
 
 func TestNewHub_RejectsInvalidPolicyOptions(t *testing.T) {
 	tests := map[string]eventdriven.Options{
-		"zero_retry_interval": {WorkerCount: 1, PollInterval: time.Second, MaxFailures: 10},
-		"zero_max_failures":   {WorkerCount: 1, PollInterval: time.Second, RetryInterval: time.Minute},
+		"zero_retry_interval": {WorkerCount: 1, PollInterval: time.Second, FullPollInterval: time.Second, MaxFailures: 10},
+		"zero_max_failures":   {WorkerCount: 1, PollInterval: time.Second, FullPollInterval: time.Second, RetryInterval: time.Minute},
 	}
 	for name, options := range tests {
 		t.Run(name, func(t *testing.T) {

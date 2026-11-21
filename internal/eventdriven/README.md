@@ -1,8 +1,8 @@
 # internal/eventdriven
 
-domain_events に保存されたイベントを受け取り、購読者に渡す仕組み。購読者は 2 種類ある。投影（Projection）は read model を作る。ポリシー（Policy）はイベントを受けてコマンドを動かす。PostgreSQL の LISTEN/NOTIFY で知らせを受け、取りこぼしは Poller が拾う（参照の api の internal/eventdriven と同じ考え方）。
+domain_events に保存されたイベントを受け取り、購読者に渡す仕組み。購読者は 2 種類ある。投影（Projection）は read model を作る。ポリシー（Policy）はイベントを受けてコマンドを動かす。イベントと同じトランザクションでトリガーが入れたやることの表を、Poller が間隔ごとに読んで拾う（LISTEN/NOTIFY は使わない。DB を PostgreSQL に縛らないためと、commit のときの通知のキューのロックを無くすため。core#198）。
 
-受け取る道（NOTIFY・Listener・Poller・やることの表・集約ごとの順番）は投影とポリシーで共有し、処理の単位・失敗の扱い・作り直しを分ける。ポリシーの流れは「ポリシーの流れ」に書く。
+受け取る道（やることの表・Poller・集約ごとの順番）は投影とポリシーで共有し、処理の単位・失敗の扱い・作り直しを分ける。ポリシーの流れは「ポリシーの流れ」に書く。
 
 ## 全体
 
@@ -19,7 +19,6 @@ flowchart LR
   end
 
   subgraph eventdriven
-    Listener
     Poller
     Hub
     Workers
@@ -31,10 +30,7 @@ flowchart LR
 
   events -- "トリガー（同じトランザクション）" --> pending
   subscriptions -. どの購読者に入れるか .-> pending
-  events -- "NOTIFY（commit のとき）" --> Listener
-  Listener -- EventRef --> Hub
-  Listener -- 再接続 --> Poller
-  Poller -- "起動時・再接続時・一定の間隔で読む" --> pending
+  Poller -- "起動時・短い間隔・長い間隔で読む" --> pending
   Poller -- 遅れている集約 --> Hub
   Hub -- 起動時に照合 --> subs
   Hub -- 起動時に照合 --> subscriptions
@@ -56,7 +52,6 @@ flowchart LR
 sequenceDiagram
   participant C as コマンド（application 層）
   participant DB as PostgreSQL
-  participant L as Listener
   participant H as Hub
   participant W as Worker
   participant P as ProjectionSpec
@@ -65,26 +60,28 @@ sequenceDiagram
   C->>DB: domain_events に INSERT
   Note over DB: トリガーが、その種別を購読する購読者ごとに<br/>event_subscriber_pending に行を入れる（版は大きいほう）
   C->>DB: commit
-  DB-->>L: NOTIFY（entity_type_id:event_type_id:entity_id:aggregate_version:event_id）
-  L->>H: EventRef
-  H->>W: (購読者, 集約) ごとに積む（待っている間の知らせはまとめる）
+  PL->>DB: 短い間隔（PollInterval）で、やることの表を読む
+  PL->>H: 前に読んだときから増えた行・版が上がった行
+  H->>W: (購読者, 集約) ごとに積む（待っている間に何回積まれてもまとめる）
   W->>DB: その集約のイベントを版の順にすべて読む（EventLoader）
   W->>DB: チェックポイントを今より大きい版のときだけ書く
   W->>P: 書けたら、ゼロ値から Evolve で状態を作る
   P->>DB: 終端なら Delete、それ以外は Upsert
   W->>DB: event_subscriber_pending の、処理した版以下の行を消して commit
 
-  alt 知らせが届かなかった・処理の前に止まった・失敗した
-    Note over DB: event_subscriber_pending の行が残る
-    PL->>DB: 起動時・再接続時・一定の間隔で、残っている行を読む
-    PL->>H: 遅れている集約
+  alt 処理の前に止まった・失敗した
+    Note over DB: event_subscriber_pending の行が同じ版のまま残る
+    PL->>DB: 起動時と長い間隔（FullPollInterval）で、残っている行を読む
+    PL->>H: 残っている行すべて（前に読んだときと比べない）
     H->>W: 上と同じ流れで作り直す
   end
 ```
 
-- 処理中に同じ集約の知らせが来たら、終わった後にもう 1 回だけ作り直す
-- 失敗（panic を含む）はログに出す。トランザクションは rollback され、やることの行が残るため、Poller が間隔ごとに作り直す
-- Poller が読むのはやることの表だけなので、読む量は遅れている件数に比例する（イベントの総数によらない）
+- 処理中に同じ集約がまた積まれたら、終わった後にもう 1 回だけ作り直す
+- 失敗（panic を含む）はログに出す。トランザクションは rollback され、やることの行が同じ版のまま残るため、Poller が長い間隔ごとに作り直す（短い間隔で積み直さないのは、失敗し続ける投影をその間隔ごとに作り直して ERROR のログを出し、残ったポリシーの行にもその間隔ごとにロックと失敗の記録の読み込みをするため）
+- Poller が読むのはやることの表だけなので、読む量は遅れている件数に比例する（イベントの総数によらない）。前に読んだ行（キー → 版）はメモリに持ち、毎回今回読んだ行で置き換える
+- 新しいイベントが処理されるまで、最大で短い間隔の分だけ遅れる（core の環境変数 `EVENT_POLL_INTERVAL_MS`。本番・開発は 500 ミリ秒、E2E は 50 ミリ秒）。どの台で保存したイベントも同じ
+- 新しいイベントを domain_events の id や行の時刻の読み位置で追わないのは、id・時刻が commit の順に並ばず読み飛ばすため（rollback・`ON CONFLICT DO NOTHING` でも id が使われ、穴もふつうに起きる。参照の api で実際に取りこぼした）。やることの表に id・更新の時刻を足して差分だけを読む案も、同じ理由と、失敗して残った行が二度と流れないため採らなかった
 
 ## ログ
 
@@ -166,31 +163,29 @@ erDiagram
 | event_subscriber_pending | 購読者 × 集約ごとの、まだ作り直していない最新の版。遅れている間だけ行がある | トリガーが入れ、ワーカーが消す |
 | event_subscriber_failures | ポリシー × 集約ごとの、続けて失敗した回数と最後に失敗した時刻。失敗しているあいだだけ行がある（回数が上限に達した行がデッドレター）。確認用に VIEW `event_subscriber_failure_view` がある | ワーカー（外すのは人） |
 
-- `domain_events` への INSERT で、トリガー `notify_domain_event` が `domain_events_channel` に知らせ（migrations/0007）、トリガー `enqueue_event_subscriber_pending` がやることの表に行を入れる（migrations/0007）
+- `domain_events` への INSERT で、トリガー `enqueue_event_subscriber_pending` がやることの表に行を入れる（migrations/0007）
 - read model の表（`cards` など）は、ほかの表と外部キーでつながない。集約の削除は、削除のイベントを受けた投影が行を消す
 
 ## 部品
 
 | 部品 | ファイル | 責務 |
 |---|---|---|
-| EventRef | event_ref.go | 知らせの中身（どの集約のどの版か）。DB を引かずに振り分けに使う |
-| Listener | listener.go | LISTEN で知らせを受け、Hub に渡す。再接続は pq.Listener に任せ、つながり直したことを Hub に知らせる |
 | Subscribers | subscriber.go | event_subscribers の (kind, name) と id の対応と、event_subscriptions。起動時に読み込み、コードの宣言と照合する |
 | ProjectionSpec | projection.go | 投影の宣言（名前、購読する集約、Upsert・Delete）。全イベントを当てて状態を作り、書くまでを型を消さずに行う |
 | PolicySpec | policy.go | ポリシーの宣言（名前、購読する集約、イベントを受け取る `Handle`）と、ポリシーの実行（イベントを 1 つずつ渡す・失敗の記録・間隔・上限） |
-| Hub | hub.go | 投影・ポリシーの登録と照合（購読者・購読・集約の種別・イベントの読み方）。知らせを (購読者, 集約) ごとに振り分け、決まった本数のワーカーで処理する。起動・停止。投影・ポリシーとは別に、種別の知らせ（EventRef）を見るだけの口 `Watch` を持つ（やることの表・チェックポイント・失敗の記録は持たず、知らせが届いた台で呼ぶだけ。呼ぶ側は待たずに返す。取りこぼしは見る側が自分で読み直して埋める。例: 対戦の進みの Subscription） |
-| scheduler | scheduler.go | 作り直しを待つ (購読者, 集約) の列。同じキーの知らせをまとめ、同じキーを 2 本のワーカーが同時に処理しないようにする |
+| Hub | hub.go | 投影・ポリシーの登録と照合（購読者・購読・集約の種別・イベントの読み方）。Poller が積んだ (購読者, 集約) を、決まった本数のワーカーで処理する。起動・停止 |
+| scheduler | scheduler.go | 作り直しを待つ (購読者, 集約) の列。同じキーをまとめ、同じキーを 2 本のワーカーが同時に処理しないようにする |
 | 単位のロック | lock.go | 複数台の core で、1 つの (購読者, 集約) を 1 台だけが処理するためのアドバイザリーロック（取れなければ飛ばす。Hub ごとに 1 本の接続に持つ。core#19） |
 | チェックポイント・やることの表 | checkpoint.go | 処理した版を今より大きい版のときだけ書く（複数台で古い作り直しが新しいものを上書きしないため）。処理した版以下のやることの行を消す |
-| Poller | poller.go | 起動時・再接続時・一定の間隔で、やることの表を読んで Hub に渡す（知らせの取りこぼしと失敗の安全網） |
+| Poller | poller.go | やることの表を読んで Hub に積む。短い間隔（`Options.PollInterval`）では前に読んだときから増えた行・版が上がった行だけ、起動時と長い間隔（`Options.FullPollInterval`）ではすべて |
 | EventLoader | internal/eventstore/loader.go | 集約の型を知らずに、集約のイベントを版の順にすべて読む。集約ごとに internal/wiring で作って Hub に渡す |
 
 ## 複数台で動かす
 
-core を複数台で動かすと、知らせ（NOTIFY）はすべての台に届く。処理の単位（購読者 × 集約。やることの表の 1 行と同じ）ごとに、PostgreSQL のアドバイザリーロックで 1 台だけが処理し、別の単位は別の台で並べて処理する（core#19）。
+core を複数台で動かすと、どの台の Poller も同じやることの表を読んで積む。処理の単位（購読者 × 集約。やることの表の 1 行と同じ）ごとに、PostgreSQL のアドバイザリーロックで 1 台だけが処理し、別の単位は別の台で並べて処理する（core#19）。
 
 - 単位を処理する前に `pg_try_advisory_lock` で取る。取れたら処理し、終わったら（成功でも、失敗を記録して止まっても）`pg_advisory_unlock` で外す
-- 取れなければ、ほかの台が処理中なので飛ばす（失敗に数えず、やり直しの印も立てない）。その単位の新しいイベントは、ロックを持つ台が処理中に知らせを受けてやり直すか、やることの表に残って Poller が拾う
+- 取れなければ、ほかの台が処理中なので飛ばす（失敗に数えず、やり直しの印も立てない）。その単位の新しいイベントは、ロックを持つ台が処理中に積み直してやり直すか、やることの表に残って Poller が拾う
 - ロックは Hub ごとに 1 本の専用の接続に持つ。台が落ちる・接続が切れると PostgreSQL がロックを外すので、ほかの台が続きから処理する。外せなかったときは、その接続を捨ててロックをまとめて外す
 - ロックが外れた間（接続が切れた直後など）は、2 台が同じ単位を処理しうる。そのときも投影はチェックポイント（今より大きい版のときだけ書く）、ポリシーはコマンドの一意な key・状態で、結果は 1 回に保たれる（ポリシーのコマンドは、同時に 2 回呼ばれても DB の結果が 1 回になるように作る）
 - ロックの番号は、購読者の id を上位、集約の内部 ID を下位 48 ビットに置く（起動時の種別の同期のロックと重ならない）
@@ -260,7 +255,7 @@ sequenceDiagram
 
 - 処理の単位: 投影は集約の全イベントで 1 回。ポリシーはチェックポイントより後のイベントを 1 つずつ
 - チェックポイント: 投影は read model を書く前に、同じトランザクションで進める。ポリシーはコマンドが成功した後に、コマンドとは別に進める。そのため少なくとも 1 回の実行になり、2 回目が来ても害が無いことはコマンドの側（一意な key・状態）で守る
-- 失敗: 投影はログに出して、次の知らせか Poller で作り直す。ポリシーは失敗の記録（回数・最後に失敗した時刻）を残し、`Options.RetryInterval` が過ぎるまでやり直さず、回数が `Options.MaxFailures` に達したらデッドレターにして止める。上限に達する前の失敗は WARN、達したときに 1 度だけ ERROR のログを出す（待てば直る失敗がありうるため）
+- 失敗: 投影はログに出して、次のイベントで版が上がったときか、Poller の長い間隔で作り直す。ポリシーは失敗の記録（回数・最後に失敗した時刻）を残し、`Options.RetryInterval` が過ぎるまでやり直さず、回数が `Options.MaxFailures` に達したらデッドレターにして止める。上限に達する前の失敗は WARN、達したときに 1 度だけ ERROR のログを出す（待てば直る失敗がありうるため）
 - 作り直し: ポリシーには無い
 - 購読を足したとき: 今から先のイベントだけを処理する。`Hub.Sync` が、すでにある集約のチェックポイントを最新の版で入れる（やることの行は入れない）
 

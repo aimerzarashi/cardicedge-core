@@ -60,7 +60,7 @@ type progressFixture struct {
 	internal match.ID
 }
 
-// interval は送り直す間隔。長くすると、通知だけで届くことを確かめられる
+// interval は読み直して送る間隔。長くすると、つないだ直後の 1 回だけを確かめられる
 func newProgressFixture(t *testing.T, interval time.Duration) *progressFixture {
 	t.Helper()
 	f := &progressFixture{t: t, head: &fakeMatchHead{}, matchID: uuid.New(), internal: matchtest.ID(t, 7)}
@@ -116,15 +116,6 @@ func requireClosed(t *testing.T, updates <-chan query.MatchProgress) {
 	}
 }
 
-func requireNothing(t *testing.T, updates <-chan query.MatchProgress, within time.Duration) {
-	t.Helper()
-	select {
-	case <-updates:
-		require.FailNow(t, "unexpected activity")
-	case <-time.After(within):
-	}
-}
-
 func TestMatchProgressBroker_SendsTheCurrentRevisionOnSubscribe(t *testing.T) {
 	f := newProgressFixture(t, time.Hour)
 
@@ -133,35 +124,24 @@ func TestMatchProgressBroker_SendsTheCurrentRevisionOnSubscribe(t *testing.T) {
 	require.Equal(t, query.MatchProgress{ID: f.matchID, Revision: 3, OccurredAt: progressBase.Add(3 * time.Second)}, progress)
 }
 
-func TestMatchProgressBroker_SendsTheAdvancedRevisionOnNotify(t *testing.T) {
-	f := newProgressFixture(t, time.Hour)
-	updates := f.subscribe(t.Context())
-	receive(t, updates)
-
-	f.head.set(4, false)
-	f.broker.Notify(f.internal, 4)
-
-	require.Equal(t, int64(4), receive(t, updates).Revision)
-}
-
 // 受け手が受け取れない間に進んだ版は、まとめて最新の 1 つだけを送る（古い版を送り直さない）
 func TestMatchProgressBroker_CoalescesRevisionsWhileTheReceiverIsBusy(t *testing.T) {
-	f := newProgressFixture(t, time.Hour)
+	f := newProgressFixture(t, 20*time.Millisecond)
 	updates := f.subscribe(t.Context())
 	first := receive(t, updates)
 
 	for revision := int64(4); revision <= 9; revision++ {
 		f.head.set(revision, false)
-		f.broker.Notify(f.internal, revision)
 	}
+	// 受け取らない間に何回か読み直させる
+	time.Sleep(60 * time.Millisecond)
 
 	require.Equal(t, int64(3), first.Revision)
 	require.Equal(t, int64(9), receive(t, updates).Revision)
-	requireNothing(t, updates, 50*time.Millisecond)
 }
 
-// 通知が届かなくても、間隔ごとに DB から読み直して送る（取りこぼしを埋め、変わらなくても送る）
-func TestMatchProgressBroker_RereadsAndResendsOnTheIntervalWithoutNotifications(t *testing.T) {
+// 間隔ごとに DB から読み直して送る（進んだ版を知らせ、変わらなくても送る）
+func TestMatchProgressBroker_RereadsAndResendsOnTheInterval(t *testing.T) {
 	f := newProgressFixture(t, 20*time.Millisecond)
 	updates := f.subscribe(t.Context())
 	require.Equal(t, int64(3), receive(t, updates).Revision)
@@ -172,39 +152,14 @@ func TestMatchProgressBroker_RereadsAndResendsOnTheIntervalWithoutNotifications(
 	receiveUntilRevision(t, updates, 5)
 }
 
-func TestMatchProgressBroker_IgnoresNotificationsForRevisionsAlreadySent(t *testing.T) {
-	f := newProgressFixture(t, time.Hour)
-	updates := f.subscribe(t.Context())
-	receive(t, updates)
-	loads := f.head.loadCount()
-
-	f.broker.Notify(f.internal, 3)
-	f.broker.Notify(f.internal, 2)
-
-	requireNothing(t, updates, 50*time.Millisecond)
-	require.Equal(t, loads, f.head.loadCount())
-}
-
-func TestMatchProgressBroker_OnlyNotifiesSubscribersOfThatMatch(t *testing.T) {
-	f := newProgressFixture(t, time.Hour)
-	updates := f.subscribe(t.Context())
-	receive(t, updates)
-
-	f.head.set(4, false)
-	f.broker.Notify(matchtest.ID(t, 8), 4)
-
-	requireNothing(t, updates, 50*time.Millisecond)
-}
-
 func TestMatchProgressBroker_ClosesAfterSendingTheRewardsCompletedRevision(t *testing.T) {
-	f := newProgressFixture(t, time.Hour)
+	f := newProgressFixture(t, 20*time.Millisecond)
 	updates := f.subscribe(t.Context())
 	receive(t, updates)
 
 	f.head.set(10, true)
-	f.broker.Notify(f.internal, 10)
 
-	require.Equal(t, int64(10), receive(t, updates).Revision)
+	receiveUntilRevision(t, updates, 10)
 	requireClosed(t, updates)
 }
 
@@ -249,9 +204,9 @@ func TestMatchProgressBroker_KeepsTheSubscriptionWhenARereadFails(t *testing.T) 
 	receiveUntilRevision(t, updates, 6)
 }
 
-// 閉じたら購読者が外れ、通知で読み直されなくなる
-func TestMatchProgressBroker_RemovesTheSubscriberWhenItsContextEnds(t *testing.T) {
-	f := newProgressFixture(t, time.Hour)
+// 閉じたら、間隔が来ても読み直さなくなる
+func TestMatchProgressBroker_StopsRereadingWhenItsContextEnds(t *testing.T) {
+	f := newProgressFixture(t, 20*time.Millisecond)
 	ctx, cancel := context.WithCancel(t.Context())
 	updates := f.subscribe(ctx)
 	receive(t, updates)
@@ -259,10 +214,8 @@ func TestMatchProgressBroker_RemovesTheSubscriberWhenItsContextEnds(t *testing.T
 	cancel()
 	requireClosed(t, updates)
 	loads := f.head.loadCount()
-	f.head.set(4, false)
-	f.broker.Notify(f.internal, 4)
 
-	time.Sleep(50 * time.Millisecond)
+	time.Sleep(60 * time.Millisecond)
 	require.Equal(t, loads, f.head.loadCount())
 }
 

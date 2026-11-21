@@ -22,7 +22,7 @@ func (f hubFixture) startAnotherPolicyHub(t *testing.T, options eventdriven.Opti
 	)
 	require.NoError(t, err)
 	require.NoError(t, eventdriven.RegisterPolicy(hub, policy.spec()))
-	require.NoError(t, hub.Start(f.ctx, eventdriven.NewListener(f.dsn)))
+	require.NoError(t, hub.Start(f.ctx))
 	t.Cleanup(hub.Stop)
 }
 
@@ -41,10 +41,10 @@ func (f hubFixture) advisoryLockCount(t *testing.T, id operator.ID) int {
 	return count
 }
 
-// 2 台が同じ知らせを受けても、どのイベントもちょうど 1 回、集約ごとに版の順に処理される
+// 2 台が同じやることの行を拾っても、どのイベントもちょうど 1 回、集約ごとに版の順に処理される
 func TestHub_HandlesEachEventOnceAcrossHubs(t *testing.T) {
 	policy := newFakePolicy()
-	options := eventdriven.Options{WorkerCount: 2, PollInterval: 20 * time.Millisecond, RetryInterval: time.Minute, MaxFailures: 10}
+	options := eventdriven.Options{WorkerCount: 2, PollInterval: 20 * time.Millisecond, FullPollInterval: time.Hour, RetryInterval: time.Minute, MaxFailures: 10}
 	f := newPolicyFixture(t, options, policy, nil)
 	f.sync(t)
 	f.start(t)

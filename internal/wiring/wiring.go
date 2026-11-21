@@ -42,11 +42,8 @@ import (
 
 type Config struct {
 	// studio 用・game 用の DB（core#33）。テーブルは共有せず、どちらにも同じマイグレーションを流す
-	StudioDB *sql.DB
-	// Listener が自分で接続するため、DB とは別に渡す
-	StudioDSN            string
+	StudioDB             *sql.DB
 	GameDB               *sql.DB
-	GameDSN              string
 	Version              string
 	Studio               studio.Config
 	Game                 game.Config
@@ -60,8 +57,7 @@ type App struct {
 	game    *game.Game
 }
 
-// HTTP の入口を返す前に LISTEN を張る（コマンドが commit したイベントの知らせを受け取るため）。
-// 止めるのは呼び出し側が HTTP を止めた後に Stop を呼んで行う
+// HTTP の入口を返す前に Hub を動かす。止めるのは呼び出し側が HTTP を止めた後に Stop を呼んで行う
 func Start(ctx context.Context, config Config) (*App, error) {
 	studioPrepared, err := rdb.Transact(rdb.WithDB(ctx, config.StudioDB), func(ctx context.Context) (prepared, error) {
 		return prepareStudio(ctx, config)
@@ -85,12 +81,12 @@ func Start(ctx context.Context, config Config) (*App, error) {
 		return nil, err
 	}
 	// 取り消されない ctx を渡す（シグナルで取り消される ctx だと、HTTP より先に止まり、止める途中のリクエストが
-	// commit したイベントの知らせを受け取れない）
-	if err := studioPrepared.hub.Start(rdb.WithDB(context.WithoutCancel(ctx), config.StudioDB), eventdriven.NewListener(config.StudioDSN)); err != nil {
+	// commit したイベントを処理できない）
+	if err := studioPrepared.hub.Start(rdb.WithDB(context.WithoutCancel(ctx), config.StudioDB)); err != nil {
 		return nil, fmt.Errorf("failed to start event-driven hub: %w", err)
 	}
 
-	if err := gamePrepared.hub.Start(rdb.WithDB(context.WithoutCancel(ctx), config.GameDB), eventdriven.NewListener(config.GameDSN)); err != nil {
+	if err := gamePrepared.hub.Start(rdb.WithDB(context.WithoutCancel(ctx), config.GameDB)); err != nil {
 		studioPrepared.hub.Stop()
 		return nil, fmt.Errorf("failed to start game event-driven hub: %w", err)
 	}
@@ -142,9 +138,6 @@ func prepareGame(ctx context.Context, config Config) (prepared, error) {
 		return prepared{}, err
 	}
 	if err := gameParts.RegisterProjections(hub); err != nil {
-		return prepared{}, err
-	}
-	if err := gameParts.RegisterWatchers(hub); err != nil {
 		return prepared{}, err
 	}
 	if err := hub.Sync(ctx); err != nil {
