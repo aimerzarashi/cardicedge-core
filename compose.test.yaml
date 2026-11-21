@@ -20,6 +20,8 @@ services:
       GAME_JWT_ISSUER: diecardomain-game
       GAME_JWT_AUDIENCE: diecardomain-core
       STUDIO_INITIAL_OPERATOR_EMAIL: operator@example.com
+      # 新しいイベントを拾う間隔（ミリ秒。core#198）。E2E は操作のたびに反映を待つので、本番（500）より短くして待ち時間を減らす
+      EVENT_POLL_INTERVAL_MS: "50"
       # トレースとログの送り先（開発の core の compose.yaml の otel-lgtm。core#75）。受け手が動いていなくても core は普通に動く
       OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf

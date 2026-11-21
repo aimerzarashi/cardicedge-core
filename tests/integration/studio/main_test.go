@@ -25,7 +25,7 @@ func TestMain(m *testing.M) {
 	os.Exit(run(m))
 }
 
-// 複製した DB と組み立てたアプリを 1 つずつ作り、並列のテストで共有する（テストごとに作ると、Hub・Listener が
+// 複製した DB と組み立てたアプリを 1 つずつ作り、並列のテストで共有する（テストごとに作ると、Hub が
 // テストの数だけ動くため）。ほかのテストの行が混ざるため、各テストは一意の値で作ったものだけを見る
 func run(m *testing.M) int {
 	if os.Getenv("TEST_DB_DSN") == "" {

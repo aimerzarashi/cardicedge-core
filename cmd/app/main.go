@@ -31,14 +31,16 @@ const (
 	// ①の規模（カードは数百件、操作するのはオペレーターだけ）で足りる本数。測ってから変える。
 	// DB の接続の上限を設けるときは、上限がこの本数を上回るかを確かめる（rdb.Open）
 	projectionWorkerCount = 4
-	// 起動時と再接続時は間隔によらずすぐ読むため、間隔で拾うのは失敗した集約の試し直しと、手で入れたやることの行（参照の api と同じ値）
-	pollInterval = 30 * time.Second
+	// 新しいイベントを拾う間隔は環境変数 EVENT_POLL_INTERVAL_MS（config.EventPollInterval）で決める。
+	// 版が変わらずに残った行（失敗した集約の試し直し・手で入れたやることの行）を拾う間隔（参照の api の Poller と同じ値）
+	fullPollInterval = 30000 * time.Millisecond
 	// 待てば直る失敗（マスタの未読み込み等）を 10 分ほど待てる値
 	policyRetryInterval = time.Minute
 	policyMaxFailures   = 10
 	// 対戦の進みを、変わらなくても送り直す間隔。何も流れない時間で切る中継（envoy の stream の上限・Cloudflare の Tunnel のおよそ 100 秒）に
-	// 切られないよう、それより十分短くする。変えたくなったら環境変数に出す
-	matchProgressInterval = 5 * time.Second
+	// 切られないよう、それより十分短くする。版が進んだことも、この間隔で読み直して知る（通知を受けないため。core#198）ので、
+	// 画面に届く遅れも最大でこの分になる。変えたくなったら環境変数に出す
+	matchProgressInterval = 1000 * time.Millisecond
 )
 
 var (
@@ -123,12 +125,13 @@ func run(ctx context.Context) error {
 
 	studioConfig := studio.Config{Verifier: studioVerifier, Issuer: cfg.Studio.Issuer}
 	gameConfig := game.Config{Verifier: gameVerifier, Issuer: cfg.Game.Issuer, MatchProgressInterval: matchProgressInterval}
-	eventDriven := eventdriven.Options{WorkerCount: projectionWorkerCount, PollInterval: pollInterval, RetryInterval: policyRetryInterval, MaxFailures: policyMaxFailures}
+	eventDriven := eventdriven.Options{
+		WorkerCount: projectionWorkerCount, PollInterval: cfg.EventPollInterval, FullPollInterval: fullPollInterval,
+		RetryInterval: policyRetryInterval, MaxFailures: policyMaxFailures,
+	}
 	app, err := wiring.Start(ctx, wiring.Config{
 		StudioDB:             studioDB,
-		StudioDSN:            cfg.StudioDBDSN,
 		GameDB:               gameDB,
-		GameDSN:              cfg.GameDBDSN,
 		Version:              version,
 		Studio:               studioConfig,
 		Game:                 gameConfig,

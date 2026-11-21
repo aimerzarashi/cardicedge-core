@@ -72,7 +72,7 @@ func (r *recorder) next(t *testing.T) countingReadModel {
 }
 
 // 本物の EventLoader を包み、集約ごとに読み込みの回数を数える。hold の集約を読むときは、release されるまで止まる。
-// ワーカーを止めておけるため、知らせとワーカーの動く順番をテストが決められる（待ち時間に頼らない）
+// ワーカーを止めておけるため、積む順番とワーカーの動く順番をテストが決められる（待ち時間に頼らない）
 type probeLoader struct {
 	eventstore.EventLoader
 	mu       sync.Mutex
@@ -170,7 +170,7 @@ func newHubFixture(t *testing.T, options eventdriven.Options) hubFixture {
 
 func (f hubFixture) start(t *testing.T) {
 	t.Helper()
-	require.NoError(t, f.hub.Start(f.ctx, eventdriven.NewListener(f.dsn)))
+	require.NoError(t, f.hub.Start(f.ctx))
 	t.Cleanup(f.hub.Stop)
 }
 
@@ -178,7 +178,7 @@ func (f hubFixture) store() domain.EventStore[operator.ID, operator.Event, opera
 	return eventstore.New(f.registry, operator.NewID, operator.NewEventType, operator.InitialState, operator.Evolve)
 }
 
-// オペレーターを登録して commit する（知らせが Hub に届く）
+// オペレーターを登録して commit する（Poller が拾う）
 func (f hubFixture) register(t *testing.T) operator.ID {
 	t.Helper()
 	return f.registerIn(t, f.ctx)
@@ -359,7 +359,7 @@ func TestHub_ReprojectsFromAllEventsOnNextEvent(t *testing.T) {
 	f.waitCheckpoint(t, id, 2)
 }
 
-// 再接続や Poller で同じ知らせが重なって届いても、版が進んでいなければ書き直さない
+// すべてを積み直したときのように同じ集約が重なって積まれても、版が進んでいなければ書き直さない
 func TestHub_SkipsAggregateAlreadyProjectedToLatestVersion(t *testing.T) {
 	// ワーカーを 1 本にし、積んだ順に処理させる
 	f := newHubFixture(t, testOptions(1))
@@ -367,9 +367,7 @@ func TestHub_SkipsAggregateAlreadyProjectedToLatestVersion(t *testing.T) {
 	projected := f.register(t)
 	f.recorder.next(t)
 
-	f.hub.HandleEvent(eventdriven.EventRef{
-		EntityTypeID: operatorEntityTypeID(t, f.registry), EntityID: projected.Int64(), AggregateVersion: 1,
-	})
+	f.enqueue(t, projected.Int64())
 	other := f.register(t)
 
 	// 先に積んだ projected が書かれていれば、other より先に届く
@@ -408,16 +406,16 @@ func TestHub_RejectsSecondStart(t *testing.T) {
 	f := newHubFixture(t, testOptions(1))
 	f.start(t)
 
-	err := f.hub.Start(f.ctx, eventdriven.NewListener(f.dsn))
+	err := f.hub.Start(f.ctx)
 
 	require.Error(t, err)
 }
 
-// イベントの無い集約の知らせを、Listener を通さずに直接積む。commit しないため LISTEN の知らせは来ず、
+// 集約を、やることの表を通さずに処理の列へ直接積む。イベントの無い集約なら表に行が無く Poller も積まないので、
 // 積む順番をテストが決められる（イベントが無いので読み込むだけで、read model は書かない）
-func (f hubFixture) notify(t *testing.T, entityID int64) {
+func (f hubFixture) enqueue(t *testing.T, entityID int64) {
 	t.Helper()
-	f.hub.HandleEvent(eventdriven.EventRef{EntityTypeID: operatorEntityTypeID(t, f.registry), EntityID: entityID, AggregateVersion: 1})
+	eventdriven.Enqueue(f.hub, operatorEntityTypeID(t, f.registry), entityID)
 }
 
 func TestHub_CoalescesNotificationsWhileWaiting(t *testing.T) {
@@ -425,16 +423,16 @@ func TestHub_CoalescesNotificationsWhileWaiting(t *testing.T) {
 	f := newHubFixture(t, testOptions(1))
 	f.start(t)
 	const blocker, target, firstMarker, secondMarker = 9001, 9002, 9003, 9004
-	release := f.loader.holdNext(t, blocker, func() { f.notify(t, blocker) })
+	release := f.loader.holdNext(t, blocker, func() { f.enqueue(t, blocker) })
 
-	f.notify(t, target)
-	f.notify(t, target)
-	f.notify(t, target)
-	f.notify(t, firstMarker)
+	f.enqueue(t, target)
+	f.enqueue(t, target)
+	f.enqueue(t, target)
+	f.enqueue(t, firstMarker)
 	release()
 	f.loader.waitLoaded(t, firstMarker)
 	// まとめていなければ、target の 2 回目は firstMarker の後に積まれ、secondMarker より先に読まれる
-	f.notify(t, secondMarker)
+	f.enqueue(t, secondMarker)
 	f.loader.waitLoaded(t, secondMarker)
 
 	require.Equal(t, 1, f.loader.count(target))
@@ -445,15 +443,15 @@ func TestHub_ReprojectsOnceWhenNotifiedWhileProcessing(t *testing.T) {
 	f := newHubFixture(t, testOptions(1))
 	f.start(t)
 	const target, firstMarker, secondMarker = 9001, 9002, 9003
-	release := f.loader.holdNext(t, target, func() { f.notify(t, target) })
+	release := f.loader.holdNext(t, target, func() { f.enqueue(t, target) })
 
-	f.notify(t, target)
-	f.notify(t, target)
-	f.notify(t, firstMarker)
+	f.enqueue(t, target)
+	f.enqueue(t, target)
+	f.enqueue(t, firstMarker)
 	release()
 	// target の作り直しは firstMarker の後に積まれる。2 回以上積まれていれば secondMarker より先に読まれる
 	f.loader.waitLoaded(t, firstMarker)
-	f.notify(t, secondMarker)
+	f.enqueue(t, secondMarker)
 	f.loader.waitLoaded(t, secondMarker)
 
 	require.Equal(t, 2, f.loader.count(target))
@@ -466,9 +464,9 @@ func operatorEntityTypeID(t *testing.T, registry *domaindef.Registry) domaindef.
 	return id
 }
 
-// 知らせの無いところで入った行（Listener が動く前に commit されたイベント）を、起動したらすぐ拾う
+// 止まっている間に入った行（起動の前に commit されたイベント）を、起動したらすぐ拾う
 func TestHub_ProjectsPendingAggregateOnStart(t *testing.T) {
-	f := newHubFixture(t, testOptions(1))
+	f := newHubFixture(t, eventdriven.Options{WorkerCount: 1, PollInterval: time.Hour, FullPollInterval: time.Hour, RetryInterval: time.Minute, MaxFailures: 10})
 	id := f.register(t)
 
 	f.start(t)
@@ -476,22 +474,67 @@ func TestHub_ProjectsPendingAggregateOnStart(t *testing.T) {
 	require.Equal(t, countingReadModel{EntityID: id.Int64(), Applied: 1}, f.recorder.next(t))
 }
 
-func TestHub_PollsPendingOnReconnect(t *testing.T) {
+// 動いている間に入った行は、短い間隔で読んだときに拾う
+func TestHub_PollsPendingAddedWhileRunning(t *testing.T) {
 	f := newHubFixture(t, testOptions(1))
-	const onStart, afterReconnect = 9001, 9002
+	const onStart, afterStart = 9001, 9002
 	f.addPending(t, onStart)
 	f.start(t)
 	// 起動時に読んだ後で行を足す（起動時の読み込みに拾われないように）
 	f.loader.waitLoaded(t, onStart)
-	f.addPending(t, afterReconnect)
 
-	f.hub.HandleReconnect()
+	f.addPending(t, afterStart)
 
-	f.loader.waitLoaded(t, afterReconnect)
+	f.loader.waitLoaded(t, afterStart)
+}
+
+// 版が変わらずに残った行は、短い間隔では積み直さない（失敗し続ける投影を、その間隔ごとに作り直さないため）。
+// イベントの無い集約の行は、読み込むだけで消えずに残る
+func TestHub_DoesNotRequeueUnchangedPendingByShortPolling(t *testing.T) {
+	f := newHubFixture(t, testOptions(1))
+	const unchanged, marker = 9001, 9002
+	f.addPending(t, unchanged)
+	f.start(t)
+	f.loader.waitLoaded(t, unchanged)
+
+	// marker を拾った後にも何回か読むよう、marker を拾ってから短い間隔の数回分を待つ
+	f.addPending(t, marker)
+	f.loader.waitLoaded(t, marker)
+	time.Sleep(100 * time.Millisecond)
+
+	require.Equal(t, 1, f.loader.count(unchanged))
+}
+
+// 残っている行の版が上がったら、短い間隔で読んだときに積み直す（処理の途中に入ったイベントの行）
+func TestHub_RequeuesPendingWhoseVersionRose(t *testing.T) {
+	f := newHubFixture(t, testOptions(1))
+	const target = 9001
+	f.addPending(t, target)
+	f.start(t)
+	f.loader.waitLoaded(t, target)
+
+	_, err := f.db.ExecContext(f.ctx, `UPDATE event_subscriber_pending SET version = 2 WHERE entity_id = $1`, target)
+	require.NoError(t, err)
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.Equal(c, 2, f.loader.count(target))
+	}, receiveTimeout, 10*time.Millisecond)
+}
+
+// 版が変わらずに残った行も、すべてを積み直す間隔で積み直す
+func TestHub_RequeuesAllPendingByFullPolling(t *testing.T) {
+	f := newHubFixture(t, eventdriven.Options{WorkerCount: 1, PollInterval: 20 * time.Millisecond, FullPollInterval: 50 * time.Millisecond, RetryInterval: time.Minute, MaxFailures: 10})
+	const unchanged = 9001
+	f.addPending(t, unchanged)
+	f.start(t)
+
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.GreaterOrEqual(c, f.loader.count(unchanged), 2)
+	}, receiveTimeout, 10*time.Millisecond)
 }
 
 func TestHub_RetriesFailedProjectionByPolling(t *testing.T) {
-	f := newHubFixture(t, eventdriven.Options{WorkerCount: 1, PollInterval: 50 * time.Millisecond, RetryInterval: time.Minute, MaxFailures: 10})
+	f := newHubFixture(t, eventdriven.Options{WorkerCount: 1, PollInterval: 20 * time.Millisecond, FullPollInterval: 50 * time.Millisecond, RetryInterval: time.Minute, MaxFailures: 10})
 	f.recorder.panicAt = 1
 	f.recorder.panicOnce = true
 	// 起動時の読み込みを終えてから登録する（起動時の読み込みが、試し直しの代わりにならないように）
@@ -507,7 +550,7 @@ func TestHub_RetriesFailedProjectionByPolling(t *testing.T) {
 	f.waitCheckpoint(t, id, 1)
 }
 
-// やることの表に、イベントの無い集約の行を直接入れる（知らせは来ない）
+// やることの表に、イベントの無い集約の行を直接入れる（処理しても行は消えない）
 func (f hubFixture) addPending(t *testing.T, entityID int64) {
 	t.Helper()
 	_, err := f.db.ExecContext(f.ctx,
@@ -517,7 +560,7 @@ func (f hubFixture) addPending(t *testing.T, entityID int64) {
 
 // README の「作り直す手順」の SQL を流すと、すでに作ってある集約も、すべてのイベントから作り直す
 func TestHub_ReprojectsAllAggregatesByRebuildProcedure(t *testing.T) {
-	f := newHubFixture(t, eventdriven.Options{WorkerCount: 1, PollInterval: 20 * time.Millisecond, RetryInterval: time.Minute, MaxFailures: 10})
+	f := newHubFixture(t, eventdriven.Options{WorkerCount: 1, PollInterval: 20 * time.Millisecond, FullPollInterval: time.Hour, RetryInterval: time.Minute, MaxFailures: 10})
 	f.start(t)
 	first := f.register(t)
 	second := f.register(t)
@@ -657,53 +700,4 @@ func TestHub_ProjectionSpanRecordsFailure(t *testing.T) {
 	span := spans.Ended()[0]
 	assert.Equal(t, codes.Error, span.Status().Code)
 	assert.NotEmpty(t, span.Events())
-}
-
-// 見る口は、投影とは別に、知らせた EventRef をそのまま受け取る（commit したイベントの知らせが Listener から届く）
-func TestHub_WatchReceivesNotificationsOfItsEntityType(t *testing.T) {
-	f := newHubFixture(t, testOptions(1))
-	watched := make(chan eventdriven.EventRef, 1)
-	require.NoError(t, f.hub.Watch(operator.Types().EntityType, func(ref eventdriven.EventRef) { watched <- ref }))
-	f.start(t)
-
-	id := f.register(t)
-
-	select {
-	case ref := <-watched:
-		require.Equal(t, id.Int64(), ref.EntityID)
-		require.Equal(t, int64(1), ref.AggregateVersion)
-	case <-time.After(receiveTimeout):
-		require.Fail(t, "watcher was not called")
-	}
-}
-
-func TestHub_WatchIsNotCalledForOtherEntityTypes(t *testing.T) {
-	f := newHubFixture(t, testOptions(1))
-	called := false
-	require.NoError(t, f.hub.Watch(operator.Types().EntityType, func(eventdriven.EventRef) { called = true }))
-
-	f.hub.HandleEvent(eventdriven.EventRef{EntityTypeID: domaindef.NewEntityTypeID(32000), EntityID: 1, AggregateVersion: 1})
-
-	require.False(t, called)
-}
-
-// 見る側の誤りで受信が止まらないこと（止まると全種別の知らせが止まる）
-func TestHub_WatchPanicDoesNotStopHandlingEvents(t *testing.T) {
-	f := newHubFixture(t, testOptions(1))
-	called := 0
-	require.NoError(t, f.hub.Watch(operator.Types().EntityType, func(eventdriven.EventRef) { called++; panic("boom") }))
-
-	require.NotPanics(t, func() { f.notify(t, 9001) })
-	require.NotPanics(t, func() { f.notify(t, 9002) })
-
-	require.Equal(t, 2, called)
-}
-
-func TestHub_RejectsWatchAfterStart(t *testing.T) {
-	f := newHubFixture(t, testOptions(1))
-	f.start(t)
-
-	err := f.hub.Watch(operator.Types().EntityType, func(eventdriven.EventRef) {})
-
-	require.ErrorContains(t, err, "after Start")
 }

@@ -27,7 +27,7 @@ const testProjectionName = "eventdriven_test"
 // テストの中だけの購読者。複製した DB（購読者の行は入っていない）で動かすため、id は本物の購読者と重なってもよい
 var testSubscribers = []eventdriven.SubscriberDef{eventdriven.ProjectionSubscriber(1, testProjectionName)}
 
-// このパッケージのテストは、テンプレートから複製した自分専用の DB で動かす（Hub・Listener は commit を見るため、
+// このパッケージのテストは、テンプレートから複製した自分専用の DB で動かす（Hub は commit した行を見るため、
 // ほかのテストもそろえて、パッケージの中の DB の使い方を 1 つにする）
 func isolatedDatabase(t *testing.T) context.Context {
 	t.Helper()
@@ -62,12 +62,12 @@ func (m countingReadModel) IsTerminal() bool {
 	return m.Deleted
 }
 
-// 間隔で読むことを待たないテストでは、テストの間に間隔が来ないよう長くする
+// 新しいイベントは短い間隔で拾わせ、すべてを積み直すことを待たないテストでは、テストの間にすべてを積み直す間隔が来ないよう長くする
 func testOptions(workerCount int) eventdriven.Options {
-	return eventdriven.Options{WorkerCount: workerCount, PollInterval: time.Hour, RetryInterval: time.Minute, MaxFailures: 10}
+	return eventdriven.Options{WorkerCount: workerCount, PollInterval: 20 * time.Millisecond, FullPollInterval: time.Hour, RetryInterval: time.Minute, MaxFailures: 10}
 }
 
-// 通知は非同期に届くため、届くのを待つ上限。届かないことの確認には使わない（待つだけ遅くなるため）
+// 処理は非同期に進むため、届くのを待つ上限。届かないことの確認には使わない（待つだけ遅くなるため）
 const receiveTimeout = 5 * time.Second
 
 // 投影が書いた状態を覚えるだけの、テストの中だけの投影（operator を購読する）

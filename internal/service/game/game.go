@@ -42,7 +42,7 @@ import (
 type Config struct {
 	Verifier *idp.Verifier
 	Issuer   string
-	// 対戦の進み（Subscription）を、変わらなくても送り直す間隔。通知の取りこぼしを埋める。環境ごとに変える値ではなく、
+	// 対戦の進み（Subscription）を DB から読み直して送る間隔（変わらなくても送る）。環境ごとに変える値ではなく、
 	// テストが短くできるように組み立てで渡す
 	MatchProgressInterval time.Duration
 }
@@ -301,18 +301,6 @@ func (g *Game) RegisterPolicies(hub *eventdriven.Hub) error {
 		Handle: func(ctx context.Context, event eventstore.LoadedEvent) error {
 			return g.grants.Handle(ctx, event.Event)
 		},
-	})
-}
-
-// 対戦のイベントの通知を、その台でつないでいる Subscription（対戦の進み）に配る。投影・ポリシーと違い処理の記録を持たない
-// （取りこぼしは配り役が間隔ごとに DB から読み直して埋める）。名前は購読者の一覧に載せない
-func (g *Game) RegisterWatchers(hub *eventdriven.Hub) error {
-	return hub.Watch(match.Types().EntityType, func(ref eventdriven.EventRef) {
-		id, err := match.NewID(ref.EntityID)
-		if err != nil {
-			return
-		}
-		g.matchProgress.Notify(id, ref.AggregateVersion)
 	})
 }
 
