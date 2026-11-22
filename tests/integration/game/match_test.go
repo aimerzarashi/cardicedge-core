@@ -445,7 +445,7 @@ const matchEventsQuery = `query ($id: UUID!, $after: Int!) {
 				... on MatchCardDiscardedEvent { participant handIndex card { __typename id name cost rarity } }
 				... on MatchDiscardPileShuffledEvent { participant drawPileCount }
 				... on MatchHandLimitExceededEvent { participant handCount maxHandCards }
-				... on MatchSpellUsedEvent { participant handIndex card { id name } cost }
+				... on MatchSpellUsedEvent { participant handIndex card { id name } cost spellChoices { handIndex } }
 				... on MatchMagicGainedEvent { participant magic laps magicPerLap }
 				... on MatchSpellEffectStartedEvent { participant target effect { remainingTurns effect { __typename ... on MultipleDiceSpellEffect { count turns } ... on FixedDiceSpellEffect { value turns } } } }
 				... on MatchSpellEffectEndedEvent { participant }
@@ -454,21 +454,21 @@ const matchEventsQuery = `query ($id: UUID!, $after: Int!) {
 				... on MatchInvadingCreatureDestroyedEvent { participant card { id name } position { x y } }
 				... on MatchDefendingCreatureDestroyedEvent { participant card { id name } position { x y } }
 				... on MatchBoardCreatureDestroyedEvent { participant card { id name } position { x y } }
-				... on MatchCreaturePlacedEvent { participant handIndex card { __typename id name cost rarity } creature position { x y } cost }
+				... on MatchCreaturePlacedEvent { participant handIndex card { __typename id name cost rarity } creature position { x y } cost placeChoices }
 				... on MatchTollCreatureEffectActivatedEvent { position { x y } percent toll multipliedToll }
 				... on MatchDestructionCreatureEffectActivatedEvent { participant owner card { id name } activatedEffect { kind } }
 				... on MatchCardReturnedToHandEvent { participant owner card { id name } }
 				... on MatchMagicReceivedEvent { participant owner magic }
 				... on MatchTollPaidEvent { participant owner position { x y } magic }
-				... on MatchTerritoryInvadedEvent { participant handIndex card { id name } position { x y } cost defendingCreatureCard { id name } }
-				... on MatchItemUsedEvent { participant handIndex card { id name } cost }
-				... on MatchCreatureUsedAsItemEvent { participant handIndex card { id name } cost }
-				... on MatchItemSkippedEvent { participant }
+				... on MatchTerritoryInvadedEvent { participant handIndex card { id name } position { x y } cost defendingCreatureCard { id name } invadeChoices }
+				... on MatchItemUsedEvent { participant handIndex card { id name } cost itemChoices creatureAsItemChoices }
+				... on MatchCreatureUsedAsItemEvent { participant handIndex card { id name } cost itemChoices creatureAsItemChoices }
+				... on MatchItemSkippedEvent { participant itemChoices creatureAsItemChoices }
 				... on MatchLandLeveledUpEvent { participant position { x y } level magic }
 				... on MatchLandElementChangedEvent { participant position { x y } element magic baseLandValue multiplier }
 				... on MatchCreatureMovedEvent { participant from { x y } to { x y } creature }
 				... on MatchTerritoryInvadedByMoveEvent { participant from { x y } position { x y } creature card { id name } defendingCreatureCard { id name } }
-				... on MatchCreatureExchangedEvent { participant position { x y } handIndex card { id name } creature cost returnedCard { id name } }
+				... on MatchCreatureExchangedEvent { participant position { x y } handIndex card { id name } creature cost returnedCard { id name } exchangeChoices { position { x y } handIndex } }
 				... on MatchBattleStartedEvent { attacker { attack hitPoints } defender { attack hitPoints } }
 				... on MatchBattleSupportEffectActivatedEvent { side positions { x y } bonusPerTerritory change { attackDelta hitPointsDelta attack hitPoints } }
 				... on MatchBattleTerrainEffectActivatedEvent { side element level bonusPerLevel change { attackDelta hitPointsDelta attack hitPoints } }
@@ -1168,4 +1168,57 @@ func TestMatch_CopiesTheMindsetOfTheChosenNPCSeatToTheNPCParticipant(t *testing.
 		require.Equal(t, 2, weight)
 	}
 	require.Equal(t, map[string]int{"own_total_magic": 3, "rival_total_magic": 1, "territory_count": 1}, copied.CriterionWeights)
+}
+
+// 手札から選んだ出来事には、その時点で選べた手札が添えられ、選んだ手札はその中にある。NPC の出来事も同じ（再生の画面が、
+// 誰の番でもプレイヤーの番と同じく選べる手札を出すため。2026-11-22 オーナー。core#200）
+func TestMatch_HandPickEventsCarryTheChoicesAtThatTime(t *testing.T) {
+	t.Parallel()
+	p := newRoomPlayer(t)
+	// 見本の部屋のボード（公開中A）には土地が無く配置・侵略が起きないので、土地のある公開中B を選ぶ
+	boards, err := meBoards(t, p.token)
+	require.NoError(t, err)
+	for _, raw := range boards {
+		if found := raw.(map[string]any); found["name"] == "公開中B" {
+			p.board = map[string]any{"id": found["id"], "name": found["name"]}
+		}
+	}
+	require.Equal(t, "公開中B", p.board["name"])
+	matchID, _ := startMatchWithSeats(t, p, false, 2, func(rules map[string]any) { rules["roundLimit"] = 10 })
+	waitMatch(t, p.token, matchID, func(m map[string]any) bool { return m["phase"] == "ENDED" })
+
+	picked := 0
+	for _, raw := range matchEvents(t, p.token, matchID, 0)["events"].([]any) {
+		event := raw.(map[string]any)
+		switch event["__typename"] {
+		case "MatchCreaturePlacedEvent":
+			require.Contains(t, event["placeChoices"], event["handIndex"])
+			picked++
+		case "MatchTerritoryInvadedEvent":
+			require.Contains(t, event["invadeChoices"], event["handIndex"])
+			picked++
+		case "MatchItemUsedEvent":
+			require.Contains(t, event["itemChoices"], event["handIndex"])
+			require.NotNil(t, event["creatureAsItemChoices"])
+		case "MatchCreatureUsedAsItemEvent":
+			require.Contains(t, event["creatureAsItemChoices"], event["handIndex"])
+		case "MatchItemSkippedEvent":
+			require.NotNil(t, event["itemChoices"])
+			require.NotNil(t, event["creatureAsItemChoices"])
+		case "MatchSpellUsedEvent":
+			require.Contains(t, handIndexesOf(event["spellChoices"]), event["handIndex"])
+		case "MatchCreatureExchangedEvent":
+			require.Contains(t, handIndexesOf(event["exchangeChoices"]), event["handIndex"])
+		}
+	}
+	// 土地のあるボードで 10 ラウンドなら、NPC は少なくとも 1 回は配置か侵略をする
+	require.Positive(t, picked)
+}
+
+func handIndexesOf(choices any) []any {
+	var indexes []any
+	for _, choice := range choices.([]any) {
+		indexes = append(indexes, choice.(map[string]any)["handIndex"])
+	}
+	return indexes
 }

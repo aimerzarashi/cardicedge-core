@@ -1789,6 +1789,8 @@ type MatchCreatureExchangedEvent struct {
 	Cost int `json:"cost"`
 	// 手札の最後に戻ったカード（性能は対戦を始めたときの写し）
 	ReturnedCard CardInfo `json:"returnedCard"`
+	// この出来事の直前に、選んだ参加者が選べた交換（直前の Match.exchangeChoices と同じ）
+	ExchangeChoices []*MatchExchangeChoice `json:"exchangeChoices"`
 }
 
 func (MatchCreatureExchangedEvent) IsMatchEvent() {}
@@ -1851,6 +1853,8 @@ type MatchCreaturePlacedEvent struct {
 	Position *BoardPosition `json:"position"`
 	// 払った魔力
 	Cost int `json:"cost"`
+	// この出来事の直前に、選んだ参加者が選べた配置できる手札の番号（直前の Match.placeChoices と同じ。再生で、誰の番でもプレイヤーの番と同じく選べる手札を出すため）
+	PlaceChoices []int `json:"placeChoices"`
 }
 
 func (MatchCreaturePlacedEvent) IsMatchEvent() {}
@@ -1909,6 +1913,10 @@ type MatchCreatureUsedAsItemEvent struct {
 	Card CardInfo `json:"card"`
 	// 払った魔力
 	Cost int `json:"cost"`
+	// この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）
+	ItemChoices []int `json:"itemChoices"`
+	// この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）
+	CreatureAsItemChoices []int `json:"creatureAsItemChoices"`
 }
 
 func (MatchCreatureUsedAsItemEvent) IsMatchEvent() {}
@@ -2285,6 +2293,10 @@ type MatchItemSkippedEvent struct {
 	Changes *MatchEventChanges `json:"changes"`
 	// 出さなかった参加者（Match.participants の何番目か）
 	Participant int `json:"participant"`
+	// この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）
+	ItemChoices []int `json:"itemChoices"`
+	// この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）
+	CreatureAsItemChoices []int `json:"creatureAsItemChoices"`
 }
 
 func (MatchItemSkippedEvent) IsMatchEvent() {}
@@ -2314,6 +2326,10 @@ type MatchItemUsedEvent struct {
 	Card CardInfo `json:"card"`
 	// 払った魔力
 	Cost int `json:"cost"`
+	// この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）
+	ItemChoices []int `json:"itemChoices"`
+	// この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）
+	CreatureAsItemChoices []int `json:"creatureAsItemChoices"`
 }
 
 func (MatchItemUsedEvent) IsMatchEvent() {}
@@ -2989,6 +3005,8 @@ type MatchSpellUsedEvent struct {
 	Card CardInfo `json:"card"`
 	// 払った魔力
 	Cost int `json:"cost"`
+	// この出来事の直前に、選んだ参加者が選べたスペル（直前の Match.spellChoices と同じ）
+	SpellChoices []*MatchSpellChoice `json:"spellChoices"`
 }
 
 func (MatchSpellUsedEvent) IsMatchEvent() {}
@@ -3073,6 +3091,8 @@ type MatchTerritoryInvadedEvent struct {
 	Cost int `json:"cost"`
 	// 領地にいて、これから戦う守る側のクリーチャーのカード（性能は対戦を始めたときの写し）
 	DefendingCreatureCard CardInfo `json:"defendingCreatureCard"`
+	// この出来事の直前に、選んだ参加者が選べた侵略に出せる手札の番号（直前の Match.invadeChoices と同じ）
+	InvadeChoices []int `json:"invadeChoices"`
 }
 
 func (MatchTerritoryInvadedEvent) IsMatchEvent() {}

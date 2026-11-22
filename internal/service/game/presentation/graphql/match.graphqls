@@ -1160,6 +1160,8 @@ type MatchCreaturePlacedEvent implements MatchEvent {
   position: BoardPosition!
   "払った魔力"
   cost: Int!
+  "この出来事の直前に、選んだ参加者が選べた配置できる手札の番号（直前の Match.placeChoices と同じ。再生で、誰の番でもプレイヤーの番と同じく選べる手札を出すため）"
+  placeChoices: [Int!]!
 }
 
 "止まった他人の領地を、手札のクリーチャーで侵略した"
@@ -1182,6 +1184,8 @@ type MatchTerritoryInvadedEvent implements MatchEvent {
   cost: Int!
   "領地にいて、これから戦う守る側のクリーチャーのカード（性能は対戦を始めたときの写し）"
   defendingCreatureCard: CardInfo!
+  "この出来事の直前に、選んだ参加者が選べた侵略に出せる手札の番号（直前の Match.invadeChoices と同じ）"
+  invadeChoices: [Int!]!
 }
 
 "サイコロを振る前に、手札のスペルを使った（効果は続くイベント。スペルは捨て札に入る）"
@@ -1200,6 +1204,8 @@ type MatchSpellUsedEvent implements MatchEvent {
   card: CardInfo!
   "払った魔力"
   cost: Int!
+  "この出来事の直前に、選んだ参加者が選べたスペル（直前の Match.spellChoices と同じ）"
+  spellChoices: [MatchSpellChoice!]!
 }
 
 "戦闘に、アイテムの代わりに手札のクリーチャーを出した（援護。攻める側も守る側も同じ。足す AT・HP は続く MatchBattleCreatureEffectActivatedEvent）"
@@ -1218,6 +1224,10 @@ type MatchCreatureUsedAsItemEvent implements MatchEvent {
   card: CardInfo!
   "払った魔力"
   cost: Int!
+  "この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）"
+  itemChoices: [Int!]!
+  "この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）"
+  creatureAsItemChoices: [Int!]!
 }
 
 "戦闘に手札のアイテムを出した（攻める側も守る側も同じ。効果はまだ無い）"
@@ -1236,6 +1246,10 @@ type MatchItemUsedEvent implements MatchEvent {
   card: CardInfo!
   "払った魔力"
   cost: Int!
+  "この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）"
+  itemChoices: [Int!]!
+  "この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）"
+  creatureAsItemChoices: [Int!]!
 }
 
 "戦闘にアイテムを出さなかった（攻める側も守る側も同じ）"
@@ -1248,6 +1262,10 @@ type MatchItemSkippedEvent implements MatchEvent {
   changes: MatchEventChanges!
   "出さなかった参加者（Match.participants の何番目か）"
   participant: Int!
+  "この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）"
+  itemChoices: [Int!]!
+  "この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）"
+  creatureAsItemChoices: [Int!]!
 }
 
 "戦闘のどちら側か"
@@ -1360,6 +1378,8 @@ type MatchCreatureExchangedEvent implements MatchEvent {
   cost: Int!
   "手札の最後に戻ったカード（性能は対戦を始めたときの写し）"
   returnedCard: CardInfo!
+  "この出来事の直前に、選んだ参加者が選べた交換（直前の Match.exchangeChoices と同じ）"
+  exchangeChoices: [MatchExchangeChoice!]!
 }
 
 "戦闘の中の AT・HP"

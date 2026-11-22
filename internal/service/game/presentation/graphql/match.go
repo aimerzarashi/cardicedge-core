@@ -446,7 +446,7 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 		}
 		return &model.MatchCreaturePlacedEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card,
-			Creature: e.Creature, Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, Cost: e.Cost,
+			Creature: e.Creature, Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, Cost: e.Cost, PlaceChoices: e.PlaceChoices,
 		}, nil
 	case query.MatchTerritoryInvadedEvent:
 		card, err := fromMatchCard(e.Card)
@@ -460,27 +460,40 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 		return &model.MatchTerritoryInvadedEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card,
 			Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, Cost: e.Cost, DefendingCreatureCard: defenderCard,
+			InvadeChoices: e.InvadeChoices,
 		}, nil
 	case query.MatchSpellUsedEvent:
 		card, err := fromMatchCard(e.Card)
 		if err != nil {
 			return nil, err
 		}
-		return &model.MatchSpellUsedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost}, nil
+		return &model.MatchSpellUsedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost,
+			SpellChoices: fromSpellChoices(e.SpellChoices),
+		}, nil
 	case query.MatchItemUsedEvent:
 		card, err := fromMatchCard(e.Card)
 		if err != nil {
 			return nil, err
 		}
-		return &model.MatchItemUsedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost}, nil
+		return &model.MatchItemUsedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost,
+			ItemChoices: e.ItemChoices, CreatureAsItemChoices: e.CreatureAsItemChoices,
+		}, nil
 	case query.MatchCreatureUsedAsItemEvent:
 		card, err := fromMatchCard(e.Card)
 		if err != nil {
 			return nil, err
 		}
-		return &model.MatchCreatureUsedAsItemEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost}, nil
+		return &model.MatchCreatureUsedAsItemEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost,
+			ItemChoices: e.ItemChoices, CreatureAsItemChoices: e.CreatureAsItemChoices,
+		}, nil
 	case query.MatchItemSkippedEvent:
-		return &model.MatchItemSkippedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant}, nil
+		return &model.MatchItemSkippedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant,
+			ItemChoices: e.ItemChoices, CreatureAsItemChoices: e.CreatureAsItemChoices,
+		}, nil
 	case query.MatchLandLeveledUpEvent:
 		return &model.MatchLandLeveledUpEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant,
@@ -526,6 +539,7 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 		return &model.MatchCreatureExchangedEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant,
 			Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, HandIndex: e.HandIndex, Card: card, Creature: e.Creature, Cost: e.Cost, ReturnedCard: returned,
+			ExchangeChoices: fromQueryExchangeChoices(e.ExchangeChoices),
 		}, nil
 	case query.MatchBattleStartedEvent:
 		return &model.MatchBattleStartedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Attacker: fromMatchBattleStats(e.Attacker), Defender: fromMatchBattleStats(e.Defender)}, nil
