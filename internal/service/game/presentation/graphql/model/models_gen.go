@@ -1930,6 +1930,14 @@ func (this MatchCreatureUsedAsItemEvent) GetOccurredAt() time.Time { return this
 // このイベントで変わった、描画に要る core の決まりで決まる値
 func (this MatchCreatureUsedAsItemEvent) GetChanges() *MatchEventChanges { return this.Changes }
 
+// 1 人の参加者に配ったカード
+type MatchDealtHand struct {
+	// 参加者（Match.participants の何番目か）
+	Participant int `json:"participant"`
+	// 配ったカード（手札の順。カードの型はデッキのカードと同じ）
+	Cards []CardInfo `json:"cards"`
+}
+
 // 戦闘で、守るクリーチャーが破壊された（カードは持ち主の捨て札に入り、土地は空き地になる。レベルは土地に残る）
 type MatchDefendingCreatureDestroyedEvent struct {
 	// 対戦の版
@@ -2169,6 +2177,8 @@ type MatchHandsDealtEvent struct {
 	Changes *MatchEventChanges `json:"changes"`
 	// 全員に配った枚数（山札が足りなければ、ある分だけ）
 	Cards int `json:"cards"`
+	// 参加者ごとに配ったカード（参加者の順）。配った後の状態から作る（始まりから再生するときに、誰の手札の中身もわかるようにする）
+	Hands []*MatchDealtHand `json:"hands"`
 }
 
 func (MatchHandsDealtEvent) IsMatchEvent() {}

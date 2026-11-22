@@ -402,7 +402,19 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 	case query.MatchDrawPilesShuffledEvent:
 		return &model.MatchDrawPilesShuffledEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes}, nil
 	case query.MatchHandsDealtEvent:
-		return &model.MatchHandsDealtEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Cards: e.Cards}, nil
+		hands := make([]*model.MatchDealtHand, len(e.Hands))
+		for i, hand := range e.Hands {
+			dealt := make([]model.CardInfo, len(hand.Cards))
+			for j, card := range hand.Cards {
+				converted, err := fromMatchCard(card)
+				if err != nil {
+					return nil, err
+				}
+				dealt[j] = converted
+			}
+			hands[i] = &model.MatchDealtHand{Participant: hand.Participant, Cards: dealt}
+		}
+		return &model.MatchHandsDealtEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Cards: e.Cards, Hands: hands}, nil
 	case query.MatchCardDrawnEvent:
 		card, err := fromMatchCard(e.Card)
 		if err != nil {
