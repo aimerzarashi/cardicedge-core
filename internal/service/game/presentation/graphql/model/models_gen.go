@@ -1359,6 +1359,8 @@ type Match struct {
 	RemainingSteps int `json:"remainingSteps"`
 	// 今の番の人が選べる行き先（CHOOSING_PATH のときだけ中身がある。ほかの段階は空）
 	PathChoices []*BoardPosition `json:"pathChoices"`
+	// 行き先ごとの道のり（pathChoices の順。CHOOSING_PATH のときだけ中身がある。ほかの段階は空）
+	PathRoutes []*MatchPathRoute `json:"pathRoutes"`
 	// 今の番の人が使えるスペル（手札の順。ROLLING で、このターンにまだ使っていないときだけ中身がある）
 	SpellChoices []*MatchSpellChoice `json:"spellChoices"`
 	// 今の番の人が配置できる手札の番号（0 始まり。手札の順。PLACING のときだけ中身がある。PLACING でも配置できるものが無ければ空）
@@ -2726,6 +2728,16 @@ type MatchParticipant struct {
 	RewardReceived bool `json:"rewardReceived"`
 	// 受け取った戦利品のカード（受け取るまでは空）。引いた順で、同じカードは重ならない
 	RewardCards []CardInfo `json:"rewardCards"`
+}
+
+// 分かれ道で行き先を 1 つ選んだときの道のり
+type MatchPathRoute struct {
+	// 選ぶ行き先（pathChoices の 1 つ）
+	To *BoardPosition `json:"to"`
+	// 入るマス（入る順。to から止まるマスまで。最後が止まるマス）
+	Positions []*BoardPosition `json:"positions"`
+	// 止まるマスが次の分かれ道で、もう一度行き先を選ぶ
+	ChoosesAgain bool `json:"choosesAgain"`
 }
 
 // 今の段階ではできない操作（終わった対戦への操作も含む）
