@@ -85,6 +85,14 @@ type MatchOutcome struct {
 	Reason  MatchEndReason
 }
 
+// 分かれ道で行き先を 1 つ選んだときの道のり（match.PathRoute の写し。core#203）
+type MatchPathRoute struct {
+	To        BoardPosition
+	Positions []BoardPosition
+	// 止まるマスが次の分かれ道で、もう一度行き先を選ぶ
+	ChoosesAgain bool
+}
+
 // 使えるスペル 1 枚。Targets は選べる対象のプレイヤー（参加者の番号）で、対象を選ばないスペルは空
 type MatchSpellChoice struct {
 	HandIndex int
@@ -260,6 +268,8 @@ type Match struct {
 	RemainingSteps int
 	// 今の番の人が選べる行き先。分かれ道で選ぶ段階のときだけ中身がある
 	PathChoices []BoardPosition
+	// 行き先ごとの道のり（PathChoices の順）。分かれ道で選ぶ段階のときだけ中身がある
+	PathRoutes []MatchPathRoute
 	// 今の番の人が使えるスペルの手札の番号。振る段階で、このターンにまだ使っていないときだけ中身がある
 	SpellChoices []MatchSpellChoice
 	// 今の番の人が配置できる手札の番号。配置の段階のときだけ中身がある
@@ -521,7 +531,7 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 	result := Match{
 		ID: publicID, Revision: current.Version, Round: current.Round, Rules: fromMatchPlayRules(current.Rules),
 		Board: fromMatchBoard(current.Board), Participants: participants,
-		Phase: phase, RemainingSteps: current.RemainingSteps, PathChoices: []BoardPosition{}, RewardPacks: []MatchRewardPack{},
+		Phase: phase, RemainingSteps: current.RemainingSteps, PathChoices: []BoardPosition{}, PathRoutes: []MatchPathRoute{}, RewardPacks: []MatchRewardPack{},
 		SpellChoices: spellChoicesOf(current), PlaceChoices: intChoices(current.PlaceChoices()), InvadeChoices: intChoices(current.InvadeChoices()),
 		ItemChoices: intChoices(current.ItemChoices()), CreatureAsItemChoices: intChoices(current.CreatureAsItemChoices()), RelinquishChoices: fromBoardPositions(current.RelinquishChoices()), Territories: []MatchTerritory{},
 		LandLevels: []MatchLandLevel{}, LevelUpChoices: []MatchLevelUpChoice{}, ExchangeChoices: exchangeChoicesOf(current), ElementChangeChoices: []MatchElementChangeChoice{},
@@ -612,6 +622,15 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 	}
 	if phase == MatchPhaseChoosingPath {
 		result.PathChoices = fromBoardPositions(current.PathChoices())
+		routes, err := current.PathRoutes()
+		if err != nil {
+			return Match{}, err
+		}
+		for _, route := range routes {
+			result.PathRoutes = append(result.PathRoutes, MatchPathRoute{
+				To: NewBoardPosition(route.To.X.Int(), route.To.Y.Int()), Positions: fromBoardPositions(route.Positions), ChoosesAgain: route.ChoosesAgain,
+			})
+		}
 	}
 	if current.Result != nil {
 		outcome, err := fromMatchResult(*current.Result)

@@ -276,6 +276,10 @@ type Match {
   # 分かれ道の決まり（来たマスには戻らない等）を画面に持たせないため、core が選べる行き先を出す
   "今の番の人が選べる行き先（CHOOSING_PATH のときだけ中身がある。ほかの段階は空）"
   pathChoices: [BoardPosition!]!
+  # 止まるまでの決まり（行き先が 1 つの間は進む・行き止まりで折り返す・転送円・拠点・勝ち）を画面に持たせないため、行き先を選ぶ操作を
+  # 今の状態に当てた結果を core が出す（core#203）
+  "行き先ごとの道のり（pathChoices の順。CHOOSING_PATH のときだけ中身がある。ほかの段階は空）"
+  pathRoutes: [MatchPathRoute!]!
   # 使えるかの決まり（効果のあるスペルか・コストが払えるか・このターンにまだ使っていないか）を画面に持たせないため、core が選べる手札を出す
   "今の番の人が使えるスペル（手札の順。ROLLING で、このターンにまだ使っていないときだけ中身がある）"
   spellChoices: [MatchSpellChoice!]!
@@ -476,6 +480,16 @@ union PlaceMatchCreatureResult =
   | MatchPhaseNotAllowedError
   | RevisionConflictError
   | PlayerNotRegisteredError
+
+"分かれ道で行き先を 1 つ選んだときの道のり"
+type MatchPathRoute {
+  "選ぶ行き先（pathChoices の 1 つ）"
+  to: BoardPosition!
+  "入るマス（入る順。to から止まるマスまで。最後が止まるマス）"
+  positions: [BoardPosition!]!
+  "止まるマスが次の分かれ道で、もう一度行き先を選ぶ"
+  choosesAgain: Boolean!
+}
 
 "使えるスペル 1 枚"
 type MatchSpellChoice {

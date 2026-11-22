@@ -724,6 +724,34 @@ func TestDecide_ChoosingThePathContinuesTheRemainingSteps(t *testing.T) {
 	require.Equal(t, 1, countOf[*match.CheckpointPassedEvent](events))
 }
 
+func TestMatch_PathRoutesEndWhereChoosingThePathStops(t *testing.T) {
+	state := newMatch(t, forkBoard(t), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 3)
+
+	routes, err := state.PathRoutes()
+
+	require.NoError(t, err)
+	// どちらも行き止まりなので、入って残りの 1 歩で折り返した (1,0) で止まる
+	require.Equal(t, []match.PathRoute{
+		{To: pos(t, 2, 0), Positions: []board.Position{pos(t, 2, 0), pos(t, 1, 0)}},
+		{To: pos(t, 1, 1), Positions: []board.Position{pos(t, 1, 1), pos(t, 1, 0)}},
+	}, routes)
+	for _, route := range routes {
+		after, _ := choose(t, state, 1, route.To.X.Int(), route.To.Y.Int())
+		require.Equal(t, route.Positions[len(route.Positions)-1], after.Participants[1].Position)
+		require.Equal(t, after.Phase == match.PhaseChoosingPath, route.ChoosesAgain)
+	}
+}
+
+func TestMatch_PathRoutesAreEmptyOutsideChoosingThePath(t *testing.T) {
+	state := newMatch(t, forkBoard(t), defaultRules(t))
+
+	routes, err := state.PathRoutes()
+
+	require.NoError(t, err)
+	require.Empty(t, routes)
+}
+
 func TestDecide_FirstStepOffTheBaseOffersEveryConnectedTile(t *testing.T) {
 	state := newMatch(t, ringBoard(t), defaultRules(t))
 

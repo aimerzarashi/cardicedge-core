@@ -1,7 +1,9 @@
 package match
 
 import (
+	"math/rand/v2"
 	"slices"
+	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
@@ -286,6 +288,48 @@ func (m Match) PathChoices() []board.Position {
 		return []board.Position{*participant.Previous}
 	}
 	return choices
+}
+
+// 分かれ道で行き先を 1 つ選んだときの道のり（core#203）
+type PathRoute struct {
+	// 選ぶ行き先（PathChoices の 1 つ）
+	To board.Position
+	// 入るマス（入る順。To から止まるマスまで）
+	Positions []board.Position
+	// 止まるマスが次の分かれ道で、もう一度行き先を選ぶ
+	ChoosesAgain bool
+}
+
+// 行き先ごとの道のり（PathChoices の順）。分かれ道で選ぶ段階のときだけ中身がある。行き先を選ぶコマンドを今の状態に当てて作る
+// （止まるまでの決まり（行き先が 1 つの間は進む・転送円・拠点・勝ち）を Decide の 1 か所に置き、画面にも NPC にも書き写さないため。
+// 2026-11-22 オーナー「止まるマスにエフェクトがかかっている方が良い」。game#127）。行き先を選んでも乱数は引かないが、Decide が
+// 乱数の元を求めるので、決まった並びのものを渡す
+func (m Match) PathRoutes() ([]PathRoute, error) {
+	index, ok := m.CurrentParticipant()
+	if !ok || m.Phase != PhaseChoosingPath {
+		return nil, nil
+	}
+	var routes []PathRoute
+	for _, to := range m.PathChoices() {
+		events, err := Decide(m, &ChoosePathCommand{By: index, To: to}, time.Time{}, rand.New(rand.NewPCG(0, 0)))
+		if err != nil {
+			return nil, err
+		}
+		route := PathRoute{To: to, Positions: []board.Position{}}
+		var state State = m
+		for _, event := range events {
+			if moved, ok := event.(*PieceMovedEvent); ok && moved.Participant == index {
+				route.Positions = append(route.Positions, moved.To)
+			}
+			if state, err = Evolve(state, event); err != nil {
+				return nil, err
+			}
+		}
+		after, ok := state.(Match)
+		route.ChoosesAgain = ok && after.Phase == PhaseChoosingPath
+		routes = append(routes, route)
+	}
+	return routes, nil
 }
 
 // 終わった後に、この参加者がまだパックを選べるか（受け取っていないプレイヤー）

@@ -35,7 +35,7 @@ const matchQuery = `query ($id: UUID!) {
 			itemChoices
 			creatureAsItemChoices
 			invasion { position { x y } card { id name } hitPoints }
-			phase actionChoices dice remainingSteps pathChoices { x y } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } landLevels { position { x y } level } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
+			phase actionChoices dice remainingSteps pathChoices { x y } pathRoutes { to { x y } positions { x y } choosesAgain } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } landLevels { position { x y } level } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
 			territories { position { x y } owner level value toll relinquishMagic creature { id hitPoints card { id name cost rarity elements attack hitPoints } } }
 		}
 		... on MatchNotFoundError { message }
@@ -184,6 +184,7 @@ func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testin
 	require.Nil(t, found["dice"])
 	require.Equal(t, float64(0), found["remainingSteps"])
 	require.Empty(t, found["pathChoices"])
+	require.Empty(t, found["pathRoutes"])
 	require.Nil(t, found["outcome"])
 	// 戦利品は終わるまで受け取れない
 	require.Equal(t, false, player["rewardReceived"])
@@ -277,6 +278,12 @@ func playMatchAction(t *testing.T, token, matchID string, m map[string]any) int 
 	case has("ROLL_DICE"):
 		return operate("rollMatchDice")
 	case has("CHOOSE_PATH"):
+		// 行き先ごとの道のりは、行き先と同じ並びで、選んだマスから入る（core#203）
+		routes := m["pathRoutes"].([]any)
+		require.Len(t, routes, len(m["pathChoices"].([]any)))
+		route := routes[0].(map[string]any)
+		require.Equal(t, firstIndex("pathChoices"), route["to"])
+		require.Equal(t, route["to"], route["positions"].([]any)[0])
 		input["to"] = firstIndex("pathChoices")
 		return operate("chooseMatchPath")
 	case has("PLACE_CREATURE"):
