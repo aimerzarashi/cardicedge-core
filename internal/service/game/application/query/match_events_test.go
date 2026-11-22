@@ -225,6 +225,7 @@ func TestMatchEventsHandler_DiceRolledShowsTheLastingSpellEffectBeforeTheRoll(t 
 // 山札の並びを持たず、種類だけが残る。段階が決まるのは配り終えてから
 func TestMatchEventsHandler_ShowsTheStartWithoutTheDeckOrder(t *testing.T) {
 	f := newEventsFixture(t, sampleEvents(t)[:4])
+	dragon := placedDragon(f.cardID)
 
 	events, err := f.handler.ListAfter(t.Context(), f.viewer, f.matchID, 0)
 
@@ -233,7 +234,11 @@ func TestMatchEventsHandler_ShowsTheStartWithoutTheDeckOrder(t *testing.T) {
 		query.MatchCreatedEvent{MatchEventMeta: metaAt(1, changesOf(nil, []query.MatchTotalMagicChange{total(0, 600), total(1, 600)}))},
 		query.MatchTurnOrderDecidedEvent{MatchEventMeta: metaAt(2, changesOf(nil, nil)), Order: []int{1, 0}},
 		query.MatchDrawPilesShuffledEvent{MatchEventMeta: metaAt(3, changesOf(nil, nil))},
-		query.MatchHandsDealtEvent{MatchEventMeta: metaAt(4, changesOf(phaseOf(query.MatchPhaseDrawing), nil)), Cards: 1},
+		// 山札の並びは見せないが、配った手札は参加者ごとに見せる（始まりから再生できるように。core#202）
+		query.MatchHandsDealtEvent{
+			MatchEventMeta: metaAt(4, changesOf(phaseOf(query.MatchPhaseDrawing), nil)), Cards: 1,
+			Hands: []query.MatchDealtHand{{Participant: 0, Cards: []query.MatchCard{dragon}}, {Participant: 1, Cards: []query.MatchCard{dragon}}},
+		},
 	}, events)
 }
 

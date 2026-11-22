@@ -1078,6 +1078,16 @@ type MatchHandsDealtEvent implements MatchEvent {
   changes: MatchEventChanges!
   "全員に配った枚数（山札が足りなければ、ある分だけ）"
   cards: Int!
+  "参加者ごとに配ったカード（参加者の順）。配った後の状態から作る（始まりから再生するときに、誰の手札の中身もわかるようにする）"
+  hands: [MatchDealtHand!]!
+}
+
+"1 人の参加者に配ったカード"
+type MatchDealtHand {
+  "参加者（Match.participants の何番目か）"
+  participant: Int!
+  "配ったカード（手札の順。カードの型はデッキのカードと同じ）"
+  cards: [CardInfo!]!
 }
 
 "カードを引いた"

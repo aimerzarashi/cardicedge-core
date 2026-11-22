@@ -440,7 +440,7 @@ const matchEventsQuery = `query ($id: UUID!, $after: Int!) {
 				__typename revision occurredAt
 				changes { phase totalMagics { participant totalMagic } territoryValues { position { x y } value toll level chainCount } }
 				... on MatchTurnOrderDecidedEvent { order }
-				... on MatchHandsDealtEvent { cards }
+				... on MatchHandsDealtEvent { cards hands { participant cards { id name } } }
 				... on MatchCardDrawnEvent { participant card { __typename id name cost rarity } }
 				... on MatchCardDiscardedEvent { participant handIndex card { __typename id name cost rarity } }
 				... on MatchDiscardPileShuffledEvent { participant drawPileCount }
@@ -736,6 +736,16 @@ func TestMatchEvents_ReturnsEventsAfterTheRevisionInOrderWithWhoDidIt(t *testing
 	}
 	require.ElementsMatch(t, []any{float64(0), float64(1)}, events[1].(map[string]any)["order"])
 	require.Equal(t, float64(5), events[3].(map[string]any)["cards"])
+	// 配った手札は参加者ごとに見え、誰の手札も同じに出る（始まりから再生できるように。core#202）。山札が配る枚数より少ない参加者
+	// （テストの NPC のデッキ）は、ある分だけになる
+	hands := events[3].(map[string]any)["hands"].([]any)
+	require.Len(t, hands, 2)
+	for i, raw := range hands {
+		hand := raw.(map[string]any)
+		require.Equal(t, float64(i), hand["participant"])
+		require.NotEmpty(t, hand["cards"])
+		require.LessOrEqual(t, len(hand["cards"].([]any)), 5)
+	}
 	for i, event := range events {
 		require.Equal(t, float64(i+1), event.(map[string]any)["revision"])
 	}

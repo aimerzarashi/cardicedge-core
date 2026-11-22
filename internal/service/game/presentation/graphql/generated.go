@@ -635,6 +635,11 @@ type ComplexityRoot struct {
 		Revision              func(childComplexity int) int
 	}
 
+	MatchDealtHand struct {
+		Cards       func(childComplexity int) int
+		Participant func(childComplexity int) int
+	}
+
 	MatchDefendingCreatureDestroyedEvent struct {
 		Card        func(childComplexity int) int
 		Changes     func(childComplexity int) int
@@ -721,6 +726,7 @@ type ComplexityRoot struct {
 	MatchHandsDealtEvent struct {
 		Cards      func(childComplexity int) int
 		Changes    func(childComplexity int) int
+		Hands      func(childComplexity int) int
 		OccurredAt func(childComplexity int) int
 		Revision   func(childComplexity int) int
 	}
@@ -3585,6 +3591,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.MatchCreatureUsedAsItemEvent.Revision(childComplexity), true
 
+	case "MatchDealtHand.cards":
+		if e.ComplexityRoot.MatchDealtHand.Cards == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchDealtHand.Cards(childComplexity), true
+	case "MatchDealtHand.participant":
+		if e.ComplexityRoot.MatchDealtHand.Participant == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchDealtHand.Participant(childComplexity), true
+
 	case "MatchDefendingCreatureDestroyedEvent.card":
 		if e.ComplexityRoot.MatchDefendingCreatureDestroyedEvent.Card == nil {
 			break
@@ -3908,6 +3927,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchHandsDealtEvent.Changes(childComplexity), true
+	case "MatchHandsDealtEvent.hands":
+		if e.ComplexityRoot.MatchHandsDealtEvent.Hands == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchHandsDealtEvent.Hands(childComplexity), true
 	case "MatchHandsDealtEvent.occurredAt":
 		if e.ComplexityRoot.MatchHandsDealtEvent.OccurredAt == nil {
 			break
@@ -7286,6 +7311,16 @@ func (ec *executionContext) childFields_MatchBoard(ctx context.Context, field gr
 		return ec.fieldContext_MatchBoard_pairs(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type MatchBoard", field.Name)
+}
+
+func (ec *executionContext) childFields_MatchDealtHand(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "participant":
+		return ec.fieldContext_MatchDealtHand_participant(ctx, field)
+	case "cards":
+		return ec.fieldContext_MatchDealtHand_cards(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MatchDealtHand", field.Name)
 }
 
 func (ec *executionContext) childFields_MatchElementChangeChoice(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -16843,6 +16878,61 @@ func (ec *executionContext) fieldContext_MatchCreatureUsedAsItemEvent_creatureAs
 	return graphql.NewScalarFieldContext("MatchCreatureUsedAsItemEvent", field, false, false, "Int")
 }
 
+func (ec *executionContext) _MatchDealtHand_participant(ctx context.Context, field graphql.CollectedField, obj *model.MatchDealtHand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchDealtHand_participant(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Participant, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchDealtHand_participant(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchDealtHand", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchDealtHand_cards(ctx context.Context, field graphql.CollectedField, obj *model.MatchDealtHand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchDealtHand_cards(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cards, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []model.CardInfo) graphql.Marshaler {
+			return ec.marshalNCardInfo2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐCardInfoᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchDealtHand_cards(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchDealtHand",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("FieldContext.Child cannot be called on type INTERFACE")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _MatchDefendingCreatureDestroyedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchDefendingCreatureDestroyedEvent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -18236,6 +18326,38 @@ func (ec *executionContext) _MatchHandsDealtEvent_cards(ctx context.Context, fie
 }
 func (ec *executionContext) fieldContext_MatchHandsDealtEvent_cards(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("MatchHandsDealtEvent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchHandsDealtEvent_hands(ctx context.Context, field graphql.CollectedField, obj *model.MatchHandsDealtEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchHandsDealtEvent_hands(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Hands, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchDealtHand) graphql.Marshaler {
+			return ec.marshalNMatchDealtHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchDealtHandᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchHandsDealtEvent_hands(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchHandsDealtEvent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchDealtHand(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _MatchInvadingCreatureDestroyedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchInvadingCreatureDestroyedEvent) (ret graphql.Marshaler) {
@@ -39752,6 +39874,44 @@ func (ec *executionContext) _MatchCreatureUsedAsItemEvent(ctx context.Context, s
 	return out
 }
 
+var matchDealtHandImplementors = []string{"MatchDealtHand"}
+
+func (ec *executionContext) _MatchDealtHand(ctx context.Context, sel ast.SelectionSet, obj *model.MatchDealtHand) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, matchDealtHandImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MatchDealtHand")
+		case "participant":
+			out.Values[i] = ec._MatchDealtHand_participant(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cards":
+			out.Values[i] = ec._MatchDealtHand_cards(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var matchDefendingCreatureDestroyedEventImplementors = []string{"MatchDefendingCreatureDestroyedEvent", "MatchEvent"}
 
 func (ec *executionContext) _MatchDefendingCreatureDestroyedEvent(ctx context.Context, sel ast.SelectionSet, obj *model.MatchDefendingCreatureDestroyedEvent) graphql.Marshaler {
@@ -40338,6 +40498,11 @@ func (ec *executionContext) _MatchHandsDealtEvent(ctx context.Context, sel ast.S
 			}
 		case "cards":
 			out.Values[i] = ec._MatchHandsDealtEvent_cards(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "hands":
+			out.Values[i] = ec._MatchHandsDealtEvent_hands(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -46790,6 +46955,30 @@ func (ec *executionContext) marshalNMatchBoard2ᚖgitlabᚗcomᚋaimerzarashiᚋ
 		return graphql.Null
 	}
 	return ec._MatchBoard(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNMatchDealtHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchDealtHandᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MatchDealtHand) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMatchDealtHand2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchDealtHand(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNMatchDealtHand2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchDealtHand(ctx context.Context, sel ast.SelectionSet, v *model.MatchDealtHand) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "MatchDealtHand!")
+		return graphql.Null
+	}
+	return ec._MatchDealtHand(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNMatchElementChangeChoice2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchElementChangeChoiceᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MatchElementChangeChoice) graphql.Marshaler {

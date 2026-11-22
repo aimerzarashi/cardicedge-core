@@ -79,6 +79,14 @@ type MatchHandsDealtEvent struct {
 	MatchEventMeta
 	// 全員に配った枚数（山札が足りなければ、ある分だけ）
 	Cards int
+	// 参加者ごとに配ったカード（参加者の順・手札の順）。配った後の状態から作る（core#171 の決まり③。始まりから再生する画面が、
+	// 誰の手札の中身も同じに再生できるようにする。core#202）
+	Hands []MatchDealtHand
+}
+
+type MatchDealtHand struct {
+	Participant int
+	Cards       []MatchCard
 }
 
 type MatchCardDrawnEvent struct {
@@ -793,6 +801,12 @@ func (q *MatchEventsHandler) cardsOf(ctx context.Context, events []match.Event, 
 // イベントが述べる、対戦の中のカード（名前を 1 回でまとめて引くため）。fromMatchEvent が同じ関数で引く
 func cardsOfEvent(event match.Event, previous match.Match, input match.BattleInput) []card.Ref {
 	switch e := event.(type) {
+	case *match.HandsDealtEvent:
+		var refs []card.Ref
+		for _, dealt := range dealtHands(previous, e) {
+			refs = append(refs, dealt...)
+		}
+		return refs
 	case *match.CardDrawnEvent:
 		return []card.Ref{topOfDrawPile(previous, e.Participant)}
 	case *match.CardDiscardedEvent:
@@ -847,6 +861,23 @@ func cardsOfEvent(event match.Event, previous match.Match, input match.BattleInp
 }
 
 // 直前の状態から引く値（payload に持たない。core#171）。引けない形のイベントは Evolve が断るので、ここでは零の値で返す
+// 配った後の参加者ごとの手札（参加者の順）。配るイベントは枚数しか持たないので、直前の状態に当てて引く
+func dealtHands(previous match.Match, e *match.HandsDealtEvent) [][]card.Ref {
+	next, err := match.Evolve(previous, e)
+	if err != nil {
+		return nil
+	}
+	dealt, ok := next.(match.Match)
+	if !ok {
+		return nil
+	}
+	hands := make([][]card.Ref, len(dealt.Participants))
+	for i, participant := range dealt.Participants {
+		hands[i] = participant.Hand
+	}
+	return hands
+}
+
 func handCard(previous match.Match, participant match.ParticipantIndex, handIndex int) card.Ref {
 	if int(participant) >= len(previous.Participants) {
 		return card.Ref{}
@@ -943,7 +974,15 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 	case *match.DrawPilesShuffledEvent:
 		return MatchDrawPilesShuffledEvent{meta}, nil
 	case *match.HandsDealtEvent:
-		return MatchHandsDealtEvent{meta, e.Cards}, nil
+		hands := []MatchDealtHand{}
+		for participant, dealt := range dealtHands(previous, e) {
+			converted := make([]MatchCard, len(dealt))
+			for i, ref := range dealt {
+				converted[i] = cardOf(ref, cards)
+			}
+			hands = append(hands, MatchDealtHand{Participant: participant, Cards: converted})
+		}
+		return MatchHandsDealtEvent{meta, e.Cards, hands}, nil
 	case *match.CardDrawnEvent:
 		return MatchCardDrawnEvent{meta, e.Participant.Int(), cardOf(topOfDrawPile(previous, e.Participant), cards)}, nil
 	case *match.DiscardPileShuffledEvent:
