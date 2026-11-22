@@ -277,6 +277,9 @@ type MatchCreaturePlacedEvent struct {
 	Position  BoardPosition
 	// 払った魔力
 	Cost int
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	PlaceChoices []int
 }
 
 // 止まった他人の領地を、手札のクリーチャーで侵略した。Cost は払った魔力
@@ -290,6 +293,9 @@ type MatchTerritoryInvadedEvent struct {
 	Cost      int
 	// 領地にいて、これから戦う守る側のクリーチャーのカード
 	DefendingCreatureCard MatchCard
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	InvadeChoices []int
 }
 
 // サイコロを振る前に、手札のスペルを使った。Cost は払った魔力。効果は続くイベント（引いたカード等）
@@ -300,6 +306,9 @@ type MatchSpellUsedEvent struct {
 	HandIndex int
 	Card      MatchCard
 	Cost      int
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	SpellChoices []MatchSpellChoice
 }
 
 // 戦闘に手札のアイテムを出した（攻める側も守る側も同じ）。Cost は払った魔力
@@ -310,6 +319,10 @@ type MatchItemUsedEvent struct {
 	HandIndex int
 	Card      MatchCard
 	Cost      int
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	ItemChoices           []int
+	CreatureAsItemChoices []int
 }
 
 // 戦闘に、アイテムの代わりに手札のクリーチャーを出した（援護。攻める側も守る側も同じ）。Cost は払った魔力
@@ -320,12 +333,20 @@ type MatchCreatureUsedAsItemEvent struct {
 	HandIndex int
 	Card      MatchCard
 	Cost      int
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	ItemChoices           []int
+	CreatureAsItemChoices []int
 }
 
 // 戦闘にアイテムを出さなかった（攻める側も守る側も同じ）
 type MatchItemSkippedEvent struct {
 	MatchEventMeta
 	Participant int
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	ItemChoices           []int
+	CreatureAsItemChoices []int
 }
 
 // 戦闘のどちら側か
@@ -534,6 +555,9 @@ type MatchCreatureExchangedEvent struct {
 	Creature     int
 	Cost         int
 	ReturnedCard MatchCard
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	ExchangeChoices []MatchExchangeChoice
 }
 
 // 戦利品のパックから引いた
@@ -1039,19 +1063,19 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 		return MatchMagicDepletedEvent{meta, e.Participant.Int(), e.Magic}, nil
 	case *match.CreaturePlacedEvent:
 		placed := cardOf(handCard(previous, e.Participant, e.HandIndex), cards)
-		return MatchCreaturePlacedEvent{meta, e.Participant.Int(), e.HandIndex, placed, e.Creature.Int(), boardPosition(positionOf(previous, e.Participant)), e.Cost.Int()}, nil
+		return MatchCreaturePlacedEvent{meta, e.Participant.Int(), e.HandIndex, placed, e.Creature.Int(), boardPosition(positionOf(previous, e.Participant)), e.Cost.Int(), intChoices(previous.PlaceChoices())}, nil
 	case *match.TerritoryInvadedEvent:
 		position := positionOf(previous, e.Participant)
 		invading := cardOf(handCard(previous, e.Participant, e.HandIndex), cards)
-		return MatchTerritoryInvadedEvent{meta, e.Participant.Int(), e.HandIndex, invading, boardPosition(position), e.Cost.Int(), cardOf(creatureAt(previous, position).Card, cards)}, nil
+		return MatchTerritoryInvadedEvent{meta, e.Participant.Int(), e.HandIndex, invading, boardPosition(position), e.Cost.Int(), cardOf(creatureAt(previous, position).Card, cards), intChoices(previous.InvadeChoices())}, nil
 	case *match.SpellUsedEvent:
-		return MatchSpellUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int()}, nil
+		return MatchSpellUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int(), spellChoicesOf(previous)}, nil
 	case *match.ItemUsedEvent:
-		return MatchItemUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int()}, nil
+		return MatchItemUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int(), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
 	case *match.CreatureUsedAsItemEvent:
-		return MatchCreatureUsedAsItemEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int()}, nil
+		return MatchCreatureUsedAsItemEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int(), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
 	case *match.ItemSkippedEvent:
-		return MatchItemSkippedEvent{meta, e.Participant.Int()}, nil
+		return MatchItemSkippedEvent{meta, e.Participant.Int(), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
 	case *match.LandLeveledUpEvent:
 		return MatchLandLeveledUpEvent{meta, e.Participant.Int(), boardPosition(e.Position), e.Level, e.Magic}, nil
 	case *match.CreatureMovedEvent:
@@ -1068,7 +1092,7 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 	case *match.CreatureExchangedEvent:
 		exchanged := cardOf(handCard(previous, e.Participant, e.HandIndex), cards)
 		returned := cardOf(creatureAt(previous, e.Position).Card, cards)
-		return MatchCreatureExchangedEvent{meta, e.Participant.Int(), boardPosition(e.Position), e.HandIndex, exchanged, e.Creature.Int(), e.Cost.Int(), returned}, nil
+		return MatchCreatureExchangedEvent{meta, e.Participant.Int(), boardPosition(e.Position), e.HandIndex, exchanged, e.Creature.Int(), e.Cost.Int(), returned, exchangeChoicesOf(previous)}, nil
 	case *match.BattleStartedEvent:
 		attacker, defender := e.Input.Attacker, e.Input.Defender
 		return MatchBattleStartedEvent{meta, MatchBattleStats{attacker.Attack.Int(), attacker.HitPoints.Int()}, MatchBattleStats{defender.Attack.Int(), defender.HitPoints.Int()}}, nil

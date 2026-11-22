@@ -577,16 +577,17 @@ type ComplexityRoot struct {
 	}
 
 	MatchCreatureExchangedEvent struct {
-		Card         func(childComplexity int) int
-		Changes      func(childComplexity int) int
-		Cost         func(childComplexity int) int
-		Creature     func(childComplexity int) int
-		HandIndex    func(childComplexity int) int
-		OccurredAt   func(childComplexity int) int
-		Participant  func(childComplexity int) int
-		Position     func(childComplexity int) int
-		ReturnedCard func(childComplexity int) int
-		Revision     func(childComplexity int) int
+		Card            func(childComplexity int) int
+		Changes         func(childComplexity int) int
+		Cost            func(childComplexity int) int
+		Creature        func(childComplexity int) int
+		ExchangeChoices func(childComplexity int) int
+		HandIndex       func(childComplexity int) int
+		OccurredAt      func(childComplexity int) int
+		Participant     func(childComplexity int) int
+		Position        func(childComplexity int) int
+		ReturnedCard    func(childComplexity int) int
+		Revision        func(childComplexity int) int
 	}
 
 	MatchCreatureMovedEvent struct {
@@ -600,15 +601,16 @@ type ComplexityRoot struct {
 	}
 
 	MatchCreaturePlacedEvent struct {
-		Card        func(childComplexity int) int
-		Changes     func(childComplexity int) int
-		Cost        func(childComplexity int) int
-		Creature    func(childComplexity int) int
-		HandIndex   func(childComplexity int) int
-		OccurredAt  func(childComplexity int) int
-		Participant func(childComplexity int) int
-		Position    func(childComplexity int) int
-		Revision    func(childComplexity int) int
+		Card         func(childComplexity int) int
+		Changes      func(childComplexity int) int
+		Cost         func(childComplexity int) int
+		Creature     func(childComplexity int) int
+		HandIndex    func(childComplexity int) int
+		OccurredAt   func(childComplexity int) int
+		Participant  func(childComplexity int) int
+		PlaceChoices func(childComplexity int) int
+		Position     func(childComplexity int) int
+		Revision     func(childComplexity int) int
 	}
 
 	MatchCreatureStruckEvent struct {
@@ -622,13 +624,15 @@ type ComplexityRoot struct {
 	}
 
 	MatchCreatureUsedAsItemEvent struct {
-		Card        func(childComplexity int) int
-		Changes     func(childComplexity int) int
-		Cost        func(childComplexity int) int
-		HandIndex   func(childComplexity int) int
-		OccurredAt  func(childComplexity int) int
-		Participant func(childComplexity int) int
-		Revision    func(childComplexity int) int
+		Card                  func(childComplexity int) int
+		Changes               func(childComplexity int) int
+		Cost                  func(childComplexity int) int
+		CreatureAsItemChoices func(childComplexity int) int
+		HandIndex             func(childComplexity int) int
+		ItemChoices           func(childComplexity int) int
+		OccurredAt            func(childComplexity int) int
+		Participant           func(childComplexity int) int
+		Revision              func(childComplexity int) int
 	}
 
 	MatchDefendingCreatureDestroyedEvent struct {
@@ -760,20 +764,24 @@ type ComplexityRoot struct {
 	}
 
 	MatchItemSkippedEvent struct {
-		Changes     func(childComplexity int) int
-		OccurredAt  func(childComplexity int) int
-		Participant func(childComplexity int) int
-		Revision    func(childComplexity int) int
+		Changes               func(childComplexity int) int
+		CreatureAsItemChoices func(childComplexity int) int
+		ItemChoices           func(childComplexity int) int
+		OccurredAt            func(childComplexity int) int
+		Participant           func(childComplexity int) int
+		Revision              func(childComplexity int) int
 	}
 
 	MatchItemUsedEvent struct {
-		Card        func(childComplexity int) int
-		Changes     func(childComplexity int) int
-		Cost        func(childComplexity int) int
-		HandIndex   func(childComplexity int) int
-		OccurredAt  func(childComplexity int) int
-		Participant func(childComplexity int) int
-		Revision    func(childComplexity int) int
+		Card                  func(childComplexity int) int
+		Changes               func(childComplexity int) int
+		Cost                  func(childComplexity int) int
+		CreatureAsItemChoices func(childComplexity int) int
+		HandIndex             func(childComplexity int) int
+		ItemChoices           func(childComplexity int) int
+		OccurredAt            func(childComplexity int) int
+		Participant           func(childComplexity int) int
+		Revision              func(childComplexity int) int
 	}
 
 	MatchLandElementChangedEvent struct {
@@ -1002,13 +1010,14 @@ type ComplexityRoot struct {
 	}
 
 	MatchSpellUsedEvent struct {
-		Card        func(childComplexity int) int
-		Changes     func(childComplexity int) int
-		Cost        func(childComplexity int) int
-		HandIndex   func(childComplexity int) int
-		OccurredAt  func(childComplexity int) int
-		Participant func(childComplexity int) int
-		Revision    func(childComplexity int) int
+		Card         func(childComplexity int) int
+		Changes      func(childComplexity int) int
+		Cost         func(childComplexity int) int
+		HandIndex    func(childComplexity int) int
+		OccurredAt   func(childComplexity int) int
+		Participant  func(childComplexity int) int
+		Revision     func(childComplexity int) int
+		SpellChoices func(childComplexity int) int
 	}
 
 	MatchTerritory struct {
@@ -1039,6 +1048,7 @@ type ComplexityRoot struct {
 		Cost                  func(childComplexity int) int
 		DefendingCreatureCard func(childComplexity int) int
 		HandIndex             func(childComplexity int) int
+		InvadeChoices         func(childComplexity int) int
 		OccurredAt            func(childComplexity int) int
 		Participant           func(childComplexity int) int
 		Position              func(childComplexity int) int
@@ -3330,6 +3340,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchCreatureExchangedEvent.Creature(childComplexity), true
+	case "MatchCreatureExchangedEvent.exchangeChoices":
+		if e.ComplexityRoot.MatchCreatureExchangedEvent.ExchangeChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchCreatureExchangedEvent.ExchangeChoices(childComplexity), true
 	case "MatchCreatureExchangedEvent.handIndex":
 		if e.ComplexityRoot.MatchCreatureExchangedEvent.HandIndex == nil {
 			break
@@ -3452,6 +3468,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchCreaturePlacedEvent.Participant(childComplexity), true
+	case "MatchCreaturePlacedEvent.placeChoices":
+		if e.ComplexityRoot.MatchCreaturePlacedEvent.PlaceChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchCreaturePlacedEvent.PlaceChoices(childComplexity), true
 	case "MatchCreaturePlacedEvent.position":
 		if e.ComplexityRoot.MatchCreaturePlacedEvent.Position == nil {
 			break
@@ -3526,12 +3548,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchCreatureUsedAsItemEvent.Cost(childComplexity), true
+	case "MatchCreatureUsedAsItemEvent.creatureAsItemChoices":
+		if e.ComplexityRoot.MatchCreatureUsedAsItemEvent.CreatureAsItemChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchCreatureUsedAsItemEvent.CreatureAsItemChoices(childComplexity), true
 	case "MatchCreatureUsedAsItemEvent.handIndex":
 		if e.ComplexityRoot.MatchCreatureUsedAsItemEvent.HandIndex == nil {
 			break
 		}
 
 		return e.ComplexityRoot.MatchCreatureUsedAsItemEvent.HandIndex(childComplexity), true
+	case "MatchCreatureUsedAsItemEvent.itemChoices":
+		if e.ComplexityRoot.MatchCreatureUsedAsItemEvent.ItemChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchCreatureUsedAsItemEvent.ItemChoices(childComplexity), true
 	case "MatchCreatureUsedAsItemEvent.occurredAt":
 		if e.ComplexityRoot.MatchCreatureUsedAsItemEvent.OccurredAt == nil {
 			break
@@ -4053,6 +4087,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchItemSkippedEvent.Changes(childComplexity), true
+	case "MatchItemSkippedEvent.creatureAsItemChoices":
+		if e.ComplexityRoot.MatchItemSkippedEvent.CreatureAsItemChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchItemSkippedEvent.CreatureAsItemChoices(childComplexity), true
+	case "MatchItemSkippedEvent.itemChoices":
+		if e.ComplexityRoot.MatchItemSkippedEvent.ItemChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchItemSkippedEvent.ItemChoices(childComplexity), true
 	case "MatchItemSkippedEvent.occurredAt":
 		if e.ComplexityRoot.MatchItemSkippedEvent.OccurredAt == nil {
 			break
@@ -4090,12 +4136,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchItemUsedEvent.Cost(childComplexity), true
+	case "MatchItemUsedEvent.creatureAsItemChoices":
+		if e.ComplexityRoot.MatchItemUsedEvent.CreatureAsItemChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchItemUsedEvent.CreatureAsItemChoices(childComplexity), true
 	case "MatchItemUsedEvent.handIndex":
 		if e.ComplexityRoot.MatchItemUsedEvent.HandIndex == nil {
 			break
 		}
 
 		return e.ComplexityRoot.MatchItemUsedEvent.HandIndex(childComplexity), true
+	case "MatchItemUsedEvent.itemChoices":
+		if e.ComplexityRoot.MatchItemUsedEvent.ItemChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchItemUsedEvent.ItemChoices(childComplexity), true
 	case "MatchItemUsedEvent.occurredAt":
 		if e.ComplexityRoot.MatchItemUsedEvent.OccurredAt == nil {
 			break
@@ -5031,6 +5089,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchSpellUsedEvent.Revision(childComplexity), true
+	case "MatchSpellUsedEvent.spellChoices":
+		if e.ComplexityRoot.MatchSpellUsedEvent.SpellChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchSpellUsedEvent.SpellChoices(childComplexity), true
 
 	case "MatchTerritory.creature":
 		if e.ComplexityRoot.MatchTerritory.Creature == nil {
@@ -5160,6 +5224,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchTerritoryInvadedEvent.HandIndex(childComplexity), true
+	case "MatchTerritoryInvadedEvent.invadeChoices":
+		if e.ComplexityRoot.MatchTerritoryInvadedEvent.InvadeChoices == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchTerritoryInvadedEvent.InvadeChoices(childComplexity), true
 	case "MatchTerritoryInvadedEvent.occurredAt":
 		if e.ComplexityRoot.MatchTerritoryInvadedEvent.OccurredAt == nil {
 			break
@@ -15901,6 +15971,38 @@ func (ec *executionContext) fieldContext_MatchCreatureExchangedEvent_returnedCar
 	return fc, nil
 }
 
+func (ec *executionContext) _MatchCreatureExchangedEvent_exchangeChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreatureExchangedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchCreatureExchangedEvent_exchangeChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExchangeChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchExchangeChoice) graphql.Marshaler {
+			return ec.marshalNMatchExchangeChoice2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchExchangeChoiceᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchCreatureExchangedEvent_exchangeChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchCreatureExchangedEvent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchExchangeChoice(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _MatchCreatureMovedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreatureMovedEvent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -16323,6 +16425,29 @@ func (ec *executionContext) fieldContext_MatchCreaturePlacedEvent_cost(_ context
 	return graphql.NewScalarFieldContext("MatchCreaturePlacedEvent", field, false, false, "Int")
 }
 
+func (ec *executionContext) _MatchCreaturePlacedEvent_placeChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreaturePlacedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchCreaturePlacedEvent_placeChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PlaceChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchCreaturePlacedEvent_placeChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchCreaturePlacedEvent", field, false, false, "Int")
+}
+
 func (ec *executionContext) _MatchCreatureStruckEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreatureStruckEvent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -16669,6 +16794,52 @@ func (ec *executionContext) _MatchCreatureUsedAsItemEvent_cost(ctx context.Conte
 	)
 }
 func (ec *executionContext) fieldContext_MatchCreatureUsedAsItemEvent_cost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchCreatureUsedAsItemEvent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchCreatureUsedAsItemEvent_itemChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreatureUsedAsItemEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchCreatureUsedAsItemEvent_itemChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ItemChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchCreatureUsedAsItemEvent_itemChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchCreatureUsedAsItemEvent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchCreatureUsedAsItemEvent_creatureAsItemChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreatureUsedAsItemEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchCreatureUsedAsItemEvent_creatureAsItemChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatureAsItemChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchCreatureUsedAsItemEvent_creatureAsItemChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("MatchCreatureUsedAsItemEvent", field, false, false, "Int")
 }
 
@@ -18865,6 +19036,52 @@ func (ec *executionContext) fieldContext_MatchItemSkippedEvent_participant(_ con
 	return graphql.NewScalarFieldContext("MatchItemSkippedEvent", field, false, false, "Int")
 }
 
+func (ec *executionContext) _MatchItemSkippedEvent_itemChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchItemSkippedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchItemSkippedEvent_itemChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ItemChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchItemSkippedEvent_itemChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchItemSkippedEvent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchItemSkippedEvent_creatureAsItemChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchItemSkippedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchItemSkippedEvent_creatureAsItemChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatureAsItemChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchItemSkippedEvent_creatureAsItemChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchItemSkippedEvent", field, false, false, "Int")
+}
+
 func (ec *executionContext) _MatchItemUsedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchItemUsedEvent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -19041,6 +19258,52 @@ func (ec *executionContext) _MatchItemUsedEvent_cost(ctx context.Context, field 
 	)
 }
 func (ec *executionContext) fieldContext_MatchItemUsedEvent_cost(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchItemUsedEvent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchItemUsedEvent_itemChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchItemUsedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchItemUsedEvent_itemChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ItemChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchItemUsedEvent_itemChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchItemUsedEvent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchItemUsedEvent_creatureAsItemChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchItemUsedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchItemUsedEvent_creatureAsItemChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.CreatureAsItemChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchItemUsedEvent_creatureAsItemChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("MatchItemUsedEvent", field, false, false, "Int")
 }
 
@@ -22763,6 +23026,38 @@ func (ec *executionContext) fieldContext_MatchSpellUsedEvent_cost(_ context.Cont
 	return graphql.NewScalarFieldContext("MatchSpellUsedEvent", field, false, false, "Int")
 }
 
+func (ec *executionContext) _MatchSpellUsedEvent_spellChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchSpellUsedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchSpellUsedEvent_spellChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SpellChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchSpellChoice) graphql.Marshaler {
+			return ec.marshalNMatchSpellChoice2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchSpellChoiceᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchSpellUsedEvent_spellChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchSpellUsedEvent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchSpellChoice(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _MatchTerritory_position(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritory) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -23435,6 +23730,29 @@ func (ec *executionContext) fieldContext_MatchTerritoryInvadedEvent_defendingCre
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _MatchTerritoryInvadedEvent_invadeChoices(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritoryInvadedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchTerritoryInvadedEvent_invadeChoices(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InvadeChoices, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []int) graphql.Marshaler {
+			return ec.marshalNInt2ᚕintᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchTerritoryInvadedEvent_invadeChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchTerritoryInvadedEvent", field, false, false, "Int")
 }
 
 func (ec *executionContext) _MatchTerritoryRelinquishedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritoryRelinquishedEvent) (ret graphql.Marshaler) {
@@ -39135,6 +39453,11 @@ func (ec *executionContext) _MatchCreatureExchangedEvent(ctx context.Context, se
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "exchangeChoices":
+			out.Values[i] = ec._MatchCreatureExchangedEvent_exchangeChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -39271,6 +39594,11 @@ func (ec *executionContext) _MatchCreaturePlacedEvent(ctx context.Context, sel a
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "placeChoices":
+			out.Values[i] = ec._MatchCreaturePlacedEvent_placeChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -39394,6 +39722,16 @@ func (ec *executionContext) _MatchCreatureUsedAsItemEvent(ctx context.Context, s
 			}
 		case "cost":
 			out.Values[i] = ec._MatchCreatureUsedAsItemEvent_cost(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "itemChoices":
+			out.Values[i] = ec._MatchCreatureUsedAsItemEvent_itemChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "creatureAsItemChoices":
+			out.Values[i] = ec._MatchCreatureUsedAsItemEvent_creatureAsItemChoices(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -40293,6 +40631,16 @@ func (ec *executionContext) _MatchItemSkippedEvent(ctx context.Context, sel ast.
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "itemChoices":
+			out.Values[i] = ec._MatchItemSkippedEvent_itemChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "creatureAsItemChoices":
+			out.Values[i] = ec._MatchItemSkippedEvent_creatureAsItemChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -40353,6 +40701,16 @@ func (ec *executionContext) _MatchItemUsedEvent(ctx context.Context, sel ast.Sel
 			}
 		case "cost":
 			out.Values[i] = ec._MatchItemUsedEvent_cost(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "itemChoices":
+			out.Values[i] = ec._MatchItemUsedEvent_itemChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "creatureAsItemChoices":
+			out.Values[i] = ec._MatchItemUsedEvent_creatureAsItemChoices(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -41908,6 +42266,11 @@ func (ec *executionContext) _MatchSpellUsedEvent(ctx context.Context, sel ast.Se
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "spellChoices":
+			out.Values[i] = ec._MatchSpellUsedEvent_spellChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -42114,6 +42477,11 @@ func (ec *executionContext) _MatchTerritoryInvadedEvent(ctx context.Context, sel
 			}
 		case "defendingCreatureCard":
 			out.Values[i] = ec._MatchTerritoryInvadedEvent_defendingCreatureCard(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "invadeChoices":
+			out.Values[i] = ec._MatchTerritoryInvadedEvent_invadeChoices(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

@@ -522,8 +522,9 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 		ID: publicID, Revision: current.Version, Round: current.Round, Rules: fromMatchPlayRules(current.Rules),
 		Board: fromMatchBoard(current.Board), Participants: participants,
 		Phase: phase, RemainingSteps: current.RemainingSteps, PathChoices: []BoardPosition{}, RewardPacks: []MatchRewardPack{},
-		SpellChoices: []MatchSpellChoice{}, PlaceChoices: []int{}, InvadeChoices: []int{}, ItemChoices: []int{}, CreatureAsItemChoices: []int{}, RelinquishChoices: fromBoardPositions(current.RelinquishChoices()), Territories: []MatchTerritory{},
-		LandLevels: []MatchLandLevel{}, LevelUpChoices: []MatchLevelUpChoice{}, ExchangeChoices: []MatchExchangeChoice{}, ElementChangeChoices: []MatchElementChangeChoice{},
+		SpellChoices: spellChoicesOf(current), PlaceChoices: intChoices(current.PlaceChoices()), InvadeChoices: intChoices(current.InvadeChoices()),
+		ItemChoices: intChoices(current.ItemChoices()), CreatureAsItemChoices: intChoices(current.CreatureAsItemChoices()), RelinquishChoices: fromBoardPositions(current.RelinquishChoices()), Territories: []MatchTerritory{},
+		LandLevels: []MatchLandLevel{}, LevelUpChoices: []MatchLevelUpChoice{}, ExchangeChoices: exchangeChoicesOf(current), ElementChangeChoices: []MatchElementChangeChoice{},
 		MoveChoices: []MatchMoveChoice{}, ActionChoices: []MatchAction{},
 	}
 	for _, action := range current.ActionChoices() {
@@ -548,11 +549,6 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 		}
 		result.ElementChangeChoices = append(result.ElementChangeChoices, MatchElementChangeChoice{
 			Position: NewBoardPosition(choice.Position.X.Int(), choice.Position.Y.Int()), Element: element, Magic: choice.Magic,
-		})
-	}
-	for _, choice := range current.ExchangeChoices() {
-		result.ExchangeChoices = append(result.ExchangeChoices, MatchExchangeChoice{
-			Position: NewBoardPosition(choice.Position.X.Int(), choice.Position.Y.Int()), HandIndex: choice.HandIndex, Magic: choice.Magic,
 		})
 	}
 	for _, choice := range current.LevelUpChoices() {
@@ -616,25 +612,6 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 	}
 	if phase == MatchPhaseChoosingPath {
 		result.PathChoices = fromBoardPositions(current.PathChoices())
-	}
-	for _, choice := range current.SpellChoices() {
-		targets := make([]int, len(choice.Targets))
-		for i, target := range choice.Targets {
-			targets[i] = target.Int()
-		}
-		result.SpellChoices = append(result.SpellChoices, MatchSpellChoice{HandIndex: choice.HandIndex, Targets: targets, TargetPositions: fromBoardPositions(choice.TargetPositions)})
-	}
-	if choices := current.PlaceChoices(); len(choices) > 0 {
-		result.PlaceChoices = choices
-	}
-	if choices := current.InvadeChoices(); len(choices) > 0 {
-		result.InvadeChoices = choices
-	}
-	if choices := current.ItemChoices(); len(choices) > 0 {
-		result.ItemChoices = choices
-	}
-	if choices := current.CreatureAsItemChoices(); len(choices) > 0 {
-		result.CreatureAsItemChoices = choices
 	}
 	if current.Result != nil {
 		outcome, err := fromMatchResult(*current.Result)
@@ -738,6 +715,38 @@ func fromMatchResult(result match.Result) (MatchOutcome, error) {
 		winners[i] = winner.Int()
 	}
 	return MatchOutcome{Winners: winners, Ranks: slices.Clone(result.Ranks), Reason: reason}, nil
+}
+
+// 選べる手札の番号。無ければ nil でなく空の並び（GraphQL の [Int!]! に null を返さないため）
+func intChoices(choices []int) []int {
+	if len(choices) == 0 {
+		return []int{}
+	}
+	return choices
+}
+
+// 操作を待っている人が選べるスペル。対戦の状態（Match）と、手札から選んだイベントに添える選択肢（matchEvents。core#200）で共有する
+func spellChoicesOf(current match.Match) []MatchSpellChoice {
+	choices := []MatchSpellChoice{}
+	for _, choice := range current.SpellChoices() {
+		targets := make([]int, len(choice.Targets))
+		for i, target := range choice.Targets {
+			targets[i] = target.Int()
+		}
+		choices = append(choices, MatchSpellChoice{HandIndex: choice.HandIndex, Targets: targets, TargetPositions: fromBoardPositions(choice.TargetPositions)})
+	}
+	return choices
+}
+
+// 今の番の人が選べる交換。spellChoicesOf と同じく共有する
+func exchangeChoicesOf(current match.Match) []MatchExchangeChoice {
+	choices := []MatchExchangeChoice{}
+	for _, choice := range current.ExchangeChoices() {
+		choices = append(choices, MatchExchangeChoice{
+			Position: NewBoardPosition(choice.Position.X.Int(), choice.Position.Y.Int()), HandIndex: choice.HandIndex, Magic: choice.Magic,
+		})
+	}
+	return choices
 }
 
 func fromBoardPositions(positions []board.Position) []BoardPosition {
