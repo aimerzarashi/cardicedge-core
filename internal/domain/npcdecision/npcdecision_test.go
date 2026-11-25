@@ -760,8 +760,39 @@ func aheadOnRing(current match.Match, by match.ParticipantIndex) (next, afterNex
 	return next, afterNext, ok
 }
 
-// 振れば 1 マス先の強い守り手の他人の領地に止まって通行料を払い、自分の目を 2 に固定すれば 2 マス先の空き地に止まって配置できるなら、固定する
-func TestChoose_FixesOwnDiceToStopWhereItIsBetter(t *testing.T) {
+// 振れば 1 マス先のレベル 3 の強い守り手の他人の領地に止まって通行料を払い、自分の目を 2 に固定すれば 2 マス先の空き地に止まって配置できるなら、
+// 固定する（避けたい領地がレベル 3 以上なので、深く読んで比べる。core#208）
+func TestChoose_FixesOwnDiceToAvoidAHighRivalLand(t *testing.T) {
+	fixed := cardtest.Ref(t, card.SpellEntityType, 402) // 目を 2 に固定する
+	current := advanceUntil(t, func(current match.Match, by match.ParticipantIndex) bool {
+		if current.Phase != match.PhaseRolling || current.SpellUsed || !slices.Contains(current.Participants[by].Hand, fixed) {
+			return false
+		}
+		next, afterNext, ok := aheadOnRing(current, by)
+		if !ok || !ownedByOther(current, by, next) {
+			return false
+		}
+		_, occupied := current.TerritoryAt(afterNext)
+		return !occupied && slices.ContainsFunc(current.Board.Tiles, func(tile board.Tile) bool { return tile.Position == afterNext && tile.Kind == board.TileKindLand })
+	})
+	by, _ := current.AwaitingParticipant()
+	next, _, _ := aheadOnRing(current, by)
+	current = withCreatureAt(t, current, next, 500, 500)
+	current = withLandLevel(current, next, 3)
+	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
+	current.Participants[by].Hand = []card.Ref{fixed, cardtest.CreatureRef(t, 201)}
+	current.Participants[by].Magic = 1000
+	// 振れば必ず 1 マス進む
+	current.Rules.DiceMin, current.Rules.DiceMax = 1, 1
+
+	cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(1, 1)))
+
+	require.NoError(t, err)
+	require.Equal(t, &match.UseSpellCommand{By: by, HandIndex: 0, Target: &by}, cmd)
+}
+
+// 目を固定しても止まれるマスに効き目が無ければ（狙う土地も避けたい土地もレベル 3 未満）、深く読まずに振る（core#208）
+func TestChoose_RollsWithoutFixingWhenNoStopIsWorthIt(t *testing.T) {
 	fixed := cardtest.Ref(t, card.SpellEntityType, 402) // 目を 2 に固定する
 	current := advanceUntil(t, func(current match.Match, by match.ParticipantIndex) bool {
 		if current.Phase != match.PhaseRolling || current.SpellUsed || !slices.Contains(current.Participants[by].Hand, fixed) {
@@ -780,13 +811,70 @@ func TestChoose_FixesOwnDiceToStopWhereItIsBetter(t *testing.T) {
 	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
 	current.Participants[by].Hand = []card.Ref{fixed, cardtest.CreatureRef(t, 201)}
 	current.Participants[by].Magic = 1000
-	// 振れば必ず 1 マス進む
 	current.Rules.DiceMin, current.Rules.DiceMax = 1, 1
 
 	cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(1, 1)))
 
 	require.NoError(t, err)
-	require.Equal(t, &match.UseSpellCommand{By: by, HandIndex: 0, Target: &by}, cmd)
+	require.Equal(t, &match.RollCommand{By: by}, cmd)
+}
+
+// 相手が固定の目で止まりうるマスがどれもレベル 3 以上の自分の領地なら、その相手の目を固定する（core#208）
+func TestChoose_FixesARivalDiceToLandOnOwnHighLand(t *testing.T) {
+	fixed := cardtest.Ref(t, card.SpellEntityType, 402) // 目を 2 に固定する
+	// 輪なので、相手が 2 の目で止まれるのは 2 マス先だけ。そこが自分の領地で、ほかの相手の 2 マス先ではない場面
+	trap := func(current match.Match, by match.ParticipantIndex) (match.ParticipantIndex, board.Position, bool) {
+		var found []match.ParticipantIndex
+		var target board.Position
+		for i := range current.Participants {
+			rival := matchtest.Index(t, i)
+			if rival == by {
+				continue
+			}
+			if _, afterNext, ok := aheadOnRing(current, rival); ok && !ownedByOther(current, by, afterNext) {
+				if _, occupied := current.TerritoryAt(afterNext); occupied {
+					found, target = append(found, rival), afterNext
+				}
+			}
+		}
+		if len(found) != 1 {
+			return 0, board.Position{}, false
+		}
+		for i := range current.Participants {
+			if rival := matchtest.Index(t, i); rival != by && rival != found[0] {
+				if _, afterNext, ok := aheadOnRing(current, rival); ok && afterNext == target {
+					return 0, board.Position{}, false
+				}
+			}
+		}
+		return found[0], target, true
+	}
+	current := advanceUntil(t, func(current match.Match, by match.ParticipantIndex) bool {
+		if current.Phase != match.PhaseRolling || current.SpellUsed || !slices.Contains(current.Participants[by].Hand, fixed) {
+			return false
+		}
+		_, _, ok := trap(current, by)
+		return ok
+	})
+	by, _ := current.AwaitingParticipant()
+	rival, target, _ := trap(current, by)
+	current = withLandLevel(current, target, 3)
+	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
+	current.Participants[by].Hand = []card.Ref{fixed}
+	current.Participants[by].Magic = 1000
+
+	cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(1, 1)))
+
+	require.NoError(t, err)
+	require.Equal(t, &match.UseSpellCommand{By: by, HandIndex: 0, Target: &rival}, cmd)
+}
+
+// 土地のレベルを置き換えた写し
+func withLandLevel(current match.Match, position board.Position, level int) match.Match {
+	levels := slices.DeleteFunc(slices.Clone(current.LandLevels), func(land match.LandLevel) bool { return land.Position == position })
+	landLevel := match.LandLevel{Position: position, Level: level}
+	current.LandLevels = append(levels, landLevel)
+	return current
 }
 
 func withMindset(current match.Match, by match.ParticipantIndex, weights npcmindset.ActionWeights, criterionWeights npcmindset.CriterionWeights) match.Match {

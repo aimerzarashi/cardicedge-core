@@ -11,6 +11,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/match"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/matchaction"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
@@ -177,6 +178,11 @@ const battleSamples = 8
 // 振る前に、出る目ごとに止まった後まで先読みするときの戦闘の見積もりの回数。目の数だけ先読みが増えるので減らす（8 回だと振る前の 1 手が
 // 0.7 秒を超えた。core#143）
 const rollLookaheadBattleSamples = 2
+
+// 分かれ道で、止まった後まで先読みするときの戦闘の見積もりの回数。止まりうる場所ごとに見積もるので、振る前の先読みと同じく減らす
+// （8 回だと、自分の領地の多い終盤に 1 手が数秒かかった。止まった後に戦うかは、着いてから battleSamples 回で決め直すので、変わるのは
+// どのルートを選ぶかだけ。2026-11-25 オーナー。core#208）
+const pathLookaheadBattleSamples = 2
 
 // 候補を当てた後の状態の値。採点基準の 3 つと、全員に同じ重みで損に数える上手さの 2 つ（性格で変えないので思考パターンの重みに持たない。core#191）
 type outcome struct {
@@ -472,7 +478,7 @@ func battleOptions(current match.Match, by match.ParticipantIndex) []match.Comma
 // 数だけ繰り返して重かった。2026-11-25 オーナー。core#204）。
 // 先読みは止まったマスの行動まで（高い土地に止まりに行く・何度も削ってから取る調整はしない。2026-11-18 オーナー）
 func choosePath(current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (match.Command, error) {
-	ahead := newLookahead(current, by, weights, battleSamples, random)
+	ahead := newLookahead(current, by, weights, pathLookaheadBattleSamples, random)
 	var candidates []match.Command
 	var scores []float64
 	for _, to := range current.PathChoices() {
@@ -500,6 +506,8 @@ type lookahead struct {
 	samples int
 	random  match.Random
 	nodes   map[string]*lookaheadNode
+	// 浅く読む（通った領地のコマンドを数えない。サイコロのスペルの見積もりで使う。core#208）
+	shallow bool
 }
 
 // 先読みの節。分かれ道か、止まったところ（番が終わった・対戦が終わったところも含む）
@@ -558,7 +566,7 @@ func (l *lookahead) value(after match.Match) (float64, []board.Position, error) 
 		return 0, nil, err
 	}
 	var via *board.Position
-	for _, position := range l.ownPassed(after, 0) {
+	for _, position := range l.passedToCount(after, 0) {
 		commanded, err := l.commanded(node, position)
 		if err != nil {
 			return 0, nil, err
@@ -600,6 +608,18 @@ func (l *lookahead) node(state match.Match) (*lookaheadNode, error) {
 	return node, nil
 }
 
+// 点に数える、通った自分の領地（浅く読むときは数えない）
+func (l *lookahead) passedToCount(state match.Match, from int) []board.Position {
+	return l.countable(l.ownPassed(state, from))
+}
+
+func (l *lookahead) countable(passed []board.Position) []board.Position {
+	if l.shallow {
+		return nil
+	}
+	return passed
+}
+
 // 通ったマス（from 番目から後）のうち、自分の領地（重ねない）
 func (l *lookahead) ownPassed(state match.Match, from int) []board.Position {
 	var passed []board.Position
@@ -627,7 +647,7 @@ func (l *lookahead) plain(node *lookaheadNode) (*lookaheadBest, error) {
 				return nil, err
 			}
 			candidate := &lookaheadBest{value: value.value, ok: true, to: edge.to}
-			for _, position := range edge.passed {
+			for _, position := range l.countable(edge.passed) {
 				commanded, err := l.commanded(edge.node, position)
 				if err != nil {
 					return nil, err
@@ -808,84 +828,370 @@ func territoryOf(cmd match.Command) (board.Position, bool) {
 	}
 }
 
-// 振る前の候補（振る・スペル）を、振った後の点の平均で比べる。目は振る前に分からないので、出る目をすべて同じ重さで数える
+// 振る前の候補（振る・スペル）を比べる。手札のスペルは、効果の種類ごとの判断（spellJudgeOf）に渡し、その先で効き目がある場面かを安く
+// 見分けてから測る（スペルごとに特化した判断が要るため。振り分ける単位はカードの名前でなく効果の種類で、同じ効果で値の違うカードが
+// マスタで増えても効くようにする。2026-11-25 オーナー。core#208）。目は振る前に分からないので、振った後は出る目をすべて同じ重さで数える
 func chooseBeforeRoll(current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (match.Command, error) {
 	roll := &match.RollCommand{By: by}
-	spells := spellCandidates(current, by)
-	// 比べるものが無ければ、振った後を先読みしない（重いため）
-	if len(spells) == 0 {
-		return roll, nil
-	}
-	// 振った後の先読みは、目の出方を変えるサイコロのスペルがあるときだけ。魔力を得る・ダメージは目の出方を変えないので、使う前と後の点の差を
-	// 振る点に足す（ダメージは対象の領地の数だけ候補があり、どれも目の数だけ先読みすると、振る前の 1 手が 1 秒を超えたため。core#143）。
-	// 差を足すだけなので、得た魔力で止まった先の行動が変わる分は数えない
-	base := 0.0
-	if slices.ContainsFunc(spells, changesDice) {
-		var err error
-		if base, err = rollValue(current, current, by, weights, random); err != nil {
-			return nil, err
-		}
-	}
-	now := score(current, outcomeOf(current, current, by), weights)
-	candidates, scores := []match.Command{roll}, []float64{base}
-	for _, cmd := range spells {
-		after, err := apply(current, cmd, rand.New(rand.NewPCG(0, 0)))
-		if err != nil {
-			return nil, err
-		}
-		var value float64
-		if changesDice(cmd) {
-			if value, err = rollValue(current, after, by, weights, random); err != nil {
-				return nil, err
-			}
-		} else {
-			// 倒せないダメージは、点の差には出ない（相手のクリーチャーの傷は数えていない）。守備評価の裏返しで、相手の領地が自分の手札で
-			// 取れるようになった分を足す（2026-11-19 オーナー）。採点全体に足さないのは、侵略に失敗して守り手を削っただけの手にも点が付き、
-			// 削ってから取る調整（入れないと決めた。2026-11-18 オーナー）になるため
-			value = base + score(after, outcomeOf(current, after, by), weights) - now + newlyTakeable(current, after, by)
-		}
-		candidates, scores = append(candidates, cmd), append(scores, value)
-	}
-	return pickBest(candidates, scores, random), nil
-}
-
-// 自分にかけるサイコロのスペル（対象のプレイヤーを選ぶスペルは、今はこれだけ）
-func changesDice(cmd match.Command) bool {
-	spell, ok := cmd.(*match.UseSpellCommand)
-	return ok && spell.Target != nil
-}
-
-// 使ったときの点を付けられるスペルの候補。カードを引く（山札は隠れた情報で、手札の値打ちをまだ数えていない）と、相手にかけるサイコロの
-// スペル（相手の次のターンを見積もっていない）は入れず、使わない（2026-11-19 オーナー。core#143）
-func spellCandidates(current match.Match, by match.ParticipantIndex) []match.Command {
+	judging := &spellJudging{current: current, by: by, weights: weights, random: random, now: score(current, outcomeOf(current, current, by), weights)}
 	specs := current.CardSpecs()
-	var candidates []match.Command
+	var judgments []spellJudgment
 	for _, choice := range current.SpellChoices() {
 		spec, ok := specs[current.Participants[by].Hand[choice.HandIndex]]
 		if !ok || spec.Spell == nil {
 			continue
 		}
-		spellEffect := spec.Spell.Effect
-		switch {
-		case spellEffect.GainMagic != nil:
-			candidates = append(candidates, &match.UseSpellCommand{By: by, HandIndex: choice.HandIndex})
-		case spellEffect.Damage != nil:
-			for _, position := range choice.TargetPositions {
-				candidates = append(candidates, &match.UseSpellCommand{By: by, HandIndex: choice.HandIndex, TargetPosition: &position})
+		judge := spellJudgeOf(spec.Spell.Effect)
+		if judge == nil {
+			continue
+		}
+		found, err := judge(judging, choice, spec.Spell.Effect)
+		if err != nil {
+			return nil, err
+		}
+		judgments = append(judgments, found...)
+	}
+	// 比べるものが無ければ、振った後を先読みしない（重いため）
+	if len(judgments) == 0 {
+		return roll, nil
+	}
+	// 振る点は、振った後を深く読んだときだけその平均。読まなければ 0 にし、ほかの候補は使う前と後の点の差で比べる
+	base := 0.0
+	if judging.base != nil {
+		base = *judging.base
+	}
+	candidates, scores := []match.Command{roll}, []float64{base}
+	for _, judgment := range judgments {
+		value := judgment.value
+		if judgment.relative {
+			value += base
+		}
+		candidates, scores = append(candidates, judgment.cmd), append(scores, value)
+	}
+	return pickBest(candidates, scores, random), nil
+}
+
+// 振る前の 1 つの判断で、スペルの判断どうしが分け合うもの
+type spellJudging struct {
+	current match.Match
+	by      match.ParticipantIndex
+	weights npcmindset.CriterionWeights
+	random  match.Random
+	// 使う前の点
+	now float64
+	// 普通に振ったときの、深く読んだ点の平均（要る判断があったときだけ読む）
+	base *float64
+	// 普通に振ったときの、浅く読んだ点の平均
+	shallowBase *float64
+}
+
+// スペルを使う候補と点。relative なら、使う前と後の点の差（振る点に足して比べる）。そうでなければ、振った後まで読んだ点
+type spellJudgment struct {
+	cmd      match.Command
+	value    float64
+	relative bool
+}
+
+// 効果の種類ごとの判断。使う候補が無ければ空を返す
+type spellJudge func(j *spellJudging, choice match.SpellChoice, spellEffect effect.SpellEffect) ([]spellJudgment, error)
+
+// カードを引く（山札は隠れた情報で、手札の値打ちをまだ数えていない）は判断が無く、使わない（2026-11-19 オーナー。core#143）
+func spellJudgeOf(spellEffect effect.SpellEffect) spellJudge {
+	switch {
+	case spellEffect.GainMagic != nil:
+		return judgeDifference
+	case spellEffect.Damage != nil:
+		return judgeDifference
+	case spellEffect.FixedDice != nil:
+		return judgeFixedDice
+	case spellEffect.MultipleDice != nil:
+		return judgeMultipleDice
+	default:
+		return nil
+	}
+}
+
+// 魔力を得る・ダメージ: 目の出方を変えないので、使う前と後の点の差で比べる（ダメージは対象の領地ごと）。倒せないダメージは点の差には
+// 出ない（相手のクリーチャーの傷は数えていない）ので、守備評価の裏返しで、相手の領地が自分の手札で取れるようになった分を足す
+// （2026-11-19 オーナー。採点全体に足さないのは、侵略に失敗して守り手を削っただけの手にも点が付き、削ってから取る調整（入れないと
+// 決めた。2026-11-18 オーナー）になるため）。差を足すだけなので、得た魔力で止まった先の行動が変わる分は数えない
+func judgeDifference(j *spellJudging, choice match.SpellChoice, spellEffect effect.SpellEffect) ([]spellJudgment, error) {
+	var commands []match.Command
+	if spellEffect.Damage != nil {
+		for _, position := range choice.TargetPositions {
+			commands = append(commands, &match.UseSpellCommand{By: j.by, HandIndex: choice.HandIndex, TargetPosition: &position})
+		}
+	} else {
+		commands = append(commands, &match.UseSpellCommand{By: j.by, HandIndex: choice.HandIndex})
+	}
+	var judgments []spellJudgment
+	for _, cmd := range commands {
+		after, err := apply(j.current, cmd, rand.New(rand.NewPCG(0, 0)))
+		if err != nil {
+			return nil, err
+		}
+		value := score(after, outcomeOf(j.current, after, j.by), j.weights) - j.now + newlyTakeable(j.current, after, j.by)
+		judgments = append(judgments, spellJudgment{cmd: cmd, value: value, relative: true})
+	}
+	return judgments, nil
+}
+
+// 目の固定（ホーリーワード）。自分には、固定の目で止まれるマスに効き目があるときだけ、振った後まで深く読む。相手には、相手が固定の目で
+// 止まりうるマスがどれもレベル 3 以上の自分の領地のとき（どの道でも踏む）だけ使う（2026-11-25 オーナー。core#208）
+func judgeFixedDice(j *spellJudging, choice match.SpellChoice, _ effect.SpellEffect) ([]spellJudgment, error) {
+	var judgments []spellJudgment
+	for _, target := range choice.Targets {
+		cmd := &match.UseSpellCommand{By: j.by, HandIndex: choice.HandIndex, Target: &target}
+		after, err := apply(j.current, cmd, rand.New(rand.NewPCG(0, 0)))
+		if err != nil {
+			return nil, err
+		}
+		if target == j.by {
+			worth, err := j.fixedDiceWorthUsing(after)
+			if err != nil || !worth {
+				return nil, err
 			}
-		case spellEffect.FixedDice != nil, spellEffect.MultipleDice != nil:
-			if slices.Contains(choice.Targets, by) {
-				candidates = append(candidates, &match.UseSpellCommand{By: by, HandIndex: choice.HandIndex, Target: &by})
+			if _, err := j.baseValue(); err != nil {
+				return nil, err
 			}
+			value, err := rollValue(j.current, after, j.by, j.weights, j.random)
+			if err != nil {
+				return nil, err
+			}
+			judgments = append(judgments, spellJudgment{cmd: cmd, value: value})
+			continue
+		}
+		toll, trapped, err := j.trappedToll(after, target)
+		if err != nil {
+			return nil, err
+		}
+		if !trapped {
+			continue
+		}
+		// 通行料は相手から自分へ移る（自分の総魔力に足し、相手の平均から引く）。使ったコストは使った後の点の差に出る
+		gain := float64(j.weights[npcmindset.CriterionOwnTotalMagic].Int())*float64(toll) +
+			float64(j.weights[npcmindset.CriterionRivalTotalMagic].Int())*float64(toll)/float64(max(1, len(j.current.Participants)-1))
+		value := score(after, outcomeOf(j.current, after, j.by), j.weights) - j.now + gain
+		judgments = append(judgments, spellJudgment{cmd: cmd, value: value, relative: true})
+	}
+	return judgments, nil
+}
+
+// 固定の目で止まれるマスに、レベル 3 以上の自分の領地・レベル 3 以上で置ける空き地・まだ通っていないチェックポイント・周回を終えられる
+// 拠点があるか、普通に振ると止まりうるレベル 3 以上の相手の領地を、固定の目なら避けられるか
+func (j *spellJudging) fixedDiceWorthUsing(after match.Match) (bool, error) {
+	fixed, err := stopsAfterRoll(after, j.by, nil)
+	if err != nil {
+		return false, err
+	}
+	if slices.ContainsFunc(fixed, func(position board.Position) bool { return worthStopping(after, j.by, position) }) {
+		return true, nil
+	}
+	if slices.ContainsFunc(fixed, func(position board.Position) bool { return rivalHighLand(after, j.by, position) }) {
+		return false, nil
+	}
+	for _, face := range diceOutcomes(j.current, j.by) {
+		normal, err := stopsAfterRoll(j.current, j.by, face.draws)
+		if err != nil {
+			return false, err
+		}
+		if slices.ContainsFunc(normal, func(position board.Position) bool { return rivalHighLand(j.current, j.by, position) }) {
+			return true, nil
 		}
 	}
-	return candidates
+	return false, nil
+}
+
+// 相手 target に目の固定を使った後、相手の番に振ったときに止まりうるマスがどれもレベル 3 以上の自分の領地なら、その中で一番安い通行料。
+// 相手の番は、使った後の状態を相手の振る段階に置き換えて、match の決まり（Decide）で振って求める（止まるまでの決まりを書き写さないため）
+func (j *spellJudging) trappedToll(after match.Match, target match.ParticipantIndex) (int, bool, error) {
+	turn := slices.Index(after.TurnOrder, target)
+	if turn < 0 {
+		return 0, false, nil
+	}
+	their := after
+	their.Turn = turn
+	their.Phase = match.PhaseRolling
+	their.RemainingSteps = 0
+	their.PassedPositions = nil
+	stops, err := stopsAfterRoll(their, target, nil)
+	if err != nil || len(stops) == 0 {
+		return 0, false, err
+	}
+	cheapest := 0
+	for i, position := range stops {
+		if !ownHighLand(after, j.by, position) {
+			return 0, false, nil
+		}
+		territory, _ := after.TerritoryAt(position)
+		if toll := after.TerritoryToll(territory); i == 0 || toll < cheapest {
+			cheapest = toll
+		}
+	}
+	return cheapest, true, nil
+}
+
+// 複数振る（フライ）を自分に。普通の目では届かない（最大の目より多い）歩数で止まれるマスに効き目があるときだけ考え、振った後は浅く
+// 見積もる（止まったマスの行動だけ。戦闘の見積もりは 1 回で、通った領地のコマンドは数えない）。普通に振ったときも同じ浅さで比べる
+// （2026-11-25 オーナー。core#208）
+func judgeMultipleDice(j *spellJudging, choice match.SpellChoice, _ effect.SpellEffect) ([]spellJudgment, error) {
+	if !slices.Contains(choice.Targets, j.by) {
+		return nil, nil
+	}
+	cmd := &match.UseSpellCommand{By: j.by, HandIndex: choice.HandIndex, Target: &j.by}
+	after, err := apply(j.current, cmd, rand.New(rand.NewPCG(0, 0)))
+	if err != nil {
+		return nil, err
+	}
+	worth := false
+	for _, face := range diceOutcomes(after, j.by) {
+		if sum := diceSum(after, face); sum <= after.Rules.DiceMax {
+			continue
+		}
+		stops, err := stopsAfterRoll(after, j.by, face.draws)
+		if err != nil {
+			return nil, err
+		}
+		if slices.ContainsFunc(stops, func(position board.Position) bool { return worthStopping(after, j.by, position) }) {
+			worth = true
+			break
+		}
+	}
+	if !worth {
+		return nil, nil
+	}
+	normal, err := j.shallowBaseValue()
+	if err != nil {
+		return nil, err
+	}
+	value, err := shallowRollValue(j.current, after, j.by, j.weights, j.random)
+	if err != nil {
+		return nil, err
+	}
+	return []spellJudgment{{cmd: cmd, value: value - normal, relative: true}}, nil
+}
+
+func (j *spellJudging) baseValue() (float64, error) {
+	if j.base == nil {
+		value, err := rollValue(j.current, j.current, j.by, j.weights, j.random)
+		if err != nil {
+			return 0, err
+		}
+		j.base = &value
+	}
+	return *j.base, nil
+}
+
+func (j *spellJudging) shallowBaseValue() (float64, error) {
+	if j.shallowBase == nil {
+		value, err := shallowRollValue(j.current, j.current, j.by, j.weights, j.random)
+		if err != nil {
+			return 0, err
+		}
+		j.shallowBase = &value
+	}
+	return *j.shallowBase, nil
+}
+
+// 振った目の合計（目 − 最小の目の並びから。複数振るときに使う）
+func diceSum(current match.Match, face diceOutcome) int {
+	sum := 0
+	for _, draw := range face.draws {
+		sum += draw + current.Rules.DiceMin
+	}
+	return sum
+}
+
+// 振る段階の who が draws の目で振ったときに止まりうるマス（分かれ道なら止まれるマスのすべて、無ければ止まったマス）
+func stopsAfterRoll(current match.Match, who match.ParticipantIndex, draws []int) ([]board.Position, error) {
+	after, err := apply(current, &match.RollCommand{By: who}, &drawnRandom{values: draws})
+	if err != nil {
+		return nil, err
+	}
+	if after.Phase == match.PhaseChoosingPath {
+		return after.PathStops()
+	}
+	return []board.Position{after.Participants[who].Position}, nil
+}
+
+// 止まると効き目があるマス（サイコロのスペルの見分けに使う）
+func worthStopping(state match.Match, by match.ParticipantIndex, position board.Position) bool {
+	participant := state.Participants[by]
+	for _, tile := range state.Board.Tiles {
+		if tile.Position != position {
+			continue
+		}
+		switch tile.Kind {
+		case board.TileKindCheckpoint:
+			return !slices.Contains(participant.PassedCheckpoints, position)
+		case board.TileKindBase:
+			return allCheckpointsPassed(state, participant)
+		case board.TileKindLand:
+			if ownHighLand(state, by, position) {
+				return true
+			}
+			_, occupied := state.TerritoryAt(position)
+			return !occupied && state.LandLevel(position) >= highLandLevel && canPlaceSomething(state, by)
+		}
+	}
+	return false
+}
+
+// レベルの高い土地（サイコロのスペルの見分けで、狙う・避ける土地。2026-11-25 オーナー）
+const highLandLevel = 3
+
+func ownHighLand(state match.Match, by match.ParticipantIndex, position board.Position) bool {
+	territory, ok := state.TerritoryAt(position)
+	if !ok || state.LandLevel(position) < highLandLevel {
+		return false
+	}
+	owner, ok := state.TerritoryOwner(territory)
+	return ok && owner == by
+}
+
+func rivalHighLand(state match.Match, by match.ParticipantIndex, position board.Position) bool {
+	territory, ok := state.TerritoryAt(position)
+	if !ok || state.LandLevel(position) < highLandLevel {
+		return false
+	}
+	owner, ok := state.TerritoryOwner(territory)
+	return ok && owner != by
+}
+
+// 手札に、今の魔力で置けるクリーチャーがあるか
+func canPlaceSomething(state match.Match, by match.ParticipantIndex) bool {
+	specs := state.CardSpecs()
+	participant := state.Participants[by]
+	return slices.ContainsFunc(participant.Hand, func(ref card.Ref) bool {
+		spec, ok := specs[ref]
+		return ok && spec.Creature != nil && spec.Cost.Int() <= participant.Magic
+	})
+}
+
+// すべてのチェックポイントに印を付けたか（match の allCheckpointsPassed と同じ決まり）
+func allCheckpointsPassed(state match.Match, participant match.ParticipantState) bool {
+	for _, tile := range state.Board.Tiles {
+		if tile.Kind == board.TileKindCheckpoint && !slices.Contains(participant.PassedCheckpoints, tile.Position) {
+			return false
+		}
+	}
+	return true
 }
 
 // 振った後の点の、出る目の平均
 func rollValue(origin, current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (float64, error) {
+	return averageRoll(newLookahead(origin, by, weights, rollLookaheadBattleSamples, random), current, by)
+}
+
+// 振った後の点の、出る目の平均を浅く（止まったマスの行動だけ。戦闘の見積もりは 1 回で、通った領地のコマンドは数えない）
+func shallowRollValue(origin, current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (float64, error) {
+	ahead := newLookahead(origin, by, weights, 1, random)
+	ahead.shallow = true
+	return averageRoll(ahead, current, by)
+}
+
+func averageRoll(ahead *lookahead, current match.Match, by match.ParticipantIndex) (float64, error) {
 	total := 0.0
-	ahead := newLookahead(origin, by, weights, rollLookaheadBattleSamples, random)
 	for _, face := range diceOutcomes(current, by) {
 		after, err := apply(current, &match.RollCommand{By: by}, &drawnRandom{values: face.draws})
 		if err != nil {
