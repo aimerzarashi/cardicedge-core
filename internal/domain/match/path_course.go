@@ -107,18 +107,15 @@ func (m Match) pathGraph() (*pathGraph, error) {
 }
 
 func (g *pathGraph) add(m Match, index ParticipantIndex, seen map[string]int) (int, error) {
-	key, err := json.Marshal(struct {
-		Participant    ParticipantState
-		RemainingSteps int
-	}{m.Participants[index], m.RemainingSteps})
+	key, err := m.MovingStateKey(index)
 	if err != nil {
 		return 0, err
 	}
-	if id, ok := seen[string(key)]; ok {
+	if id, ok := seen[key]; ok {
 		return id, nil
 	}
 	id := len(g.nodes)
-	seen[string(key)] = id
+	seen[key] = id
 	g.nodes = append(g.nodes, pathNode{})
 	var edges []pathEdge
 	for _, to := range m.PathChoices() {
@@ -150,6 +147,19 @@ func (g *pathGraph) add(m Match, index ParticipantIndex, seen map[string]int) (i
 	}
 	g.nodes[id].edges = edges
 	return id, nil
+}
+
+// 歩く間に変わりうる、その参加者の状態の鍵（位置・来たマス・魔力・チェックポイントの印・周回・手札等と残りの歩数）。参加者の決まった
+// 情報（デッキのカードの性能等）は歩いても変わらないので入れない（入れると鍵を作るたびにデッキをまるごと書き出し、格子の盤で道の図と
+// NPC の先読みの時間の 4 分の 1 を使っていた。2026-11-25 オーナー。core#207）
+func (m Match) MovingStateKey(index ParticipantIndex) (string, error) {
+	participant := m.Participants[index]
+	participant.Participant = Participant{}
+	key, err := json.Marshal(struct {
+		Participant    ParticipantState
+		RemainingSteps int
+	}{participant, m.RemainingSteps})
+	return string(key), err
 }
 
 // stop に止まり required をすべて通る道を数える。memo は（節・それまでに通った required の印）ごと

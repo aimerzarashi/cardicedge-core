@@ -364,11 +364,12 @@ func (m Match) TerritoryAt(position board.Position) (Territory, bool) {
 	return Territory{}, false
 }
 
-// ID で指したクリーチャー
+// ID で指したクリーチャー。見つけたものだけを写す（並びを値で回すと、効果を持つクリーチャーの値を 1 つずつ写し、領地の持ち主を引く
+// たびに重かった。2026-11-25 オーナー。core#207）
 func (m Match) PlacedCreature(id PlacedCreatureID) (PlacedCreature, bool) {
-	for _, placed := range m.PlacedCreatures {
-		if placed.ID == id {
-			return placed, true
+	for i := range m.PlacedCreatures {
+		if m.PlacedCreatures[i].ID == id {
+			return m.PlacedCreatures[i], true
 		}
 	}
 	return PlacedCreature{}, false
@@ -909,8 +910,12 @@ func (m Match) LandLevel(position board.Position) int {
 
 // 領地の持ち主。そこにいるクリーチャーの持ち主
 func (m Match) TerritoryOwner(territory Territory) (ParticipantIndex, bool) {
-	placed, ok := m.PlacedCreature(territory.Creature)
-	return placed.Owner, ok
+	for i := range m.PlacedCreatures {
+		if m.PlacedCreatures[i].ID == territory.Creature {
+			return m.PlacedCreatures[i].Owner, true
+		}
+	}
+	return 0, false
 }
 
 // 侵略先の隣にある、その参加者の領地の位置（Position.Compare の順）。隣はボードのつながりだけで数え、転送円・橋の対は数えない（2026-11-09 オーナー）
@@ -1002,16 +1007,33 @@ func (m Match) TerritoryRelinquishMagic(territory Territory) int {
 
 // 席の順の総魔力（手持ちの魔力 ＋ 自分の領地の価値の合計）。勝ちと順位はこれで決める
 func (m Match) TotalMagics() []int {
+	return m.TotalMagicsOf(m.TerritoryValues())
+}
+
+// TerritoryValues で数えた価値の表からの総魔力（価値の表をほかにも使うとき、作り直さないため）
+func (m Match) TotalMagicsOf(values map[board.Position]int) []int {
 	totals := make([]int, len(m.Participants))
 	for i, participant := range m.Participants {
 		totals[i] = participant.Magic
 	}
-	// 持ち主と連鎖の数は、領地ごとに数え直さず 1 回で数える（TerritoryValue を領地ごとに呼ぶと、領地の数の 3 乗の手間になり、NPC が
-	// 先読みのたびに呼ぶので、領地の多い盤面で重かった。2026-11-25 オーナー。core#204）。数え方は TerritoryOwner・TerritoryChainCount と同じ
+	for _, territory := range m.Territories {
+		value, ok := values[territory.Position]
+		owner, owned := m.TerritoryOwner(territory)
+		if ok && owned && int(owner) < len(totals) {
+			totals[owner] += value
+		}
+	}
+	return totals
+}
+
+// 領地の位置ごとの価値（TerritoryValue と同じ数え方）。持ち主と連鎖の数は、領地ごとに数え直さず 1 回で数える（TerritoryValue を
+// 領地ごとに呼ぶと領地の数の 2 乗の手間になり、NPC が先読みのたびに呼ぶので、領地の多い盤面で重かった。2026-11-25 オーナー。core#204・
+// core#207）
+func (m Match) TerritoryValues() map[board.Position]int {
 	owners := make(map[PlacedCreatureID]ParticipantIndex, len(m.PlacedCreatures))
-	for _, placed := range m.PlacedCreatures {
-		if _, seen := owners[placed.ID]; !seen {
-			owners[placed.ID] = placed.Owner
+	for i := range m.PlacedCreatures {
+		if _, seen := owners[m.PlacedCreatures[i].ID]; !seen {
+			owners[m.PlacedCreatures[i].ID] = m.PlacedCreatures[i].Owner
 		}
 	}
 	type chainKey struct {
@@ -1026,18 +1048,19 @@ func (m Match) TotalMagics() []int {
 			chains[chainKey{owner, lands[i]}]++
 		}
 	}
+	values := make(map[board.Position]int, len(m.Territories))
 	for i, territory := range m.Territories {
 		owner, ok := owners[territory.Creature]
-		if !ok || int(owner) >= len(totals) {
+		if !ok {
 			continue
 		}
 		chain := 1
 		if lands[i] != element.LandMulti {
 			chain = chains[chainKey{owner, lands[i]}]
 		}
-		totals[owner] += m.landValue(territory.Position, chain)
+		values[territory.Position] = m.landValue(territory.Position, chain)
 	}
-	return totals
+	return values
 }
 
 // 止まったマスが、まだ誰の領地でもない土地か
