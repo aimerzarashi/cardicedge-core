@@ -35,7 +35,7 @@ const matchQuery = `query ($id: UUID!) {
 			itemChoices
 			creatureAsItemChoices
 			invasion { position { x y } card { id name } hitPoints }
-			phase actionChoices dice remainingSteps pathChoices { x y } pathRoutes { to { x y } positions { x y } choosesAgain } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } landLevels { position { x y } level } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
+			phase actionChoices dice remainingSteps pathChoices { x y } pathStops { x y } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } landLevels { position { x y } level } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
 			territories { position { x y } owner level value toll relinquishMagic creature { id hitPoints card { id name cost rarity elements attack hitPoints } } }
 		}
 		... on MatchNotFoundError { message }
@@ -184,7 +184,7 @@ func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testin
 	require.Nil(t, found["dice"])
 	require.Equal(t, float64(0), found["remainingSteps"])
 	require.Empty(t, found["pathChoices"])
-	require.Empty(t, found["pathRoutes"])
+	require.Empty(t, found["pathStops"])
 	require.Nil(t, found["outcome"])
 	// 戦利品は終わるまで受け取れない
 	require.Equal(t, false, player["rewardReceived"])
@@ -235,6 +235,20 @@ func matchOperationQuery(name string) string {
 	}`, upper, name, upper, validation, notYourTurn, alreadyReceived)
 }
 
+const matchPathCourseQuery = `query ($id: UUID!, $stop: BoardPositionInput!, $through: [BoardPositionInput!]!) {
+	matchPathCourse(id: $id, stop: $stop, through: $through) {
+		__typename
+		... on MatchPathCourse { revision tiles { x y } count routes { path { x y } positions { x y } } }
+		... on MatchNotFoundError { message }
+		... on PlayerNotRegisteredError { message }
+	}
+}`
+
+func matchPathCourse(t *testing.T, token, matchID string, stop any, through []any) map[string]any {
+	t.Helper()
+	return client.Data(t, token, matchPathCourseQuery, map[string]any{"id": matchID, "stop": stop, "through": through}, "matchPathCourse")
+}
+
 func matchOperation(t *testing.T, token, name string, input map[string]any) map[string]any {
 	t.Helper()
 	return client.Data(t, token, matchOperationQuery(name), map[string]any{"input": input}, name)
@@ -278,13 +292,32 @@ func playMatchAction(t *testing.T, token, matchID string, m map[string]any) int 
 	case has("ROLL_DICE"):
 		return operate("rollMatchDice")
 	case has("CHOOSE_PATH"):
-		// 行き先ごとの道のりは、行き先と同じ並びで、選んだマスから入る（core#203）
-		routes := m["pathRoutes"].([]any)
-		require.Len(t, routes, len(m["pathChoices"].([]any)))
-		route := routes[0].(map[string]any)
-		require.Equal(t, firstIndex("pathChoices"), route["to"])
-		require.Equal(t, route["to"], route["positions"].([]any)[0])
-		input["to"] = firstIndex("pathChoices")
+		// 止まるマスを選び、通るマスを足して 1 つの道まで狭める。道の path を渡すと止まるマスまで進む（core#203・core#204）
+		stop := firstIndex("pathStops")
+		through := []any{}
+		course := matchPathCourse(t, token, matchID, stop, through)
+		for course["count"].(float64) > 1 && len(course["routes"].([]any)) == 0 {
+			// 押していない通るマスを 1 つ足すと、道は減るか変わらない（減らなければ次のマスを足す。マスで狭められなければ routes が返る）
+			added := false
+			for _, tile := range course["tiles"].([]any) {
+				if !slices.ContainsFunc(through, func(chosen any) bool { return assert.ObjectsAreEqual(chosen, tile) }) {
+					through, added = append(through, tile), true
+					break
+				}
+			}
+			require.True(t, added)
+			narrowed := matchPathCourse(t, token, matchID, stop, through)
+			require.LessOrEqual(t, narrowed["count"], course["count"])
+			course = narrowed
+		}
+		require.Equal(t, float64(revision), course["revision"])
+		route := course["routes"].([]any)[0].(map[string]any)
+		path := route["path"].([]any)
+		positions := route["positions"].([]any)
+		require.Contains(t, m["pathChoices"], path[0])
+		require.Equal(t, path[0], positions[0])
+		require.Equal(t, stop, positions[len(positions)-1])
+		input["path"] = path
 		return operate("chooseMatchPath")
 	case has("PLACE_CREATURE"):
 		input["handIndex"] = firstIndex("placeChoices")
@@ -404,6 +437,14 @@ func assertOperationsAreRejected(t *testing.T, token, strangerToken, matchID str
 	require.Equal(t, "RevisionConflictError", stale["__typename"])
 	hidden := matchOperation(t, strangerToken, "drawMatchCard", input)
 	require.Equal(t, "MatchNotFoundError", hidden["__typename"])
+	hiddenCourse := matchPathCourse(t, strangerToken, matchID, map[string]any{"x": 0, "y": 0}, []any{})
+	require.Equal(t, "MatchNotFoundError", hiddenCourse["__typename"])
+	// 分かれ道で選ぶ段階でなければ、道は無い
+	if m["phase"] != "CHOOSING_PATH" {
+		outside := matchPathCourse(t, token, matchID, map[string]any{"x": 0, "y": 0}, []any{})
+		require.Equal(t, "MatchPathCourse", outside["__typename"])
+		require.Equal(t, float64(0), outside["count"])
+	}
 	invalid := matchOperation(t, token, "discardMatchCard", map[string]any{"id": matchID, "revision": revision, "handIndex": 99})
 	if m["phase"] == "DISCARDING" {
 		require.Equal(t, "ValidationErrors", invalid["__typename"])
@@ -421,10 +462,10 @@ func assertOperationsAreRejected(t *testing.T, token, strangerToken, matchID str
 		require.Equal(t, "MatchPhaseNotAllowedError", spell["__typename"])
 	}
 	// (9,9) は盤面に無く、選べる行き先の中に無い
-	unselectable := matchOperation(t, token, "chooseMatchPath", map[string]any{"id": matchID, "revision": revision, "to": map[string]any{"x": 9, "y": 9}})
+	unselectable := matchOperation(t, token, "chooseMatchPath", map[string]any{"id": matchID, "revision": revision, "path": []any{map[string]any{"x": 9, "y": 9}}})
 	if m["phase"] == "CHOOSING_PATH" {
 		require.Equal(t, "ValidationErrors", unselectable["__typename"])
-		require.Equal(t, []any{map[string]any{"__typename": "FieldNotFound", "field": "to"}}, unselectable["errors"])
+		require.Equal(t, []any{map[string]any{"__typename": "FieldNotFound", "field": "path"}}, unselectable["errors"])
 	} else {
 		require.Equal(t, "MatchPhaseNotAllowedError", unselectable["__typename"])
 	}

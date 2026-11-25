@@ -419,9 +419,9 @@ func TestChoose_DoesNotMoveToInvadeWhenTheCreatureOnlyComesBackHurt(t *testing.T
 // 取られる見込みの領地の価値のほうが大きい。守備評価が無いと、交換は費用の分だけ何もしないより悪かった。core#194）
 func TestChoose_ExchangesTheCreatureThatCannotHoldItsTerritory(t *testing.T) {
 	sturdy := cardtest.CreatureRef(t, 201) // HP 40
-	current := advanceUntil(t, func(current match.Match, _ match.ParticipantIndex) bool {
-		return current.Phase == match.PhaseTerritoryCommanding && slices.ContainsFunc(current.ExchangeChoices(), func(choice match.ExchangeChoice) bool {
-			by, _ := current.AwaitingParticipant()
+	// 領地が 1 つだけの場面（ほかの領地があると、費用の要らない移動でそのクリーチャーを動かす道が残るため）
+	current := advanceUntil(t, func(current match.Match, by match.ParticipantIndex) bool {
+		return current.Phase == match.PhaseTerritoryCommanding && current.TerritoryCount(by) == 1 && slices.ContainsFunc(current.ExchangeChoices(), func(choice match.ExchangeChoice) bool {
 			return current.Participants[by].Hand[choice.HandIndex] == sturdy
 		})
 	})
@@ -491,8 +491,77 @@ func TestChoose_ChoosesThePathWhoseStopIsBetter(t *testing.T) {
 		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
 
 		require.NoError(t, err)
-		require.Equal(t, &match.ChoosePathCommand{By: by, To: vacant}, cmd)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{vacant}}, cmd)
 	}
+}
+
+// まだ通っていないチェックポイントは、通ったときのボーナスが 0 でも、周回のボーナスの見込みで選ぶ。残り 1 歩で、チェックポイントと
+// 何も起きない空き地（置ける手札も魔力も無い）に分かれるなら、チェックポイントへ行く
+func TestChoose_ChoosesThePathThroughACheckpointNotYetPassed(t *testing.T) {
+	checkpoint := boardtest.Position(t, 2, 2)
+	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
+		if current.Phase != match.PhaseChoosingPath || current.RemainingSteps != 1 || len(current.PathChoices()) != 2 {
+			return false
+		}
+		if !slices.Contains(current.PathChoices(), checkpoint) || slices.Contains(current.Participants[by].PassedCheckpoints, checkpoint) {
+			return false
+		}
+		return !slices.ContainsFunc(current.PathChoices(), func(to board.Position) bool {
+			_, occupied := current.TerritoryAt(to)
+			return occupied
+		})
+	})
+	by, _ := current.AwaitingParticipant()
+	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
+	current.Participants[by].Hand = nil
+	current.Participants[by].Magic = 0
+	current.Rules.CheckpointBonus = 0
+
+	for seed := range uint64(8) {
+		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
+
+		require.NoError(t, err)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{checkpoint}}, cmd)
+	}
+}
+
+// 分かれ道では、先の分かれ道の行き先もつなげて、止まるマスまでの並びを 1 回で送る（分かれ道に着くたびに先読みし直さない）
+func TestChoose_SendsThePathToTheStopAtOnce(t *testing.T) {
+	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
+		if current.Phase != match.PhaseChoosingPath {
+			return false
+		}
+		// 先にもう 1 つ分かれ道があるとき
+		for _, to := range current.PathChoices() {
+			events, err := match.Decide(current, &match.ChoosePathCommand{By: by, Path: []board.Position{to}}, startedAt, rand.New(rand.NewPCG(0, 0)))
+			if err != nil {
+				return false
+			}
+			var state match.State = current
+			for _, event := range events {
+				if state, err = match.Evolve(state, event); err != nil {
+					return false
+				}
+			}
+			if after, ok := state.(match.Match); ok && after.Phase == match.PhaseChoosingPath {
+				return true
+			}
+		}
+		return false
+	})
+	by, _ := current.AwaitingParticipant()
+
+	cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(1, 1)))
+	require.NoError(t, err)
+	events, err := match.Decide(current, cmd, startedAt, rand.New(rand.NewPCG(0, 0)))
+	require.NoError(t, err)
+	var state match.State = current
+	for _, event := range events {
+		state, err = match.Evolve(state, event)
+		require.NoError(t, err)
+	}
+
+	require.NotEqual(t, match.PhaseChoosingPath, state.(match.Match).Phase)
 }
 
 // 同じカードが 2 枚ある手札の、どちらを置いても点は同じ

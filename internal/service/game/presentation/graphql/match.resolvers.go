@@ -68,7 +68,11 @@ func (r *mutationResolver) ChooseMatchPath(ctx context.Context, input model.Choo
 	if notRegistered := requirePlayer(ctx); notRegistered != nil {
 		return notRegistered, nil
 	}
-	changed, err := r.matches.ChoosePath(ctx, input.ID, int64(input.Revision), input.To.X, input.To.Y)
+	path := make([]command.PathStep, len(input.Path))
+	for i, step := range input.Path {
+		path[i] = command.PathStep{X: step.X, Y: step.Y}
+	}
+	changed, err := r.matches.ChoosePath(ctx, input.ID, int64(input.Revision), path)
 	if invalid := validationErrors(err); invalid != nil {
 		return invalid, nil
 	}
@@ -351,6 +355,34 @@ func (r *queryResolver) Match(ctx context.Context, id uuid.UUID) (model.MatchRes
 		return nil, err
 	}
 	return fromQueryMatch(found)
+}
+
+// MatchPathCourse is the resolver for the matchPathCourse field.
+func (r *queryResolver) MatchPathCourse(ctx context.Context, id uuid.UUID, stop model.BoardPositionInput, through []*model.BoardPositionInput) (model.MatchPathCourseResult, error) {
+	if notRegistered := requirePlayer(ctx); notRegistered != nil {
+		return notRegistered, nil
+	}
+	me, err := r.players.Me(ctx)
+	if errors.Is(err, command.ErrPlayerNotRegistered) {
+		return &model.PlayerNotRegisteredError{Message: "player not registered"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	tiles := make([]query.BoardPosition, len(through))
+	for i, tile := range through {
+		tiles[i] = query.NewBoardPosition(tile.X, tile.Y)
+	}
+	course, err := r.matchQuery.PathCourse(ctx, me.ID, id, query.NewBoardPosition(stop.X, stop.Y), tiles)
+	if errors.Is(err, query.ErrMatchNotFound) {
+		return &model.MatchNotFoundError{Message: "match not found"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.MatchPathCourse{
+		Revision: int(course.Revision), Tiles: fromQueryPositions(course.Tiles), Count: course.Count, Routes: fromQueryPathRoutes(course.Routes),
+	}, nil
 }
 
 // MatchEvents is the resolver for the matchEvents field.

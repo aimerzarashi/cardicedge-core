@@ -356,7 +356,7 @@ func (f matchTurnFixture) npcPlacesOnTheFork(t *testing.T) {
 	t.Helper()
 	npc := matchtest.Index(t, 1)
 	f.npcDo(t, &match.RollCommand{By: npc})
-	f.npcDo(t, &match.ChoosePathCommand{By: npc, To: boardtest.Position(t, 1, 1)})
+	f.npcDo(t, &match.ChoosePathCommand{By: npc, Path: []board.Position{boardtest.Position(t, 1, 1)}})
 	f.npcDo(t, &match.PlaceCreatureCommand{By: npc, HandIndex: 0})
 	requireTurnOf(t, f.load(t), 0)
 }
@@ -389,7 +389,7 @@ func TestMatchHandler_PlaysTheTurnOfThePlayerThroughEveryPhase(t *testing.T) {
 	require.Equal(t, 2, rolled.Dice)
 	require.Equal(t, rolled.Version, changed.Revision)
 
-	changed, err = f.handler.ChoosePath(f.player, f.publicID, changed.Revision, 2, 0)
+	changed, err = f.handler.ChoosePath(f.player, f.publicID, changed.Revision, []command.PathStep{{X: 2, Y: 0}})
 	require.NoError(t, err)
 	// 止まった (2,0) は空いている土地
 	stopped := f.load(t)
@@ -410,7 +410,7 @@ func TestMatchHandler_PlaysTheTurnOfThePlayerThroughEveryPhase(t *testing.T) {
 func TestMatchHandler_EndTurnWhilePlacingLeavesTheLandVacant(t *testing.T) {
 	f := newMatchTurnFixture(t, orderedRandom{})
 	rolled := f.playUntilChoosingPath(t)
-	changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, 2, 0)
+	changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, []command.PathStep{{X: 2, Y: 0}})
 	require.NoError(t, err)
 
 	_, err = f.handler.EndTurn(f.player, f.publicID, changed.Revision)
@@ -424,7 +424,7 @@ func TestMatchHandler_EndTurnWhilePlacingLeavesTheLandVacant(t *testing.T) {
 func TestMatchHandler_EndTurnOverTheHandLimitDiscardsBeforePassingTheTurn(t *testing.T) {
 	f := newMatchTurnFixture(t, orderedRandom{})
 	rolled := f.playUntilChoosingPath(t)
-	changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, 2, 0)
+	changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, []command.PathStep{{X: 2, Y: 0}})
 	require.NoError(t, err)
 
 	changed, err = f.handler.EndTurn(f.player, f.publicID, changed.Revision)
@@ -492,7 +492,7 @@ func TestMatchHandler_ReportsInputThatIsNotInTheRange(t *testing.T) {
 	t.Run("hand_index_out_of_range", func(t *testing.T) {
 		f := newMatchTurnFixture(t, orderedRandom{})
 		rolled := f.playUntilChoosingPath(t)
-		changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, 2, 0)
+		changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, []command.PathStep{{X: 2, Y: 0}})
 		require.NoError(t, err)
 		ending, err := f.handler.EndTurn(f.player, f.publicID, changed.Revision)
 		require.NoError(t, err)
@@ -509,17 +509,27 @@ func TestMatchHandler_ReportsInputThatIsNotInTheRange(t *testing.T) {
 		rolled := f.playUntilChoosingPath(t)
 
 		// (0,0) は来たマスなので選べない
-		_, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, 0, 0)
+		_, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, []command.PathStep{{X: 0, Y: 0}})
 
 		invalid, ok := input.AsErrors(err)
 		require.True(t, ok)
-		require.Equal(t, input.Errors{&input.NotFound{Field: "to"}}, invalid)
+		require.Equal(t, input.Errors{&input.NotFound{Field: "path"}}, invalid)
 		require.Equal(t, match.PhaseChoosingPath, f.load(t).Phase)
+	})
+	t.Run("empty_path", func(t *testing.T) {
+		f := newMatchTurnFixture(t, orderedRandom{})
+		rolled := f.playUntilChoosingPath(t)
+
+		_, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, nil)
+
+		invalid, ok := input.AsErrors(err)
+		require.True(t, ok)
+		require.Equal(t, input.Errors{&input.Required{Field: "path"}}, invalid)
 	})
 	t.Run("creature_not_placeable", func(t *testing.T) {
 		f := newMatchTurnFixture(t, orderedRandom{})
 		rolled := f.playUntilChoosingPath(t)
-		changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, 2, 0)
+		changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, []command.PathStep{{X: 2, Y: 0}})
 		require.NoError(t, err)
 		_, notPlaceable := handIndexes(t, f.load(t))
 
@@ -533,7 +543,7 @@ func TestMatchHandler_ReportsInputThatIsNotInTheRange(t *testing.T) {
 	t.Run("place_hand_index_out_of_range", func(t *testing.T) {
 		f := newMatchTurnFixture(t, orderedRandom{})
 		rolled := f.playUntilChoosingPath(t)
-		changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, 2, 0)
+		changed, err := f.handler.ChoosePath(f.player, f.publicID, rolled.Revision, []command.PathStep{{X: 2, Y: 0}})
 		require.NoError(t, err)
 
 		_, err = f.handler.Place(f.player, f.publicID, changed.Revision, 99)
@@ -643,7 +653,7 @@ func (f matchTurnFixture) playUntilPlayerStopsOnTheTerritoryOfTheNPC(t *testing.
 	t.Helper()
 	f.npcPlacesOnTheFork(t)
 	changed := f.playUntilChoosingPath(t)
-	changed, err := f.handler.ChoosePath(f.player, f.publicID, changed.Revision, 1, 1)
+	changed, err := f.handler.ChoosePath(f.player, f.publicID, changed.Revision, []command.PathStep{{X: 1, Y: 1}})
 	require.NoError(t, err)
 	require.Equal(t, match.PhaseInvading, f.load(t).Phase)
 	return changed
@@ -724,14 +734,14 @@ func TestMatchHandler_ReportsInvasionInputThatCannotBeUsed(t *testing.T) {
 func (f matchTurnFixture) playUntilNPCStopsOnTheTerritoryOfThePlayer(t *testing.T) {
 	t.Helper()
 	changed := f.playUntilChoosingPath(t)
-	changed, err := f.handler.ChoosePath(f.player, f.publicID, changed.Revision, 1, 1)
+	changed, err := f.handler.ChoosePath(f.player, f.publicID, changed.Revision, []command.PathStep{{X: 1, Y: 1}})
 	require.NoError(t, err)
 	placeable, _ := handIndexes(t, f.load(t))
 	_, err = f.handler.Place(f.player, f.publicID, changed.Revision, placeable)
 	require.NoError(t, err)
 	npc := matchtest.Index(t, 1)
 	f.npcDo(t, &match.RollCommand{By: npc})
-	f.npcDo(t, &match.ChoosePathCommand{By: npc, To: boardtest.Position(t, 1, 1)})
+	f.npcDo(t, &match.ChoosePathCommand{By: npc, Path: []board.Position{boardtest.Position(t, 1, 1)}})
 	require.Equal(t, match.PhaseInvading, f.load(t).Phase)
 }
 

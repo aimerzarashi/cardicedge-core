@@ -231,15 +231,38 @@ func TestLoadMaster_RejectsInvalidNPCDecks(t *testing.T) {
 	}
 }
 
-// 見本のスターターセットは、見本の配布デッキを今の順にすべて配り、チュートリアルのボードを解放する
-func TestSampleMaster_HasStarterSetWithGrantDecksAndTutorialBoard(t *testing.T) {
+// 見本のスターターセットは、見本の配布デッキを今の順にすべて配り、チュートリアル・近道のある輪・格子の盤のボードを解放する
+func TestSampleMaster_HasStarterSetWithGrantDecksAndBoards(t *testing.T) {
 	m, err := loadMaster(sampleMasterJSON)
 	require.NoError(t, err)
 
 	require.Equal(t, []masterStarterSet{
-		{Name: "スターターセット", GrantDecks: []string{"火・地属性デッキ", "水・風属性デッキ"}, UnlockBoards: []string{"チュートリアル"}, UnlockNPCAvatars: []string{"ゴリガン"}},
+		{Name: "スターターセット", GrantDecks: []string{"火・地属性デッキ", "水・風属性デッキ"}, UnlockBoards: []string{"チュートリアル", "近道のある輪", "格子の盤"}, UnlockNPCAvatars: []string{"ゴリガン"}},
 	}, m.StarterSets)
 	require.Equal(t, m.GrantDecks, m.StarterSets[0].GrantDecks)
+}
+
+// 見本のスターターセットが解放するボードに、分かれ道（3 方向以上につながるマス）のあるものがある（新しいプレイヤーが初めから
+// 分かれ道で遊べるように。core#204）
+func TestSampleMaster_StarterSetUnlocksBoardWithFork(t *testing.T) {
+	m, err := loadMaster(sampleMasterJSON)
+	require.NoError(t, err)
+
+	found := false
+	for _, b := range m.Boards {
+		if !slices.Contains(m.StarterSets[0].UnlockBoards, b.Name) {
+			continue
+		}
+		degrees := map[masterBoardPosition]int{}
+		for _, c := range b.Connections {
+			degrees[c.A]++
+			degrees[c.B]++
+		}
+		for _, degree := range degrees {
+			found = found || degree >= 3
+		}
+	}
+	require.True(t, found)
 }
 
 func TestLoadMaster_RejectsInvalidStarterSets(t *testing.T) {

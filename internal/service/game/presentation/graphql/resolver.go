@@ -90,7 +90,7 @@ type Matches interface {
 	Draw(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedMatch, error)
 	Discard(ctx context.Context, id uuid.UUID, revision int64, handIndex int) (command.ChangedMatch, error)
 	Roll(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedMatch, error)
-	ChoosePath(ctx context.Context, id uuid.UUID, revision int64, x, y int) (command.ChangedMatch, error)
+	ChoosePath(ctx context.Context, id uuid.UUID, revision int64, path []command.PathStep) (command.ChangedMatch, error)
 	Place(ctx context.Context, id uuid.UUID, revision int64, handIndex int) (command.ChangedMatch, error)
 	Invade(ctx context.Context, id uuid.UUID, revision int64, handIndex int) (command.ChangedMatch, error)
 	UseSpell(ctx context.Context, id uuid.UUID, revision int64, handIndex int, target *int, targetPosition *command.SpellTargetPosition) (command.ChangedMatch, error)
@@ -110,6 +110,7 @@ type Matches interface {
 // 実装は query.MatchHandler
 type MatchQueries interface {
 	Get(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (query.Match, error)
+	PathCourse(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID, stop query.BoardPosition, through []query.BoardPosition) (query.MatchPathCourse, error)
 }
 
 // 実装は query.MatchEventsHandler

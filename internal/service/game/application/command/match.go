@@ -499,15 +499,29 @@ func (c *MatchHandler) Roll(ctx context.Context, id uuid.UUID, revision int64) (
 	})
 }
 
-// 分かれ道で行き先を選ぶ。選べる行き先の中に無ければ input.Errors（NotFound・項目名 to。位置が負の値でも同じ）
-func (c *MatchHandler) ChoosePath(ctx context.Context, id uuid.UUID, revision int64, x, y int) (ChangedMatch, error) {
+// 分かれ道で選ぶ行き先の 1 つ
+type PathStep struct {
+	X, Y int
+}
+
+// 分かれ道で行き先を選ぶ。path は選ぶ行き先の並び（最初が今の分かれ道、2 つ目からは前の行き先で着いた次の分かれ道。matchPathCourse の道の
+// path をそのまま渡せば、止まるマスまで 1 回で進む。core#204）。空なら input.Errors（Required・項目名 path）、選べない行き先が
+// あれば input.Errors（NotFound・項目名 path。位置が負の値でも同じ）
+func (c *MatchHandler) ChoosePath(ctx context.Context, id uuid.UUID, revision int64, path []PathStep) (ChangedMatch, error) {
 	return c.change(ctx, id, revision, func(_ context.Context, _ match.Match, by match.ParticipantIndex) (match.Command, error) {
-		// 負の位置は盤面に無く、選べる行き先の中にも無い。Decide まで通さず、選べない行き先と同じ NotFound にそろえる
-		to, err := newPosition(x, y)
-		if err != nil {
-			return nil, input.Errors{&input.NotFound{Field: "to"}}
+		if len(path) == 0 {
+			return nil, input.Errors{&input.Required{Field: "path"}}
 		}
-		return &match.ChoosePathCommand{By: by, To: to}, nil
+		positions := make([]board.Position, len(path))
+		for i, step := range path {
+			// 負の位置は盤面に無く、選べる行き先の中にも無い。Decide まで通さず、選べない行き先と同じ NotFound にそろえる
+			position, err := newPosition(step.X, step.Y)
+			if err != nil {
+				return nil, input.Errors{&input.NotFound{Field: "path"}}
+			}
+			positions[i] = position
+		}
+		return &match.ChoosePathCommand{By: by, Path: positions}, nil
 	})
 }
 
@@ -772,7 +786,7 @@ func mapMatchError(err error, current match.Match, by match.ParticipantIndex) er
 	case errors.Is(err, match.ErrCreatureNotMovable):
 		return input.Errors{&input.NotFound{Field: "to"}}
 	case errors.Is(err, match.ErrPathNotAllowed):
-		return input.Errors{&input.NotFound{Field: "to"}}
+		return input.Errors{&input.NotFound{Field: "path"}}
 	case errors.Is(err, match.ErrRewardAlreadyReceived):
 		return ErrMatchRewardAlreadyReceived
 	case errors.Is(err, match.ErrRewardPackNotAvailable):
