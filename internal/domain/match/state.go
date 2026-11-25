@@ -1,9 +1,7 @@
 package match
 
 import (
-	"math/rand/v2"
 	"slices"
-	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
@@ -231,6 +229,35 @@ type Match struct {
 	SpellUsed bool
 	// 最後に振った配置したクリーチャーの ID。盤面から外れたクリーチャーの ID を使い回さないため、数を数え直さずにここで持つ
 	LastPlacedCreatureID PlacedCreatureID
+	// 参加者のデッキに写したカードの性能（CardSpecs）。デッキは対戦の間変わらないので、作ったときに 1 回だけ作り、写しの間で同じものを
+	// 読むだけで使う（呼ぶたびに作ると、NPC の先読みで重かった。2026-11-25 オーナー。core#204）
+	cardSpecs *cardSpecTable
+}
+
+// 作ったときのデッキ（参加者ごとの並び）と、そこから作った性能。デッキの並びが作ったときと違えば（テストが書き換えた等）使わない
+type cardSpecTable struct {
+	decks []deckSlice
+	specs map[card.Ref]CardSpec
+}
+
+// デッキの並びの元の配列と長さ（同じなら中身も同じ。対戦の中でデッキを書き換えないため）
+type deckSlice struct {
+	first  *DeckCard
+	length int
+}
+
+func newCardSpecTable(participants []ParticipantState) *cardSpecTable {
+	return &cardSpecTable{decks: deckSlicesOf(participants), specs: cardSpecsOf(participants)}
+}
+
+func deckSlicesOf(participants []ParticipantState) []deckSlice {
+	decks := make([]deckSlice, len(participants))
+	for i, participant := range participants {
+		if cards := participant.Participant.Cards; len(cards) > 0 {
+			decks[i] = deckSlice{first: &cards[0], length: len(cards)}
+		}
+	}
+	return decks
 }
 
 func (Match) isMatchState() {}
@@ -290,48 +317,6 @@ func (m Match) PathChoices() []board.Position {
 	return choices
 }
 
-// 分かれ道で行き先を 1 つ選んだときの道のり（core#203）
-type PathRoute struct {
-	// 選ぶ行き先（PathChoices の 1 つ）
-	To board.Position
-	// 入るマス（入る順。To から止まるマスまで）
-	Positions []board.Position
-	// 止まるマスが次の分かれ道で、もう一度行き先を選ぶ
-	ChoosesAgain bool
-}
-
-// 行き先ごとの道のり（PathChoices の順）。分かれ道で選ぶ段階のときだけ中身がある。行き先を選ぶコマンドを今の状態に当てて作る
-// （止まるまでの決まり（行き先が 1 つの間は進む・転送円・拠点・勝ち）を Decide の 1 か所に置き、画面にも NPC にも書き写さないため。
-// 2026-11-22 オーナー「止まるマスにエフェクトがかかっている方が良い」。game#127）。行き先を選んでも乱数は引かないが、Decide が
-// 乱数の元を求めるので、決まった並びのものを渡す
-func (m Match) PathRoutes() ([]PathRoute, error) {
-	index, ok := m.CurrentParticipant()
-	if !ok || m.Phase != PhaseChoosingPath {
-		return nil, nil
-	}
-	var routes []PathRoute
-	for _, to := range m.PathChoices() {
-		events, err := Decide(m, &ChoosePathCommand{By: index, To: to}, time.Time{}, rand.New(rand.NewPCG(0, 0)))
-		if err != nil {
-			return nil, err
-		}
-		route := PathRoute{To: to, Positions: []board.Position{}}
-		var state State = m
-		for _, event := range events {
-			if moved, ok := event.(*PieceMovedEvent); ok && moved.Participant == index {
-				route.Positions = append(route.Positions, moved.To)
-			}
-			if state, err = Evolve(state, event); err != nil {
-				return nil, err
-			}
-		}
-		after, ok := state.(Match)
-		route.ChoosesAgain = ok && after.Phase == PhaseChoosingPath
-		routes = append(routes, route)
-	}
-	return routes, nil
-}
-
 // 終わった後に、この参加者がまだパックを選べるか（受け取っていないプレイヤー）
 func (m Match) CanChooseRewardPack(index ParticipantIndex) bool {
 	if m.Phase != PhaseEnded || int(index) >= len(m.Participants) {
@@ -353,8 +338,15 @@ func (m Match) allPlayersRewarded() bool {
 // 参加者のデッキに写したカードの性能（手札・山札のカードはどれかの参加者のデッキにある）。同じカードを複数の参加者が持てば、
 // 同じ時点の写しなので同じ値
 func (m Match) CardSpecs() map[card.Ref]CardSpec {
+	if table := m.cardSpecs; table != nil && slices.Equal(table.decks, deckSlicesOf(m.Participants)) {
+		return table.specs
+	}
+	return cardSpecsOf(m.Participants)
+}
+
+func cardSpecsOf(participants []ParticipantState) map[card.Ref]CardSpec {
 	specs := map[card.Ref]CardSpec{}
-	for _, participant := range m.Participants {
+	for _, participant := range participants {
 		for _, entry := range participant.Participant.Cards {
 			specs[entry.Card] = entry.Spec
 		}
@@ -982,7 +974,11 @@ func (m Match) TerritoryChainCount(territory Territory) int {
 
 // 土地の価値（基本の値 × レベルの倍率 × 連鎖の倍率。端数は切り捨て）
 func (m Match) TerritoryValue(territory Territory) int {
-	return m.Rules.BaseLandValue * m.Rules.landLevelMultiplier(m.LandLevel(territory.Position)) * m.Rules.chainMultiplier(m.TerritoryChainCount(territory)) / 100
+	return m.landValue(territory.Position, m.TerritoryChainCount(territory))
+}
+
+func (m Match) landValue(position board.Position, chain int) int {
+	return m.Rules.BaseLandValue * m.Rules.landLevelMultiplier(m.LandLevel(position)) * m.Rules.chainMultiplier(chain) / 100
 }
 
 // 盤面の通行料。価値 × 通行料の割合（端数は切り捨て）。いるクリーチャーの通行料の倍率は掛けない（払うときに発動する。core#159）
@@ -1010,10 +1006,36 @@ func (m Match) TotalMagics() []int {
 	for i, participant := range m.Participants {
 		totals[i] = participant.Magic
 	}
-	for _, territory := range m.Territories {
-		if owner, ok := m.TerritoryOwner(territory); ok && int(owner) < len(totals) {
-			totals[owner] += m.TerritoryValue(territory)
+	// 持ち主と連鎖の数は、領地ごとに数え直さず 1 回で数える（TerritoryValue を領地ごとに呼ぶと、領地の数の 3 乗の手間になり、NPC が
+	// 先読みのたびに呼ぶので、領地の多い盤面で重かった。2026-11-25 オーナー。core#204）。数え方は TerritoryOwner・TerritoryChainCount と同じ
+	owners := make(map[PlacedCreatureID]ParticipantIndex, len(m.PlacedCreatures))
+	for _, placed := range m.PlacedCreatures {
+		if _, seen := owners[placed.ID]; !seen {
+			owners[placed.ID] = placed.Owner
 		}
+	}
+	type chainKey struct {
+		owner ParticipantIndex
+		land  element.Land
+	}
+	lands := make([]element.Land, len(m.Territories))
+	chains := map[chainKey]int{}
+	for i, territory := range m.Territories {
+		lands[i] = m.landElement(territory.Position)
+		if owner, ok := owners[territory.Creature]; ok {
+			chains[chainKey{owner, lands[i]}]++
+		}
+	}
+	for i, territory := range m.Territories {
+		owner, ok := owners[territory.Creature]
+		if !ok || int(owner) >= len(totals) {
+			continue
+		}
+		chain := 1
+		if lands[i] != element.LandMulti {
+			chain = chains[chainKey{owner, lands[i]}]
+		}
+		totals[owner] += m.landValue(territory.Position, chain)
 	}
 	return totals
 }

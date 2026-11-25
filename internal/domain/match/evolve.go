@@ -21,7 +21,7 @@ func Evolve(state State, event Event) (State, error) {
 		}
 		return Match{
 			ID: meta.EntityID, Version: meta.AggregateVersion, Board: created.Board, Rules: created.Rules,
-			Participants: participants, Round: 1,
+			Participants: participants, Round: 1, cardSpecs: newCardSpecTable(participants),
 		}, nil
 	}
 	current, ok := state.(Match)

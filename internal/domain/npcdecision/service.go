@@ -4,11 +4,13 @@
 package npcdecision
 
 import (
+	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"slices"
 	"time"
 
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/match"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/matchaction"
@@ -126,7 +128,7 @@ func command(current match.Match, by match.ParticipantIndex, action matchaction.
 		return &match.RollCommand{By: by}, true
 	case matchaction.ActionChoosePath:
 		to, ok := pick(random, current.PathChoices())
-		return &match.ChoosePathCommand{By: by, To: to}, ok
+		return &match.ChoosePathCommand{By: by, Path: []board.Position{to}}, ok
 	case matchaction.ActionPlaceCreature:
 		handIndex, ok := pick(random, current.PlaceChoices())
 		return &match.PlaceCreatureCommand{By: by, HandIndex: handIndex}, ok
@@ -182,6 +184,11 @@ type outcome struct {
 	ownTotalMagic   float64
 	rivalTotalMagic float64 // 相手の平均
 	territoryCount  float64
+	// 周回の進み（lapProgress）。判断を始めたときから新しく通ったチェックポイント 1 つにつき、周回のボーナスの見込みをチェックポイントの数で
+	// 割った額。自分の総魔力の重みで数える（周回のボーナスはいずれ自分の総魔力になり、どの思考パターンにも値打ちがあるので、重みを分けない）。
+	// これが無いと、通ったときのチェックポイントのボーナスしか点に出ず、空き地に止まるルートを選んでチェックポイントを後回しにし、周回の
+	// ボーナスを取る効率が落ちていた（2026-11-25 オーナー。core#204）
+	lapProgress float64
 	// クリーチャーの消耗（attrition）。自分の領地のクリーチャーが、判断を始めたときより弱った割合 × その領地の価値。今は HP の減りだけ（AT の低下・副作用は、
 	// 起こす効果を作るときに足す）。これが無いと、負けた移動の侵略は費用も無く元の領地に戻るので点の上でただになり、何もしないと同点のくじで選ばれていた
 	attrition float64
@@ -197,6 +204,7 @@ func (o outcome) plus(other outcome, rate float64) outcome {
 		ownTotalMagic:   o.ownTotalMagic + other.ownTotalMagic*rate,
 		rivalTotalMagic: o.rivalTotalMagic + other.rivalTotalMagic*rate,
 		territoryCount:  o.territoryCount + other.territoryCount*rate,
+		lapProgress:     o.lapProgress + other.lapProgress*rate,
 		attrition:       o.attrition + other.attrition*rate,
 		vacated:         o.vacated + other.vacated*rate,
 		defense:         o.defense + other.defense*rate,
@@ -215,6 +223,7 @@ func outcomeOf(origin, state match.Match, by match.ParticipantIndex) outcome {
 		result.rivalTotalMagic += float64(total) / float64(len(totals)-1)
 	}
 	result.territoryCount = float64(state.TerritoryCount(by))
+	result.lapProgress = lapProgressOf(origin, state, by)
 	for _, territory := range state.Territories {
 		if owner, ok := state.TerritoryOwner(territory); !ok || owner != by {
 			continue
@@ -308,10 +317,33 @@ func score(state match.Match, o outcome, weights npcmindset.CriterionWeights) fl
 	if allZero(weights) {
 		return 0
 	}
-	return float64(weights[npcmindset.CriterionOwnTotalMagic].Int())*o.ownTotalMagic -
+	return float64(weights[npcmindset.CriterionOwnTotalMagic].Int())*(o.ownTotalMagic+o.lapProgress) -
 		float64(weights[npcmindset.CriterionRivalTotalMagic].Int())*o.rivalTotalMagic +
 		float64(weights[npcmindset.CriterionTerritoryCount].Int())*o.territoryCount*float64(state.Rules.BaseLandValue) -
 		o.attrition - o.vacated - o.defense
+}
+
+// 判断を始めたときから新しく通ったチェックポイントの分の、周回のボーナスの見込み（outcome.lapProgress）。周回を終えたら印が消えるので、
+// その後に通った分だけを数える（終えた周回のボーナスは魔力に入っている）
+func lapProgressOf(origin, state match.Match, by match.ParticipantIndex) float64 {
+	checkpoints := 0
+	for _, tile := range state.Board.Tiles {
+		if tile.Kind == board.TileKindCheckpoint {
+			checkpoints++
+		}
+	}
+	if checkpoints == 0 {
+		return 0
+	}
+	before, after := origin.Participants[by], state.Participants[by]
+	passed := len(after.PassedCheckpoints) - len(before.PassedCheckpoints)
+	if after.Laps > before.Laps {
+		passed = len(after.PassedCheckpoints)
+	}
+	if passed <= 0 {
+		return 0
+	}
+	return float64(passed) * float64(state.LapBonus(by)) / float64(checkpoints)
 }
 
 func allZero(weights npcmindset.CriterionWeights) bool {
@@ -435,16 +467,19 @@ func battleOptions(current match.Match, by match.ParticipantIndex) []match.Comma
 }
 
 // 分かれ道の行き先ごとに、止まった後の一番よい行動まで進めた点で比べ、一番よい行き先を選ぶ（先の分かれ道も同じく進める）。
+// 先の分かれ道で一番よかった行き先もつなげて、止まるマスまでの並びを 1 回で送る（分かれ道に着くたびに選び直すと、同じ先読みを分かれ道の
+// 数だけ繰り返して重かった。2026-11-25 オーナー。core#204）。
 // 先読みは止まったマスの行動まで（高い土地に止まりに行く・何度も削ってから取る調整はしない。2026-11-18 オーナー）
 func choosePath(current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (match.Command, error) {
+	ahead := newLookahead(current, by, weights, battleSamples, random)
 	var candidates []match.Command
 	var scores []float64
 	for _, to := range current.PathChoices() {
-		cmd := &match.ChoosePathCommand{By: by, To: to}
-		value, err := pathValue(current, current, by, cmd, weights, battleSamples, random)
+		value, rest, err := ahead.pathValue(current, to)
 		if err != nil {
 			return nil, err
 		}
+		cmd := &match.ChoosePathCommand{By: by, Path: append([]board.Position{to}, rest...)}
 		candidates, scores = append(candidates, cmd), append(scores, value)
 	}
 	if len(candidates) == 0 {
@@ -453,49 +488,111 @@ func choosePath(current match.Match, by match.ParticipantIndex, weights npcminds
 	return pickBest(candidates, scores, random), nil
 }
 
-// 行き先を当てた後の点（continuationValue）
-func pathValue(origin, current match.Match, by match.ParticipantIndex, cmd match.Command, weights npcmindset.CriterionWeights, samples int, random match.Random) (float64, error) {
-	after, err := apply(current, cmd, rand.New(rand.NewPCG(0, 0)))
+// 1 つの判断の中の先読み。同じ状態からの先は同じ点になるので、状態ごとに 1 回だけ測って覚える（道を 1 本ずつたどると、格子のような
+// 分かれ道の多い盤面で道の数だけ測り直し、振る前のサイコロのスペルの判断が 7 分を超えた。2026-11-25 オーナー。core#204）
+type lookahead struct {
+	origin  match.Match
+	by      match.ParticipantIndex
+	weights npcmindset.CriterionWeights
+	samples int
+	random  match.Random
+	memo    map[string]lookaheadValue
+}
+
+// 先読みの点と、分かれ道の状態ならそこから一番よい行き先の並び
+type lookaheadValue struct {
+	value float64
+	path  []board.Position
+}
+
+func newLookahead(origin match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, samples int, random match.Random) *lookahead {
+	return &lookahead{origin: origin, by: by, weights: weights, samples: samples, random: random, memo: map[string]lookaheadValue{}}
+}
+
+// 行き先を当てた後の点（continuationValue）と、その先の分かれ道で一番よい行き先の並び
+func (l *lookahead) pathValue(current match.Match, to board.Position) (float64, []board.Position, error) {
+	after, err := apply(current, &match.ChoosePathCommand{By: l.by, Path: []board.Position{to}}, rand.New(rand.NewPCG(0, 0)))
 	if err != nil {
-		return 0, err
+		return 0, nil, err
 	}
-	return continuationValue(origin, after, by, weights, samples, random)
+	measured, err := l.continuationValue(after)
+	return measured.value, measured.path, err
 }
 
 // 当てた後に自分が選ぶ段階なら、その候補の一番よい点。自分の番が終わっていれば、その状態の点
-func continuationValue(origin, after match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, samples int, random match.Random) (float64, error) {
-	var err error
+func (l *lookahead) continuationValue(after match.Match) (lookaheadValue, error) {
+	key, err := l.key(after)
+	if err != nil {
+		return lookaheadValue{}, err
+	}
+	if measured, ok := l.memo[key]; ok {
+		return measured, nil
+	}
+	measured, err := l.measureContinuation(after)
+	if err != nil {
+		return lookaheadValue{}, err
+	}
+	l.memo[key] = measured
+	return measured, nil
+}
+
+// 先読みで同じ状態かの鍵。歩く間に変わるのは、歩く人の参加者の状態（位置・直前のマス・魔力・チェックポイントの印等）・残りの歩数・段階と、
+// 通ったマスだけ。通ったマスは領地コマンドを使える自分の領地を決めるだけなので、通った自分の領地（並びを問わない）にまとめる
+func (l *lookahead) key(after match.Match) (string, error) {
+	var passed []board.Position
+	for _, position := range after.PassedPositions {
+		territory, ok := after.TerritoryAt(position)
+		if !ok || slices.Contains(passed, position) {
+			continue
+		}
+		if owner, ok := after.TerritoryOwner(territory); ok && owner == l.by {
+			passed = append(passed, position)
+		}
+	}
+	slices.SortFunc(passed, board.Position.Compare)
+	key, err := json.Marshal(struct {
+		Participant    match.ParticipantState
+		RemainingSteps int
+		Phase          match.Phase
+		Passed         []board.Position
+	}{after.Participants[l.by], after.RemainingSteps, after.Phase, passed})
+	return string(key), err
+}
+
+func (l *lookahead) measureContinuation(after match.Match) (lookaheadValue, error) {
 	awaiting, ok := after.AwaitingParticipant()
 	// 目標の魔力に届いて拠点に入ると、その行き先で対戦が終わる（終わった後も待っている人は返るが、選べる行動は無い）
-	if !ok || awaiting != by || !scored(after.Phase) || after.Phase == match.PhaseEnded {
-		return score(after, outcomeOf(origin, after, by), weights), nil
+	if !ok || awaiting != l.by || !scored(after.Phase) || after.Phase == match.PhaseEnded {
+		return lookaheadValue{value: score(after, outcomeOf(l.origin, after, l.by), l.weights)}, nil
 	}
-	var candidates []match.Command
 	if after.Phase == match.PhaseChoosingPath {
-		for _, to := range after.PathChoices() {
-			candidates = append(candidates, &match.ChoosePathCommand{By: by, To: to})
+		var best lookaheadValue
+		for i, to := range after.PathChoices() {
+			value, rest, err := l.pathValue(after, to)
+			if err != nil {
+				return lookaheadValue{}, err
+			}
+			if i == 0 || value > best.value {
+				best = lookaheadValue{value: value, path: append([]board.Position{to}, rest...)}
+			}
 		}
-	} else if candidates, err = candidatesOf(after, by, after.ActionChoices()); err != nil {
-		return 0, err
+		return best, nil
+	}
+	candidates, err := candidatesOf(after, l.by, after.ActionChoices())
+	if err != nil {
+		return lookaheadValue{}, err
 	}
 	best := 0.0
 	for i, candidate := range candidates {
-		var value float64
-		if after.Phase == match.PhaseChoosingPath {
-			value, err = pathValue(origin, after, by, candidate, weights, samples, random)
-		} else {
-			var measured outcome
-			measured, err = measure(origin, after, by, candidate, weights, samples, random)
-			value = score(after, measured, weights)
-		}
+		measured, err := measure(l.origin, after, l.by, candidate, l.weights, l.samples, l.random)
 		if err != nil {
-			return 0, err
+			return lookaheadValue{}, err
 		}
-		if i == 0 || value > best {
+		if value := score(after, measured, l.weights); i == 0 || value > best {
 			best = value
 		}
 	}
-	return best, nil
+	return lookaheadValue{value: best}, nil
 }
 
 // 振る前の候補（振る・スペル）を、振った後の点の平均で比べる。目は振る前に分からないので、出る目をすべて同じ重さで数える
@@ -575,16 +672,17 @@ func spellCandidates(current match.Match, by match.ParticipantIndex) []match.Com
 // 振った後の点の、出る目の平均
 func rollValue(origin, current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (float64, error) {
 	total := 0.0
+	ahead := newLookahead(origin, by, weights, rollLookaheadBattleSamples, random)
 	for _, face := range diceOutcomes(current, by) {
 		after, err := apply(current, &match.RollCommand{By: by}, &drawnRandom{values: face.draws})
 		if err != nil {
 			return 0, err
 		}
-		value, err := continuationValue(origin, after, by, weights, rollLookaheadBattleSamples, random)
+		measured, err := ahead.continuationValue(after)
 		if err != nil {
 			return 0, err
 		}
-		total += value * face.weight
+		total += measured.value * face.weight
 	}
 	return total, nil
 }

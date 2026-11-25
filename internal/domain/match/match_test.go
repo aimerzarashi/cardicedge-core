@@ -352,6 +352,57 @@ func ringBoard(t *testing.T) match.Board {
 	}
 }
 
+// 拠点 (0,0) を含む 3×3 の外周の輪に、(1,0) から (1,1) を通って (1,2) へ近道を足した盤面。分かれ道は (1,0) と (1,2)。
+// チェックポイントは (checkpointX, checkpointY)（外周のマス）で、ほかは土地
+func shortcutBoard(t *testing.T, checkpointX, checkpointY int) match.Board {
+	t.Helper()
+	tile := func(x, y int) board.Tile {
+		switch {
+		case x == 0 && y == 0:
+			return boardtest.Tile(t, x, y, "base", "")
+		case x == checkpointX && y == checkpointY:
+			return boardtest.Tile(t, x, y, "checkpoint", "")
+		default:
+			return boardtest.Tile(t, x, y, "land", "fire")
+		}
+	}
+	var tiles []board.Tile
+	for y := range 3 {
+		for x := range 3 {
+			tiles = append(tiles, tile(x, y))
+		}
+	}
+	return match.Board{
+		ID:    boardtest.ID(t, 5),
+		Size:  boardtest.Size(t, 3, 3),
+		Tiles: tiles,
+		Connections: []board.Connection{
+			boardtest.Connection(t, 0, 0, 1, 0), boardtest.Connection(t, 1, 0, 2, 0), boardtest.Connection(t, 2, 0, 2, 1),
+			boardtest.Connection(t, 2, 1, 2, 2), boardtest.Connection(t, 1, 2, 2, 2), boardtest.Connection(t, 0, 2, 1, 2),
+			boardtest.Connection(t, 0, 1, 0, 2), boardtest.Connection(t, 0, 0, 0, 1),
+			boardtest.Connection(t, 1, 0, 1, 1), boardtest.Connection(t, 1, 1, 1, 2),
+		},
+	}
+}
+
+// 3×3 の、すべての隣どうしがつながった盤面（拠点は (0,0)）
+func gridBoard(t *testing.T, checkpointX, checkpointY int) match.Board {
+	t.Helper()
+	b := shortcutBoard(t, checkpointX, checkpointY)
+	b.Connections = nil
+	for y := range 3 {
+		for x := range 3 {
+			if x < 2 {
+				b.Connections = append(b.Connections, boardtest.Connection(t, x, y, x+1, y))
+			}
+			if y < 2 {
+				b.Connections = append(b.Connections, boardtest.Connection(t, x, y, x, y+1))
+			}
+		}
+	}
+	return b
+}
+
 func pos(t *testing.T, x, y int) board.Position {
 	t.Helper()
 	return boardtest.Position(t, x, y)
@@ -398,9 +449,15 @@ func endTurn(t *testing.T, state match.Match, by int) (match.Match, []match.Even
 	return apply(t, state, matchtest.NewRandom(), &match.EndTurnCommand{By: matchtest.Index(t, by)})
 }
 
+func choosePath(t *testing.T, state match.Match, by int, path []board.Position) match.Match {
+	t.Helper()
+	after, _ := apply(t, state, matchtest.NewRandom(), &match.ChoosePathCommand{By: matchtest.Index(t, by), Path: path})
+	return after
+}
+
 func choose(t *testing.T, state match.Match, by int, x, y int) (match.Match, []match.Event) {
 	t.Helper()
-	return apply(t, state, matchtest.NewRandom(), &match.ChoosePathCommand{By: matchtest.Index(t, by), To: pos(t, x, y)})
+	return apply(t, state, matchtest.NewRandom(), &match.ChoosePathCommand{By: matchtest.Index(t, by), Path: []board.Position{pos(t, x, y)}})
 }
 
 func countOf[T match.Event](events []match.Event) int {
@@ -447,7 +504,7 @@ func TestDecide_RejectsCommandThatDoesNotFitThePhase(t *testing.T) {
 	tests := map[string]match.Command{
 		"roll_while_drawing":        &match.RollCommand{By: by},
 		"discard_while_drawing":     &match.DiscardCommand{By: by, HandIndex: 0},
-		"choose_path_while_drawing": &match.ChoosePathCommand{By: by, To: pos(t, 1, 0)},
+		"choose_path_while_drawing": &match.ChoosePathCommand{By: by, Path: []board.Position{pos(t, 1, 0)}},
 		"end_turn_while_drawing":    &match.EndTurnCommand{By: by},
 	}
 	for name, cmd := range tests {
@@ -465,7 +522,7 @@ func TestDecide_RejectsEveryCommandAfterTheMatchEnded(t *testing.T) {
 		"draw":        &match.DrawCommand{By: by},
 		"discard":     &match.DiscardCommand{By: by},
 		"roll":        &match.RollCommand{By: by},
-		"choose_path": &match.ChoosePathCommand{By: by, To: pos(t, 1, 0)},
+		"choose_path": &match.ChoosePathCommand{By: by, Path: []board.Position{pos(t, 1, 0)}},
 		"end_turn":    &match.EndTurnCommand{By: by},
 		"other_turn":  &match.DrawCommand{By: matchtest.Index(t, 0)},
 	}
@@ -707,7 +764,7 @@ func TestDecide_ForkStopsToChooseThePathAndRejectsAPlaceThatCannotBeChosen(t *te
 	require.Equal(t, match.PhaseChoosingPath, state.Phase)
 	require.Equal(t, 2, state.RemainingSteps)
 	require.Equal(t, []board.Position{pos(t, 2, 0), pos(t, 1, 1)}, state.PathChoices())
-	err := decideErr(t, state, &match.ChoosePathCommand{By: matchtest.Index(t, 1), To: pos(t, 0, 0)})
+	err := decideErr(t, state, &match.ChoosePathCommand{By: matchtest.Index(t, 1), Path: []board.Position{pos(t, 0, 0)}})
 	require.ErrorIs(t, err, match.ErrPathNotAllowed)
 }
 
@@ -724,32 +781,138 @@ func TestDecide_ChoosingThePathContinuesTheRemainingSteps(t *testing.T) {
 	require.Equal(t, 1, countOf[*match.CheckpointPassedEvent](events))
 }
 
-func TestMatch_PathRoutesEndWhereChoosingThePathStops(t *testing.T) {
-	state := newMatch(t, forkBoard(t), defaultRules(t))
+// 止まれるマスは、途中の分かれ道も先までたどった止まるマス（core#204）
+func TestMatch_PathStopsFollowTheNextForksToWhereThePieceStops(t *testing.T) {
+	state := newMatch(t, shortcutBoard(t, 2, 2), defaultRules(t))
 	state, _ = drawAndRoll(t, state, 1, 3)
 
-	routes, err := state.PathRoutes()
+	stops, err := state.PathStops()
 
 	require.NoError(t, err)
-	// どちらも行き止まりなので、入って残りの 1 歩で折り返した (1,0) で止まる
-	require.Equal(t, []match.PathRoute{
-		{To: pos(t, 2, 0), Positions: []board.Position{pos(t, 2, 0), pos(t, 1, 0)}},
-		{To: pos(t, 1, 1), Positions: []board.Position{pos(t, 1, 1), pos(t, 1, 0)}},
-	}, routes)
-	for _, route := range routes {
-		after, _ := choose(t, state, 1, route.To.X.Int(), route.To.Y.Int())
-		require.Equal(t, route.Positions[len(route.Positions)-1], after.Participants[1].Position)
-		require.Equal(t, after.Phase == match.PhaseChoosingPath, route.ChoosesAgain)
-	}
+	// (1,0) は次の分かれ道で、外周の (2,0) と近道の (1,1) に分かれる。左回りの (0,1) からも (1,2) に止まる
+	require.Equal(t, []board.Position{pos(t, 2, 1), pos(t, 1, 2)}, stops)
 }
 
-func TestMatch_PathRoutesAreEmptyOutsideChoosingThePath(t *testing.T) {
-	state := newMatch(t, forkBoard(t), defaultRules(t))
+// 止まるマスだけでは、そのマスに止まるすべての道の数と、通るマスを返す（core#204）
+func TestMatch_PathCourseCountsEveryRouteToTheStop(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 4)
 
-	routes, err := state.PathRoutes()
+	course, err := state.PathCourse(pos(t, 2, 2), nil)
 
 	require.NoError(t, err)
-	require.Empty(t, routes)
+	// (2,2) へ 4 歩で着く道は、右に 2 回・下に 2 回の並べ方の 6 通り。結果が同じ道もまとめない
+	require.Equal(t, 6, course.Count)
+	require.Equal(t, []board.Position{
+		pos(t, 1, 0), pos(t, 2, 0), pos(t, 0, 1), pos(t, 1, 1), pos(t, 2, 1), pos(t, 0, 2), pos(t, 1, 2),
+	}, course.Tiles)
+	require.Empty(t, course.Routes)
+}
+
+// 通るマスを足すと、そのマスをすべて通る道だけに狭まる。通る順は問わない（core#204）
+func TestMatch_PathCourseNarrowsToRoutesThroughEveryChosenTileInAnyOrder(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 4)
+
+	course, err := state.PathCourse(pos(t, 2, 2), []board.Position{pos(t, 1, 1), pos(t, 1, 0)})
+
+	require.NoError(t, err)
+	require.Equal(t, 2, course.Count)
+	require.Equal(t, []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 2, 1), pos(t, 1, 2)}, course.Tiles)
+	require.Empty(t, course.Routes)
+}
+
+// 残りが 1 つになったら、その道（分かれ道ごとに選ぶ行き先の並び。1 本道のマスは入らない）を返し、その path を 1 回選べば止まるマスまで進む（core#204）
+func TestMatch_PathCourseReturnsTheRouteWhenOnlyOneIsLeft(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 4)
+
+	course, err := state.PathCourse(pos(t, 2, 2), []board.Position{pos(t, 2, 0)})
+
+	require.NoError(t, err)
+	require.Equal(t, 1, course.Count)
+	require.Equal(t, []board.Position{pos(t, 1, 0), pos(t, 2, 0), pos(t, 2, 1)}, course.Tiles)
+	require.Equal(t, []match.PathRoute{{
+		Path:      []board.Position{pos(t, 1, 0), pos(t, 2, 0), pos(t, 2, 2)},
+		Positions: []board.Position{pos(t, 1, 0), pos(t, 2, 0), pos(t, 2, 1), pos(t, 2, 2)},
+	}}, course.Routes)
+	after := choosePath(t, state, 1, course.Routes[0].Path)
+	require.Equal(t, pos(t, 2, 2), after.Participants[1].Position)
+	require.NotEqual(t, match.PhaseChoosingPath, after.Phase)
+}
+
+// 残りの道がどれも同じマスを通り、マスでは狭められない（四角を時計回りと反時計回りに回る）ときは、残りの道をすべて返す（core#204）
+func TestMatch_PathCourseReturnsTheRoutesWhenTilesCannotNarrowThem(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 6)
+
+	course, err := state.PathCourse(pos(t, 1, 1), []board.Position{pos(t, 0, 1), pos(t, 0, 2), pos(t, 1, 0), pos(t, 1, 2)})
+
+	require.NoError(t, err)
+	require.Equal(t, 2, course.Count)
+	require.Equal(t, []match.PathRoute{
+		{
+			Path:      []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 0, 1), pos(t, 0, 2), pos(t, 1, 1)},
+			Positions: []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 0, 1), pos(t, 0, 2), pos(t, 1, 2), pos(t, 1, 1)},
+		},
+		{
+			Path:      []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 1, 2), pos(t, 0, 2), pos(t, 1, 1)},
+			Positions: []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 1, 2), pos(t, 0, 2), pos(t, 0, 1), pos(t, 1, 1)},
+		},
+	}, course.Routes)
+}
+
+func TestMatch_PathCourseIsEmptyForATileThePieceCannotStopAt(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 4)
+
+	course, err := state.PathCourse(pos(t, 1, 0), nil)
+
+	require.NoError(t, err)
+	require.Zero(t, course.Count)
+	require.Empty(t, course.Tiles)
+	require.Empty(t, course.Routes)
+}
+
+// 行き先の並びが尽きてもまだ分かれ道なら、選ぶ段階のまま次の分かれ道で待つ（NPC は 1 つずつ選ぶ）
+func TestDecide_ChoosingPartOfThePathWaitsAtTheNextFork(t *testing.T) {
+	state := newMatch(t, shortcutBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 3)
+
+	after := choosePath(t, state, 1, []board.Position{pos(t, 1, 0)})
+
+	require.Equal(t, pos(t, 1, 0), after.Participants[1].Position)
+	require.Equal(t, match.PhaseChoosingPath, after.Phase)
+}
+
+func TestDecide_RejectsPathBeyondTheStop(t *testing.T) {
+	state := newMatch(t, shortcutBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 3)
+
+	// (0,1) からは分かれ道が無く (1,2) で止まるので、2 つ目の行き先は選べない
+	err := decideErr(t, state, &match.ChoosePathCommand{By: matchtest.Index(t, 1), Path: []board.Position{pos(t, 0, 1), pos(t, 0, 2)}})
+
+	require.ErrorIs(t, err, match.ErrPathNotAllowed)
+}
+
+func TestDecide_RejectsEmptyPath(t *testing.T) {
+	state := newMatch(t, shortcutBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 3)
+
+	err := decideErr(t, state, &match.ChoosePathCommand{By: matchtest.Index(t, 1)})
+
+	require.ErrorIs(t, err, match.ErrPathNotAllowed)
+}
+
+func TestMatch_PathStopsAndCourseAreEmptyOutsideChoosingThePath(t *testing.T) {
+	state := newMatch(t, forkBoard(t), defaultRules(t))
+
+	stops, err := state.PathStops()
+	require.NoError(t, err)
+	require.Empty(t, stops)
+	course, err := state.PathCourse(pos(t, 1, 0), nil)
+	require.NoError(t, err)
+	require.Zero(t, course.Count)
 }
 
 func TestDecide_FirstStepOffTheBaseOffersEveryConnectedTile(t *testing.T) {
@@ -1440,12 +1603,30 @@ func TestMatch_ChainAboveTheListUsesTheLastMultiplier(t *testing.T) {
 	require.Equal(t, 150, valueAt(t, state, 1))
 }
 
+// 総魔力は領地の価値（TerritoryValue と同じ数え方）を持ち主ごとに足す
 func TestMatch_TotalMagicAddsTheValueOfOwnTerritories(t *testing.T) {
-	state := newMatch(t, territoryBoard(t), defaultRules(t))
-	state = withTerritory(t, state, 0, 1, 1)
-	state = withTerritory(t, state, 0, 2, 1)
+	type owned struct{ owner, x, level int }
+	tests := []struct {
+		name        string
+		territories []owned
+		want        []int
+	}{
+		{name: "two_of_the_same_element", territories: []owned{{0, 1, 1}, {0, 2, 1}}, want: []int{600 + 150 + 150, 600}},
+		{name: "other_owner_does_not_chain", territories: []owned{{0, 1, 1}, {1, 2, 1}}, want: []int{600 + 100, 600 + 100}},
+		{name: "multi_does_not_chain", territories: []owned{{0, 5, 1}, {0, 1, 1}}, want: []int{600 + 100 + 100, 600}},
+		{name: "level_and_chain_together", territories: []owned{{0, 1, 2}, {0, 2, 1}}, want: []int{600 + 300 + 150, 600}},
+		{name: "neutral_chains", territories: []owned{{0, 6, 1}, {0, 7, 1}}, want: []int{600 + 150 + 150, 600}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			state := newMatch(t, territoryBoard(t), defaultRules(t))
+			for _, territory := range tt.territories {
+				state = withTerritory(t, state, territory.owner, territory.x, territory.level)
+			}
 
-	require.Equal(t, []int{600 + 150 + 150, 600}, state.TotalMagics())
+			require.Equal(t, tt.want, state.TotalMagics())
+		})
+	}
 }
 
 // 通行料を払う
@@ -4043,7 +4224,7 @@ func commandOf(t *testing.T, state match.Match, action matchaction.Action) match
 	case matchaction.ActionChoosePath:
 		cmd := &match.ChoosePathCommand{By: by}
 		if choices := state.PathChoices(); len(choices) > 0 {
-			cmd.To = choices[0]
+			cmd.Path = choices[:1]
 		}
 		return cmd
 	case matchaction.ActionPlaceCreature:

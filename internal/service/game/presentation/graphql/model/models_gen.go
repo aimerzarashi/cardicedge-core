@@ -194,6 +194,11 @@ type MatchEventsResult interface {
 	IsMatchEventsResult()
 }
 
+// 狭めたコースの結果。ログイン中のプレイヤーが未登録なら PlayerNotRegisteredError
+type MatchPathCourseResult interface {
+	IsMatchPathCourseResult()
+}
+
 // 対戦の進みの結果。ログイン中のプレイヤーが未登録なら PlayerNotRegisteredError
 type MatchProgressResult interface {
 	IsMatchProgressResult()
@@ -701,8 +706,8 @@ type ChooseMatchPathInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた対戦の revision
 	Revision int `json:"revision"`
-	// 行き先の位置（Match.pathChoices の中から選ぶ。選べないものは ValidationErrors の FieldNotFound）
-	To *BoardPositionInput `json:"to"`
+	// 選ぶ行き先の並び（最初は Match.pathChoices の中から、2 つ目からは前の行き先で着いた次の分かれ道で選ぶもの。matchPathCourse の routes の path をそのまま渡せば止まるマスまで進む。空は ValidationErrors の FieldRequired、選べないものがあれば FieldNotFound（項目名 path）。途中で止まれば残りは選べず、尽きてもまだ分かれ道なら選ぶ段階のまま）
+	Path []*BoardPositionInput `json:"path"`
 }
 
 // 分かれ道で行き先を選ぶ（成功したら対戦の revision が進む）
@@ -1359,8 +1364,8 @@ type Match struct {
 	RemainingSteps int `json:"remainingSteps"`
 	// 今の番の人が選べる行き先（CHOOSING_PATH のときだけ中身がある。ほかの段階は空）
 	PathChoices []*BoardPosition `json:"pathChoices"`
-	// 行き先ごとの道のり（pathChoices の順。CHOOSING_PATH のときだけ中身がある。ほかの段階は空）
-	PathRoutes []*MatchPathRoute `json:"pathRoutes"`
+	// 今の番の人が止まれるマス（行の順、同じ行は列の順。途中の分かれ道も先までたどる。CHOOSING_PATH のときだけ中身がある。ほかの段階は空）
+	PathStops []*BoardPosition `json:"pathStops"`
 	// 今の番の人が使えるスペル（手札の順。ROLLING で、このターンにまだ使っていないときだけ中身がある）
 	SpellChoices []*MatchSpellChoice `json:"spellChoices"`
 	// 今の番の人が配置できる手札の番号（0 始まり。手札の順。PLACING のときだけ中身がある。PLACING でも配置できるものが無ければ空）
@@ -2608,6 +2613,8 @@ type MatchNotFoundError struct {
 
 func (MatchNotFoundError) IsMatchResult() {}
 
+func (MatchNotFoundError) IsMatchPathCourseResult() {}
+
 func (MatchNotFoundError) IsDrawMatchCardResult() {}
 
 func (MatchNotFoundError) IsDiscardMatchCardResult() {}
@@ -2730,14 +2737,26 @@ type MatchParticipant struct {
 	RewardCards []CardInfo `json:"rewardCards"`
 }
 
-// 分かれ道で行き先を 1 つ選んだときの道のり
+// 止まるマスと通るマスで狭めたコース
+type MatchPathCourse struct {
+	// 読んだ対戦の版（Match.revision。画面は手元の版と違えば捨てる）
+	Revision int `json:"revision"`
+	// 残りの道が通るマス（止まるマスは含めない。行の順、同じ行は列の順）
+	Tiles []*BoardPosition `json:"tiles"`
+	// 残りの道の数
+	Count int `json:"count"`
+	// 残りが 1 つならその道。2 つ以上で、どの道も同じマスを通り tiles では狭められないときは残りのすべての道。ほかは空
+	Routes []*MatchPathRoute `json:"routes"`
+}
+
+func (MatchPathCourse) IsMatchPathCourseResult() {}
+
+// 分かれ道から止まるマスまでの道のり 1 つ
 type MatchPathRoute struct {
-	// 選ぶ行き先（pathChoices の 1 つ）
-	To *BoardPosition `json:"to"`
-	// 入るマス（入る順。to から止まるマスまで。最後が止まるマス）
+	// 選ぶ行き先の並び（最初が pathChoices の 1 つ、2 つ目からは途中の分かれ道で選ぶもの。chooseMatchPath の path にそのまま渡す）
+	Path []*BoardPosition `json:"path"`
+	// 入るマス（入る順。最初の行き先から止まるマスまで。最後が止まるマス）
 	Positions []*BoardPosition `json:"positions"`
-	// 止まるマスが次の分かれ道で、もう一度行き先を選ぶ
-	ChoosesAgain bool `json:"choosesAgain"`
 }
 
 // 今の段階ではできない操作（終わった対戦への操作も含む）
@@ -3490,6 +3509,8 @@ func (PlayerNotRegisteredError) IsDeckResult() {}
 func (PlayerNotRegisteredError) IsGameRulesResult() {}
 
 func (PlayerNotRegisteredError) IsMatchResult() {}
+
+func (PlayerNotRegisteredError) IsMatchPathCourseResult() {}
 
 func (PlayerNotRegisteredError) IsDrawMatchCardResult() {}
 

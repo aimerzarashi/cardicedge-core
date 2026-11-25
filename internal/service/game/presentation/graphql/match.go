@@ -129,7 +129,7 @@ func fromQueryMatch(match query.Match) (*model.Match, error) {
 		Participants: participants, CurrentParticipant: match.CurrentParticipant, AwaitingParticipant: match.AwaitingParticipant,
 		RewardPacks: fromQueryRewardPacks(match.RewardPacks),
 		RoomID:      match.RoomID, Number: match.Number,
-		Phase: phase, ActionChoices: actionChoices, Dice: match.Dice, RemainingSteps: match.RemainingSteps, PathChoices: fromQueryPositions(match.PathChoices), PathRoutes: fromQueryPathRoutes(match.PathRoutes),
+		Phase: phase, ActionChoices: actionChoices, Dice: match.Dice, RemainingSteps: match.RemainingSteps, PathChoices: fromQueryPositions(match.PathChoices), PathStops: fromQueryPositions(match.PathStops),
 		SpellChoices: fromSpellChoices(match.SpellChoices), PlaceChoices: match.PlaceChoices, InvadeChoices: match.InvadeChoices, ItemChoices: match.ItemChoices, CreatureAsItemChoices: match.CreatureAsItemChoices,
 		RelinquishChoices: fromQueryPositions(match.RelinquishChoices), Territories: territories,
 		LandLevels: fromQueryLandLevels(match.LandLevels), MoveChoices: fromQueryMoveChoices(match.MoveChoices), LevelUpChoices: fromQueryLevelUpChoices(match.LevelUpChoices), ExchangeChoices: fromQueryExchangeChoices(match.ExchangeChoices),
@@ -218,7 +218,7 @@ func fromQueryElementChangeChoices(choices []query.MatchElementChangeChoice) ([]
 func fromQueryPathRoutes(routes []query.MatchPathRoute) []*model.MatchPathRoute {
 	converted := make([]*model.MatchPathRoute, len(routes))
 	for i, route := range routes {
-		converted[i] = &model.MatchPathRoute{To: &model.BoardPosition{X: route.To.X, Y: route.To.Y}, Positions: fromQueryPositions(route.Positions), ChoosesAgain: route.ChoosesAgain}
+		converted[i] = &model.MatchPathRoute{Path: fromQueryPositions(route.Path), Positions: fromQueryPositions(route.Positions)}
 	}
 	return converted
 }

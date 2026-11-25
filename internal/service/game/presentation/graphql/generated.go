@@ -432,7 +432,7 @@ type ComplexityRoot struct {
 		Outcome               func(childComplexity int) int
 		Participants          func(childComplexity int) int
 		PathChoices           func(childComplexity int) int
-		PathRoutes            func(childComplexity int) int
+		PathStops             func(childComplexity int) int
 		Phase                 func(childComplexity int) int
 		PlaceChoices          func(childComplexity int) int
 		RelinquishChoices     func(childComplexity int) int
@@ -916,10 +916,16 @@ type ComplexityRoot struct {
 		TurnOrder          func(childComplexity int) int
 	}
 
+	MatchPathCourse struct {
+		Count    func(childComplexity int) int
+		Revision func(childComplexity int) int
+		Routes   func(childComplexity int) int
+		Tiles    func(childComplexity int) int
+	}
+
 	MatchPathRoute struct {
-		ChoosesAgain func(childComplexity int) int
-		Positions    func(childComplexity int) int
-		To           func(childComplexity int) int
+		Path      func(childComplexity int) int
+		Positions func(childComplexity int) int
 	}
 
 	MatchPhaseNotAllowedError struct {
@@ -1250,17 +1256,18 @@ type ComplexityRoot struct {
 	}
 
 	Query struct {
-		Board       func(childComplexity int, id uuid.UUID) int
-		Boards      func(childComplexity int, first *int, after *string) int
-		Card        func(childComplexity int, id uuid.UUID) int
-		Deck        func(childComplexity int, id uuid.UUID) int
-		GameRules   func(childComplexity int) int
-		Match       func(childComplexity int, id uuid.UUID) int
-		MatchEvents func(childComplexity int, id uuid.UUID, after int) int
-		Me          func(childComplexity int) int
-		MyRooms     func(childComplexity int, first *int, after *string) int
-		NpcAvatar   func(childComplexity int, id uuid.UUID) int
-		Room        func(childComplexity int, id uuid.UUID) int
+		Board           func(childComplexity int, id uuid.UUID) int
+		Boards          func(childComplexity int, first *int, after *string) int
+		Card            func(childComplexity int, id uuid.UUID) int
+		Deck            func(childComplexity int, id uuid.UUID) int
+		GameRules       func(childComplexity int) int
+		Match           func(childComplexity int, id uuid.UUID) int
+		MatchEvents     func(childComplexity int, id uuid.UUID, after int) int
+		MatchPathCourse func(childComplexity int, id uuid.UUID, stop model.BoardPositionInput, through []*model.BoardPositionInput) int
+		Me              func(childComplexity int) int
+		MyRooms         func(childComplexity int, first *int, after *string) int
+		NpcAvatar       func(childComplexity int, id uuid.UUID) int
+		Room            func(childComplexity int, id uuid.UUID) int
 	}
 
 	RegisterAvatarSuccess struct {
@@ -1522,6 +1529,7 @@ type QueryResolver interface {
 	Deck(ctx context.Context, id uuid.UUID) (model.DeckResult, error)
 	GameRules(ctx context.Context) (model.GameRulesResult, error)
 	Match(ctx context.Context, id uuid.UUID) (model.MatchResult, error)
+	MatchPathCourse(ctx context.Context, id uuid.UUID, stop model.BoardPositionInput, through []*model.BoardPositionInput) (model.MatchPathCourseResult, error)
 	MatchEvents(ctx context.Context, id uuid.UUID, after int) (model.MatchEventsResult, error)
 	NpcAvatar(ctx context.Context, id uuid.UUID) (model.NpcAvatarResult, error)
 	Me(ctx context.Context) (model.MeResult, error)
@@ -2748,12 +2756,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Match.PathChoices(childComplexity), true
-	case "Match.pathRoutes":
-		if e.ComplexityRoot.Match.PathRoutes == nil {
+	case "Match.pathStops":
+		if e.ComplexityRoot.Match.PathStops == nil {
 			break
 		}
 
-		return e.ComplexityRoot.Match.PathRoutes(childComplexity), true
+		return e.ComplexityRoot.Match.PathStops(childComplexity), true
 	case "Match.phase":
 		if e.ComplexityRoot.Match.Phase == nil {
 			break
@@ -4706,24 +4714,43 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.MatchParticipant.TurnOrder(childComplexity), true
 
-	case "MatchPathRoute.choosesAgain":
-		if e.ComplexityRoot.MatchPathRoute.ChoosesAgain == nil {
+	case "MatchPathCourse.count":
+		if e.ComplexityRoot.MatchPathCourse.Count == nil {
 			break
 		}
 
-		return e.ComplexityRoot.MatchPathRoute.ChoosesAgain(childComplexity), true
+		return e.ComplexityRoot.MatchPathCourse.Count(childComplexity), true
+	case "MatchPathCourse.revision":
+		if e.ComplexityRoot.MatchPathCourse.Revision == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchPathCourse.Revision(childComplexity), true
+	case "MatchPathCourse.routes":
+		if e.ComplexityRoot.MatchPathCourse.Routes == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchPathCourse.Routes(childComplexity), true
+	case "MatchPathCourse.tiles":
+		if e.ComplexityRoot.MatchPathCourse.Tiles == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchPathCourse.Tiles(childComplexity), true
+
+	case "MatchPathRoute.path":
+		if e.ComplexityRoot.MatchPathRoute.Path == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchPathRoute.Path(childComplexity), true
 	case "MatchPathRoute.positions":
 		if e.ComplexityRoot.MatchPathRoute.Positions == nil {
 			break
 		}
 
 		return e.ComplexityRoot.MatchPathRoute.Positions(childComplexity), true
-	case "MatchPathRoute.to":
-		if e.ComplexityRoot.MatchPathRoute.To == nil {
-			break
-		}
-
-		return e.ComplexityRoot.MatchPathRoute.To(childComplexity), true
 
 	case "MatchPhaseNotAllowedError.message":
 		if e.ComplexityRoot.MatchPhaseNotAllowedError.Message == nil {
@@ -6213,6 +6240,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.MatchEvents(childComplexity, args["id"].(uuid.UUID), args["after"].(int)), true
+	case "Query.matchPathCourse":
+		if e.ComplexityRoot.Query.MatchPathCourse == nil {
+			break
+		}
+
+		args, err := ec.field_Query_matchPathCourse_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.MatchPathCourse(childComplexity, args["id"].(uuid.UUID), args["stop"].(model.BoardPositionInput), args["through"].([]*model.BoardPositionInput)), true
 	case "Query.me":
 		if e.ComplexityRoot.Query.Me == nil {
 			break
@@ -7257,8 +7295,8 @@ func (ec *executionContext) childFields_Match(ctx context.Context, field graphql
 		return ec.fieldContext_Match_remainingSteps(ctx, field)
 	case "pathChoices":
 		return ec.fieldContext_Match_pathChoices(ctx, field)
-	case "pathRoutes":
-		return ec.fieldContext_Match_pathRoutes(ctx, field)
+	case "pathStops":
+		return ec.fieldContext_Match_pathStops(ctx, field)
 	case "spellChoices":
 		return ec.fieldContext_Match_spellChoices(ctx, field)
 	case "placeChoices":
@@ -7495,12 +7533,10 @@ func (ec *executionContext) childFields_MatchParticipant(ctx context.Context, fi
 
 func (ec *executionContext) childFields_MatchPathRoute(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
-	case "to":
-		return ec.fieldContext_MatchPathRoute_to(ctx, field)
+	case "path":
+		return ec.fieldContext_MatchPathRoute_path(ctx, field)
 	case "positions":
 		return ec.fieldContext_MatchPathRoute_positions(ctx, field)
-	case "choosesAgain":
-		return ec.fieldContext_MatchPathRoute_choosesAgain(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type MatchPathRoute", field.Name)
 }
@@ -8506,6 +8542,36 @@ func (ec *executionContext) field_Query_matchEvents_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["after"] = arg1
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_matchPathCourse_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "id",
+		func(ctx context.Context, v any) (uuid.UUID, error) {
+			return ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["id"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "stop",
+		func(ctx context.Context, v any) (model.BoardPositionInput, error) {
+			return ec.unmarshalNBoardPositionInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["stop"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "through",
+		func(ctx context.Context, v any) ([]*model.BoardPositionInput, error) {
+			return ec.unmarshalNBoardPositionInput2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionInputᚄ(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["through"] = arg2
 	return args, nil
 }
 
@@ -13090,33 +13156,33 @@ func (ec *executionContext) fieldContext_Match_pathChoices(_ context.Context, fi
 	return fc, nil
 }
 
-func (ec *executionContext) _Match_pathRoutes(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
+func (ec *executionContext) _Match_pathStops(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Match_pathRoutes(ctx, field)
+			return ec.fieldContext_Match_pathStops(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.PathRoutes, nil
+			return obj.PathStops, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchPathRoute) graphql.Marshaler {
-			return ec.marshalNMatchPathRoute2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchPathRouteᚄ(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.BoardPosition) graphql.Marshaler {
+			return ec.marshalNBoardPosition2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionᚄ(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Match_pathRoutes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Match_pathStops(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Match",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_MatchPathRoute(ctx, field)
+			return ec.childFields_BoardPosition(ctx, field)
 		},
 	}
 	return fc, nil
@@ -21545,26 +21611,136 @@ func (ec *executionContext) fieldContext_MatchParticipant_rewardCards(_ context.
 	return fc, nil
 }
 
-func (ec *executionContext) _MatchPathRoute_to(ctx context.Context, field graphql.CollectedField, obj *model.MatchPathRoute) (ret graphql.Marshaler) {
+func (ec *executionContext) _MatchPathCourse_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchPathCourse) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_MatchPathRoute_to(ctx, field)
+			return ec.fieldContext_MatchPathCourse_revision(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.To, nil
+			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.BoardPosition) graphql.Marshaler {
-			return ec.marshalNBoardPosition2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPosition(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_MatchPathRoute_to(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_MatchPathCourse_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchPathCourse", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchPathCourse_tiles(ctx context.Context, field graphql.CollectedField, obj *model.MatchPathCourse) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchPathCourse_tiles(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Tiles, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.BoardPosition) graphql.Marshaler {
+			return ec.marshalNBoardPosition2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchPathCourse_tiles(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchPathCourse",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BoardPosition(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MatchPathCourse_count(ctx context.Context, field graphql.CollectedField, obj *model.MatchPathCourse) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchPathCourse_count(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Count, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchPathCourse_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchPathCourse", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchPathCourse_routes(ctx context.Context, field graphql.CollectedField, obj *model.MatchPathCourse) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchPathCourse_routes(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Routes, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchPathRoute) graphql.Marshaler {
+			return ec.marshalNMatchPathRoute2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchPathRouteᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchPathCourse_routes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchPathCourse",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchPathRoute(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MatchPathRoute_path(ctx context.Context, field graphql.CollectedField, obj *model.MatchPathRoute) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchPathRoute_path(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Path, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.BoardPosition) graphql.Marshaler {
+			return ec.marshalNBoardPosition2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchPathRoute_path(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "MatchPathRoute",
 		Field:      field,
@@ -21607,29 +21783,6 @@ func (ec *executionContext) fieldContext_MatchPathRoute_positions(_ context.Cont
 		},
 	}
 	return fc, nil
-}
-
-func (ec *executionContext) _MatchPathRoute_choosesAgain(ctx context.Context, field graphql.CollectedField, obj *model.MatchPathRoute) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_MatchPathRoute_choosesAgain(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ChoosesAgain, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v bool) graphql.Marshaler {
-			return ec.marshalNBoolean2bool(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_MatchPathRoute_choosesAgain(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("MatchPathRoute", field, false, false, "Boolean")
 }
 
 func (ec *executionContext) _MatchPhaseNotAllowedError_message(ctx context.Context, field graphql.CollectedField, obj *model.MatchPhaseNotAllowedError) (ret graphql.Marshaler) {
@@ -27584,6 +27737,50 @@ func (ec *executionContext) fieldContext_Query_match(ctx context.Context, field 
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_matchPathCourse(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_matchPathCourse(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().MatchPathCourse(ctx, fc.Args["id"].(uuid.UUID), fc.Args["stop"].(model.BoardPositionInput), fc.Args["through"].([]*model.BoardPositionInput))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.MatchPathCourseResult) graphql.Marshaler {
+			return ec.marshalNMatchPathCourseResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchPathCourseResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_matchPathCourse(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type MatchPathCourseResult does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_matchPathCourse_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_matchEvents(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -31644,7 +31841,7 @@ func (ec *executionContext) unmarshalInputChooseMatchPathInput(ctx context.Conte
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"id", "revision", "to"}
+	fieldsInOrder := [...]string{"id", "revision", "path"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -31665,13 +31862,13 @@ func (ec *executionContext) unmarshalInputChooseMatchPathInput(ctx context.Conte
 				return it, err
 			}
 			it.Revision = data
-		case "to":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("to"))
-			data, err := ec.unmarshalNBoardPositionInput2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionInput(ctx, v)
+		case "path":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("path"))
+			data, err := ec.unmarshalNBoardPositionInput2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionInputᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.To = data
+			it.Path = data
 		}
 	}
 	return it, nil
@@ -34997,6 +35194,40 @@ func (ec *executionContext) _MatchEventsResult(ctx context.Context, sel ast.Sele
 			return typedObj
 		} else {
 			panic(fmt.Errorf("unexpected type %T; non-generated variants of MatchEventsResult must implement graphql.Marshaler", obj))
+		}
+	}
+}
+
+func (ec *executionContext) _MatchPathCourseResult(ctx context.Context, sel ast.SelectionSet, obj model.MatchPathCourseResult) graphql.Marshaler {
+	switch obj := (obj).(type) {
+	case nil:
+		return graphql.Null
+	case model.PlayerNotRegisteredError:
+		return ec._PlayerNotRegisteredError(ctx, sel, &obj)
+	case *model.PlayerNotRegisteredError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._PlayerNotRegisteredError(ctx, sel, obj)
+	case model.MatchPathCourse:
+		return ec._MatchPathCourse(ctx, sel, &obj)
+	case *model.MatchPathCourse:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._MatchPathCourse(ctx, sel, obj)
+	case model.MatchNotFoundError:
+		return ec._MatchNotFoundError(ctx, sel, &obj)
+	case *model.MatchNotFoundError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._MatchNotFoundError(ctx, sel, obj)
+	default:
+		if typedObj, ok := obj.(graphql.Marshaler); ok {
+			return typedObj
+		} else {
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of MatchPathCourseResult must implement graphql.Marshaler", obj))
 		}
 	}
 }
@@ -38714,8 +38945,8 @@ func (ec *executionContext) _Match(ctx context.Context, sel ast.SelectionSet, ob
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "pathRoutes":
-			out.Values[i] = ec._Match_pathRoutes(ctx, field, obj)
+		case "pathStops":
+			out.Values[i] = ec._Match_pathStops(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -41679,7 +41910,7 @@ func (ec *executionContext) _MatchMoveChoice(ctx context.Context, sel ast.Select
 	return out
 }
 
-var matchNotFoundErrorImplementors = []string{"MatchNotFoundError", "MatchResult", "DrawMatchCardResult", "DiscardMatchCardResult", "RollMatchDiceResult", "ChooseMatchPathResult", "PlaceMatchCreatureResult", "UseMatchSpellResult", "InvadeMatchTerritoryResult", "AttackMatchTerritoryResult", "PayMatchTollResult", "DefendMatchTerritoryResult", "UseMatchCreatureAsItemResult", "RelinquishMatchTerritoryResult", "LevelUpMatchLandResult", "MoveMatchCreatureResult", "ChangeMatchLandElementResult", "ExchangeMatchCreatureResult", "EndMatchTurnResult", "ChooseMatchRewardPackResult", "MatchProgressResult", "MatchEventsResult"}
+var matchNotFoundErrorImplementors = []string{"MatchNotFoundError", "MatchResult", "MatchPathCourseResult", "DrawMatchCardResult", "DiscardMatchCardResult", "RollMatchDiceResult", "ChooseMatchPathResult", "PlaceMatchCreatureResult", "UseMatchSpellResult", "InvadeMatchTerritoryResult", "AttackMatchTerritoryResult", "PayMatchTollResult", "DefendMatchTerritoryResult", "UseMatchCreatureAsItemResult", "RelinquishMatchTerritoryResult", "LevelUpMatchLandResult", "MoveMatchCreatureResult", "ChangeMatchLandElementResult", "ExchangeMatchCreatureResult", "EndMatchTurnResult", "ChooseMatchRewardPackResult", "MatchProgressResult", "MatchEventsResult"}
 
 func (ec *executionContext) _MatchNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.MatchNotFoundError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, matchNotFoundErrorImplementors)
@@ -41886,6 +42117,54 @@ func (ec *executionContext) _MatchParticipant(ctx context.Context, sel ast.Selec
 	return out
 }
 
+var matchPathCourseImplementors = []string{"MatchPathCourse", "MatchPathCourseResult"}
+
+func (ec *executionContext) _MatchPathCourse(ctx context.Context, sel ast.SelectionSet, obj *model.MatchPathCourse) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, matchPathCourseImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MatchPathCourse")
+		case "revision":
+			out.Values[i] = ec._MatchPathCourse_revision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tiles":
+			out.Values[i] = ec._MatchPathCourse_tiles(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "count":
+			out.Values[i] = ec._MatchPathCourse_count(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "routes":
+			out.Values[i] = ec._MatchPathCourse_routes(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var matchPathRouteImplementors = []string{"MatchPathRoute"}
 
 func (ec *executionContext) _MatchPathRoute(ctx context.Context, sel ast.SelectionSet, obj *model.MatchPathRoute) graphql.Marshaler {
@@ -41897,18 +42176,13 @@ func (ec *executionContext) _MatchPathRoute(ctx context.Context, sel ast.Selecti
 		switch field.Name {
 		case "__typename":
 			out.Values[i] = graphql.MarshalString("MatchPathRoute")
-		case "to":
-			out.Values[i] = ec._MatchPathRoute_to(ctx, field, obj)
+		case "path":
+			out.Values[i] = ec._MatchPathRoute_path(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "positions":
 			out.Values[i] = ec._MatchPathRoute_positions(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "choosesAgain":
-			out.Values[i] = ec._MatchPathRoute_choosesAgain(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -44063,7 +44337,7 @@ func (ec *executionContext) _Player(ctx context.Context, sel ast.SelectionSet, o
 	return out
 }
 
-var playerNotRegisteredErrorImplementors = []string{"PlayerNotRegisteredError", "RegisterAvatarResult", "BoardsResult", "BoardResult", "CardResult", "DeckResult", "GameRulesResult", "MatchResult", "DrawMatchCardResult", "DiscardMatchCardResult", "RollMatchDiceResult", "ChooseMatchPathResult", "PlaceMatchCreatureResult", "UseMatchSpellResult", "InvadeMatchTerritoryResult", "AttackMatchTerritoryResult", "PayMatchTollResult", "DefendMatchTerritoryResult", "UseMatchCreatureAsItemResult", "RelinquishMatchTerritoryResult", "LevelUpMatchLandResult", "MoveMatchCreatureResult", "ChangeMatchLandElementResult", "ExchangeMatchCreatureResult", "EndMatchTurnResult", "ChooseMatchRewardPackResult", "MatchProgressResult", "MatchEventsResult", "NpcAvatarResult", "MeResult", "MyRoomsResult", "RoomResult", "CreateRoomResult", "ChangeRoomSeatsResult", "ChangeRoomMatchRulesResult", "ChangeRoomSeatChoiceResult", "PublishRoomResult", "DeclareRoomReadyResult", "DeclareRoomNextResult", "ResumeRoomResult", "RenameRoomResult", "CloseRoomResult"}
+var playerNotRegisteredErrorImplementors = []string{"PlayerNotRegisteredError", "RegisterAvatarResult", "BoardsResult", "BoardResult", "CardResult", "DeckResult", "GameRulesResult", "MatchResult", "MatchPathCourseResult", "DrawMatchCardResult", "DiscardMatchCardResult", "RollMatchDiceResult", "ChooseMatchPathResult", "PlaceMatchCreatureResult", "UseMatchSpellResult", "InvadeMatchTerritoryResult", "AttackMatchTerritoryResult", "PayMatchTollResult", "DefendMatchTerritoryResult", "UseMatchCreatureAsItemResult", "RelinquishMatchTerritoryResult", "LevelUpMatchLandResult", "MoveMatchCreatureResult", "ChangeMatchLandElementResult", "ExchangeMatchCreatureResult", "EndMatchTurnResult", "ChooseMatchRewardPackResult", "MatchProgressResult", "MatchEventsResult", "NpcAvatarResult", "MeResult", "MyRoomsResult", "RoomResult", "CreateRoomResult", "ChangeRoomSeatsResult", "ChangeRoomMatchRulesResult", "ChangeRoomSeatChoiceResult", "PublishRoomResult", "DeclareRoomReadyResult", "DeclareRoomNextResult", "ResumeRoomResult", "RenameRoomResult", "CloseRoomResult"}
 
 func (ec *executionContext) _PlayerNotRegisteredError(ctx context.Context, sel ast.SelectionSet, obj *model.PlayerNotRegisteredError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, playerNotRegisteredErrorImplementors)
@@ -44226,6 +44500,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_match(ctx, field)
+				})
+		case "matchPathCourse":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_matchPathCourse(ctx, field)
 				})
 		case "matchEvents":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
@@ -46279,6 +46559,25 @@ func (ec *executionContext) marshalNBoardPosition2ᚖgitlabᚗcomᚋaimerzarashi
 	return ec._BoardPosition(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalNBoardPositionInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionInput(ctx context.Context, v any) (model.BoardPositionInput, error) {
+	res, err := ec.unmarshalInputBoardPositionInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) unmarshalNBoardPositionInput2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionInputᚄ(ctx context.Context, v any) ([]*model.BoardPositionInput, error) {
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]*model.BoardPositionInput, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNBoardPositionInput2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionInput(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
 func (ec *executionContext) unmarshalNBoardPositionInput2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPositionInput(ctx context.Context, v any) (*model.BoardPositionInput, error) {
 	res, err := ec.unmarshalInputBoardPositionInput(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
@@ -47404,6 +47703,14 @@ func (ec *executionContext) unmarshalNMatchParticipantKind2gitlabᚗcomᚋaimerz
 
 func (ec *executionContext) marshalNMatchParticipantKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchParticipantKind(ctx context.Context, sel ast.SelectionSet, v model.MatchParticipantKind) graphql.Marshaler {
 	return v
+}
+
+func (ec *executionContext) marshalNMatchPathCourseResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchPathCourseResult(ctx context.Context, sel ast.SelectionSet, v model.MatchPathCourseResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "MatchPathCourseResult!")
+		return graphql.Null
+	}
+	return ec._MatchPathCourseResult(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNMatchPathRoute2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchPathRouteᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MatchPathRoute) graphql.Marshaler {

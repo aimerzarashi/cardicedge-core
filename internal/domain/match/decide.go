@@ -30,7 +30,7 @@ func Decide(state State, cmd Command, now time.Time, random Random) ([]Event, er
 	case *RollCommand:
 		return playTurn(state, c.By, PhaseRolling, now, func(r *recorder) error { return roll(r, random) })
 	case *ChoosePathCommand:
-		return playTurn(state, c.By, PhaseChoosingPath, now, func(r *recorder) error { return choosePath(r, c.To) })
+		return playTurn(state, c.By, PhaseChoosingPath, now, func(r *recorder) error { return choosePaths(r, c.Path) })
 	case *PlaceCreatureCommand:
 		return playTurn(state, c.By, PhasePlacing, now, func(r *recorder) error { return place(r, c.HandIndex) })
 	case *LevelUpLandCommand:
@@ -219,6 +219,21 @@ func lastingTurns(effect effect.SpellEffect) (int, bool) {
 		return effect.FixedDice.Turns.Int(), true
 	}
 	return 0, false
+}
+
+func choosePaths(r *recorder, path []board.Position) error {
+	if len(path) == 0 {
+		return ErrPathNotAllowed
+	}
+	for i, to := range path {
+		if i > 0 && r.state.Phase != PhaseChoosingPath {
+			return ErrPathNotAllowed
+		}
+		if err := choosePath(r, to); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func choosePath(r *recorder, to board.Position) error {

@@ -277,9 +277,9 @@ type Match {
   "今の番の人が選べる行き先（CHOOSING_PATH のときだけ中身がある。ほかの段階は空）"
   pathChoices: [BoardPosition!]!
   # 止まるまでの決まり（行き先が 1 つの間は進む・行き止まりで折り返す・転送円・拠点・勝ち）を画面に持たせないため、行き先を選ぶ操作を
-  # 今の状態に当てた結果を core が出す（core#203）
-  "行き先ごとの道のり（pathChoices の順。CHOOSING_PATH のときだけ中身がある。ほかの段階は空）"
-  pathRoutes: [MatchPathRoute!]!
+  # 今の状態に当てた結果を core が出す（core#203）。止まるマスまでの道は matchPathCourse で狭めて読む（core#204）
+  "今の番の人が止まれるマス（行の順、同じ行は列の順。途中の分かれ道も先までたどる。CHOOSING_PATH のときだけ中身がある。ほかの段階は空）"
+  pathStops: [BoardPosition!]!
   # 使えるかの決まり（効果のあるスペルか・コストが払えるか・このターンにまだ使っていないか）を画面に持たせないため、core が選べる手札を出す
   "今の番の人が使えるスペル（手札の順。ROLLING で、このターンにまだ使っていないときだけ中身がある）"
   spellChoices: [MatchSpellChoice!]!
@@ -333,7 +333,36 @@ extend type Query {
     "対戦の公開用の ID"
     id: UUID!
   ): MatchResult!
+  """
+  今の番の人が stop に止まり、through のマスをすべて（順は問わない）通る道で狭めたコース（読めるのは match と同じ人）。
+  分かれ道で選ぶ段階でないとき・止まれないマスや通れないマスを渡したときは count が 0
+  """
+  # 画面は止まるマスを選んでから、通りたいマスを押して狭める。押すたびに読む（道をすべて返すと、格子の盤で 12 歩のとき止まるマス 1 つへの
+  # 道が数千になるため。2026-11-24 オーナー。core#204）
+  matchPathCourse(
+    "対戦の公開用の ID"
+    id: UUID!
+    "止まるマス（Match.pathStops の 1 つ）"
+    stop: BoardPositionInput!
+    "通るマス（押した順。順は問わずに狭める。止まるマスは無視する）"
+    through: [BoardPositionInput!]!
+  ): MatchPathCourseResult!
 }
+
+"止まるマスと通るマスで狭めたコース"
+type MatchPathCourse {
+  "読んだ対戦の版（Match.revision。画面は手元の版と違えば捨てる）"
+  revision: Int!
+  "残りの道が通るマス（止まるマスは含めない。行の順、同じ行は列の順）"
+  tiles: [BoardPosition!]!
+  "残りの道の数"
+  count: Int!
+  "残りが 1 つならその道。2 つ以上で、どの道も同じマスを通り tiles では狭められないときは残りのすべての道。ほかは空"
+  routes: [MatchPathRoute!]!
+}
+
+"狭めたコースの結果。ログイン中のプレイヤーが未登録なら PlayerNotRegisteredError"
+union MatchPathCourseResult = MatchPathCourse | MatchNotFoundError | PlayerNotRegisteredError
 
 "今の番の参加者ではない（NPC の番も含む）"
 type MatchNotYourTurnError {
@@ -431,8 +460,8 @@ input ChooseMatchPathInput {
   id: UUID!
   "画面が見ていた対戦の revision"
   revision: Int!
-  "行き先の位置（Match.pathChoices の中から選ぶ。選べないものは ValidationErrors の FieldNotFound）"
-  to: BoardPositionInput!
+  "選ぶ行き先の並び（最初は Match.pathChoices の中から、2 つ目からは前の行き先で着いた次の分かれ道で選ぶもの。matchPathCourse の routes の path をそのまま渡せば止まるマスまで進む。空は ValidationErrors の FieldRequired、選べないものがあれば FieldNotFound（項目名 path）。途中で止まれば残りは選べず、尽きてもまだ分かれ道なら選ぶ段階のまま）"
+  path: [BoardPositionInput!]!
 }
 
 "分かれ道で行き先を選ぶ（成功したら対戦の revision が進む）"
@@ -481,14 +510,13 @@ union PlaceMatchCreatureResult =
   | RevisionConflictError
   | PlayerNotRegisteredError
 
-"分かれ道で行き先を 1 つ選んだときの道のり"
+"分かれ道から止まるマスまでの道のり 1 つ"
+# 途中の分かれ道も選んだ先まで並べる。次の分かれ道で切ると、止まるマスを選べずに分かれ道のマスを先に選ぶことになったため（2026-11-24 オーナー。core#204）
 type MatchPathRoute {
-  "選ぶ行き先（pathChoices の 1 つ）"
-  to: BoardPosition!
-  "入るマス（入る順。to から止まるマスまで。最後が止まるマス）"
+  "選ぶ行き先の並び（最初が pathChoices の 1 つ、2 つ目からは途中の分かれ道で選ぶもの。chooseMatchPath の path にそのまま渡す）"
+  path: [BoardPosition!]!
+  "入るマス（入る順。最初の行き先から止まるマスまで。最後が止まるマス）"
   positions: [BoardPosition!]!
-  "止まるマスが次の分かれ道で、もう一度行き先を選ぶ"
-  choosesAgain: Boolean!
 }
 
 "使えるスペル 1 枚"

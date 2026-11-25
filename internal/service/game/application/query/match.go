@@ -85,12 +85,19 @@ type MatchOutcome struct {
 	Reason  MatchEndReason
 }
 
-// 分かれ道で行き先を 1 つ選んだときの道のり（match.PathRoute の写し。core#203）
+// 分かれ道から止まるマスまでの道のり（match.PathRoute の写し。core#203・core#204）
 type MatchPathRoute struct {
-	To        BoardPosition
+	// 選ぶ行き先の並び（chooseMatchPath の path）
+	Path      []BoardPosition
 	Positions []BoardPosition
-	// 止まるマスが次の分かれ道で、もう一度行き先を選ぶ
-	ChoosesAgain bool
+}
+
+// 止まるマスと通るマスで狭めたコース（match.PathCourse の写しに、読んだ版を添える。core#204）
+type MatchPathCourse struct {
+	Revision int64
+	Tiles    []BoardPosition
+	Count    int
+	Routes   []MatchPathRoute
 }
 
 // 使えるスペル 1 枚。Targets は選べる対象のプレイヤー（参加者の番号）で、対象を選ばないスペルは空
@@ -269,7 +276,7 @@ type Match struct {
 	// 今の番の人が選べる行き先。分かれ道で選ぶ段階のときだけ中身がある
 	PathChoices []BoardPosition
 	// 行き先ごとの道のり（PathChoices の順）。分かれ道で選ぶ段階のときだけ中身がある
-	PathRoutes []MatchPathRoute
+	PathStops []BoardPosition
 	// 今の番の人が使えるスペルの手札の番号。振る段階で、このターンにまだ使っていないときだけ中身がある
 	SpellChoices []MatchSpellChoice
 	// 今の番の人が配置できる手札の番号。配置の段階のときだけ中身がある
@@ -354,6 +361,50 @@ func (q *MatchHandler) Get(ctx context.Context, playerID uuid.UUID, matchID uuid
 		found.RoomID, found.Number = &roomID, &number
 	}
 	return found, nil
+}
+
+// 今の番の人が stop に止まり、through のマスをすべて（順は問わない）通る道で狭めたコース。分かれ道で選ぶ段階でないとき・止まれないマスや
+// 通れないマス（負の位置も）を渡したときは、Count が 0。画面がマスを押すたびに読む（道をすべて返すと、目が大きいときに重いため。core#204）
+func (q *MatchHandler) PathCourse(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID, stop BoardPosition, through []BoardPosition) (MatchPathCourse, error) {
+	_, current, _, err := q.access.Open(ctx, playerID, matchID)
+	if err != nil {
+		return MatchPathCourse{}, err
+	}
+	empty := MatchPathCourse{Revision: current.Version, Tiles: []BoardPosition{}, Routes: []MatchPathRoute{}}
+	stopAt, ok := toBoardPosition(stop)
+	if !ok {
+		return empty, nil
+	}
+	tiles := make([]board.Position, 0, len(through))
+	for _, tile := range through {
+		position, ok := toBoardPosition(tile)
+		if !ok {
+			return empty, nil
+		}
+		tiles = append(tiles, position)
+	}
+	course, err := current.PathCourse(stopAt, tiles)
+	if err != nil {
+		return MatchPathCourse{}, err
+	}
+	result := MatchPathCourse{Revision: current.Version, Tiles: fromBoardPositions(course.Tiles), Count: course.Count, Routes: []MatchPathRoute{}}
+	for _, route := range course.Routes {
+		result.Routes = append(result.Routes, MatchPathRoute{Path: fromBoardPositions(route.Path), Positions: fromBoardPositions(route.Positions)})
+	}
+	return result, nil
+}
+
+// 負の位置は盤面に無いので、止まれない・通れないマスと同じに扱う
+func toBoardPosition(position BoardPosition) (board.Position, bool) {
+	x, err := board.NewX(position.X)
+	if err != nil {
+		return board.Position{}, false
+	}
+	y, err := board.NewY(position.Y)
+	if err != nil {
+		return board.Position{}, false
+	}
+	return board.Position{X: x, Y: y}, true
 }
 
 func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current match.Match, viewer player.ID) (Match, error) {
@@ -531,7 +582,7 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 	result := Match{
 		ID: publicID, Revision: current.Version, Round: current.Round, Rules: fromMatchPlayRules(current.Rules),
 		Board: fromMatchBoard(current.Board), Participants: participants,
-		Phase: phase, RemainingSteps: current.RemainingSteps, PathChoices: []BoardPosition{}, PathRoutes: []MatchPathRoute{}, RewardPacks: []MatchRewardPack{},
+		Phase: phase, RemainingSteps: current.RemainingSteps, PathChoices: []BoardPosition{}, PathStops: []BoardPosition{}, RewardPacks: []MatchRewardPack{},
 		SpellChoices: spellChoicesOf(current), PlaceChoices: intChoices(current.PlaceChoices()), InvadeChoices: intChoices(current.InvadeChoices()),
 		ItemChoices: intChoices(current.ItemChoices()), CreatureAsItemChoices: intChoices(current.CreatureAsItemChoices()), RelinquishChoices: fromBoardPositions(current.RelinquishChoices()), Territories: []MatchTerritory{},
 		LandLevels: []MatchLandLevel{}, LevelUpChoices: []MatchLevelUpChoice{}, ExchangeChoices: exchangeChoicesOf(current), ElementChangeChoices: []MatchElementChangeChoice{},
@@ -622,15 +673,11 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 	}
 	if phase == MatchPhaseChoosingPath {
 		result.PathChoices = fromBoardPositions(current.PathChoices())
-		routes, err := current.PathRoutes()
+		stops, err := current.PathStops()
 		if err != nil {
 			return Match{}, err
 		}
-		for _, route := range routes {
-			result.PathRoutes = append(result.PathRoutes, MatchPathRoute{
-				To: NewBoardPosition(route.To.X.Int(), route.To.Y.Int()), Positions: fromBoardPositions(route.Positions), ChoosesAgain: route.ChoosesAgain,
-			})
-		}
+		result.PathStops = fromBoardPositions(stops)
 	}
 	if current.Result != nil {
 		outcome, err := fromMatchResult(*current.Result)

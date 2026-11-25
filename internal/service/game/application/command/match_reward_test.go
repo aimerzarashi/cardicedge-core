@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/constraint"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
@@ -38,7 +39,7 @@ func newEndedMatchFixture(t *testing.T) matchTurnFixture {
 	t.Helper()
 	f := newMatchTurnFixtureWithRoundLimit(t, orderedRandom{}, 1)
 	changed := f.playUntilChoosingPath(t)
-	changed, err := f.handler.ChoosePath(f.player, f.publicID, changed.Revision, 2, 0)
+	changed, err := f.handler.ChoosePath(f.player, f.publicID, changed.Revision, []command.PathStep{{X: 2, Y: 0}})
 	require.NoError(t, err)
 	changed, err = f.handler.EndTurn(f.player, f.publicID, changed.Revision)
 	require.NoError(t, err)
@@ -50,7 +51,7 @@ func newEndedMatchFixture(t *testing.T) matchTurnFixture {
 	// NPC の番はテストから送り、(1,1) に配置してターンを終えると、ラウンドの上限で終わる
 	npc := matchtest.Index(t, 1)
 	f.npcDo(t, &match.RollCommand{By: npc})
-	f.npcDo(t, &match.ChoosePathCommand{By: npc, To: boardtest.Position(t, 1, 1)})
+	f.npcDo(t, &match.ChoosePathCommand{By: npc, Path: []board.Position{boardtest.Position(t, 1, 1)}})
 	f.npcDo(t, &match.PlaceCreatureCommand{By: npc, HandIndex: 0})
 	require.Equal(t, match.PhaseEnded, f.load(t).Phase)
 	return f
