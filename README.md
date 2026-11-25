@@ -208,6 +208,29 @@ core は、HTTP の呼び出し・GraphQL の操作とリゾルバー・投影�
   - 投影: `projection <購読者の名前>`。いつも新しいトレース（件数で形を変えない）で、新しく反映したイベントの元のトレースすべてへリンクを張る。属性は `subscriber_kind`・`subscriber_name`・`entity_type`・`entity_id`・`aggregate_version`（作り直した後の版）・`event_ids`（新しく反映したイベントの `event_id` の一覧）
   - 探し方（Grafana の Explore で Tempo）: 元のトレース → 投影は TraceQL の `{ link:traceID = "<trace id>" }`。投影 → 元は、投影のスパンの詳細に出るリンクをたどる。名前・属性でも探せる（`{ name = "projection boards" }`、`{ span.event_id = 95 }`、`{ span.entity_id = 12 && span.subscriber_kind = "policy" }`。属性の名前は処理のログと同じなので、ログの値をそのまま使える）。送った直後の検索では、数十秒は出ないことがある
 
+## 盤面ごとの負荷を測る（tools/matchbench。core#207）
+
+開発の core_game に写したマスタ（`make seed-master`・`make publish-master` 済み）から、本番の対戦と同じ写し方（`MatchStartHandler.StartCommand`）で全員 NPC の対戦を作り、DB に保存せずに最後まで回して、盤面ごとの負荷を数える。画面の描画は game の README の「盤面ごとの負荷を測る」。
+
+```sh
+docker compose exec core go run ./tools/matchbench -games 20 -workers 4
+# 盤面を絞る・重い手を書き出す・CPU のプロファイル
+docker compose exec core go run ./tools/matchbench -boards 格子の盤 -slow 3s -cpuprofile /tmp/grid.prof
+docker compose exec core sh -c 'go build -o /tmp/matchbench ./tools/matchbench && go tool pprof -top -cum /tmp/matchbench /tmp/grid.prof'
+```
+
+- 出すもの: 1 戦の時間・1 戦のイベントの数・NPC の 1 手の時間（平均・95%・最大。分かれ道の手・振る前の手・ほかに分けて）・画面のルート選択の query（止まれるマス `Match.pathStops`・止まるマスごとの最初の `matchPathCourse`）の時間
+- 席は `-avatar`（既定 ゴリガン。割り当てたデッキを席の順に交互に使う）と `-mindsets`（既定 バランス・侵略型・育成型・バランス）。盤面は `-boards`（既定 チュートリアル・近道のある輪・見本の周回ボード・格子の盤）
+- 測るたびに機械の負荷で値が揺れる。比べるときは同じ回数・同じ同時の数で、ほかの重い処理を止めて流す
+- 2026-11-25 の値（各 20 戦・4 席。core#207）:
+
+| 盤面 | 1 戦 | イベント/戦 | NPC の 1 手 平均 / 95% / 最大 | 止まれるマス 最大 | 狭めたルート 最大 |
+|---|---|---|---|---|---|
+| チュートリアル | 1.7 秒 | 871 | 5ms / 30ms / 0.2 秒 | 3ms | 3ms |
+| 近道のある輪 | 4.0 秒 | 999 | 10ms / 52ms / 0.5 秒 | 7ms | 6ms |
+| 見本の周回ボード | 9.1 秒 | 809 | 26ms / 134ms / 1.2 秒 | 20ms | 49ms |
+| 格子の盤 | 53 秒 | 1279 | 76ms / 392ms / 8.6 秒 | 109ms | 147ms |
+
 ## 他プロジェクトとの統合
 
 `make up` すると共有ネットワーク `diecardomain-game`（game 用）と `diecardomain-studio`（studio 用）の両方に参加する（無ければ作成する）。

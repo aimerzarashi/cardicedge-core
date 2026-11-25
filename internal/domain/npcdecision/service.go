@@ -4,7 +4,6 @@
 package npcdecision
 
 import (
-	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"slices"
@@ -214,7 +213,9 @@ func (o outcome) plus(other outcome, rate float64) outcome {
 // origin は判断を始めたときの状態（消耗と空けた土地は、そこから変わった分を数える）
 func outcomeOf(origin, state match.Match, by match.ParticipantIndex) outcome {
 	var result outcome
-	totals := state.TotalMagics()
+	// 価値は領地ごとに引かず 1 回で数え、総魔力にも使う（領地ごとに引くと連鎖を数え直し、先読みで重かった。core#207）
+	values := state.TerritoryValues()
+	totals := state.TotalMagicsOf(values)
 	for i, total := range totals {
 		if i == by.Int() {
 			result.ownTotalMagic = float64(total)
@@ -237,7 +238,7 @@ func outcomeOf(origin, state match.Match, by match.ParticipantIndex) outcome {
 			continue
 		}
 		if lost := before.HitPoints.Int() - now.HitPoints.Int(); lost > 0 {
-			result.attrition += float64(lost) / float64(now.Base.HitPoints.Int()) * float64(state.TerritoryValue(territory))
+			result.attrition += float64(lost) / float64(now.Base.HitPoints.Int()) * float64(values[territory.Position])
 		}
 	}
 	for _, territory := range origin.Territories {
@@ -248,7 +249,7 @@ func outcomeOf(origin, state match.Match, by match.ParticipantIndex) outcome {
 			result.vacated += float64(origin.TerritoryValue(territory))
 		}
 	}
-	result.defense = defenseLoss(state, by)
+	result.defense = defenseLoss(state, by, values)
 	return result
 }
 
@@ -257,7 +258,7 @@ func outcomeOf(origin, state match.Match, by match.ParticipantIndex) outcome {
 // 侵略する側は勝てると見込んだときにしか攻めないため）。攻めの強さは、相手ごとの手札のクリーチャーの AT ＋ その相手の手札で
 // 一番強い武器の AT の増減の、相手全員での一番大きい値。サイコロの届く範囲で相手を絞らない（絞る形はまだ試していない）。
 // 取られる見込みを割合にせず価値をまるごと損に数えるのは、割合（0.3）にすると効き目が無くなったため（core#194）
-func defenseLoss(state match.Match, by match.ParticipantIndex) float64 {
+func defenseLoss(state match.Match, by match.ParticipantIndex, values map[board.Position]int) float64 {
 	threat := strongestThreat(state, by)
 	loss := 0.0
 	for _, territory := range state.Territories {
@@ -269,7 +270,7 @@ func defenseLoss(state match.Match, by match.ParticipantIndex) float64 {
 			continue
 		}
 		if placed.HitPoints.Int()+state.TerrainBonus(territory) <= threat {
-			loss += float64(state.TerritoryValue(territory))
+			loss += float64(values[territory.Position])
 		}
 	}
 	return loss
@@ -489,110 +490,322 @@ func choosePath(current match.Match, by match.ParticipantIndex, weights npcminds
 }
 
 // 1 つの判断の中の先読み。同じ状態からの先は同じ点になるので、状態ごとに 1 回だけ測って覚える（道を 1 本ずつたどると、格子のような
-// 分かれ道の多い盤面で道の数だけ測り直し、振る前のサイコロのスペルの判断が 7 分を超えた。2026-11-25 オーナー。core#204）
+// 分かれ道の多い盤面で道の数だけ測り直し、振る前のサイコロのスペルの判断が 7 分を超えた。2026-11-25 オーナー。core#204）。
+// 止まった後の点は、止まったマスでの行動（通った領地によらない）と、通った自分の領地ごとの領地コマンドに分けて測り、大きい方を取る。
+// どの領地を通ったかの組みごとに測り直すと、領地の多い終盤で組みが爆発した（格子の盤で 1 手 174 秒。2026-11-25 オーナー。core#207）
 type lookahead struct {
 	origin  match.Match
 	by      match.ParticipantIndex
 	weights npcmindset.CriterionWeights
 	samples int
 	random  match.Random
-	memo    map[string]lookaheadValue
+	nodes   map[string]*lookaheadNode
 }
 
-// 先読みの点と、分かれ道の状態ならそこから一番よい行き先の並び
-type lookaheadValue struct {
+// 先読みの節。分かれ道か、止まったところ（番が終わった・対戦が終わったところも含む）
+type lookaheadNode struct {
+	state    match.Match
+	fork     bool
+	children []lookaheadEdge
+	// 前に通った領地を使わないときの一番よい点（止まったところは止まったマスでの行動。分かれ道は、この先で通る領地のコマンドも含む）
+	plain *lookaheadBest
+	// 領地 T を前に通っていて、コマンドを使えるときの一番よい点（T へのコマンドだけ。使えなければ ok が false）
+	commanded map[board.Position]*lookaheadBest
+}
+
+// 分かれ道の行き先 1 つと、そこまでに新しく通った自分の領地
+type lookaheadEdge struct {
+	to     board.Position
+	node   *lookaheadNode
+	passed []board.Position
+}
+
+// 一番よい点と、そのときの行き先（分かれ道のとき）。via は、その先で領地 via のコマンドを使う道を続けること
+type lookaheadBest struct {
 	value float64
-	path  []board.Position
+	ok    bool
+	to    board.Position
+	via   *board.Position
 }
 
 func newLookahead(origin match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, samples int, random match.Random) *lookahead {
-	return &lookahead{origin: origin, by: by, weights: weights, samples: samples, random: random, memo: map[string]lookaheadValue{}}
+	return &lookahead{origin: origin, by: by, weights: weights, samples: samples, random: random, nodes: map[string]*lookaheadNode{}}
 }
 
-// 行き先を当てた後の点（continuationValue）と、その先の分かれ道で一番よい行き先の並び
+// 行き先を当てた後の点と、その先の分かれ道で一番よい行き先の並び
 func (l *lookahead) pathValue(current match.Match, to board.Position) (float64, []board.Position, error) {
 	after, err := apply(current, &match.ChoosePathCommand{By: l.by, Path: []board.Position{to}}, rand.New(rand.NewPCG(0, 0)))
 	if err != nil {
 		return 0, nil, err
 	}
-	measured, err := l.continuationValue(after)
-	return measured.value, measured.path, err
+	return l.value(after)
 }
 
-// 当てた後に自分が選ぶ段階なら、その候補の一番よい点。自分の番が終わっていれば、その状態の点
-func (l *lookahead) continuationValue(after match.Match) (lookaheadValue, error) {
-	key, err := l.key(after)
-	if err != nil {
-		return lookaheadValue{}, err
-	}
-	if measured, ok := l.memo[key]; ok {
-		return measured, nil
-	}
-	measured, err := l.measureContinuation(after)
-	if err != nil {
-		return lookaheadValue{}, err
-	}
-	l.memo[key] = measured
-	return measured, nil
+// 当てた後の状態の点（自分が選ぶ段階なら、その先の一番よい点）
+func (l *lookahead) continuationValue(after match.Match) (float64, error) {
+	value, _, err := l.value(after)
+	return value, err
 }
 
-// 先読みで同じ状態かの鍵。歩く間に変わるのは、歩く人の参加者の状態（位置・直前のマス・魔力・チェックポイントの印等）・残りの歩数・段階と、
-// 通ったマスだけ。通ったマスは領地コマンドを使える自分の領地を決めるだけなので、通った自分の領地（並びを問わない）にまとめる
-func (l *lookahead) key(after match.Match) (string, error) {
+// 状態の点と、分かれ道ならそこから一番よい行き先の並び。これまでに通った自分の領地のコマンドも数える
+func (l *lookahead) value(after match.Match) (float64, []board.Position, error) {
+	node, err := l.node(after)
+	if err != nil {
+		return 0, nil, err
+	}
+	best, err := l.plain(node)
+	if err != nil {
+		return 0, nil, err
+	}
+	var via *board.Position
+	for _, position := range l.ownPassed(after, 0) {
+		commanded, err := l.commanded(node, position)
+		if err != nil {
+			return 0, nil, err
+		}
+		if commanded.ok && commanded.value > best.value {
+			best, via = commanded, &position
+		}
+	}
+	if via != nil {
+		return best.value, l.followCommanded(node, *via), nil
+	}
+	return best.value, l.followPlain(node), nil
+}
+
+func (l *lookahead) node(state match.Match) (*lookaheadNode, error) {
+	moving, err := state.MovingStateKey(l.by)
+	if err != nil {
+		return nil, err
+	}
+	key := fmt.Sprintf("%t%s", state.Phase == match.PhaseChoosingPath, moving)
+	if node, ok := l.nodes[key]; ok {
+		return node, nil
+	}
+	node := &lookaheadNode{state: state, fork: state.Phase == match.PhaseChoosingPath, commanded: map[board.Position]*lookaheadBest{}}
+	l.nodes[key] = node
+	if node.fork {
+		for _, to := range state.PathChoices() {
+			after, err := apply(state, &match.ChoosePathCommand{By: l.by, Path: []board.Position{to}}, rand.New(rand.NewPCG(0, 0)))
+			if err != nil {
+				return nil, err
+			}
+			child, err := l.node(after)
+			if err != nil {
+				return nil, err
+			}
+			node.children = append(node.children, lookaheadEdge{to: to, node: child, passed: l.ownPassed(after, len(state.PassedPositions))})
+		}
+	}
+	return node, nil
+}
+
+// 通ったマス（from 番目から後）のうち、自分の領地（重ねない）
+func (l *lookahead) ownPassed(state match.Match, from int) []board.Position {
 	var passed []board.Position
-	for _, position := range after.PassedPositions {
-		territory, ok := after.TerritoryAt(position)
+	for _, position := range state.PassedPositions[min(from, len(state.PassedPositions)):] {
+		territory, ok := state.TerritoryAt(position)
 		if !ok || slices.Contains(passed, position) {
 			continue
 		}
-		if owner, ok := after.TerritoryOwner(territory); ok && owner == l.by {
+		if owner, ok := state.TerritoryOwner(territory); ok && owner == l.by {
 			passed = append(passed, position)
 		}
 	}
-	slices.SortFunc(passed, board.Position.Compare)
-	key, err := json.Marshal(struct {
-		Participant    match.ParticipantState
-		RemainingSteps int
-		Phase          match.Phase
-		Passed         []board.Position
-	}{after.Participants[l.by], after.RemainingSteps, after.Phase, passed})
-	return string(key), err
+	return passed
 }
 
-func (l *lookahead) measureContinuation(after match.Match) (lookaheadValue, error) {
-	awaiting, ok := after.AwaitingParticipant()
-	// 目標の魔力に届いて拠点に入ると、その行き先で対戦が終わる（終わった後も待っている人は返るが、選べる行動は無い）
-	if !ok || awaiting != l.by || !scored(after.Phase) || after.Phase == match.PhaseEnded {
-		return lookaheadValue{value: score(after, outcomeOf(l.origin, after, l.by), l.weights)}, nil
+func (l *lookahead) plain(node *lookaheadNode) (*lookaheadBest, error) {
+	if node.plain != nil {
+		return node.plain, nil
 	}
-	if after.Phase == match.PhaseChoosingPath {
-		var best lookaheadValue
-		for i, to := range after.PathChoices() {
-			value, rest, err := l.pathValue(after, to)
+	best := &lookaheadBest{}
+	if node.fork {
+		for _, edge := range node.children {
+			value, err := l.plain(edge.node)
 			if err != nil {
-				return lookaheadValue{}, err
+				return nil, err
 			}
-			if i == 0 || value > best.value {
-				best = lookaheadValue{value: value, path: append([]board.Position{to}, rest...)}
+			candidate := &lookaheadBest{value: value.value, ok: true, to: edge.to}
+			for _, position := range edge.passed {
+				commanded, err := l.commanded(edge.node, position)
+				if err != nil {
+					return nil, err
+				}
+				if commanded.ok && commanded.value > candidate.value {
+					candidate = &lookaheadBest{value: commanded.value, ok: true, to: edge.to, via: &position}
+				}
+			}
+			if !best.ok || candidate.value > best.value {
+				best = candidate
 			}
 		}
+	} else {
+		value, err := l.stopPlain(node.state)
+		if err != nil {
+			return nil, err
+		}
+		best = &lookaheadBest{value: value, ok: true}
+	}
+	node.plain = best
+	return best, nil
+}
+
+func (l *lookahead) commanded(node *lookaheadNode, territory board.Position) (*lookaheadBest, error) {
+	if best, ok := node.commanded[territory]; ok {
 		return best, nil
 	}
-	candidates, err := candidatesOf(after, l.by, after.ActionChoices())
-	if err != nil {
-		return lookaheadValue{}, err
-	}
-	best := 0.0
-	for i, candidate := range candidates {
-		measured, err := measure(l.origin, after, l.by, candidate, l.weights, l.samples, l.random)
+	best := &lookaheadBest{}
+	if node.fork {
+		for _, edge := range node.children {
+			value, err := l.commanded(edge.node, territory)
+			if err != nil {
+				return nil, err
+			}
+			if value.ok && (!best.ok || value.value > best.value) {
+				best = &lookaheadBest{value: value.value, ok: true, to: edge.to}
+			}
+		}
+	} else {
+		value, ok, err := l.stopCommanded(node.state, territory)
 		if err != nil {
-			return lookaheadValue{}, err
+			return nil, err
 		}
-		if value := score(after, measured, l.weights); i == 0 || value > best {
-			best = value
+		best = &lookaheadBest{value: value, ok: ok}
+	}
+	node.commanded[territory] = best
+	return best, nil
+}
+
+func (l *lookahead) followPlain(node *lookaheadNode) []board.Position {
+	if !node.fork || node.plain == nil {
+		return nil
+	}
+	edge := node.edge(node.plain.to)
+	if node.plain.via != nil {
+		return append([]board.Position{edge.to}, l.followCommanded(edge.node, *node.plain.via)...)
+	}
+	return append([]board.Position{edge.to}, l.followPlain(edge.node)...)
+}
+
+func (l *lookahead) followCommanded(node *lookaheadNode, territory board.Position) []board.Position {
+	best := node.commanded[territory]
+	if !node.fork || best == nil || !best.ok {
+		return nil
+	}
+	edge := node.edge(best.to)
+	return append([]board.Position{edge.to}, l.followCommanded(edge.node, territory)...)
+}
+
+func (n *lookaheadNode) edge(to board.Position) lookaheadEdge {
+	for _, edge := range n.children {
+		if edge.to == to {
+			return edge
 		}
 	}
-	return lookaheadValue{value: best}, nil
+	return lookaheadEdge{}
+}
+
+// 止まったところの、前に通った領地を使わない点。自分が選ぶ段階でなければ、その状態の点。拠点・チェックポイントにちょうど止まったら、
+// 通ったかによらずすべての領地のコマンドを選べるので、ここで全部を測る
+func (l *lookahead) stopPlain(state match.Match) (float64, error) {
+	awaiting, ok := state.AwaitingParticipant()
+	// 目標の魔力に届いて拠点に入ると、その行き先で対戦が終わる（終わった後も待っている人は返るが、選べる行動は無い）
+	if !ok || awaiting != l.by || !scored(state.Phase) || state.Phase == match.PhaseEnded {
+		return score(state, outcomeOf(l.origin, state, l.by), l.weights), nil
+	}
+	exact := l.stoppedOnBaseOrCheckpoint(state)
+	if !exact {
+		state = l.withPassed(state, nil)
+	}
+	candidates, err := candidatesOf(state, l.by, state.ActionChoices())
+	if err != nil {
+		return 0, err
+	}
+	best, found := 0.0, false
+	for _, candidate := range candidates {
+		if _, command := territoryOf(candidate); command && !exact {
+			continue
+		}
+		measured, err := measure(l.origin, state, l.by, candidate, l.weights, l.samples, l.random)
+		if err != nil {
+			return 0, err
+		}
+		if value := score(state, measured, l.weights); !found || value > best {
+			best, found = value, true
+		}
+	}
+	return best, nil
+}
+
+// 止まったところで、前に通った領地 territory のコマンドを使う一番よい点（使えるコマンドが無ければ false）
+func (l *lookahead) stopCommanded(state match.Match, territory board.Position) (float64, bool, error) {
+	awaiting, ok := state.AwaitingParticipant()
+	if !ok || awaiting != l.by || !scored(state.Phase) || state.Phase == match.PhaseEnded || l.stoppedOnBaseOrCheckpoint(state) {
+		return 0, false, nil
+	}
+	state = l.withPassed(state, []board.Position{territory})
+	candidates, err := candidatesOf(state, l.by, state.ActionChoices())
+	if err != nil {
+		return 0, false, err
+	}
+	best, found := 0.0, false
+	for _, candidate := range candidates {
+		if position, command := territoryOf(candidate); !command || position != territory {
+			continue
+		}
+		measured, err := measure(l.origin, state, l.by, candidate, l.weights, l.samples, l.random)
+		if err != nil {
+			return 0, false, err
+		}
+		if value := score(state, measured, l.weights); !found || value > best {
+			best, found = value, true
+		}
+	}
+	return best, found, nil
+}
+
+// 通ったマスを置き換えた写し。止まったマスに行動が無いとき、領地コマンドを使える領地があれば段階は領地コマンドを選ぶ段階、
+// 無ければ終わりの段階（match の stopPhase と同じ決まり）
+func (l *lookahead) withPassed(state match.Match, passed []board.Position) match.Match {
+	if state.Phase == match.PhaseTerritoryCommanding || state.Phase == match.PhaseEnding {
+		state.Phase = match.PhaseEnding
+		if len(passed) > 0 {
+			state.Phase = match.PhaseTerritoryCommanding
+		}
+	}
+	state.PassedPositions = passed
+	return state
+}
+
+// 拠点かチェックポイントに、サイコロの目を使い切ってちょうど止まったか（match の stoppedOnBaseOrCheckpoint と同じ決まり）
+func (l *lookahead) stoppedOnBaseOrCheckpoint(state match.Match) bool {
+	if len(state.PassedPositions) == 0 || state.RemainingSteps > 0 {
+		return false
+	}
+	position := state.Participants[l.by].Position
+	for _, tile := range state.Board.Tiles {
+		if tile.Position == position {
+			return tile.Kind == board.TileKindBase || tile.Kind == board.TileKindCheckpoint
+		}
+	}
+	return false
+}
+
+// 領地コマンドの候補なら、使う領地
+func territoryOf(cmd match.Command) (board.Position, bool) {
+	switch c := cmd.(type) {
+	case *match.LevelUpLandCommand:
+		return c.Position, true
+	case *match.ExchangeCreatureCommand:
+		return c.Position, true
+	case *match.ChangeLandElementCommand:
+		return c.Position, true
+	case *match.MoveCreatureCommand:
+		return c.From, true
+	default:
+		return board.Position{}, false
+	}
 }
 
 // 振る前の候補（振る・スペル）を、振った後の点の平均で比べる。目は振る前に分からないので、出る目をすべて同じ重さで数える
@@ -678,11 +891,11 @@ func rollValue(origin, current match.Match, by match.ParticipantIndex, weights n
 		if err != nil {
 			return 0, err
 		}
-		measured, err := ahead.continuationValue(after)
+		value, err := ahead.continuationValue(after)
 		if err != nil {
 			return 0, err
 		}
-		total += measured.value * face.weight
+		total += value * face.weight
 	}
 	return total, nil
 }

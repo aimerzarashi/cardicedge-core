@@ -1540,6 +1540,7 @@ func valueAt(t *testing.T, state match.Match, x int) int {
 	return state.TerritoryValue(territory)
 }
 
+// 1 つずつ引く TerritoryValue と、まとめて数える TerritoryValues は同じ値になる
 func TestMatch_TerritoryValueMultipliesTheBaseTheLevelAndTheChain(t *testing.T) {
 	type owned struct{ owner, x, level int }
 	tests := []struct {
@@ -1566,6 +1567,7 @@ func TestMatch_TerritoryValueMultipliesTheBaseTheLevelAndTheChain(t *testing.T) 
 				state = withTerritory(t, state, territory.owner, territory.x, territory.level)
 			}
 			require.Equal(t, tt.want, valueAt(t, state, tt.x))
+			require.Equal(t, tt.want, state.TerritoryValues()[pos(t, tt.x, 0)])
 		})
 	}
 }
