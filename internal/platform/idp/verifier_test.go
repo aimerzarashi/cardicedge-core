@@ -117,15 +117,17 @@ func TestVerify_RefetchesJWKSForUnknownKid(t *testing.T) {
 	require.Greater(t, server.RequestCount(), before)
 }
 
-// studio が最初の鍵を作った直後（core はまだ鍵を知らない）に、その鍵の JWT が同時に来ても、取り直しの枠を取れなかった方も受け付ける（core#51）
+// studio が最初の鍵を作った直後（core はまだ鍵を知らない）に、その鍵の JWT が同時に来ても、取り直しの枠を取れなかった方も受け付ける（core#51）。
+// 10 個まで同時に来ても、1 個ずつ 1 秒待たせない（呼ぶ側の待ちの上限より先に切られて 401 になったため。core#209）
 func TestVerify_AcceptsConcurrentTokensWithNewKid(t *testing.T) {
 	verifier, server := newVerifier(t)
 	key := idptest.NewKey(t, "new")
 	server.SetKeys(key)
 	token := key.Sign(t, idptest.ValidClaims("user-1"))
 
-	const concurrency = 3
+	const concurrency = 10
 	errs := make(chan error, concurrency)
+	start := time.Now()
 	var wg sync.WaitGroup
 	for range concurrency {
 		wg.Go(func() {
@@ -134,9 +136,11 @@ func TestVerify_AcceptsConcurrentTokensWithNewKid(t *testing.T) {
 		})
 	}
 	wg.Wait()
+	elapsed := time.Since(start)
 	close(errs)
 
 	for err := range errs {
 		require.NoError(t, err)
 	}
+	require.Less(t, elapsed, 2*time.Second)
 }
