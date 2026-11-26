@@ -84,6 +84,7 @@ func fromQueryMatch(match query.Match) (*model.Match, error) {
 			TotalMagic: participant.TotalMagic,
 			Magic:      participant.Magic, Hand: hand, DrawPileCount: participant.DrawPileCount, DiscardPile: discardPile, TurnOrder: participant.TurnOrder,
 			PassedCheckpoints:  fromQueryPositions(participant.PassedCheckpoints),
+			Laps:               participant.Laps,
 			LastingSpellEffect: fromMatchLastingSpellEffect(participant.LastingSpellEffect),
 		}
 	}

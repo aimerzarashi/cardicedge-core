@@ -28,7 +28,7 @@ const matchQuery = `query ($id: UUID!) {
 			id revision round
 			rules { targetMagic startingMagic lapBonus checkpointBonus roundLimit diceMin diceMax baseLandValue lapBonusPerTerritory maxHandCards startingHandCards }
 			board { width height tiles { __typename x y } connections { a { x y } b { x y } } pairs { a { x y } } }
-			participants { kind playerId avatar { id name } position { x y } magic totalMagic hand { __typename id name cost rarity } drawPileCount discardPile { __typename id name } lastingSpellEffect { remainingTurns effect { __typename ... on MultipleDiceSpellEffect { count turns } ... on FixedDiceSpellEffect { value turns } } } turnOrder passedCheckpoints { x y } rewardReceived rewardCards { __typename id name cost rarity } }
+			participants { kind playerId avatar { id name } position { x y } magic totalMagic hand { __typename id name cost rarity } drawPileCount discardPile { __typename id name } lastingSpellEffect { remainingTurns effect { __typename ... on MultipleDiceSpellEffect { count turns } ... on FixedDiceSpellEffect { value turns } } } turnOrder passedCheckpoints { x y } laps rewardReceived rewardCards { __typename id name cost rarity } }
 			currentParticipant
 			awaitingParticipant
 			invadeChoices
@@ -170,6 +170,7 @@ func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testin
 	require.Equal(t, float64(300), player["magic"])
 	require.Equal(t, map[string]any{"x": float64(0), "y": float64(0)}, player["position"])
 	require.Empty(t, player["passedCheckpoints"])
+	require.Equal(t, float64(0), player["laps"])
 	// 山札は並びも中身も見せず枚数だけ。手札は配る枚数まで引き、デッキが足りなければある分だけ（NPC のデッキは配る枚数より少ない）
 	require.Len(t, player["hand"], 5)
 	require.Equal(t, float64(2), player["drawPileCount"])

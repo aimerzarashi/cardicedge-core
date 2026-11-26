@@ -905,6 +905,7 @@ type ComplexityRoot struct {
 		DrawPileCount      func(childComplexity int) int
 		Hand               func(childComplexity int) int
 		Kind               func(childComplexity int) int
+		Laps               func(childComplexity int) int
 		LastingSpellEffect func(childComplexity int) int
 		Magic              func(childComplexity int) int
 		PassedCheckpoints  func(childComplexity int) int
@@ -4659,6 +4660,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchParticipant.Kind(childComplexity), true
+	case "MatchParticipant.laps":
+		if e.ComplexityRoot.MatchParticipant.Laps == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchParticipant.Laps(childComplexity), true
 	case "MatchParticipant.lastingSpellEffect":
 		if e.ComplexityRoot.MatchParticipant.LastingSpellEffect == nil {
 			break
@@ -7523,6 +7530,8 @@ func (ec *executionContext) childFields_MatchParticipant(ctx context.Context, fi
 		return ec.fieldContext_MatchParticipant_lastingSpellEffect(ctx, field)
 	case "passedCheckpoints":
 		return ec.fieldContext_MatchParticipant_passedCheckpoints(ctx, field)
+	case "laps":
+		return ec.fieldContext_MatchParticipant_laps(ctx, field)
 	case "rewardReceived":
 		return ec.fieldContext_MatchParticipant_rewardReceived(ctx, field)
 	case "rewardCards":
@@ -21554,6 +21563,29 @@ func (ec *executionContext) fieldContext_MatchParticipant_passedCheckpoints(_ co
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _MatchParticipant_laps(ctx context.Context, field graphql.CollectedField, obj *model.MatchParticipant) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchParticipant_laps(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Laps, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchParticipant_laps(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchParticipant", field, false, false, "Int")
 }
 
 func (ec *executionContext) _MatchParticipant_rewardReceived(ctx context.Context, field graphql.CollectedField, obj *model.MatchParticipant) (ret graphql.Marshaler) {
@@ -42087,6 +42119,11 @@ func (ec *executionContext) _MatchParticipant(ctx context.Context, sel ast.Selec
 			}
 		case "passedCheckpoints":
 			out.Values[i] = ec._MatchParticipant_passedCheckpoints(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "laps":
+			out.Values[i] = ec._MatchParticipant_laps(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

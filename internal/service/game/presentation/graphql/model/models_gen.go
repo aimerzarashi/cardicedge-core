@@ -2731,6 +2731,8 @@ type MatchParticipant struct {
 	LastingSpellEffect *MatchLastingSpellEffect `json:"lastingSpellEffect,omitempty"`
 	// 拠点を出てから印を付けたチェックポイントの位置（拠点に戻って周回を終えると空に戻る）
 	PassedCheckpoints []*BoardPosition `json:"passedCheckpoints"`
+	// この対戦で周回を終えた回数（チェックポイントの印は周回を終えると空に戻るので、何周したかはこれで見る）
+	Laps int `json:"laps"`
 	// 戦利品を受け取ったか（プレイヤーだけ。NPC には配らないので、いつも false）
 	RewardReceived bool `json:"rewardReceived"`
 	// 受け取った戦利品のカード（受け取るまでは空）。引いた順で、同じカードは重ならない
