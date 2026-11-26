@@ -202,7 +202,15 @@ type outcome struct {
 	// 守備評価（defense）。自分の領地のうち、相手の手札で一番強い攻めに耐えきれないものの価値の合計。消耗と空けた土地だけでは、
 	// 高い土地を守るクリーチャーを交換する・強いクリーチャーを価値の高い土地に置く良し悪しが点に出なかったため（core#194）
 	defense float64
+	// 勝ち（won）。対戦が終わって自分が勝者に入っていれば 1（戦闘の見積もりでは勝つ見込み）。採点基準とは別に、どの差よりも大きい点
+	// （winScore）を足す。勝ちは思考パターンの好みでなく対戦の目的なので、重みによらない。これが無いと、目標の魔力に届いて拠点を通れば
+	// 勝つ道も総魔力だけで比べ、周回のボーナスの見込みが付くチェックポイントの道を選んで、勝たずに歩き回っていた（2026-11-26 オーナー。
+	// core#211）
+	won float64
 }
+
+// 勝ちに足す点。採点基準の点（魔力の額 × 重み 100 まで）の差より十分に大きく、見込みを掛けて足し合わせても float64 で桁があふれない値
+const winScore = 1e12
 
 func (o outcome) plus(other outcome, rate float64) outcome {
 	return outcome{
@@ -213,6 +221,7 @@ func (o outcome) plus(other outcome, rate float64) outcome {
 		attrition:       o.attrition + other.attrition*rate,
 		vacated:         o.vacated + other.vacated*rate,
 		defense:         o.defense + other.defense*rate,
+		won:             o.won + other.won*rate,
 	}
 }
 
@@ -256,6 +265,9 @@ func outcomeOf(origin, state match.Match, by match.ParticipantIndex) outcome {
 		}
 	}
 	result.defense = defenseLoss(state, by, values)
+	if state.Phase == match.PhaseEnded && state.Result != nil && slices.Contains(state.Result.Winners, by) {
+		result.won = 1
+	}
 	return result
 }
 
@@ -321,10 +333,11 @@ func strongestWeapon(specs map[card.Ref]match.CardSpec, hand []card.Ref) int {
 // 点。採点基準の値（額）に重みを掛けて足し、上手さの分を引く。0〜1 にそろえない（npcmindset.Criterion の理由）。
 // 重みがすべて 0 なら上手さも数えず 0 にする（すべての候補が同じ点になり均等に選ぶ、完全ランダム型を保つため。core#179）
 func score(state match.Match, o outcome, weights npcmindset.CriterionWeights) float64 {
+	won := o.won * winScore
 	if allZero(weights) {
-		return 0
+		return won
 	}
-	return float64(weights[npcmindset.CriterionOwnTotalMagic].Int())*(o.ownTotalMagic+o.lapProgress) -
+	return won + float64(weights[npcmindset.CriterionOwnTotalMagic].Int())*(o.ownTotalMagic+o.lapProgress) -
 		float64(weights[npcmindset.CriterionRivalTotalMagic].Int())*o.rivalTotalMagic +
 		float64(weights[npcmindset.CriterionTerritoryCount].Int())*o.territoryCount*float64(state.Rules.BaseLandValue) -
 		o.attrition - o.vacated - o.defense
