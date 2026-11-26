@@ -549,6 +549,65 @@ func TestChoose_ChoosesThePathThatWinsThroughTheBase(t *testing.T) {
 	}
 }
 
+// チェックポイントをすべて通ったら、拠点へ近づく行き先を選ぶ（今の目で拠点に届かなくても）。残り 1 歩で、(1, 0) から真ん中の (1, 1) と
+// 右の (2, 0) に分かれ、どちらに止まっても何も起きないなら、来たマスへ戻らずに数えて拠点に近い (1, 1) へ行く（(1, 1) からは
+// (1, 2) → (0, 2) → (0, 1) → 拠点の 4 歩、(2, 0) からは 6 歩。2026-11-26 オーナー。core#212）
+func TestChoose_HeadsToTheBaseAfterPassingEveryCheckpoint(t *testing.T) {
+	center := boardtest.Position(t, 1, 1)
+	current, by := atTheForkNextToTheBase(t, false)
+
+	for seed := range uint64(8) {
+		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
+
+		require.NoError(t, err)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{center}}, cmd)
+	}
+}
+
+// 拠点へ近づくより、大きな損を避ける。拠点に近い (1, 1) が相手のレベル 3 の領地（通行料を払うしかない）なら、遠い (2, 0) の空き地へ行く
+func TestChoose_AvoidsAHighRivalLandEvenIfItIsCloserToTheBase(t *testing.T) {
+	center, right := boardtest.Position(t, 1, 1), boardtest.Position(t, 2, 0)
+	current, by := atTheForkNextToTheBase(t, true)
+	current = withCreatureAt(t, current, center, 500, 500)
+	current = withLandLevel(current, center, 3)
+
+	for seed := range uint64(8) {
+		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
+
+		require.NoError(t, err)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{right}}, cmd)
+	}
+}
+
+// 拠点の隣 (1, 0) で、拠点から来て残り 1 歩、行き先が真ん中 (1, 1) と右 (2, 0) に分かれる場面。チェックポイントはすべて通っていて、
+// 右に止まっても何も起きない（置ける手札も魔力も無い）。rivalCenter なら真ん中は相手の領地、そうでなければ空き地
+func atTheForkNextToTheBase(t *testing.T, rivalCenter bool) (match.Match, match.ParticipantIndex) {
+	t.Helper()
+	fork, base := boardtest.Position(t, 1, 0), boardtest.Position(t, 0, 0)
+	center, right := boardtest.Position(t, 1, 1), boardtest.Position(t, 2, 0)
+	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
+		participant := current.Participants[by]
+		if current.Phase != match.PhaseChoosingPath || current.RemainingSteps != 1 || participant.Position != fork ||
+			participant.Previous == nil || *participant.Previous != base {
+			return false
+		}
+		if _, occupied := current.TerritoryAt(right); occupied {
+			return false
+		}
+		if rivalCenter {
+			return ownedByOther(current, by, center)
+		}
+		_, occupied := current.TerritoryAt(center)
+		return !occupied
+	})
+	by, _ := current.AwaitingParticipant()
+	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
+	current.Participants[by].Hand = nil
+	current.Participants[by].Magic = 0
+	current.Participants[by].PassedCheckpoints = []board.Position{boardtest.Position(t, 2, 2)}
+	return current, by
+}
+
 // 分かれ道では、先の分かれ道の行き先もつなげて、止まるマスまでの並びを 1 回で送る（分かれ道に着くたびに先読みし直さない）
 func TestChoose_SendsThePathToTheStopAtOnce(t *testing.T) {
 	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
