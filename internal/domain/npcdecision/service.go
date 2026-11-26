@@ -5,6 +5,7 @@ package npcdecision
 
 import (
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"time"
@@ -56,7 +57,7 @@ func Choose(current match.Match, by match.ParticipantIndex, random match.Random)
 		if err != nil {
 			return nil, err
 		}
-		scores, err := scoreCandidates(current, current, by, candidates, mindset.CriterionWeights, random)
+		scores, err := scoreCandidates(current, current, by, candidates, mindset.CriterionWeights, newLapBoard(current.Board), random)
 		if err != nil {
 			return nil, err
 		}
@@ -194,6 +195,12 @@ type outcome struct {
 	// これが無いと、通ったときのチェックポイントのボーナスしか点に出ず、空き地に止まるルートを選んでチェックポイントを後回しにし、周回の
 	// ボーナスを取る効率が落ちていた（2026-11-25 オーナー。core#204）
 	lapProgress float64
+	// 周回の近さ（lapApproach）。止まったマスから、次に向かう所（まだ通っていないチェックポイントの一番近い所。そろっていれば拠点）
+	// への近さ。向かう先で得るもの（チェックポイントは周回のボーナスの見込みをチェックポイントの数で割った額、拠点は周回のボーナス）に、
+	// 着くまでの手数で減る割合を掛けた額。自分の総魔力の重みで数える。周回の進みは通ったときにしか付かず、先読みは今の 1 手で止まるところ
+	// までなので、今の目で届かない所へ近づく値打ちが点に出なかった。格子の盤では毎手その場の得に引かれ、チェックポイントを 3 つそろえたまま
+	// 拠点に戻らずに終わる NPC がいた（2026-11-26 オーナー。core#212）
+	lapApproach float64
 	// クリーチャーの消耗（attrition）。自分の領地のクリーチャーが、判断を始めたときより弱った割合 × その領地の価値。今は HP の減りだけ（AT の低下・副作用は、
 	// 起こす効果を作るときに足す）。これが無いと、負けた移動の侵略は費用も無く元の領地に戻るので点の上でただになり、何もしないと同点のくじで選ばれていた
 	attrition float64
@@ -218,6 +225,7 @@ func (o outcome) plus(other outcome, rate float64) outcome {
 		rivalTotalMagic: o.rivalTotalMagic + other.rivalTotalMagic*rate,
 		territoryCount:  o.territoryCount + other.territoryCount*rate,
 		lapProgress:     o.lapProgress + other.lapProgress*rate,
+		lapApproach:     o.lapApproach + other.lapApproach*rate,
 		attrition:       o.attrition + other.attrition*rate,
 		vacated:         o.vacated + other.vacated*rate,
 		defense:         o.defense + other.defense*rate,
@@ -226,7 +234,7 @@ func (o outcome) plus(other outcome, rate float64) outcome {
 }
 
 // origin は判断を始めたときの状態（消耗と空けた土地は、そこから変わった分を数える）
-func outcomeOf(origin, state match.Match, by match.ParticipantIndex) outcome {
+func outcomeOf(origin, state match.Match, by match.ParticipantIndex, laps *lapBoard) outcome {
 	var result outcome
 	// 価値は領地ごとに引かず 1 回で数え、総魔力にも使う（領地ごとに引くと連鎖を数え直し、先読みで重かった。core#207）
 	values := state.TerritoryValues()
@@ -240,6 +248,7 @@ func outcomeOf(origin, state match.Match, by match.ParticipantIndex) outcome {
 	}
 	result.territoryCount = float64(state.TerritoryCount(by))
 	result.lapProgress = lapProgressOf(origin, state, by)
+	result.lapApproach = laps.approach(state, by)
 	for _, territory := range state.Territories {
 		if owner, ok := state.TerritoryOwner(territory); !ok || owner != by {
 			continue
@@ -337,7 +346,7 @@ func score(state match.Match, o outcome, weights npcmindset.CriterionWeights) fl
 	if allZero(weights) {
 		return won
 	}
-	return won + float64(weights[npcmindset.CriterionOwnTotalMagic].Int())*(o.ownTotalMagic+o.lapProgress) -
+	return won + float64(weights[npcmindset.CriterionOwnTotalMagic].Int())*(o.ownTotalMagic+o.lapProgress+o.lapApproach) -
 		float64(weights[npcmindset.CriterionRivalTotalMagic].Int())*o.rivalTotalMagic +
 		float64(weights[npcmindset.CriterionTerritoryCount].Int())*o.territoryCount*float64(state.Rules.BaseLandValue) -
 		o.attrition - o.vacated - o.defense
@@ -366,6 +375,156 @@ func lapProgressOf(origin, state match.Match, by match.ParticipantIndex) float64
 	return float64(passed) * float64(state.LapBonus(by)) / float64(checkpoints)
 }
 
+// 周回の近さの大きさと、1 手（出る目の平均の歩数）ごとに残る割合。近づいたときの点が、着いたとき（周回の進み・周回のボーナス）を超えない
+// よう、大きさは 1 以下、割合は 1 未満にする。値は NPC どうしの対戦で比べて決めた（大きさ 0.5・1 × 割合 0.5・0.8。格子の盤ではどれも
+// 周回が約 2.3 倍・勝ちが約 2 倍になり、この組は見本の周回の盤でも勝ち・総魔力が前とほぼ同じで、大きな損（レベル 3 以上の土地の
+// 通行料）の増えが一番小さかった。2026-11-26 オーナー。core#212）
+const (
+	lapApproachScale = 1.0
+	lapApproachDecay = 0.8
+)
+
+// 周回の近さ（outcome.lapApproach）
+func (guides *lapBoard) approach(state match.Match, by match.ParticipantIndex) float64 {
+	if len(guides.checkpoints) == 0 || !guides.hasBase {
+		return 0
+	}
+	participant := state.Participants[by]
+	// まだ通っていないチェックポイントの印（i 番目のチェックポイントが i 番目のビット）。0 ならそろっていて、向かう先は拠点
+	var remaining uint64
+	for i, checkpoint := range guides.checkpoints {
+		if !slices.Contains(participant.PassedCheckpoints, checkpoint) {
+			remaining |= 1 << i
+		}
+	}
+	lapBonus := float64(state.LapBonus(by))
+	gain := lapBonus / float64(len(guides.checkpoints))
+	if remaining == 0 {
+		gain = lapBonus
+	}
+	steps, ok := guides.of(remaining).stepsFrom(participant.Position, participant.Previous)
+	if !ok {
+		return 0
+	}
+	perTurn := float64(state.Rules.DiceMin+state.Rules.DiceMax) / 2
+	return gain * lapApproachScale * math.Pow(lapApproachDecay, float64(steps)/perTurn)
+}
+
+// 盤面の向かう先（targets）までの歩数の表。来たマスへは戻らない（駒の決まり）ので、マスと来たマスの組ごとに持つ（マスだけで数えると、
+// 輪の盤ですぐ後ろのチェックポイントを 1 歩と数え、届かない近さに引かれて相手の高い土地に止まる損が増えた）。隣どうしのつながりと、
+// 転送円・橋の対を 1 歩に数える。先読みは 1 手で点を数十万回付けるので、点を付けるたびに数えず、1 回の判断の中で向かう先の組ごとに
+// 1 回だけ作る（lapBoard。点ごとに数えると、格子の盤で 1 手の最大が 33 秒になった。core#212）
+type lapGuide struct {
+	next  map[board.Position][]board.Position
+	goal  map[board.Position]bool
+	steps map[lapGuideState]int
+}
+
+// at にいて、came から来た
+type lapGuideState struct {
+	at, came board.Position
+}
+
+// 1 回の判断（NPC の 1 手）の中で使う、盤面のチェックポイントと拠点の場所と、向かう先の組ごとの表。判断の始まりに作って、判断が終われば
+// 捨てる（対戦・判断をまたいで共有しない。ボードの ID で見分けて共有すると、正しさを「同じ ID なら同じ形」という前提に預け、判断が
+// それまでに処理したものに左右される。2026-11-26 オーナー。core#212）。判断の中は 1 つの流れで進むので、ふつうの map で持つ
+type lapBoard struct {
+	board       match.Board
+	checkpoints []board.Position
+	base        board.Position
+	hasBase     bool
+	// まだ通っていないチェックポイントの印 → 表（チェックポイントが無くなれば拠点への表）
+	guides map[uint64]*lapGuide
+}
+
+func newLapBoard(matchBoard match.Board) *lapBoard {
+	built := &lapBoard{board: matchBoard, guides: map[uint64]*lapGuide{}}
+	for _, tile := range matchBoard.Tiles {
+		switch tile.Kind {
+		case board.TileKindCheckpoint:
+			built.checkpoints = append(built.checkpoints, tile.Position)
+		case board.TileKindBase:
+			built.base, built.hasBase = tile.Position, true
+		}
+	}
+	return built
+}
+
+// まだ通っていないチェックポイントの印 remaining の表（無ければ作る）
+func (b *lapBoard) of(remaining uint64) *lapGuide {
+	if found, ok := b.guides[remaining]; ok {
+		return found
+	}
+	targets := []board.Position{b.base}
+	if remaining != 0 {
+		targets = nil
+		for i, checkpoint := range b.checkpoints {
+			if remaining&(1<<i) != 0 {
+				targets = append(targets, checkpoint)
+			}
+		}
+	}
+	guide := newLapGuide(b.board, targets)
+	b.guides[remaining] = guide
+	return guide
+}
+
+// 向かう先から逆にたどって、すべての組の歩数を数える
+func newLapGuide(matchBoard match.Board, targets []board.Position) *lapGuide {
+	guide := &lapGuide{next: map[board.Position][]board.Position{}, goal: map[board.Position]bool{}, steps: map[lapGuideState]int{}}
+	for _, connection := range matchBoard.Connections {
+		guide.next[connection.A] = append(guide.next[connection.A], connection.B)
+		guide.next[connection.B] = append(guide.next[connection.B], connection.A)
+	}
+	for _, pair := range matchBoard.Pairs {
+		guide.next[pair.A] = append(guide.next[pair.A], pair.B)
+		guide.next[pair.B] = append(guide.next[pair.B], pair.A)
+	}
+	var queue []lapGuideState
+	for _, target := range targets {
+		guide.goal[target] = true
+		for _, came := range guide.next[target] {
+			state := lapGuideState{at: target, came: came}
+			guide.steps[state] = 0
+			queue = append(queue, state)
+		}
+	}
+	for len(queue) > 0 {
+		reached := queue[0]
+		queue = queue[1:]
+		// reached は came から at へ 1 歩進んだところ。その前は came にいて、at 以外のマスから来ていた
+		for _, before := range guide.next[reached.came] {
+			if before == reached.at {
+				continue
+			}
+			state := lapGuideState{at: reached.came, came: before}
+			if _, seen := guide.steps[state]; !seen {
+				guide.steps[state] = guide.steps[reached] + 1
+				queue = append(queue, state)
+			}
+		}
+	}
+	return guide
+}
+
+// from にいて previous から来たときの、向かう先までの一番少ない歩数
+func (g *lapGuide) stepsFrom(from board.Position, previous *board.Position) (int, bool) {
+	if g.goal[from] {
+		return 0, true
+	}
+	if previous != nil {
+		steps, ok := g.steps[lapGuideState{at: from, came: *previous}]
+		return steps, ok
+	}
+	best, found := 0, false
+	for _, to := range g.next[from] {
+		if steps, ok := g.steps[lapGuideState{at: to, came: from}]; ok && (!found || steps+1 < best) {
+			best, found = steps+1, true
+		}
+	}
+	return best, found
+}
+
 func allZero(weights npcmindset.CriterionWeights) bool {
 	for _, weight := range weights {
 		if weight.Int() != 0 {
@@ -378,10 +537,10 @@ func allZero(weights npcmindset.CriterionWeights) bool {
 // 候補ごとに、今の状態の写しにコマンドを当てた後の状態で測る（決まりを NPC の側に書き写さないため）。
 // match.Evolve は変えるスライスと map を先に Clone してから変えるので、Match の値のまま渡せば元の状態は変わらない（テストで確かめる）。
 // Decide に渡す now はイベントの発生時刻にしか使われず、ここで出すイベントは捨てるので、ゼロ値でよい
-func scoreCandidates(origin, current match.Match, by match.ParticipantIndex, candidates []match.Command, weights npcmindset.CriterionWeights, random match.Random) ([]float64, error) {
+func scoreCandidates(origin, current match.Match, by match.ParticipantIndex, candidates []match.Command, weights npcmindset.CriterionWeights, laps *lapBoard, random match.Random) ([]float64, error) {
 	scores := make([]float64, len(candidates))
 	for i, candidate := range candidates {
-		measured, err := measure(origin, current, by, candidate, weights, battleSamples, random)
+		measured, err := measure(origin, current, by, candidate, weights, laps, battleSamples, random)
 		if err != nil {
 			return nil, err
 		}
@@ -391,14 +550,14 @@ func scoreCandidates(origin, current match.Match, by match.ParticipantIndex, can
 }
 
 // 候補 1 つを当てた後の値。戦闘になる候補は、戦闘の乱数の違う先読みを samples 回当てて平均する
-func measure(origin, current match.Match, by match.ParticipantIndex, cmd match.Command, weights npcmindset.CriterionWeights, samples int, random match.Random) (outcome, error) {
+func measure(origin, current match.Match, by match.ParticipantIndex, cmd match.Command, weights npcmindset.CriterionWeights, laps *lapBoard, samples int, random match.Random) (outcome, error) {
 	if !inBattleChoice(current) {
 		after, err := apply(current, cmd, rand.New(rand.NewPCG(0, 0)))
 		if err != nil {
 			return outcome{}, err
 		}
 		if !inBattleChoice(after) {
-			return outcomeOf(origin, after, by), nil
+			return outcomeOf(origin, after, by, laps), nil
 		}
 	}
 	var total outcome
@@ -409,11 +568,11 @@ func measure(origin, current match.Match, by match.ParticipantIndex, cmd match.C
 		if err != nil {
 			return outcome{}, err
 		}
-		settled, err := settle(origin, after, by, weights, seed)
+		settled, err := settle(origin, after, by, weights, laps, seed)
 		if err != nil {
 			return outcome{}, err
 		}
-		total = total.plus(outcomeOf(origin, settled, by), 1.0/float64(samples))
+		total = total.plus(outcomeOf(origin, settled, by, laps), 1.0/float64(samples))
 	}
 	return total, nil
 }
@@ -439,7 +598,7 @@ func apply(current match.Match, cmd match.Command, random match.Random) (match.M
 
 // 戦闘のアイテムを選ぶ段階にいる間、選ぶ人の選べるもの（アイテム・援護・出さない）を当て、戦闘が決まるまで進める。
 // 自分が選ぶ番なら自分の点が一番よくなるもの、相手が選ぶ番なら自分の点が一番悪くなるものを選ぶ（相手の手札は見えている前提）
-func settle(origin, current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, seed uint64) (match.Match, error) {
+func settle(origin, current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, laps *lapBoard, seed uint64) (match.Match, error) {
 	if !inBattleChoice(current) {
 		return current, nil
 	}
@@ -452,11 +611,11 @@ func settle(origin, current match.Match, by match.ParticipantIndex, weights npcm
 		if err != nil {
 			return match.Match{}, err
 		}
-		settled, err := settle(origin, after, by, weights, seed)
+		settled, err := settle(origin, after, by, weights, laps, seed)
 		if err != nil {
 			return match.Match{}, err
 		}
-		value := score(settled, outcomeOf(origin, settled, by), weights)
+		value := score(settled, outcomeOf(origin, settled, by, laps), weights)
 		if !found || (chooser == by && value > bestScore) || (chooser != by && value < bestScore) {
 			best, bestScore, found = settled, value, true
 		}
@@ -491,7 +650,7 @@ func battleOptions(current match.Match, by match.ParticipantIndex) []match.Comma
 // 数だけ繰り返して重かった。2026-11-25 オーナー。core#204）。
 // 先読みは止まったマスの行動まで（高い土地に止まりに行く・何度も削ってから取る調整はしない。2026-11-18 オーナー）
 func choosePath(current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (match.Command, error) {
-	ahead := newLookahead(current, by, weights, pathLookaheadBattleSamples, random)
+	ahead := newLookahead(current, by, weights, newLapBoard(current.Board), pathLookaheadBattleSamples, random)
 	var candidates []match.Command
 	var scores []float64
 	for _, to := range current.PathChoices() {
@@ -516,6 +675,7 @@ type lookahead struct {
 	origin  match.Match
 	by      match.ParticipantIndex
 	weights npcmindset.CriterionWeights
+	laps    *lapBoard
 	samples int
 	random  match.Random
 	nodes   map[string]*lookaheadNode
@@ -549,8 +709,8 @@ type lookaheadBest struct {
 	via   *board.Position
 }
 
-func newLookahead(origin match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, samples int, random match.Random) *lookahead {
-	return &lookahead{origin: origin, by: by, weights: weights, samples: samples, random: random, nodes: map[string]*lookaheadNode{}}
+func newLookahead(origin match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, laps *lapBoard, samples int, random match.Random) *lookahead {
+	return &lookahead{origin: origin, by: by, weights: weights, laps: laps, samples: samples, random: random, nodes: map[string]*lookaheadNode{}}
 }
 
 // 行き先を当てた後の点と、その先の分かれ道で一番よい行き先の並び
@@ -745,7 +905,7 @@ func (l *lookahead) stopPlain(state match.Match) (float64, error) {
 	awaiting, ok := state.AwaitingParticipant()
 	// 目標の魔力に届いて拠点に入ると、その行き先で対戦が終わる（終わった後も待っている人は返るが、選べる行動は無い）
 	if !ok || awaiting != l.by || !scored(state.Phase) || state.Phase == match.PhaseEnded {
-		return score(state, outcomeOf(l.origin, state, l.by), l.weights), nil
+		return score(state, outcomeOf(l.origin, state, l.by, l.laps), l.weights), nil
 	}
 	exact := l.stoppedOnBaseOrCheckpoint(state)
 	if !exact {
@@ -760,7 +920,7 @@ func (l *lookahead) stopPlain(state match.Match) (float64, error) {
 		if _, command := territoryOf(candidate); command && !exact {
 			continue
 		}
-		measured, err := measure(l.origin, state, l.by, candidate, l.weights, l.samples, l.random)
+		measured, err := measure(l.origin, state, l.by, candidate, l.weights, l.laps, l.samples, l.random)
 		if err != nil {
 			return 0, err
 		}
@@ -787,7 +947,7 @@ func (l *lookahead) stopCommanded(state match.Match, territory board.Position) (
 		if position, command := territoryOf(candidate); !command || position != territory {
 			continue
 		}
-		measured, err := measure(l.origin, state, l.by, candidate, l.weights, l.samples, l.random)
+		measured, err := measure(l.origin, state, l.by, candidate, l.weights, l.laps, l.samples, l.random)
 		if err != nil {
 			return 0, false, err
 		}
@@ -846,7 +1006,8 @@ func territoryOf(cmd match.Command) (board.Position, bool) {
 // マスタで増えても効くようにする。2026-11-25 オーナー。core#208）。目は振る前に分からないので、振った後は出る目をすべて同じ重さで数える
 func chooseBeforeRoll(current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (match.Command, error) {
 	roll := &match.RollCommand{By: by}
-	judging := &spellJudging{current: current, by: by, weights: weights, random: random, now: score(current, outcomeOf(current, current, by), weights)}
+	laps := newLapBoard(current.Board)
+	judging := &spellJudging{current: current, by: by, weights: weights, laps: laps, random: random, now: score(current, outcomeOf(current, current, by, laps), weights)}
 	specs := current.CardSpecs()
 	var judgments []spellJudgment
 	for _, choice := range current.SpellChoices() {
@@ -889,6 +1050,7 @@ type spellJudging struct {
 	current match.Match
 	by      match.ParticipantIndex
 	weights npcmindset.CriterionWeights
+	laps    *lapBoard
 	random  match.Random
 	// 使う前の点
 	now float64
@@ -943,7 +1105,7 @@ func judgeDifference(j *spellJudging, choice match.SpellChoice, spellEffect effe
 		if err != nil {
 			return nil, err
 		}
-		value := score(after, outcomeOf(j.current, after, j.by), j.weights) - j.now + newlyTakeable(j.current, after, j.by)
+		value := score(after, outcomeOf(j.current, after, j.by, j.laps), j.weights) - j.now + newlyTakeable(j.current, after, j.by)
 		judgments = append(judgments, spellJudgment{cmd: cmd, value: value, relative: true})
 	}
 	return judgments, nil
@@ -961,13 +1123,18 @@ func judgeFixedDice(j *spellJudging, choice match.SpellChoice, _ effect.SpellEff
 		}
 		if target == j.by {
 			worth, err := j.fixedDiceWorthUsing(after)
-			if err != nil || !worth {
+			if err != nil {
 				return nil, err
+			}
+			// 自分に使う値打ちが無くても、相手に使う判断は続ける（ここで判断ごと終えて、対象の並びが自分 → 相手のときに相手に使う
+			// 判断を飛ばしていた。core#212 で見つけた）
+			if !worth {
+				continue
 			}
 			if _, err := j.baseValue(); err != nil {
 				return nil, err
 			}
-			value, err := rollValue(j.current, after, j.by, j.weights, j.random)
+			value, err := rollValue(j.current, after, j.by, j.weights, j.laps, j.random)
 			if err != nil {
 				return nil, err
 			}
@@ -984,7 +1151,7 @@ func judgeFixedDice(j *spellJudging, choice match.SpellChoice, _ effect.SpellEff
 		// 通行料は相手から自分へ移る（自分の総魔力に足し、相手の平均から引く）。使ったコストは使った後の点の差に出る
 		gain := float64(j.weights[npcmindset.CriterionOwnTotalMagic].Int())*float64(toll) +
 			float64(j.weights[npcmindset.CriterionRivalTotalMagic].Int())*float64(toll)/float64(max(1, len(j.current.Participants)-1))
-		value := score(after, outcomeOf(j.current, after, j.by), j.weights) - j.now + gain
+		value := score(after, outcomeOf(j.current, after, j.by, j.laps), j.weights) - j.now + gain
 		judgments = append(judgments, spellJudgment{cmd: cmd, value: value, relative: true})
 	}
 	return judgments, nil
@@ -1077,7 +1244,7 @@ func judgeMultipleDice(j *spellJudging, choice match.SpellChoice, _ effect.Spell
 	if err != nil {
 		return nil, err
 	}
-	value, err := shallowRollValue(j.current, after, j.by, j.weights, j.random)
+	value, err := shallowRollValue(j.current, after, j.by, j.weights, j.laps, j.random)
 	if err != nil {
 		return nil, err
 	}
@@ -1086,7 +1253,7 @@ func judgeMultipleDice(j *spellJudging, choice match.SpellChoice, _ effect.Spell
 
 func (j *spellJudging) baseValue() (float64, error) {
 	if j.base == nil {
-		value, err := rollValue(j.current, j.current, j.by, j.weights, j.random)
+		value, err := rollValue(j.current, j.current, j.by, j.weights, j.laps, j.random)
 		if err != nil {
 			return 0, err
 		}
@@ -1097,7 +1264,7 @@ func (j *spellJudging) baseValue() (float64, error) {
 
 func (j *spellJudging) shallowBaseValue() (float64, error) {
 	if j.shallowBase == nil {
-		value, err := shallowRollValue(j.current, j.current, j.by, j.weights, j.random)
+		value, err := shallowRollValue(j.current, j.current, j.by, j.weights, j.laps, j.random)
 		if err != nil {
 			return 0, err
 		}
@@ -1192,13 +1359,13 @@ func allCheckpointsPassed(state match.Match, participant match.ParticipantState)
 }
 
 // 振った後の点の、出る目の平均
-func rollValue(origin, current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (float64, error) {
-	return averageRoll(newLookahead(origin, by, weights, rollLookaheadBattleSamples, random), current, by)
+func rollValue(origin, current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, laps *lapBoard, random match.Random) (float64, error) {
+	return averageRoll(newLookahead(origin, by, weights, laps, rollLookaheadBattleSamples, random), current, by)
 }
 
 // 振った後の点の、出る目の平均を浅く（止まったマスの行動だけ。戦闘の見積もりは 1 回で、通った領地のコマンドは数えない）
-func shallowRollValue(origin, current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, random match.Random) (float64, error) {
-	ahead := newLookahead(origin, by, weights, 1, random)
+func shallowRollValue(origin, current match.Match, by match.ParticipantIndex, weights npcmindset.CriterionWeights, laps *lapBoard, random match.Random) (float64, error) {
+	ahead := newLookahead(origin, by, weights, laps, 1, random)
 	ahead.shallow = true
 	return averageRoll(ahead, current, by)
 }
