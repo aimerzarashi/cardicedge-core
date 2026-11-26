@@ -525,6 +525,30 @@ func TestChoose_ChoosesThePathThroughACheckpointNotYetPassed(t *testing.T) {
 	}
 }
 
+// 目標の魔力に届いていれば、拠点を通って勝つ道を選ぶ。まだ通っていないチェックポイントを通る道（周回のボーナスの見込みが付く）より
+// 先に選ぶ（勝ちに点を足さず、勝って終わる行き先も総魔力だけで比べて、チェックポイントの道を選んでいた。2026-11-26 オーナー。core#211）
+func TestChoose_ChoosesThePathThatWinsThroughTheBase(t *testing.T) {
+	checkpoint := boardtest.Position(t, 2, 2)
+	// 拠点 (0, 0) へは (0, 2) → (0, 1) → (0, 0) の 3 歩
+	toBase := boardtest.Position(t, 0, 2)
+	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
+		return current.Phase == match.PhaseChoosingPath && current.RemainingSteps == 3 &&
+			slices.Contains(current.PathChoices(), toBase) && slices.Contains(current.PathChoices(), checkpoint) &&
+			!slices.Contains(current.Participants[by].PassedCheckpoints, checkpoint)
+	})
+	by, _ := current.AwaitingParticipant()
+	// 今の総魔力で目標に届いている。チェックポイントの道は周回のボーナスの見込みが大きい
+	current.Rules.TargetMagic = current.TotalMagics()[by.Int()]
+	current.Rules.LapBonus = 5000
+
+	for seed := range uint64(8) {
+		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
+
+		require.NoError(t, err)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{toBase}}, cmd)
+	}
+}
+
 // 分かれ道では、先の分かれ道の行き先もつなげて、止まるマスまでの並びを 1 回で送る（分かれ道に着くたびに先読みし直さない）
 func TestChoose_SendsThePathToTheStopAtOnce(t *testing.T) {
 	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
