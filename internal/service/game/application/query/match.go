@@ -183,6 +183,8 @@ type MatchParticipant struct {
 	TurnOrder   int
 	// 拠点を出てから印を付けたチェックポイントの位置
 	PassedCheckpoints []BoardPosition
+	// この対戦で周回を終えた回数
+	Laps int
 	// 続いているスペルの効果（無ければ nil）
 	LastingSpellEffect *MatchLastingSpellEffect
 	// 戦利品を受け取ったか（プレイヤーだけ。NPC は受け取らないので、いつも false）
@@ -455,6 +457,7 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 			TotalMagic: totals[i],
 			Magic:      participant.Magic, DrawPileCount: len(participant.DrawPile), TurnOrder: turnOrderOf(current.TurnOrder, i),
 			PassedCheckpoints:  fromBoardPositions(participant.PassedCheckpoints),
+			Laps:               participant.Laps,
 			LastingSpellEffect: fromLastingSpellEffect(participant.LastingSpellEffect),
 		}
 		switch {
