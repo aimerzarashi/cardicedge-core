@@ -104,7 +104,7 @@ func startMatchWithSeats(t *testing.T, p roomPlayer, withPlayer bool, npcs int, 
 }
 
 // プレイヤーの席の無い部屋では、NPC だけの対戦を思考パターンが最後まで進め、戦利品を選ぶ人がいないので部屋は次を決める状態に進む。
-// 作った人は参加していなくても対戦を読め、ほかのプレイヤーは読めない（2026-11-17 オーナー。core#179）
+// 作った人もほかのプレイヤーも、参加していなくても対戦を読める（2026-11-17 オーナー。core#179。ほかのプレイヤーは 2026-11-27 オーナー。core#214）
 func TestMatch_OwnerWatchesTheMatchOfOnlyNPCsToTheEnd(t *testing.T) {
 	t.Parallel()
 	p := newRoomPlayer(t)
@@ -113,7 +113,7 @@ func TestMatch_OwnerWatchesTheMatchOfOnlyNPCsToTheEnd(t *testing.T) {
 	ended := waitMatch(t, p.token, matchID, func(m map[string]any) bool { return m["phase"] == "ENDED" })
 	stranger := newPlayerToken(t)
 	registerPlayer(t, stranger)
-	hidden := client.Data(t, stranger, matchQuery, map[string]any{"id": matchID}, "match")
+	watched := client.Data(t, stranger, matchQuery, map[string]any{"id": matchID}, "match")
 	events := matchEvents(t, p.token, matchID, 0)
 
 	participants := ended["participants"].([]any)
@@ -125,7 +125,9 @@ func TestMatch_OwnerWatchesTheMatchOfOnlyNPCsToTheEnd(t *testing.T) {
 	require.Empty(t, ended["rewardPacks"])
 	require.Equal(t, "MatchEventList", events["__typename"])
 	require.NotEmpty(t, events["events"])
-	require.Equal(t, "MatchNotFoundError", hidden["__typename"])
+	require.Equal(t, "Match", watched["__typename"])
+	require.Equal(t, ended["revision"], watched["revision"])
+	require.Empty(t, watched["rewardPacks"])
 	testhelper.Eventually(t, func(c *assert.CollectT) {
 		result, err := client.TryData(t.Context(), p.token, roomMatchQuery, map[string]any{"id": roomID}, "room")
 		if assert.NoError(c, err) {
@@ -134,8 +136,8 @@ func TestMatch_OwnerWatchesTheMatchOfOnlyNPCsToTheEnd(t *testing.T) {
 	})
 }
 
-// 部屋の最後の準備完了で、ポリシーが部屋の条件の写しから対戦を作る。参加者のプレイヤーだけが読め、山札の並びは見せない
-func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testing.T) {
+// 部屋の最後の準備完了で、ポリシーが部屋の条件の写しから対戦を作る。参加していない登録済みのプレイヤーも読め（core#214）、山札の並びは見せない
+func TestMatch_StartsFromRoomConditionsAndIsReadableByAnyRegisteredPlayer(t *testing.T) {
 	t.Parallel()
 	p := newRoomPlayer(t)
 	matchID := startMatch(t, p, 1, nil)
@@ -143,7 +145,7 @@ func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testin
 	found := waitMatch(t, p.token, matchID, func(m map[string]any) bool { return m["awaitingParticipant"] == float64(0) })
 	stranger := newPlayerToken(t)
 	registerPlayer(t, stranger)
-	hidden := client.Data(t, stranger, matchQuery, map[string]any{"id": matchID}, "match")
+	watched := client.Data(t, stranger, matchQuery, map[string]any{"id": matchID}, "match")
 
 	require.Equal(t, "Match", found["__typename"])
 	require.Equal(t, matchID, found["id"])
@@ -191,7 +193,8 @@ func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testin
 	require.Equal(t, false, player["rewardReceived"])
 	require.Empty(t, player["rewardCards"])
 	require.Empty(t, found["rewardPacks"])
-	require.Equal(t, "MatchNotFoundError", hidden["__typename"])
+	require.Equal(t, "Match", watched["__typename"])
+	require.Equal(t, matchID, watched["id"])
 }
 
 // 条件に合う対戦の状態になるまで待つ（NPC の番はポリシーが進める）
@@ -425,7 +428,8 @@ func TestMatch_PlayerAndNPCPlayTheMatchToTheEndThroughGraphQL(t *testing.T) {
 	require.Equal(t, "MatchPhaseNotAllowedError", ended["__typename"])
 }
 
-// プレイヤーの番に、今の段階に合わない操作・範囲の外の入力・古い revision・参加していない人の操作が断られ、何も変わらないこと
+// プレイヤーの番に、今の段階に合わない操作・範囲の外の入力・古い revision・参加していない人の操作が断られ、何も変わらないこと。
+// 参加していない人も、読むこと（コース）はできる（core#214）
 func assertOperationsAreRejected(t *testing.T, token, strangerToken, matchID string, m map[string]any) {
 	t.Helper()
 	revision := m["revision"]
@@ -438,8 +442,8 @@ func assertOperationsAreRejected(t *testing.T, token, strangerToken, matchID str
 	require.Equal(t, "RevisionConflictError", stale["__typename"])
 	hidden := matchOperation(t, strangerToken, "drawMatchCard", input)
 	require.Equal(t, "MatchNotFoundError", hidden["__typename"])
-	hiddenCourse := matchPathCourse(t, strangerToken, matchID, map[string]any{"x": 0, "y": 0}, []any{})
-	require.Equal(t, "MatchNotFoundError", hiddenCourse["__typename"])
+	watchedCourse := matchPathCourse(t, strangerToken, matchID, map[string]any{"x": 0, "y": 0}, []any{})
+	require.Equal(t, "MatchPathCourse", watchedCourse["__typename"])
 	// 分かれ道で選ぶ段階でなければ、道は無い
 	if m["phase"] != "CHOOSING_PATH" {
 		outside := matchPathCourse(t, token, matchID, map[string]any{"x": 0, "y": 0}, []any{})
@@ -599,31 +603,33 @@ func TestMatchProgress_SendsTheCurrentRevisionThenEachAdvanceAndRepeatsWhenUncha
 	require.NotEqual(t, first["occurredAt"], advanced["occurredAt"])
 }
 
-// 参加していない・無い対戦は、MatchNotFoundError を 1 回送って閉じる
-func TestMatchProgress_SendsMatchNotFoundOnceAndClosesForNonParticipantsAndUnknownMatches(t *testing.T) {
+// 無い対戦は、MatchNotFoundError を 1 回送って閉じる
+func TestMatchProgress_SendsMatchNotFoundOnceAndClosesForUnknownMatches(t *testing.T) {
+	t.Parallel()
+	p := newRoomPlayer(t)
+	stream := client.Subscribe(t, p.token, matchProgressSubscription, map[string]any{"id": "00000000-0000-4000-8000-000000000000"})
+
+	result := stream.Next(t, "matchProgress")
+
+	require.Equal(t, "MatchNotFoundError", result["__typename"])
+	stream.RequireCompleted(t)
+}
+
+// 参加していない登録済みのプレイヤーにも、今の版を送る（対戦のデバッグの画面を参加者以外も開けるように。core#214）
+func TestMatchProgress_SendsTheCurrentRevisionToPlayersWhoAreNotParticipants(t *testing.T) {
 	t.Parallel()
 	p := newRoomPlayer(t)
 	matchID := startMatch(t, p, 1, nil)
+	before := waitMyTurn(t, p.token, matchID)
 	stranger := newPlayerToken(t)
 	registerPlayer(t, stranger)
-	tests := []struct {
-		name  string
-		token string
-		id    string
-	}{
-		{name: "not_a_participant", token: stranger, id: matchID},
-		{name: "unknown_match", token: p.token, id: "00000000-0000-4000-8000-000000000000"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			stream := client.Subscribe(t, tt.token, matchProgressSubscription, map[string]any{"id": tt.id})
+	stream := client.Subscribe(t, stranger, matchProgressSubscription, map[string]any{"id": matchID})
 
-			result := stream.Next(t, "matchProgress")
+	result := stream.Next(t, "matchProgress")
 
-			require.Equal(t, "MatchNotFoundError", result["__typename"])
-			stream.RequireCompleted(t)
-		})
-	}
+	require.Equal(t, "MatchProgress", result["__typename"])
+	require.Equal(t, matchID, result["id"])
+	require.Equal(t, before["revision"], result["revision"])
 }
 
 func TestMatchProgress_RejectsConnectionsWithoutAValidToken(t *testing.T) {
@@ -761,7 +767,7 @@ func requireCollectionReceived(t *testing.T, p roomPlayer, matchID string, wantC
 	require.Equal(t, 2, count)
 }
 
-// 手元の版より後のイベントだけが古い順に読め、誰が（参加者の番号）と引いたカードが付く。参加していない人は読めない
+// 手元の版より後のイベントだけが古い順に読め、誰が（参加者の番号）と引いたカードが付く。参加していない人も読める（core#214）
 func TestMatchEvents_ReturnsEventsAfterTheRevisionInOrderWithWhoDidIt(t *testing.T) {
 	t.Parallel()
 	p := newRoomPlayer(t)
@@ -774,7 +780,7 @@ func TestMatchEvents_ReturnsEventsAfterTheRevisionInOrderWithWhoDidIt(t *testing
 	all := matchEvents(t, p.token, matchID, 0)
 	next := matchRevision(t, matchOperation(t, p.token, "drawMatchCard", map[string]any{"id": matchID, "revision": revision}), "drawMatchCard")
 	after := matchEvents(t, p.token, matchID, revision)
-	hidden := matchEvents(t, stranger, matchID, 0)
+	watched := matchEvents(t, stranger, matchID, 0)
 	nothing := matchEvents(t, p.token, matchID, next)
 
 	events := all["events"].([]any)
@@ -816,7 +822,9 @@ func TestMatchEvents_ReturnsEventsAfterTheRevisionInOrderWithWhoDidIt(t *testing
 	// 対戦の中のカードは、始めたときの写しの性能
 	require.Equal(t, float64(10), card["cost"])
 	require.Equal(t, "NORMAL", card["rarity"])
-	require.Equal(t, "MatchNotFoundError", hidden["__typename"])
+	require.Equal(t, "MatchEventList", watched["__typename"])
+	// 版は 1 から抜けなく続くので、引いた後の版までの数
+	require.Len(t, watched["events"], next)
 	require.Empty(t, nothing["events"])
 }
 

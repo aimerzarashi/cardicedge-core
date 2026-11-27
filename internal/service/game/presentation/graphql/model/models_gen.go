@@ -2688,7 +2688,7 @@ type MatchMoveChoice struct {
 	To *BoardPosition `json:"to"`
 }
 
-// 自分が参加している対戦が無い（無い・参加していない対戦。存在を明かさないため区別しない）
+// 対戦が無い。操作（mutation）では、参加していない対戦も同じ（存在を明かさないため区別しない）
 type MatchNotFoundError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`

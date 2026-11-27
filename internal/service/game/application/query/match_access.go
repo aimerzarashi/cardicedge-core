@@ -11,31 +11,28 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/player"
 )
 
-// 対戦を読んでよいプレイヤーか確かめ、対戦の内部の ID を返す。読めない対戦も、無いのと同じ ErrMatchNotFound
+// 対戦を開き、対戦の内部の ID を返す。無い対戦は ErrMatchNotFound
 type AuthorizeMatchFunc func(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (match.ID, error)
 
-// 対戦を読んでよいプレイヤーか確かめ、対戦の内部の ID・今の状態・見ているプレイヤーの内部の ID を返す（MatchAccess.Open）
+// 対戦を開き、対戦の内部の ID・今の状態・見ているプレイヤーの内部の ID を返す（MatchAccess.Open）
 type OpenMatchFunc func(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (match.ID, match.Match, player.ID, error)
 
-// その人が作った部屋で始めた対戦か（read model の rooms で引く）
-type OwnsRoomOfMatchFunc func(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (bool, error)
-
-// 対戦の公開 ID から、見ているプレイヤーが読める対戦だけを開く（状態・進み・差分の読み出しで同じ判定にするため 1 か所にまとめる）。
-// 読めるのは参加者と、その対戦を始めた部屋を作った人（全員 NPC の部屋で、作った人は参加せずに見るため。2026-11-17 オーナー。core#179）
+// 対戦の公開 ID から、見ているプレイヤーが読める対戦を開く（状態・進み・差分の読み出しで同じ判定にするため 1 か所にまとめる）。
+// 登録済みのプレイヤーなら、参加していない対戦も読める（対戦のデバッグの画面を参加者以外も開けるようにするため。core は
+// どの画面から呼ばれたかを知らないので、画面を出すかは game の設定で切り替える。2026-11-27 オーナー。core#214。前は参加者と、
+// その対戦を始めた部屋を作った人だけだった。core#179）。参加していない人は見ている人として扱い、伏せたものは見せない
 type MatchAccess struct {
-	eventStore      domain.EventStore[match.ID, match.Event, match.State]
-	matches         domain.Identifier[match.ID]
-	players         domain.Identifier[player.ID]
-	ownsRoomOfMatch OwnsRoomOfMatchFunc
+	eventStore domain.EventStore[match.ID, match.Event, match.State]
+	matches    domain.Identifier[match.ID]
+	players    domain.Identifier[player.ID]
 }
 
 func NewMatchAccess(
 	eventStore domain.EventStore[match.ID, match.Event, match.State],
 	matches domain.Identifier[match.ID],
 	players domain.Identifier[player.ID],
-	ownsRoomOfMatch OwnsRoomOfMatchFunc,
 ) *MatchAccess {
-	return &MatchAccess{eventStore: eventStore, matches: matches, players: players, ownsRoomOfMatch: ownsRoomOfMatch}
+	return &MatchAccess{eventStore: eventStore, matches: matches, players: players}
 }
 
 // 見ているプレイヤーの内部の ID も返す（参加者の何番目かを割り出して、その人に見せるものを決めるため）
@@ -58,15 +55,6 @@ func (a *MatchAccess) Open(ctx context.Context, playerID uuid.UUID, matchID uuid
 	current, ok := state.(match.Match)
 	if !ok {
 		return 0, match.Match{}, 0, ErrMatchNotFound
-	}
-	if !current.HasPlayer(viewer) {
-		owns, err := a.ownsRoomOfMatch(ctx, playerID, matchID)
-		if err != nil {
-			return 0, match.Match{}, 0, err
-		}
-		if !owns {
-			return 0, match.Match{}, 0, ErrMatchNotFound
-		}
 	}
 	return id, current, viewer, nil
 }
