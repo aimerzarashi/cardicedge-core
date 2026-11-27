@@ -1508,6 +1508,10 @@ type MatchBattleStartedEvent struct {
 	Attacker *MatchBattleStats `json:"attacker"`
 	// 守る側
 	Defender *MatchBattleStats `json:"defender"`
+	// 攻める側が戦闘に出したアイテム（援護で出したクリーチャーを含む。性能は対戦を始めたときの写し）。出さなかったら null
+	AttackerItem CardInfo `json:"attackerItem,omitempty"`
+	// 守る側が戦闘に出したアイテム（援護で出したクリーチャーを含む。性能は対戦を始めたときの写し）。出さなかったら null
+	DefenderItem CardInfo `json:"defenderItem,omitempty"`
 }
 
 func (MatchBattleStartedEvent) IsMatchEvent() {}
@@ -1774,6 +1778,37 @@ func (this MatchCreatedEvent) GetOccurredAt() time.Time { return this.OccurredAt
 // このイベントで変わった、描画に要る core の決まりで決まる値
 func (this MatchCreatedEvent) GetChanges() *MatchEventChanges { return this.Changes }
 
+// 戦闘に、アイテムの代わりに出す手札のクリーチャーを選んだ（援護。選んだ本人にだけ返す。魔力と手札はまだ変わらない）
+type MatchCreatureAsItemChosenEvent struct {
+	// 対戦の版
+	Revision int `json:"revision"`
+	// 起きた時刻
+	OccurredAt time.Time `json:"occurredAt"`
+	// このイベントで変わった、描画に要る core の決まりで決まる値
+	Changes *MatchEventChanges `json:"changes"`
+	// 選んだ参加者（Match.participants の何番目か）
+	Participant int `json:"participant"`
+	// 選んだ手札の番号（0 始まり）
+	HandIndex int `json:"handIndex"`
+	// 選んだクリーチャーのカード（性能は対戦を始めたときの写し）
+	Card CardInfo `json:"card"`
+	// この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）
+	ItemChoices []int `json:"itemChoices"`
+	// この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）
+	CreatureAsItemChoices []int `json:"creatureAsItemChoices"`
+}
+
+func (MatchCreatureAsItemChosenEvent) IsMatchEvent() {}
+
+// 対戦の版（このイベントまで進んだ版。抜けなく 1 から続く）
+func (this MatchCreatureAsItemChosenEvent) GetRevision() int { return this.Revision }
+
+// 起きた時刻
+func (this MatchCreatureAsItemChosenEvent) GetOccurredAt() time.Time { return this.OccurredAt }
+
+// このイベントで変わった、描画に要る core の決まりで決まる値
+func (this MatchCreatureAsItemChosenEvent) GetChanges() *MatchEventChanges { return this.Changes }
+
 // 領地のクリーチャーを手札のクリーチャーと入れ替えた
 type MatchCreatureExchangedEvent struct {
 	// 対戦の版
@@ -1904,7 +1939,7 @@ func (this MatchCreatureStruckEvent) GetOccurredAt() time.Time { return this.Occ
 // このイベントで変わった、描画に要る core の決まりで決まる値
 func (this MatchCreatureStruckEvent) GetChanges() *MatchEventChanges { return this.Changes }
 
-// 戦闘に、アイテムの代わりに手札のクリーチャーを出した（援護。攻める側も守る側も同じ。足す AT・HP は続く MatchBattleCreatureEffectActivatedEvent）
+// 戦闘が始まった直後に、援護に選んだ手札のクリーチャーを出した（攻める側も守る側も同じ。魔力を払い、手札から捨て札へ移る。全員に返す。足す AT・HP は続く MatchBattleCreatureEffectActivatedEvent）
 type MatchCreatureUsedAsItemEvent struct {
 	// 対戦の版
 	Revision int `json:"revision"`
@@ -1920,10 +1955,6 @@ type MatchCreatureUsedAsItemEvent struct {
 	Card CardInfo `json:"card"`
 	// 払った魔力
 	Cost int `json:"cost"`
-	// この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）
-	ItemChoices []int `json:"itemChoices"`
-	// この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）
-	CreatureAsItemChoices []int `json:"creatureAsItemChoices"`
 }
 
 func (MatchCreatureUsedAsItemEvent) IsMatchEvent() {}
@@ -2300,7 +2331,61 @@ func (this MatchInvasionSucceededEvent) GetOccurredAt() time.Time { return this.
 // このイベントで変わった、描画に要る core の決まりで決まる値
 func (this MatchInvasionSucceededEvent) GetChanges() *MatchEventChanges { return this.Changes }
 
-// 戦闘にアイテムを出さなかった（攻める側も守る側も同じ）
+// ほかの参加者が、戦闘に出すもの（アイテム・援護・出さない）を決めた。何を決めたかは、戦闘が始まった MatchBattleStartedEvent の attackerItem・defenderItem まで見せない
+type MatchItemChoiceConcealedEvent struct {
+	// 対戦の版
+	Revision int `json:"revision"`
+	// 起きた時刻
+	OccurredAt time.Time `json:"occurredAt"`
+	// このイベントで変わった、描画に要る core の決まりで決まる値
+	Changes *MatchEventChanges `json:"changes"`
+	// 決めた参加者（Match.participants の何番目か）
+	Participant int `json:"participant"`
+}
+
+func (MatchItemChoiceConcealedEvent) IsMatchEvent() {}
+
+// 対戦の版（このイベントまで進んだ版。抜けなく 1 から続く）
+func (this MatchItemChoiceConcealedEvent) GetRevision() int { return this.Revision }
+
+// 起きた時刻
+func (this MatchItemChoiceConcealedEvent) GetOccurredAt() time.Time { return this.OccurredAt }
+
+// このイベントで変わった、描画に要る core の決まりで決まる値
+func (this MatchItemChoiceConcealedEvent) GetChanges() *MatchEventChanges { return this.Changes }
+
+// 戦闘に出すアイテムを選んだ（攻める側も守る側も同じ。選んだ本人にだけ返す。魔力と手札はまだ変わらない）
+type MatchItemChosenEvent struct {
+	// 対戦の版
+	Revision int `json:"revision"`
+	// 起きた時刻
+	OccurredAt time.Time `json:"occurredAt"`
+	// このイベントで変わった、描画に要る core の決まりで決まる値
+	Changes *MatchEventChanges `json:"changes"`
+	// 選んだ参加者（Match.participants の何番目か）
+	Participant int `json:"participant"`
+	// 選んだ手札の番号（0 始まり）
+	HandIndex int `json:"handIndex"`
+	// 選んだカード（性能は対戦を始めたときの写し）
+	Card CardInfo `json:"card"`
+	// この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）
+	ItemChoices []int `json:"itemChoices"`
+	// この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）
+	CreatureAsItemChoices []int `json:"creatureAsItemChoices"`
+}
+
+func (MatchItemChosenEvent) IsMatchEvent() {}
+
+// 対戦の版（このイベントまで進んだ版。抜けなく 1 から続く）
+func (this MatchItemChosenEvent) GetRevision() int { return this.Revision }
+
+// 起きた時刻
+func (this MatchItemChosenEvent) GetOccurredAt() time.Time { return this.OccurredAt }
+
+// このイベントで変わった、描画に要る core の決まりで決まる値
+func (this MatchItemChosenEvent) GetChanges() *MatchEventChanges { return this.Changes }
+
+// 戦闘にアイテムを出さなかった（攻める側も守る側も同じ。選んだ本人にだけ返す）
 type MatchItemSkippedEvent struct {
 	// 対戦の版
 	Revision int `json:"revision"`
@@ -2327,7 +2412,7 @@ func (this MatchItemSkippedEvent) GetOccurredAt() time.Time { return this.Occurr
 // このイベントで変わった、描画に要る core の決まりで決まる値
 func (this MatchItemSkippedEvent) GetChanges() *MatchEventChanges { return this.Changes }
 
-// 戦闘に手札のアイテムを出した（攻める側も守る側も同じ。効果はまだ無い）
+// 戦闘が始まった直後に、選んだ手札のアイテムを出した（攻める側も守る側も同じ。魔力を払い、手札から捨て札へ移る。全員に返す。効果はまだ無い）
 type MatchItemUsedEvent struct {
 	// 対戦の版
 	Revision int `json:"revision"`
@@ -2343,10 +2428,6 @@ type MatchItemUsedEvent struct {
 	Card CardInfo `json:"card"`
 	// 払った魔力
 	Cost int `json:"cost"`
-	// この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）
-	ItemChoices []int `json:"itemChoices"`
-	// この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）
-	CreatureAsItemChoices []int `json:"creatureAsItemChoices"`
 }
 
 func (MatchItemUsedEvent) IsMatchEvent() {}

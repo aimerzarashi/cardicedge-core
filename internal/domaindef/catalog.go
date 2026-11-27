@@ -197,6 +197,8 @@ var Types = Catalog{
 			{ID: 3048, Name: "MagicReceivedEvent"},
 			{ID: 3049, Name: "LapCreatureHitPointsRecoveredEvent"},
 			{ID: 3050, Name: "CreatureUsedAsItemEvent"},
+			{ID: 3051, Name: "ItemChosenEvent"},
+			{ID: 3052, Name: "CreatureAsItemChosenEvent"},
 		}},
 		{ID: 3100, Name: "npc_mindset", Events: []EventTypeDef{
 			{ID: 3101, Name: "RegisteredEvent"},

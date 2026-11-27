@@ -88,9 +88,16 @@ type Invasion struct {
 	// 戦闘の前の AT・体力（戦闘の中の値は Battle が持つ）
 	Attack    creature.Attack
 	HitPoints creature.HitPoints
-	// アイテムの枠に出したカード（アイテムか、援護で出したクリーチャー）。出すまでと、出さなかったときは nil
-	AttackerItem *card.Ref
-	DefenderItem *card.Ref
+	// アイテムの枠に選んだカード（アイテムか、援護で出すクリーチャー）。選ぶまでと、出さなかったときは nil。選んだ時点では手札に
+	// 残り、戦闘が始まった直後に払って捨て札へ移る（core#185）
+	AttackerItem *InvasionItem
+	DefenderItem *InvasionItem
+}
+
+// アイテムの枠に選んだカードと、選んだ時点の手札の何番目か（払って捨て札へ移すときに、選んだ 1 枚を指すため）
+type InvasionItem struct {
+	Card      card.Ref
+	HandIndex int
 }
 
 // 戦闘の中の片方のクリーチャー。値を層に分けて持ち、今の AT・HP（Stats）は層から計算する。今の値 1 つに混ぜると、

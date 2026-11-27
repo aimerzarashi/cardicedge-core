@@ -510,8 +510,11 @@ const matchEventsQuery = `query ($id: UUID!, $after: Int!) {
 				... on MatchMagicReceivedEvent { participant owner magic }
 				... on MatchTollPaidEvent { participant owner position { x y } magic }
 				... on MatchTerritoryInvadedEvent { participant handIndex card { id name } position { x y } cost defendingCreatureCard { id name } invadeChoices }
-				... on MatchItemUsedEvent { participant handIndex card { id name } cost itemChoices creatureAsItemChoices }
-				... on MatchCreatureUsedAsItemEvent { participant handIndex card { id name } cost itemChoices creatureAsItemChoices }
+				... on MatchItemChosenEvent { participant handIndex card { id name } itemChoices creatureAsItemChoices }
+				... on MatchCreatureAsItemChosenEvent { participant handIndex card { id name } itemChoices creatureAsItemChoices }
+				... on MatchItemChoiceConcealedEvent { participant }
+				... on MatchItemUsedEvent { participant handIndex card { id name } cost }
+				... on MatchCreatureUsedAsItemEvent { participant handIndex card { id name } cost }
 				... on MatchItemSkippedEvent { participant itemChoices creatureAsItemChoices }
 				... on MatchLandLeveledUpEvent { participant position { x y } level magic }
 				... on MatchLandElementChangedEvent { participant position { x y } element magic baseLandValue multiplier }
@@ -1247,8 +1250,16 @@ func TestMatch_HandPickEventsCarryTheChoicesAtThatTime(t *testing.T) {
 	waitMatch(t, p.token, matchID, func(m map[string]any) bool { return m["phase"] == "ENDED" })
 
 	picked := 0
+	// 戦闘の選びの中身は選んだ本人にだけ返り、ほかの参加者の選びは「手札を決めた」だけになる（core#185）
+	shown, concealed := map[any]bool{}, map[any]bool{}
 	for _, raw := range matchEvents(t, p.token, matchID, 0)["events"].([]any) {
 		event := raw.(map[string]any)
+		switch event["__typename"] {
+		case "MatchItemChosenEvent", "MatchCreatureAsItemChosenEvent", "MatchItemSkippedEvent":
+			shown[event["participant"]] = true
+		case "MatchItemChoiceConcealedEvent":
+			concealed[event["participant"]] = true
+		}
 		switch event["__typename"] {
 		case "MatchCreaturePlacedEvent":
 			require.Contains(t, event["placeChoices"], event["handIndex"])
@@ -1256,10 +1267,10 @@ func TestMatch_HandPickEventsCarryTheChoicesAtThatTime(t *testing.T) {
 		case "MatchTerritoryInvadedEvent":
 			require.Contains(t, event["invadeChoices"], event["handIndex"])
 			picked++
-		case "MatchItemUsedEvent":
+		case "MatchItemChosenEvent":
 			require.Contains(t, event["itemChoices"], event["handIndex"])
 			require.NotNil(t, event["creatureAsItemChoices"])
-		case "MatchCreatureUsedAsItemEvent":
+		case "MatchCreatureAsItemChosenEvent":
 			require.Contains(t, event["creatureAsItemChoices"], event["handIndex"])
 		case "MatchItemSkippedEvent":
 			require.NotNil(t, event["itemChoices"])
@@ -1272,6 +1283,9 @@ func TestMatch_HandPickEventsCarryTheChoicesAtThatTime(t *testing.T) {
 	}
 	// 土地のあるボードで 10 ラウンドなら、NPC は少なくとも 1 回は配置か侵略をする
 	require.Positive(t, picked)
+	for participant := range concealed {
+		require.False(t, shown[participant])
+	}
 }
 
 func handIndexesOf(choices any) []any {

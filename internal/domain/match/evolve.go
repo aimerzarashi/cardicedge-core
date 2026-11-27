@@ -445,49 +445,15 @@ func Evolve(state State, event Event) (State, error) {
 		current.Participants[index].Magic -= e.Cost.Int()
 		current.Invasion = &Invasion{Card: invading, Base: *spec.Creature, Attack: spec.Creature.Attack, HitPoints: spec.Creature.HitPoints, Position: participant.Position}
 		current.Phase = PhaseAttacking
-	case *ItemUsedEvent:
-		if !current.awaitsItemChoiceOf(e.Participant) {
-			return state, ErrInvalidState
-		}
-		hand := current.Participants[e.Participant].Hand
-		used, ok := current.Participants[e.Participant].handCard(e.HandIndex)
-		if !ok {
-			return state, ErrInvalidState
-		}
-		current.Participants = slices.Clone(current.Participants)
-		current.Participants[e.Participant].Hand = slices.Delete(slices.Clone(hand), e.HandIndex, e.HandIndex+1)
-		current.Participants[e.Participant].DiscardPile = append(slices.Clone(current.Participants[e.Participant].DiscardPile), used)
-		current.Participants[e.Participant].Magic -= e.Cost.Int()
-		invasion := *current.Invasion
-		if current.Phase == PhaseAttacking {
-			invasion.AttackerItem = &used
-		} else {
-			invasion.DefenderItem = &used
-		}
-		current.Invasion = &invasion
-		current.Phase = current.afterItemChoice()
-	case *CreatureUsedAsItemEvent:
-		if !current.awaitsItemChoiceOf(e.Participant) {
-			return state, ErrInvalidState
-		}
-		hand := current.Participants[e.Participant].Hand
-		used, ok := current.Participants[e.Participant].handCard(e.HandIndex)
-		if !ok || used.EntityType != card.CreatureEntityType {
-			return state, ErrInvalidState
-		}
-		current.Participants = slices.Clone(current.Participants)
-		current.Participants[e.Participant].Hand = slices.Delete(slices.Clone(hand), e.HandIndex, e.HandIndex+1)
-		current.Participants[e.Participant].DiscardPile = append(slices.Clone(current.Participants[e.Participant].DiscardPile), used)
-		current.Participants[e.Participant].Magic -= e.Cost.Int()
+	case *ItemChosenEvent:
+		return current.chooseItem(state, e.Participant, e.HandIndex, false)
+	case *CreatureAsItemChosenEvent:
 		// アイテムの枠に置く（戦闘の入力を組むときに、カードの種類でアイテムかクリーチャーかを分ける）
-		invasion := *current.Invasion
-		if current.Phase == PhaseAttacking {
-			invasion.AttackerItem = &used
-		} else {
-			invasion.DefenderItem = &used
-		}
-		current.Invasion = &invasion
-		current.Phase = current.afterItemChoice()
+		return current.chooseItem(state, e.Participant, e.HandIndex, true)
+	case *ItemUsedEvent:
+		return current.payChosenItem(state, e.Participant, e.HandIndex, e.Cost, false)
+	case *CreatureUsedAsItemEvent:
+		return current.payChosenItem(state, e.Participant, e.HandIndex, e.Cost, true)
 	case *ItemSkippedEvent:
 		if !current.awaitsItemChoiceOf(e.Participant) {
 			return state, ErrInvalidState
@@ -684,6 +650,55 @@ func (m Match) awaitsItemChoiceOf(participant ParticipantIndex) bool {
 	}
 	awaiting, ok := m.AwaitingParticipant()
 	return ok && awaiting == participant && int(participant) < len(m.Participants)
+}
+
+// 攻める段階・守る段階で、手札の 1 枚をアイテムの枠に控えて次の段階へ進む。魔力と手札はまだ変えない（core#185）
+func (m Match) chooseItem(state State, participant ParticipantIndex, handIndex int, creatureAsItem bool) (State, error) {
+	if !m.awaitsItemChoiceOf(participant) {
+		return state, ErrInvalidState
+	}
+	chosen, ok := m.Participants[participant].handCard(handIndex)
+	if !ok || (creatureAsItem && chosen.EntityType != card.CreatureEntityType) {
+		return state, ErrInvalidState
+	}
+	invasion := *m.Invasion
+	item := &InvasionItem{Card: chosen, HandIndex: handIndex}
+	if m.Phase == PhaseAttacking {
+		invasion.AttackerItem = item
+	} else {
+		invasion.DefenderItem = item
+	}
+	m.Invasion = &invasion
+	m.Phase = m.afterItemChoice()
+	return m, nil
+}
+
+// 戦闘が始まった直後に、控えたカードのコストを払い、手札から捨て札へ移す（core#185）
+func (m Match) payChosenItem(state State, participant ParticipantIndex, handIndex int, cost card.Cost, creatureAsItem bool) (State, error) {
+	if m.Phase != PhaseBattling || m.Invasion == nil || int(participant) >= len(m.Participants) {
+		return state, ErrInvalidState
+	}
+	attacker, ok := m.CurrentParticipant()
+	if !ok {
+		return state, ErrInvalidState
+	}
+	chosen := m.Invasion.DefenderItem
+	if participant == attacker {
+		chosen = m.Invasion.AttackerItem
+	}
+	if chosen == nil || chosen.HandIndex != handIndex || (creatureAsItem && chosen.Card.EntityType != card.CreatureEntityType) {
+		return state, ErrInvalidState
+	}
+	hand := m.Participants[participant].Hand
+	used, ok := m.Participants[participant].handCard(handIndex)
+	if !ok || used != chosen.Card {
+		return state, ErrInvalidState
+	}
+	m.Participants = slices.Clone(m.Participants)
+	m.Participants[participant].Hand = slices.Delete(slices.Clone(hand), handIndex, handIndex+1)
+	m.Participants[participant].DiscardPile = append(slices.Clone(m.Participants[participant].DiscardPile), used)
+	m.Participants[participant].Magic -= cost.Int()
+	return m, nil
 }
 
 // 攻める側が選んだら守る側へ。守る側が選んだ後は、続く戦闘のイベントが段階を進める

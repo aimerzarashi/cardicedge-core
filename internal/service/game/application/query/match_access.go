@@ -14,6 +14,9 @@ import (
 // 対戦を読んでよいプレイヤーか確かめ、対戦の内部の ID を返す。読めない対戦も、無いのと同じ ErrMatchNotFound
 type AuthorizeMatchFunc func(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (match.ID, error)
 
+// 対戦を読んでよいプレイヤーか確かめ、対戦の内部の ID・今の状態・見ているプレイヤーの内部の ID を返す（MatchAccess.Open）
+type OpenMatchFunc func(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (match.ID, match.Match, player.ID, error)
+
 // その人が作った部屋で始めた対戦か（read model の rooms で引く）
 type OwnsRoomOfMatchFunc func(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (bool, error)
 

@@ -434,6 +434,9 @@ func TestChoose_ExchangesTheCreatureThatCannotHoldItsTerritory(t *testing.T) {
 	}
 	// AT 0 で、移動の侵略で勝って逃げる道も外す
 	current = withCreatureAt(t, current, position, 0, 1)
+	// 土地のレベルを 1 に戻し、地形効果で守りきれる場面を外す（たどり着く場面は対戦の進みしだいで、レベル 5 の土地で地形効果 +50 に
+	// なり、交換しなくても守れて落ちたことがある。core#185）
+	current.LandLevels = slices.DeleteFunc(slices.Clone(current.LandLevels), func(land match.LandLevel) bool { return land.Position == position })
 	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
 	// 交換だけを払えるようにし（レベルアップ・属性の変更で地形効果を足す道を外す）、相手の攻めを AT 20 のクリーチャー 1 枚にする
 	current.Participants[by].Magic = 20
@@ -450,6 +453,33 @@ func TestChoose_ExchangesTheCreatureThatCannotHoldItsTerritory(t *testing.T) {
 		exchange, ok := cmd.(*match.ExchangeCreatureCommand)
 		require.True(t, ok)
 		require.Equal(t, position, exchange.Position)
+	}
+}
+
+// 守る NPC は、攻める側が選んだアイテム（戦闘が始まるまで伏せる）を見ずに選ぶ。攻める側が選んだもの以外が同じなら、同じ守り方を選ぶ（core#185）
+func TestChoose_DefenseDoesNotDependOnTheAttackersConcealedChoice(t *testing.T) {
+	// 対戦の進みで、守る側がアイテムを選べ、攻める側がアイテムを選んだ場面を何か所か集める
+	for nth := 1; nth <= 10; nth++ {
+		seen := 0
+		armed := advanceUntil(t, func(current match.Match, _ match.ParticipantIndex) bool {
+			if current.Phase != match.PhaseDefending || current.Invasion == nil || current.Invasion.AttackerItem == nil || len(current.ItemChoices()) == 0 {
+				return false
+			}
+			seen++
+			return seen == nth
+		})
+		by, _ := armed.AwaitingParticipant()
+		unarmed := armed
+		invasion := *armed.Invasion
+		invasion.AttackerItem = nil
+		unarmed.Invasion = &invasion
+
+		withItem, err := npcdecision.Choose(armed, by, rand.New(rand.NewPCG(1, 1)))
+		require.NoError(t, err)
+		withoutItem, err := npcdecision.Choose(unarmed, by, rand.New(rand.NewPCG(1, 1)))
+		require.NoError(t, err)
+
+		require.Equal(t, withItem, withoutItem)
 	}
 }
 
