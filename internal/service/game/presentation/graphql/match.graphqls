@@ -97,6 +97,10 @@ type MatchTerritory {
   # 土地のレベルは lands が持つ（レベルは土地のもので、同じ値を 2 か所で返すと読む側がどちらを使うか決めることになるため。core#206）
   "そこにいるクリーチャー"
   creature: MatchPlacedCreature!
+  # 連鎖の決まり（同じ持ち主の同じ属性の土地の数。無も連鎖し、複はいつも 1）を画面に持たせないため、core が数えて出す。
+  # 出来事ごとの変化は MatchEventChanges.territoryValues の chainCount（core#168）。開いた時点の値はここ（game#135）
+  "連鎖の数（価値の連鎖の倍率の根拠）"
+  chainCount: Int!
   "土地の今の価値（基本の値 × レベルの倍率 × 連鎖の倍率。端数は切り捨て）"
   value: Int!
   "盤面の通行料（価値 × 通行料の割合。いるクリーチャーの通行料の倍率は掛けず、払うときに発動する（MatchTollCreatureEffectActivatedEvent））"

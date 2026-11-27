@@ -105,8 +105,8 @@ func fromQueryMatch(match query.Match) (*model.Match, error) {
 		}
 		territories[i] = &model.MatchTerritory{
 			Position: &model.BoardPosition{X: territory.Position.X, Y: territory.Position.Y}, Owner: territory.Owner,
-			Creature: &model.MatchPlacedCreature{ID: territory.Creature.ID, Card: creatureCard, HitPoints: territory.Creature.HitPoints},
-			Value:    territory.Value, Toll: territory.Toll, RelinquishMagic: territory.RelinquishMagic,
+			Creature:   &model.MatchPlacedCreature{ID: territory.Creature.ID, Card: creatureCard, HitPoints: territory.Creature.HitPoints},
+			ChainCount: territory.ChainCount, Value: territory.Value, Toll: territory.Toll, RelinquishMagic: territory.RelinquishMagic,
 		}
 	}
 	elementChangeChoices, err := fromQueryElementChangeChoices(match.ElementChangeChoices)
