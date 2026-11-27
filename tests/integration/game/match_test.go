@@ -27,7 +27,7 @@ const matchQuery = `query ($id: UUID!) {
 		... on Match {
 			id revision round
 			rules { targetMagic startingMagic lapBonus checkpointBonus roundLimit diceMin diceMax baseLandValue lapBonusPerTerritory maxHandCards startingHandCards }
-			board { width height tiles { __typename x y } connections { a { x y } b { x y } } pairs { a { x y } } }
+			board { width height tiles { __typename x y ... on LandTile { element } } connections { a { x y } b { x y } } pairs { a { x y } } }
 			participants { kind playerId avatar { id name } position { x y } magic totalMagic hand { __typename id name cost rarity } drawPileCount discardPile { __typename id name } lastingSpellEffect { remainingTurns effect { __typename ... on MultipleDiceSpellEffect { count turns } ... on FixedDiceSpellEffect { value turns } } } turnOrder passedCheckpoints { x y } laps rewardReceived rewardCards { __typename id name cost rarity } }
 			currentParticipant
 			awaitingParticipant
@@ -35,8 +35,8 @@ const matchQuery = `query ($id: UUID!) {
 			itemChoices
 			creatureAsItemChoices
 			invasion { position { x y } card { id name } hitPoints }
-			phase actionChoices dice remainingSteps pathChoices { x y } pathStops { x y } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } landLevels { position { x y } level } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
-			territories { position { x y } owner level value toll relinquishMagic creature { id hitPoints card { id name cost rarity elements attack hitPoints } } }
+			phase actionChoices dice remainingSteps pathChoices { x y } pathStops { x y } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } lands { position { x y } level element } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
+			territories { position { x y } owner value toll relinquishMagic creature { id hitPoints card { id name cost rarity elements attack hitPoints } } }
 		}
 		... on MatchNotFoundError { message }
 		... on PlayerNotRegisteredError { message }
@@ -948,6 +948,11 @@ func TestMatchEvents_ChangesUpToTheCurrentRevisionAddUpToTheMatch(t *testing.T) 
 	for i, raw := range final["participants"].([]any) {
 		require.Equal(t, raw.(map[string]any)["totalMagic"], totals[float64(i)])
 	}
+	levels := map[string]any{}
+	for _, raw := range final["lands"].([]any) {
+		land := raw.(map[string]any)
+		levels[key(land["position"])] = land["level"]
+	}
 	require.NotEmpty(t, final["territories"])
 	require.Len(t, values, len(final["territories"].([]any)))
 	for _, raw := range final["territories"].([]any) {
@@ -955,7 +960,7 @@ func TestMatchEvents_ChangesUpToTheCurrentRevisionAddUpToTheMatch(t *testing.T) 
 		found := values[key(territory["position"])]
 		require.Equal(t, territory["value"], found["value"])
 		require.Equal(t, territory["toll"], found["toll"])
-		require.Equal(t, territory["level"], found["level"])
+		require.Equal(t, levels[key(territory["position"])], found["level"])
 		require.GreaterOrEqual(t, found["chainCount"], float64(1))
 	}
 }
@@ -973,6 +978,7 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 	}
 	require.Equal(t, "公開中B", p.board["name"])
 	matchID := startMatch(t, p, 1, func(rules map[string]any) { rules["roundLimit"] = 10 })
+	initialBoard := waitMatch(t, p.token, matchID, func(map[string]any) bool { return true })["board"]
 	for step := 0; ; step++ {
 		require.Less(t, step, 300)
 		m := waitMatch(t, p.token, matchID, func(m map[string]any) bool {
@@ -1010,8 +1016,6 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 	totals := map[any]float64{}
 	for _, territory := range territories {
 		value := territory["value"].(float64)
-		// 領地コマンドでレベルを上げられるので、1 とは限らない
-		require.GreaterOrEqual(t, territory["level"], float64(1))
 		require.GreaterOrEqual(t, value, float64(100))
 		require.Equal(t, float64(int(value)*60/100), territory["toll"])
 		require.Equal(t, float64(int(value)*80/100), territory["relinquishMagic"])
@@ -1031,6 +1035,8 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 	var invadingCard any
 	var lastCreature float64
 	var movingFrom any
+	changedElements := map[string]any{}
+	changedLevels := map[string]any{}
 	for _, raw := range matchEvents(t, p.token, matchID, 0)["events"].([]any) {
 		event := raw.(map[string]any)
 		switch event["__typename"] {
@@ -1080,10 +1086,15 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 			delete(expected, key(event["position"]))
 		case "MatchTerritoryRelinquishedEvent":
 			delete(expected, key(event["position"]))
+			// 手放した土地はレベル 1 に戻る（core#193）
+			delete(changedLevels, key(event["position"]))
+		case "MatchLandLeveledUpEvent":
+			changedLevels[key(event["position"])] = event["level"]
 		case "MatchBattleSupportEffectActivatedEvent", "MatchBattleTerrainEffectActivatedEvent", "MatchBattleCreatureEffectActivatedEvent", "MatchBattleItemEffectActivatedEvent":
 			requireStatDeltaMatchesBasis(t, event)
 		case "MatchLandElementChangedEvent":
 			require.Equal(t, event["baseLandValue"].(float64)*event["multiplier"].(float64), event["magic"])
+			changedElements[key(event["position"])] = event["element"]
 		case "MatchMagicGainedEvent":
 			require.Equal(t, (event["laps"].(float64)+1)*event["magicPerLap"].(float64), event["magic"])
 		case "MatchHandLimitExceededEvent":
@@ -1111,6 +1122,26 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 	}
 	// 土地が 2 つあるボードで 10 ラウンド進めるので、誰かが配置している
 	require.Positive(t, lastCreature)
+	// 盤面は対戦の中で属性を変えても始めた時点のまま返り、今のレベルと属性は、盤面のすべての土地について、レベルを上げた・属性を変えた
+	// 出来事を順に当てた結果が lands に出る（始まりから再生する画面が、始めた時点の盤面から描くため。core#206）
+	require.Equal(t, initialBoard, final["board"])
+	want := []any{}
+	for _, raw := range initialBoard.(map[string]any)["tiles"].([]any) {
+		tile := raw.(map[string]any)
+		if tile["__typename"] != "LandTile" {
+			continue
+		}
+		position := map[string]any{"x": tile["x"], "y": tile["y"]}
+		level, element := any(float64(1)), tile["element"]
+		if changed, ok := changedLevels[key(position)]; ok {
+			level = changed
+		}
+		if changed, ok := changedElements[key(position)]; ok {
+			element = changed
+		}
+		want = append(want, map[string]any{"position": position, "level": level, "element": element})
+	}
+	require.Equal(t, want, final["lands"])
 	require.Len(t, territories, len(expected))
 	for position, want := range expected {
 		territory, ok := territories[position]

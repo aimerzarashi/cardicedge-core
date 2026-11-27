@@ -1346,7 +1346,7 @@ type Match struct {
 	Round int `json:"round"`
 	// ルール（始めた時点の写し）
 	Rules *MatchPlayRules `json:"rules"`
-	// 盤面（始めた時点の写し）
+	// 盤面（始めた時点の写し。対戦の中で変えた土地の今の属性は lands）
 	Board *MatchBoard `json:"board"`
 	// 参加者（部屋の席の順）
 	Participants []*MatchParticipant `json:"participants"`
@@ -1378,8 +1378,8 @@ type Match struct {
 	CreatureAsItemChoices []int `json:"creatureAsItemChoices"`
 	// 今の番の人が手放せる領地の位置（できた順。RELINQUISHING のときだけ中身がある）
 	RelinquishChoices []*BoardPosition `json:"relinquishChoices"`
-	// レベルを上げた土地（空き地を含む。上げた順。無い土地はレベル 1。レベルは領地ではなく土地のもので、クリーチャーがいなくなっても残る）
-	LandLevels []*MatchLandLevel `json:"landLevels"`
+	// 盤面のすべての土地の今のレベルと属性（盤面の並び）
+	Lands []*MatchLand `json:"lands"`
 	// 今の番の人が選べるレベルアップ（PLACING・INVADING・TERRITORY_COMMANDING のときだけ中身がある。手持ちの魔力で払える分だけ）
 	LevelUpChoices []*MatchLevelUpChoice `json:"levelUpChoices"`
 	// 今の番の人が選べるクリーチャーの交換（PLACING・INVADING・TERRITORY_COMMANDING のときだけ中身がある。手札のクリーチャーで、手持ちの魔力で払える分だけ）
@@ -2441,6 +2441,16 @@ func (this MatchItemUsedEvent) GetOccurredAt() time.Time { return this.OccurredA
 // このイベントで変わった、描画に要る core の決まりで決まる値
 func (this MatchItemUsedEvent) GetChanges() *MatchEventChanges { return this.Changes }
 
+// 土地 1 つの今の状態
+type MatchLand struct {
+	// 土地の位置
+	Position *BoardPosition `json:"position"`
+	// レベル（1 始まり。レベルは領地ではなく土地のもので、クリーチャーがいなくなっても残る。手放すと 1 に戻る）
+	Level int `json:"level"`
+	// 今の属性（対戦の中で変えたら変えた後の属性）
+	Element BoardTileElement `json:"element"`
+}
+
 // 領地コマンドを使える自分の領地の土地の属性を変えた（土地のレベルとクリーチャーはそのまま）
 type MatchLandElementChangedEvent struct {
 	// 対戦の版
@@ -2473,14 +2483,6 @@ func (this MatchLandElementChangedEvent) GetOccurredAt() time.Time { return this
 
 // このイベントで変わった、描画に要る core の決まりで決まる値
 func (this MatchLandElementChangedEvent) GetChanges() *MatchEventChanges { return this.Changes }
-
-// 土地のレベル
-type MatchLandLevel struct {
-	// 土地の位置
-	Position *BoardPosition `json:"position"`
-	// レベル（2 以上）
-	Level int `json:"level"`
-}
 
 // 領地コマンドを使える自分の領地のレベルを上げた
 type MatchLandLeveledUpEvent struct {
@@ -3152,8 +3154,6 @@ type MatchTerritory struct {
 	Owner int `json:"owner"`
 	// そこにいるクリーチャー
 	Creature *MatchPlacedCreature `json:"creature"`
-	// 土地のレベル（1 始まり）
-	Level int `json:"level"`
 	// 土地の今の価値（基本の値 × レベルの倍率 × 連鎖の倍率。端数は切り捨て）
 	Value int `json:"value"`
 	// 盤面の通行料（価値 × 通行料の割合。いるクリーチャーの通行料の倍率は掛けず、払うときに発動する（MatchTollCreatureEffectActivatedEvent））

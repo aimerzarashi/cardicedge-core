@@ -205,18 +205,17 @@ type MatchTerritory struct {
 	Position BoardPosition
 	Owner    int
 	Creature MatchPlacedCreature
-	Level    int
 	// 今の価値（連鎖を含む）・他人が止まったときの通行料・手放したときに受け取る魔力
 	Value           int
 	Toll            int
 	RelinquishMagic int
 }
 
-// 戦闘が終わるまでの、侵略しているクリーチャー。カードの性能は出したときの写し、HitPoints は今の体力
-// 土地のレベル（空き地にも残る）
-type MatchLandLevel struct {
+// 土地 1 つの今の状態。レベルは領地ではなく土地のもの（クリーチャーがいなくなっても残る）
+type MatchLand struct {
 	Position BoardPosition
 	Level    int
+	Element  BoardTileElement
 }
 
 // 領地のレベルを上げる選択肢 1 つ。Level は上げた後のレベル、Magic は払う魔力
@@ -246,6 +245,7 @@ type MatchElementChangeChoice struct {
 	Magic    int
 }
 
+// 戦闘が終わるまでの、侵略しているクリーチャー。カードの性能は出したときの写し、HitPoints は今の体力
 type MatchInvasion struct {
 	Position  BoardPosition
 	Card      MatchCard
@@ -291,8 +291,8 @@ type Match struct {
 	CreatureAsItemChoices []int
 	// 今の番の人が手放せる領地の位置。手放す段階のときだけ中身がある
 	RelinquishChoices []BoardPosition
-	// レベルを上げた土地（空き地を含む。上げた順。無い土地はレベル 1）
-	LandLevels []MatchLandLevel
+	// 盤面のすべての土地の今のレベルと属性（盤面の並び。Board は始めた時点の属性のまま。core#206）
+	Lands []MatchLand
 	// 今の番の人が選べるレベルアップ。止まった後の段階（配置・侵略・領地コマンド）のときだけ中身がある
 	LevelUpChoices []MatchLevelUpChoice
 	// 今の番の人が選べるクリーチャーの交換。止まった後の段階（配置・侵略・領地コマンド）のときだけ中身がある
@@ -328,6 +328,7 @@ type LoadMatchNamesFunc func(ctx context.Context, avatarIDs, npcAvatarIDs, cardI
 // 参加者のプレイヤーと、対戦を始めた部屋を作った人だけが読める（MatchAccess）
 type MatchHandler struct {
 	access     *MatchAccess
+	loadEvents LoadMatchEventsFunc
 	entityRefs domain.EntityRefResolver
 	loadNames  LoadMatchNamesFunc
 	findRoom   FindRoomByMatchFunc
@@ -341,17 +342,37 @@ func NewMatchHandler(
 	loadNames LoadMatchNamesFunc,
 	findRoom FindRoomByMatchFunc,
 	ownsRoomOfMatch OwnsRoomOfMatchFunc,
+	loadEvents LoadMatchEventsFunc,
 ) *MatchHandler {
-	return &MatchHandler{access: NewMatchAccess(eventStore, matches, players, ownsRoomOfMatch), entityRefs: entityRefs, loadNames: loadNames, findRoom: findRoom}
+	return &MatchHandler{access: NewMatchAccess(eventStore, matches, players, ownsRoomOfMatch), loadEvents: loadEvents, entityRefs: entityRefs, loadNames: loadNames, findRoom: findRoom}
+}
+
+// 対戦を始めた時点の盤面（対戦を作った出来事が持つ写し）。対戦の状態の盤面は属性を変えると書き換わるので（連鎖・地形効果・NPC の
+// 判断がマスの属性を 1 か所で読むため）、始まりから再生する画面に始めた時点の盤面を返すために、出来事から引く（core#206）
+func (q *MatchHandler) initialBoard(ctx context.Context, id match.ID) (match.Board, error) {
+	events, err := q.loadEvents(ctx, id)
+	if err != nil {
+		return match.Board{}, err
+	}
+	for _, event := range events {
+		if created, ok := event.(*match.CreatedEvent); ok {
+			return created.Board, nil
+		}
+	}
+	return match.Board{}, fmt.Errorf("query: match %d has no created event", id.Int64())
 }
 
 // 参加していない対戦も、無いのと同じ ErrMatchNotFound にする
 func (q *MatchHandler) Get(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (Match, error) {
-	_, current, viewer, err := q.access.Open(ctx, playerID, matchID)
+	id, current, viewer, err := q.access.Open(ctx, playerID, matchID)
 	if err != nil {
 		return Match{}, err
 	}
-	found, err := q.build(ctx, matchID, current, viewer)
+	initial, err := q.initialBoard(ctx, id)
+	if err != nil {
+		return Match{}, err
+	}
+	found, err := q.build(ctx, matchID, current, initial, viewer)
 	if err != nil {
 		return Match{}, err
 	}
@@ -409,7 +430,7 @@ func toBoardPosition(position BoardPosition) (board.Position, bool) {
 	return board.Position{X: x, Y: y}, true
 }
 
-func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current match.Match, viewer player.ID) (Match, error) {
+func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current match.Match, initial match.Board, viewer player.ID) (Match, error) {
 	var refs []domain.EntityRef
 	for _, participant := range current.Participants {
 		switch {
@@ -584,11 +605,11 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 	}
 	result := Match{
 		ID: publicID, Revision: current.Version, Round: current.Round, Rules: fromMatchPlayRules(current.Rules),
-		Board: fromMatchBoard(current.Board), Participants: participants,
+		Board: fromMatchBoard(initial), Participants: participants,
 		Phase: phase, RemainingSteps: current.RemainingSteps, PathChoices: []BoardPosition{}, PathStops: []BoardPosition{}, RewardPacks: []MatchRewardPack{},
 		SpellChoices: spellChoicesOf(current), PlaceChoices: intChoices(current.PlaceChoices()), InvadeChoices: intChoices(current.InvadeChoices()),
 		ItemChoices: intChoices(current.ItemChoices()), CreatureAsItemChoices: intChoices(current.CreatureAsItemChoices()), RelinquishChoices: fromBoardPositions(current.RelinquishChoices()), Territories: []MatchTerritory{},
-		LandLevels: []MatchLandLevel{}, LevelUpChoices: []MatchLevelUpChoice{}, ExchangeChoices: exchangeChoicesOf(current), ElementChangeChoices: []MatchElementChangeChoice{},
+		Lands: landsOf(current), LevelUpChoices: []MatchLevelUpChoice{}, ExchangeChoices: exchangeChoicesOf(current), ElementChangeChoices: []MatchElementChangeChoice{},
 		MoveChoices: []MatchMoveChoice{}, ActionChoices: []MatchAction{},
 	}
 	for _, action := range current.ActionChoices() {
@@ -602,9 +623,6 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 		result.MoveChoices = append(result.MoveChoices, MatchMoveChoice{
 			From: NewBoardPosition(choice.From.X.Int(), choice.From.Y.Int()), To: NewBoardPosition(choice.To.X.Int(), choice.To.Y.Int()),
 		})
-	}
-	for _, land := range current.LandLevels {
-		result.LandLevels = append(result.LandLevels, MatchLandLevel{Position: NewBoardPosition(land.Position.X.Int(), land.Position.Y.Int()), Level: land.Level})
 	}
 	for _, choice := range current.ElementChangeChoices() {
 		element, err := NewBoardTileElement(choice.Element.String())
@@ -634,7 +652,7 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 		result.Territories = append(result.Territories, MatchTerritory{
 			Position: NewBoardPosition(territory.Position.X.Int(), territory.Position.Y.Int()), Owner: placed.Owner.Int(),
 			Creature: MatchPlacedCreature{ID: placed.ID.Int(), Card: card, HitPoints: placed.HitPoints.Int()},
-			Level:    current.LandLevel(territory.Position), Value: current.TerritoryValue(territory), Toll: current.TerritoryToll(territory), RelinquishMagic: current.TerritoryRelinquishMagic(territory),
+			Value:    current.TerritoryValue(territory), Toll: current.TerritoryToll(territory), RelinquishMagic: current.TerritoryRelinquishMagic(territory),
 		})
 	}
 	for i, participant := range current.Participants {
@@ -854,6 +872,20 @@ func fromMatchBoard(source match.Board) MatchBoard {
 		result.Pairs[i] = BoardPair{A: position(pair.A), B: position(pair.B)}
 	}
 	return result
+}
+
+// 盤面の土地ごとの今のレベルと属性
+func landsOf(current match.Match) []MatchLand {
+	lands := []MatchLand{}
+	for _, tile := range current.Board.Tiles {
+		if tile.Kind != board.TileKindLand {
+			continue
+		}
+		lands = append(lands, MatchLand{
+			Position: NewBoardPosition(tile.Position.X.Int(), tile.Position.Y.Int()), Level: current.LandLevel(tile.Position), Element: BoardTileElement(tile.Element),
+		})
+	}
+	return lands
 }
 
 // 順番の何番目か。ParticipantIndex は席の番号なので、番号 i を持つものの位置を探す

@@ -106,10 +106,14 @@ func fromQueryMatch(match query.Match) (*model.Match, error) {
 		territories[i] = &model.MatchTerritory{
 			Position: &model.BoardPosition{X: territory.Position.X, Y: territory.Position.Y}, Owner: territory.Owner,
 			Creature: &model.MatchPlacedCreature{ID: territory.Creature.ID, Card: creatureCard, HitPoints: territory.Creature.HitPoints},
-			Level:    territory.Level, Value: territory.Value, Toll: territory.Toll, RelinquishMagic: territory.RelinquishMagic,
+			Value:    territory.Value, Toll: territory.Toll, RelinquishMagic: territory.RelinquishMagic,
 		}
 	}
 	elementChangeChoices, err := fromQueryElementChangeChoices(match.ElementChangeChoices)
+	if err != nil {
+		return nil, err
+	}
+	lands, err := fromQueryLands(match.Lands)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +137,7 @@ func fromQueryMatch(match query.Match) (*model.Match, error) {
 		Phase: phase, ActionChoices: actionChoices, Dice: match.Dice, RemainingSteps: match.RemainingSteps, PathChoices: fromQueryPositions(match.PathChoices), PathStops: fromQueryPositions(match.PathStops),
 		SpellChoices: fromSpellChoices(match.SpellChoices), PlaceChoices: match.PlaceChoices, InvadeChoices: match.InvadeChoices, ItemChoices: match.ItemChoices, CreatureAsItemChoices: match.CreatureAsItemChoices,
 		RelinquishChoices: fromQueryPositions(match.RelinquishChoices), Territories: territories,
-		LandLevels: fromQueryLandLevels(match.LandLevels), MoveChoices: fromQueryMoveChoices(match.MoveChoices), LevelUpChoices: fromQueryLevelUpChoices(match.LevelUpChoices), ExchangeChoices: fromQueryExchangeChoices(match.ExchangeChoices),
+		Lands: lands, MoveChoices: fromQueryMoveChoices(match.MoveChoices), LevelUpChoices: fromQueryLevelUpChoices(match.LevelUpChoices), ExchangeChoices: fromQueryExchangeChoices(match.ExchangeChoices),
 		ElementChangeChoices: elementChangeChoices,
 	}
 	if invasion := match.Invasion; invasion != nil {
@@ -175,12 +179,16 @@ func fromQueryMoveChoices(choices []query.MatchMoveChoice) []*model.MatchMoveCho
 	return converted
 }
 
-func fromQueryLandLevels(lands []query.MatchLandLevel) []*model.MatchLandLevel {
-	converted := make([]*model.MatchLandLevel, len(lands))
+func fromQueryLands(lands []query.MatchLand) ([]*model.MatchLand, error) {
+	converted := make([]*model.MatchLand, len(lands))
 	for i, land := range lands {
-		converted[i] = &model.MatchLandLevel{Position: &model.BoardPosition{X: land.Position.X, Y: land.Position.Y}, Level: land.Level}
+		element, err := fromBoardTileElement(land.Element)
+		if err != nil {
+			return nil, err
+		}
+		converted[i] = &model.MatchLand{Position: &model.BoardPosition{X: land.Position.X, Y: land.Position.Y}, Level: land.Level, Element: element}
 	}
-	return converted
+	return converted, nil
 }
 
 func fromQueryLevelUpChoices(choices []query.MatchLevelUpChoice) []*model.MatchLevelUpChoice {

@@ -425,7 +425,7 @@ type ComplexityRoot struct {
 		InvadeChoices         func(childComplexity int) int
 		Invasion              func(childComplexity int) int
 		ItemChoices           func(childComplexity int) int
-		LandLevels            func(childComplexity int) int
+		Lands                 func(childComplexity int) int
 		LevelUpChoices        func(childComplexity int) int
 		MoveChoices           func(childComplexity int) int
 		Number                func(childComplexity int) int
@@ -818,6 +818,12 @@ type ComplexityRoot struct {
 		Revision    func(childComplexity int) int
 	}
 
+	MatchLand struct {
+		Element  func(childComplexity int) int
+		Level    func(childComplexity int) int
+		Position func(childComplexity int) int
+	}
+
 	MatchLandElementChangedEvent struct {
 		BaseLandValue func(childComplexity int) int
 		Changes       func(childComplexity int) int
@@ -828,11 +834,6 @@ type ComplexityRoot struct {
 		Participant   func(childComplexity int) int
 		Position      func(childComplexity int) int
 		Revision      func(childComplexity int) int
-	}
-
-	MatchLandLevel struct {
-		Level    func(childComplexity int) int
-		Position func(childComplexity int) int
 	}
 
 	MatchLandLeveledUpEvent struct {
@@ -1069,7 +1070,6 @@ type ComplexityRoot struct {
 
 	MatchTerritory struct {
 		Creature        func(childComplexity int) int
-		Level           func(childComplexity int) int
 		Owner           func(childComplexity int) int
 		Position        func(childComplexity int) int
 		RelinquishMagic func(childComplexity int) int
@@ -2742,12 +2742,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Match.ItemChoices(childComplexity), true
-	case "Match.landLevels":
-		if e.ComplexityRoot.Match.LandLevels == nil {
+	case "Match.lands":
+		if e.ComplexityRoot.Match.Lands == nil {
 			break
 		}
 
-		return e.ComplexityRoot.Match.LandLevels(childComplexity), true
+		return e.ComplexityRoot.Match.Lands(childComplexity), true
 	case "Match.levelUpChoices":
 		if e.ComplexityRoot.Match.LevelUpChoices == nil {
 			break
@@ -4358,6 +4358,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.MatchItemUsedEvent.Revision(childComplexity), true
 
+	case "MatchLand.element":
+		if e.ComplexityRoot.MatchLand.Element == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchLand.Element(childComplexity), true
+	case "MatchLand.level":
+		if e.ComplexityRoot.MatchLand.Level == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchLand.Level(childComplexity), true
+	case "MatchLand.position":
+		if e.ComplexityRoot.MatchLand.Position == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchLand.Position(childComplexity), true
+
 	case "MatchLandElementChangedEvent.baseLandValue":
 		if e.ComplexityRoot.MatchLandElementChangedEvent.BaseLandValue == nil {
 			break
@@ -4412,19 +4431,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchLandElementChangedEvent.Revision(childComplexity), true
-
-	case "MatchLandLevel.level":
-		if e.ComplexityRoot.MatchLandLevel.Level == nil {
-			break
-		}
-
-		return e.ComplexityRoot.MatchLandLevel.Level(childComplexity), true
-	case "MatchLandLevel.position":
-		if e.ComplexityRoot.MatchLandLevel.Position == nil {
-			break
-		}
-
-		return e.ComplexityRoot.MatchLandLevel.Position(childComplexity), true
 
 	case "MatchLandLeveledUpEvent.changes":
 		if e.ComplexityRoot.MatchLandLeveledUpEvent.Changes == nil {
@@ -5331,12 +5337,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchTerritory.Creature(childComplexity), true
-	case "MatchTerritory.level":
-		if e.ComplexityRoot.MatchTerritory.Level == nil {
-			break
-		}
-
-		return e.ComplexityRoot.MatchTerritory.Level(childComplexity), true
 	case "MatchTerritory.owner":
 		if e.ComplexityRoot.MatchTerritory.Owner == nil {
 			break
@@ -7454,8 +7454,8 @@ func (ec *executionContext) childFields_Match(ctx context.Context, field graphql
 		return ec.fieldContext_Match_creatureAsItemChoices(ctx, field)
 	case "relinquishChoices":
 		return ec.fieldContext_Match_relinquishChoices(ctx, field)
-	case "landLevels":
-		return ec.fieldContext_Match_landLevels(ctx, field)
+	case "lands":
+		return ec.fieldContext_Match_lands(ctx, field)
 	case "levelUpChoices":
 		return ec.fieldContext_Match_levelUpChoices(ctx, field)
 	case "exchangeChoices":
@@ -7588,14 +7588,16 @@ func (ec *executionContext) childFields_MatchInvasion(ctx context.Context, field
 	return nil, fmt.Errorf("no field named %q was found under type MatchInvasion", field.Name)
 }
 
-func (ec *executionContext) childFields_MatchLandLevel(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+func (ec *executionContext) childFields_MatchLand(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "position":
-		return ec.fieldContext_MatchLandLevel_position(ctx, field)
+		return ec.fieldContext_MatchLand_position(ctx, field)
 	case "level":
-		return ec.fieldContext_MatchLandLevel_level(ctx, field)
+		return ec.fieldContext_MatchLand_level(ctx, field)
+	case "element":
+		return ec.fieldContext_MatchLand_element(ctx, field)
 	}
-	return nil, fmt.Errorf("no field named %q was found under type MatchLandLevel", field.Name)
+	return nil, fmt.Errorf("no field named %q was found under type MatchLand", field.Name)
 }
 
 func (ec *executionContext) childFields_MatchLastingSpellEffect(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -7780,8 +7782,6 @@ func (ec *executionContext) childFields_MatchTerritory(ctx context.Context, fiel
 		return ec.fieldContext_MatchTerritory_owner(ctx, field)
 	case "creature":
 		return ec.fieldContext_MatchTerritory_creature(ctx, field)
-	case "level":
-		return ec.fieldContext_MatchTerritory_level(ctx, field)
 	case "value":
 		return ec.fieldContext_MatchTerritory_value(ctx, field)
 	case "toll":
@@ -13491,33 +13491,33 @@ func (ec *executionContext) fieldContext_Match_relinquishChoices(_ context.Conte
 	return fc, nil
 }
 
-func (ec *executionContext) _Match_landLevels(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
+func (ec *executionContext) _Match_lands(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Match_landLevels(ctx, field)
+			return ec.fieldContext_Match_lands(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.LandLevels, nil
+			return obj.Lands, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchLandLevel) graphql.Marshaler {
-			return ec.marshalNMatchLandLevel2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchLandLevelᚄ(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchLand) graphql.Marshaler {
+			return ec.marshalNMatchLand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchLandᚄ(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Match_landLevels(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Match_lands(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Match",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_MatchLandLevel(ctx, field)
+			return ec.childFields_MatchLand(ctx, field)
 		},
 	}
 	return fc, nil
@@ -20197,6 +20197,84 @@ func (ec *executionContext) fieldContext_MatchItemUsedEvent_cost(_ context.Conte
 	return graphql.NewScalarFieldContext("MatchItemUsedEvent", field, false, false, "Int")
 }
 
+func (ec *executionContext) _MatchLand_position(ctx context.Context, field graphql.CollectedField, obj *model.MatchLand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchLand_position(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Position, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.BoardPosition) graphql.Marshaler {
+			return ec.marshalNBoardPosition2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPosition(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchLand_position(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchLand",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BoardPosition(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MatchLand_level(ctx context.Context, field graphql.CollectedField, obj *model.MatchLand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchLand_level(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Level, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchLand_level(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchLand", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchLand_element(ctx context.Context, field graphql.CollectedField, obj *model.MatchLand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchLand_element(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Element, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.BoardTileElement) graphql.Marshaler {
+			return ec.marshalNBoardTileElement2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardTileElement(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchLand_element(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchLand", field, false, false, "BoardTileElement")
+}
+
 func (ec *executionContext) _MatchLandElementChangedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchLandElementChangedEvent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -20420,61 +20498,6 @@ func (ec *executionContext) _MatchLandElementChangedEvent_multiplier(ctx context
 }
 func (ec *executionContext) fieldContext_MatchLandElementChangedEvent_multiplier(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("MatchLandElementChangedEvent", field, false, false, "Int")
-}
-
-func (ec *executionContext) _MatchLandLevel_position(ctx context.Context, field graphql.CollectedField, obj *model.MatchLandLevel) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_MatchLandLevel_position(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Position, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v *model.BoardPosition) graphql.Marshaler {
-			return ec.marshalNBoardPosition2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPosition(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_MatchLandLevel_position(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "MatchLandLevel",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.childFields_BoardPosition(ctx, field)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _MatchLandLevel_level(ctx context.Context, field graphql.CollectedField, obj *model.MatchLandLevel) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_MatchLandLevel_level(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Level, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_MatchLandLevel_level(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("MatchLandLevel", field, false, false, "Int")
 }
 
 func (ec *executionContext) _MatchLandLeveledUpEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchLandLeveledUpEvent) (ret graphql.Marshaler) {
@@ -24230,29 +24253,6 @@ func (ec *executionContext) fieldContext_MatchTerritory_creature(_ context.Conte
 		},
 	}
 	return fc, nil
-}
-
-func (ec *executionContext) _MatchTerritory_level(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritory) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_MatchTerritory_level(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Level, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_MatchTerritory_level(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("MatchTerritory", field, false, false, "Int")
 }
 
 func (ec *executionContext) _MatchTerritory_value(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritory) (ret graphql.Marshaler) {
@@ -39648,8 +39648,8 @@ func (ec *executionContext) _Match(ctx context.Context, sel ast.SelectionSet, ob
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "landLevels":
-			out.Values[i] = ec._Match_landLevels(ctx, field, obj)
+		case "lands":
+			out.Values[i] = ec._Match_lands(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -42139,6 +42139,49 @@ func (ec *executionContext) _MatchItemUsedEvent(ctx context.Context, sel ast.Sel
 	return out
 }
 
+var matchLandImplementors = []string{"MatchLand"}
+
+func (ec *executionContext) _MatchLand(ctx context.Context, sel ast.SelectionSet, obj *model.MatchLand) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, matchLandImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MatchLand")
+		case "position":
+			out.Values[i] = ec._MatchLand_position(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "level":
+			out.Values[i] = ec._MatchLand_level(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "element":
+			out.Values[i] = ec._MatchLand_element(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var matchLandElementChangedEventImplementors = []string{"MatchLandElementChangedEvent", "MatchEvent"}
 
 func (ec *executionContext) _MatchLandElementChangedEvent(ctx context.Context, sel ast.SelectionSet, obj *model.MatchLandElementChangedEvent) graphql.Marshaler {
@@ -42192,44 +42235,6 @@ func (ec *executionContext) _MatchLandElementChangedEvent(ctx context.Context, s
 			}
 		case "multiplier":
 			out.Values[i] = ec._MatchLandElementChangedEvent_multiplier(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var matchLandLevelImplementors = []string{"MatchLandLevel"}
-
-func (ec *executionContext) _MatchLandLevel(ctx context.Context, sel ast.SelectionSet, obj *model.MatchLandLevel) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, matchLandLevelImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("MatchLandLevel")
-		case "position":
-			out.Values[i] = ec._MatchLandLevel_position(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "level":
-			out.Values[i] = ec._MatchLandLevel_level(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -43810,11 +43815,6 @@ func (ec *executionContext) _MatchTerritory(ctx context.Context, sel ast.Selecti
 			}
 		case "creature":
 			out.Values[i] = ec._MatchTerritory_creature(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "level":
-			out.Values[i] = ec._MatchTerritory_level(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -48438,11 +48438,11 @@ func (ec *executionContext) marshalNMatchExchangeChoice2ᚖgitlabᚗcomᚋaimerz
 	return ec._MatchExchangeChoice(ctx, sel, v)
 }
 
-func (ec *executionContext) marshalNMatchLandLevel2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchLandLevelᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MatchLandLevel) graphql.Marshaler {
+func (ec *executionContext) marshalNMatchLand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchLandᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MatchLand) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNMatchLandLevel2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchLandLevel(ctx, sel, v[i])
+		return ec.marshalNMatchLand2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchLand(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -48454,12 +48454,12 @@ func (ec *executionContext) marshalNMatchLandLevel2ᚕᚖgitlabᚗcomᚋaimerzar
 	return ret
 }
 
-func (ec *executionContext) marshalNMatchLandLevel2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchLandLevel(ctx context.Context, sel ast.SelectionSet, v *model.MatchLandLevel) graphql.Marshaler {
+func (ec *executionContext) marshalNMatchLand2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchLand(ctx context.Context, sel ast.SelectionSet, v *model.MatchLand) graphql.Marshaler {
 	if v == nil {
-		graphql.AddInvalidNullError(ctx, "MatchLandLevel!")
+		graphql.AddInvalidNullError(ctx, "MatchLand!")
 		return graphql.Null
 	}
-	return ec._MatchLandLevel(ctx, sel, v)
+	return ec._MatchLand(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNMatchLastingSpellEffect2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchLastingSpellEffect(ctx context.Context, sel ast.SelectionSet, v *model.MatchLastingSpellEffect) graphql.Marshaler {

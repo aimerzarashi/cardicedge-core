@@ -93,10 +93,9 @@ type MatchTerritory {
   position: BoardPosition!
   "持ち主の参加者（Match.participants の何番目か）"
   owner: Int!
+  # 土地のレベルは lands が持つ（レベルは土地のもので、同じ値を 2 か所で返すと読む側がどちらを使うか決めることになるため。core#206）
   "そこにいるクリーチャー"
   creature: MatchPlacedCreature!
-  "土地のレベル（1 始まり）"
-  level: Int!
   "土地の今の価値（基本の値 × レベルの倍率 × 連鎖の倍率。端数は切り捨て）"
   value: Int!
   "盤面の通行料（価値 × 通行料の割合。いるクリーチャーの通行料の倍率は掛けず、払うときに発動する（MatchTollCreatureEffectActivatedEvent））"
@@ -258,7 +257,9 @@ type Match {
   round: Int!
   "ルール（始めた時点の写し）"
   rules: MatchPlayRules!
-  "盤面（始めた時点の写し）"
+  # 対戦の中で属性を変えても、ここは始めた時点の属性のまま返す（始まりから再生する画面が、始めた時点の盤面から属性を変えた出来事を
+  # 当てて描くため）。今の属性は lands（core#206）
+  "盤面（始めた時点の写し。対戦の中で変えた土地の今の属性は lands）"
   board: MatchBoard!
   "参加者（部屋の席の順）"
   participants: [MatchParticipant!]!
@@ -296,8 +297,9 @@ type Match {
   creatureAsItemChoices: [Int!]!
   "今の番の人が手放せる領地の位置（できた順。RELINQUISHING のときだけ中身がある）"
   relinquishChoices: [BoardPosition!]!
-  "レベルを上げた土地（空き地を含む。上げた順。無い土地はレベル 1。レベルは領地ではなく土地のもので、クリーチャーがいなくなっても残る）"
-  landLevels: [MatchLandLevel!]!
+  # 変わった土地だけを返すと、読む側が載っていない土地の値（レベル 1・始めた時点の属性）を知る必要があるため、すべての土地を返す（core#206）
+  "盤面のすべての土地の今のレベルと属性（盤面の並び）"
+  lands: [MatchLand!]!
   "今の番の人が選べるレベルアップ（PLACING・INVADING・TERRITORY_COMMANDING のときだけ中身がある。手持ちの魔力で払える分だけ）"
   levelUpChoices: [MatchLevelUpChoice!]!
   "今の番の人が選べるクリーチャーの交換（PLACING・INVADING・TERRITORY_COMMANDING のときだけ中身がある。手札のクリーチャーで、手持ちの魔力で払える分だけ）"
@@ -736,12 +738,14 @@ union RelinquishMatchTerritoryResult =
   | RevisionConflictError
   | PlayerNotRegisteredError
 
-"土地のレベル"
-type MatchLandLevel {
+"土地 1 つの今の状態"
+type MatchLand {
   "土地の位置"
   position: BoardPosition!
-  "レベル（2 以上）"
+  "レベル（1 始まり。レベルは領地ではなく土地のもので、クリーチャーがいなくなっても残る。手放すと 1 に戻る）"
   level: Int!
+  "今の属性（対戦の中で変えたら変えた後の属性）"
+  element: BoardTileElement!
 }
 
 "領地のレベルを上げる選択肢 1 つ"

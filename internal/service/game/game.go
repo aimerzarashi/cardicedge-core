@@ -96,6 +96,17 @@ func New(registry *domaindef.Registry, config Config) *Game {
 	matchStore := eventstore.New(registry, match.NewID, match.NewEventType, match.InitialState, match.Evolve)
 	matchAccess := query.NewMatchAccess(matchStore, identifier.New(registry, match.NewID), identifier.New(registry, player.NewID), roomReader.OwnsMatch)
 	matchEventLoader := eventstore.NewEventLoader(registry, match.NewID, match.NewEventType)
+	loadMatchEvents := func(ctx context.Context, id match.ID) ([]match.Event, error) {
+		loaded, err := matchEventLoader.LoadEvents(ctx, id.Int64())
+		if err != nil {
+			return nil, err
+		}
+		events := make([]match.Event, len(loaded))
+		for i, event := range loaded {
+			events[i] = event.Event.(match.Event)
+		}
+		return events, nil
+	}
 	matchNames := repository.NewMatchNameReader()
 	collections := command.NewCollectionHandler(
 		eventstore.New(registry, collection.NewID, collection.NewEventType, collection.InitialState, collection.Evolve),
@@ -183,18 +194,9 @@ func New(registry *domaindef.Registry, config Config) *Game {
 			repository.NewMatchNameReader().Load,
 			roomReader.FindByMatch,
 			roomReader.OwnsMatch,
+			loadMatchEvents,
 		),
-		matchEvents: query.NewMatchEventsHandler(matchAccess.Open, func(ctx context.Context, id match.ID) ([]match.Event, error) {
-			loaded, err := matchEventLoader.LoadEvents(ctx, id.Int64())
-			if err != nil {
-				return nil, err
-			}
-			events := make([]match.Event, len(loaded))
-			for i, event := range loaded {
-				events[i] = event.Event.(match.Event)
-			}
-			return events, nil
-		}, entityRefs, matchNames.Load),
+		matchEvents:   query.NewMatchEventsHandler(matchAccess.Open, loadMatchEvents, entityRefs, matchNames.Load),
 		matchProgress: query.NewMatchProgressBroker(matchAccess.Authorize, repository.NewMatchHeadReader().Load, config.MatchProgressInterval),
 		playerQuery:   query.NewPlayerHandler(repository.NewPlayerReader().GetStarterGrantStatus),
 		avatars: command.NewAvatarHandler(
