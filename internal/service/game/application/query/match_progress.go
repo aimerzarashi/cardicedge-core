@@ -55,7 +55,7 @@ type matchProgressSubscriber struct {
 	closed chan struct{}
 }
 
-// 参加していない・無い対戦は ErrMatchNotFound。返したチャネルへ、つないだ直後に今の版を、その後は interval ごとに読み直した最新の版を送る。
+// 無い対戦は ErrMatchNotFound。返したチャネルへ、つないだ直後に今の版を、その後は interval ごとに読み直した最新の版を送る。
 // 全員が戦利品を受け取り終えたら、その版を送ってから閉じる。ctx が終わるか配り役を閉じても閉じる。
 // 受け手は、チャネルが閉じるまで読み続けること（読まなくなると送る側が待つので、ctx を取り消して止める）
 func (b *MatchProgressBroker) Subscribe(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (<-chan MatchProgress, error) {

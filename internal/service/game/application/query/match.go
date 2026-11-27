@@ -325,7 +325,7 @@ type MatchNames struct {
 type LoadMatchNamesFunc func(ctx context.Context, avatarIDs, npcAvatarIDs, cardIDs []uuid.UUID) (MatchNames, error)
 
 // 対戦を、read model ではなくイベントストアから読み直した集約の状態から返す（対戦に read model を作らない。組み立ての決まりを 1 か所にするため）。
-// 参加者のプレイヤーと、対戦を始めた部屋を作った人だけが読める（MatchAccess）
+// 登録済みのプレイヤーなら、参加していない対戦も読める（MatchAccess）
 type MatchHandler struct {
 	access     *MatchAccess
 	loadEvents LoadMatchEventsFunc
@@ -341,10 +341,9 @@ func NewMatchHandler(
 	entityRefs domain.EntityRefResolver,
 	loadNames LoadMatchNamesFunc,
 	findRoom FindRoomByMatchFunc,
-	ownsRoomOfMatch OwnsRoomOfMatchFunc,
 	loadEvents LoadMatchEventsFunc,
 ) *MatchHandler {
-	return &MatchHandler{access: NewMatchAccess(eventStore, matches, players, ownsRoomOfMatch), loadEvents: loadEvents, entityRefs: entityRefs, loadNames: loadNames, findRoom: findRoom}
+	return &MatchHandler{access: NewMatchAccess(eventStore, matches, players), loadEvents: loadEvents, entityRefs: entityRefs, loadNames: loadNames, findRoom: findRoom}
 }
 
 // 対戦を始めた時点の盤面（対戦を作った出来事が持つ写し）。対戦の状態の盤面は属性を変えると書き換わるので（連鎖・地形効果・NPC の
@@ -362,7 +361,7 @@ func (q *MatchHandler) initialBoard(ctx context.Context, id match.ID) (match.Boa
 	return match.Board{}, fmt.Errorf("query: match %d has no created event", id.Int64())
 }
 
-// 参加していない対戦も、無いのと同じ ErrMatchNotFound にする
+// 無い対戦は ErrMatchNotFound
 func (q *MatchHandler) Get(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (Match, error) {
 	id, current, viewer, err := q.access.Open(ctx, playerID, matchID)
 	if err != nil {

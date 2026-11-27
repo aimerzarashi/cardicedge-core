@@ -621,7 +621,7 @@ type MatchRewardDrawnEvent struct {
 type MatchAllRewardsReceivedEvent struct{ MatchEventMeta }
 
 // 「この版より後のイベント」を返す差分の query。対戦は read model を作らず、イベントストアから読んで写す。
-// 参加者のプレイヤーと、対戦を始めた部屋を作った人だけが読める（MatchAccess）
+// 登録済みのプレイヤーなら、参加していない対戦も読める（MatchAccess）
 type MatchEventsHandler struct {
 	open       OpenMatchFunc
 	loadEvents LoadMatchEventsFunc
@@ -634,7 +634,7 @@ func NewMatchEventsHandler(open OpenMatchFunc, loadEvents LoadMatchEventsFunc, e
 }
 
 // after の版より後を、古い順にすべて返す（対戦の長さはラウンドの上限で決まるので、ページ分けしない）。
-// 参加していない・無い対戦は ErrMatchNotFound
+// 無い対戦は ErrMatchNotFound
 func (q *MatchEventsHandler) ListAfter(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID, after int64) ([]MatchEvent, error) {
 	id, current, viewer, err := q.open(ctx, playerID, matchID)
 	if err != nil {
