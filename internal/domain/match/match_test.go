@@ -268,6 +268,8 @@ func TestEvent_PayloadMatchesGoldenV1(t *testing.T) {
 		&match.MagicDepletedEvent{EventMeta: meta, Participant: by, Magic: 600},
 		&match.CreaturePlacedEvent{EventMeta: meta, Participant: by, HandIndex: 2, Creature: matchtest.PlacedCreatureID(t, 1), Cost: cardtest.Cost(t, 10)},
 		&match.TerritoryInvadedEvent{EventMeta: meta, Participant: by, HandIndex: 2, Cost: cardtest.Cost(t, 10)},
+		&match.ItemChosenEvent{EventMeta: meta, Participant: by, HandIndex: 0},
+		&match.CreatureAsItemChosenEvent{EventMeta: meta, Participant: by, HandIndex: 1},
 		&match.ItemUsedEvent{EventMeta: meta, Participant: by, HandIndex: 0, Cost: cardtest.Cost(t, 20)},
 		&match.CreatureUsedAsItemEvent{EventMeta: meta, Participant: by, HandIndex: 1, Cost: cardtest.Cost(t, 50)},
 		&match.CreatureStruckEvent{EventMeta: meta, Striker: match.BattleSideAttacker, Damage: creaturetest.Attack(t, 10), RemainingHitPoints: creaturetest.HitPoints(t, 5)},
@@ -2084,17 +2086,18 @@ func TestDecide_InvadeIsSettledAtOnceAndAsksTheAttackerForAnItem(t *testing.T) {
 	require.Equal(t, matchtest.Index(t, 1), awaiting)
 }
 
-func TestDecide_AttackWithAnItemPaysItAndAsksTheOwner(t *testing.T) {
+// 選んだ時点では控えるだけで、払うのも手札から移すのも戦闘が始まった直後（戦闘が始まるまで相手に読ませないため。core#185）
+func TestDecide_AttackWithAnItemChoosesItWithoutPayingAndAsksTheOwner(t *testing.T) {
 	state := withItemInHand(t, attacking(t, invadingMatch(t)), 1, 301, 20)
 	itemIndex := len(state.Participants[1].Hand) - 1
 
 	state, events := apply(t, state, matchtest.NewRandom(), &match.AttackCommand{By: matchtest.Index(t, 1), ItemHandIndex: &itemIndex})
 
-	used := eventOf[*match.ItemUsedEvent](t, events)
-	require.Equal(t, itemIndex, used.HandIndex)
-	require.Equal(t, matchtest.Index(t, 1), used.Participant)
-	require.Equal(t, 600-10-20, state.Participants[1].Magic)
-	require.NotContains(t, state.Participants[1].Hand, cardtest.Ref(t, card.ItemEntityType, 301))
+	chosen := eventOf[*match.ItemChosenEvent](t, events)
+	require.Equal(t, match.ItemChosenEvent{EventMeta: chosen.EventMeta, Participant: matchtest.Index(t, 1), HandIndex: itemIndex}, *chosen)
+	require.Zero(t, countOf[*match.ItemUsedEvent](events))
+	require.Equal(t, 600-10, state.Participants[1].Magic)
+	require.Contains(t, state.Participants[1].Hand, cardtest.Ref(t, card.ItemEntityType, 301))
 	require.Equal(t, match.PhaseDefending, state.Phase)
 	awaiting, _ := state.AwaitingParticipant()
 	require.Equal(t, matchtest.Index(t, 0), awaiting)
@@ -2119,7 +2122,7 @@ func withCreatureInHand(t *testing.T, state match.Match, participant int, id int
 	return state
 }
 
-func TestDecide_AttackWithACreatureAsItemPaysItAndAsksTheOwner(t *testing.T) {
+func TestDecide_AttackWithACreatureAsItemChoosesItWithoutPayingAndAsksTheOwner(t *testing.T) {
 	// 手札の残りは無属性なので、地属性だけを受け付ける援護で出せるのは足したクリーチャーだけ
 	state := withCreatureEffects(t, attacking(t, invadingMatch(t)), []effect.Effect{effecttest.UseCreatureAsItem(t, "earth")}, nil)
 	state = withCreatureInHand(t, state, 1, 151, 20, 30, 30, "earth")
@@ -2129,10 +2132,10 @@ func TestDecide_AttackWithACreatureAsItemPaysItAndAsksTheOwner(t *testing.T) {
 
 	state, events := apply(t, state, matchtest.NewRandom(), &match.UseCreatureAsItemCommand{By: matchtest.Index(t, 1), HandIndex: creatureIndex})
 
-	used := eventOf[*match.CreatureUsedAsItemEvent](t, events)
-	require.Equal(t, match.CreatureUsedAsItemEvent{EventMeta: used.EventMeta, Participant: matchtest.Index(t, 1), HandIndex: creatureIndex, Cost: cardtest.Cost(t, 20)}, *used)
-	require.Equal(t, 600-10-20, state.Participants[1].Magic)
-	require.Equal(t, []card.Ref{cardtest.CreatureRef(t, 151)}, state.Participants[1].DiscardPile)
+	chosen := eventOf[*match.CreatureAsItemChosenEvent](t, events)
+	require.Equal(t, match.CreatureAsItemChosenEvent{EventMeta: chosen.EventMeta, Participant: matchtest.Index(t, 1), HandIndex: creatureIndex}, *chosen)
+	require.Equal(t, 600-10, state.Participants[1].Magic)
+	require.Empty(t, state.Participants[1].DiscardPile)
 	require.Equal(t, match.PhaseDefending, state.Phase)
 }
 
@@ -2770,6 +2773,43 @@ func TestEvolve_BattleCreatureKeepsEachLayer(t *testing.T) {
 	require.Equal(t, match.BattleStats{Attack: creaturetest.Attack(t, 55), HitPoints: creaturetest.HitPoints(t, 20)}, attacker.Stats())
 }
 
+// 両方が選び終えたら戦闘が始まり（伏せていたアイテムが分かる）、その直後に控えたアイテムを攻める側 → 守る側の順に出す（払って捨て札へ。
+// 始まる前に払うと、戦闘の前に中身を明かすことになる。core#185）
+func TestDecide_BattleStartsThenUsesTheChosenItemsInOrder(t *testing.T) {
+	state := withTerritory(t, newMatch(t, territoryBoard(t), defaultRules(t)), 0, 2, 2)
+	state, _ = drawAndRoll(t, state, 1, 2)
+	state, weapon := withBattleItem(t, attacking(t, state), 1, 301, card.ItemCategoryWeapon, effect.NewAttackModifierEffect(effect.NewAttackModifier(25)))
+	state = attackWithItem(t, state, weapon)
+	state, armor := withBattleItem(t, state, 0, 302, card.ItemCategoryArmor, effect.NewHitPointsModifierEffect(effect.NewHitPointsModifier(15)))
+	attackerMagic, defenderMagic := state.Participants[1].Magic, state.Participants[0].Magic
+
+	_, events := defendWithItem(t, state, armor)
+
+	chosen, ok := events[0].(*match.ItemChosenEvent)
+	require.True(t, ok)
+	require.Equal(t, matchtest.Index(t, 0), chosen.Participant)
+	_, ok = events[1].(*match.BattleStartedEvent)
+	require.True(t, ok)
+	attackerUsed, ok := events[2].(*match.ItemUsedEvent)
+	require.True(t, ok)
+	require.Equal(t, match.ItemUsedEvent{EventMeta: attackerUsed.EventMeta, Participant: matchtest.Index(t, 1), HandIndex: weapon, Cost: attackerUsed.Cost}, *attackerUsed)
+	defenderUsed, ok := events[3].(*match.ItemUsedEvent)
+	require.True(t, ok)
+	require.Equal(t, match.ItemUsedEvent{EventMeta: defenderUsed.EventMeta, Participant: matchtest.Index(t, 0), HandIndex: armor, Cost: defenderUsed.Cost}, *defenderUsed)
+	// 出し終えた時点の状態（戦闘の後は通行料などで魔力が変わるため）
+	var next match.State = state
+	for _, event := range events[:4] {
+		var err error
+		next, err = match.Evolve(next, event)
+		require.NoError(t, err)
+	}
+	state = next.(match.Match)
+	require.Equal(t, attackerMagic-attackerUsed.Cost.Int(), state.Participants[1].Magic)
+	require.Equal(t, defenderMagic-defenderUsed.Cost.Int(), state.Participants[0].Magic)
+	require.Contains(t, state.Participants[1].DiscardPile, cardtest.Ref(t, card.ItemEntityType, 301))
+	require.Contains(t, state.Participants[0].DiscardPile, cardtest.Ref(t, card.ItemEntityType, 302))
+}
+
 // 戦闘の入力は、戦闘が始まる時点の状態から集める（決まりそのものは TestResolveBattle_ProducesTheEventsFromTheInput）
 func TestDecide_BattleStartsWithTheInputGatheredFromTheState(t *testing.T) {
 	state := withTerritory(t, newMatch(t, territoryBoard(t), defaultRules(t)), 0, 2, 2)
@@ -2783,9 +2823,7 @@ func TestDecide_BattleStartsWithTheInputGatheredFromTheState(t *testing.T) {
 
 	state, events := defendWithItem(t, state, armor)
 
-	started, ok := events[1].(*match.BattleStartedEvent)
-	require.True(t, ok)
-	input := started.Input
+	input := eventOf[*match.BattleStartedEvent](t, events).Input
 	require.Equal(t, creaturetest.Attack(t, 10), input.Attacker.Spec.Attack)
 	require.Equal(t, creaturetest.HitPoints(t, 40), input.Attacker.HitPoints)
 	require.Equal(t, creaturetest.Attack(t, 20), input.Defender.Spec.Attack)
@@ -2882,7 +2920,8 @@ func TestDecide_AttackerDestroyedByAnEffectGoesToTheDiscardPileAndPaysTheToll(t 
 
 	repelled := eventOf[*match.InvasionFailedEvent](t, events)
 	require.Equal(t, creaturetest.HitPoints(t, 30), repelled.TerritoryHitPoints)
-	require.Len(t, state.Participants[1].Hand, handBefore)
+	// 選んだアイテムは戦闘が始まった直後に手札から出て、倒されたクリーチャーは手札に戻らない（core#185）
+	require.Len(t, state.Participants[1].Hand, handBefore-1)
 	require.Equal(t, 1, countOf[*match.TollPaidEvent](events))
 }
 

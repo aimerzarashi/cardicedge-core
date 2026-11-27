@@ -14,6 +14,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/match"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/player"
 )
 
 // 対戦のイベントを版の順にすべて返す（イベントストアから読む）
@@ -319,7 +320,38 @@ type MatchSpellUsedEvent struct {
 	SpellChoices []MatchSpellChoice
 }
 
-// 戦闘に手札のアイテムを出した（攻める側も守る側も同じ）。Cost は払った魔力
+// 戦闘に出すアイテムを選んだ（攻める側も守る側も同じ）。選んだ本人にだけ返し、ほかの人には MatchItemChoiceConcealedEvent を返す
+type MatchItemChosenEvent struct {
+	MatchEventMeta
+	Participant int
+	// 手札の何番目か（0 始まり）
+	HandIndex int
+	Card      MatchCard
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	ItemChoices           []int
+	CreatureAsItemChoices []int
+}
+
+// 戦闘に、アイテムの代わりに出す手札のクリーチャーを選んだ（援護）。選んだ本人にだけ返す
+type MatchCreatureAsItemChosenEvent struct {
+	MatchEventMeta
+	Participant int
+	// 手札の何番目か（0 始まり）
+	HandIndex int
+	Card      MatchCard
+	// この出来事の直前に、選んだ人が選べた手札（core#200）
+	ItemChoices           []int
+	CreatureAsItemChoices []int
+}
+
+// ほかの人が戦闘に出すもの（アイテム・援護・出さない）を決めた。何を決めたかは、戦闘が始まった出来事まで見せない（core#185）
+type MatchItemChoiceConcealedEvent struct {
+	MatchEventMeta
+	Participant int
+}
+
+// 戦闘が始まった直後に、選んだアイテムを出した（攻める側も守る側も同じ）。Cost は払った魔力
 type MatchItemUsedEvent struct {
 	MatchEventMeta
 	Participant int
@@ -327,13 +359,9 @@ type MatchItemUsedEvent struct {
 	HandIndex int
 	Card      MatchCard
 	Cost      int
-	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
-	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
-	ItemChoices           []int
-	CreatureAsItemChoices []int
 }
 
-// 戦闘に、アイテムの代わりに手札のクリーチャーを出した（援護。攻める側も守る側も同じ）。Cost は払った魔力
+// 戦闘が始まった直後に、援護に選んだクリーチャーを出した（攻める側も守る側も同じ）。Cost は払った魔力
 type MatchCreatureUsedAsItemEvent struct {
 	MatchEventMeta
 	Participant int
@@ -341,13 +369,22 @@ type MatchCreatureUsedAsItemEvent struct {
 	HandIndex int
 	Card      MatchCard
 	Cost      int
-	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
-	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
-	ItemChoices           []int
-	CreatureAsItemChoices []int
 }
 
-// 戦闘にアイテムを出さなかった（攻める側も守る側も同じ）
+// 戦闘の選びの出来事（選んだ・援護に選んだ・出さなかった）と、選んだ参加者
+func itemChooser(event match.Event) (match.ParticipantIndex, bool) {
+	switch e := event.(type) {
+	case *match.ItemChosenEvent:
+		return e.Participant, true
+	case *match.CreatureAsItemChosenEvent:
+		return e.Participant, true
+	case *match.ItemSkippedEvent:
+		return e.Participant, true
+	}
+	return 0, false
+}
+
+// 戦闘にアイテムを出さなかった（攻める側も守る側も同じ）。選んだ本人にだけ返す
 type MatchItemSkippedEvent struct {
 	MatchEventMeta
 	Participant int
@@ -376,6 +413,10 @@ type MatchBattleStartedEvent struct {
 	MatchEventMeta
 	Attacker MatchBattleStats
 	Defender MatchBattleStats
+	// 両方が戦闘に出したアイテム（援護で出したクリーチャーを含む）。出さなかったら nil。伏せていた選びは、戦闘が始まって初めて分かる
+	// （選んだ時点は、選んだ本人にしか返さないため。core#185）
+	AttackerItem *MatchCard
+	DefenderItem *MatchCard
 }
 
 // 戦闘の AT・HP の増減（下限で止まった後の実際の量）と当てた後の値。当てた後の値はイベントに無く、直前の状態の戦闘の中の値に
@@ -582,23 +623,24 @@ type MatchAllRewardsReceivedEvent struct{ MatchEventMeta }
 // 「この版より後のイベント」を返す差分の query。対戦は read model を作らず、イベントストアから読んで写す。
 // 参加者のプレイヤーと、対戦を始めた部屋を作った人だけが読める（MatchAccess）
 type MatchEventsHandler struct {
-	authorize  AuthorizeMatchFunc
+	open       OpenMatchFunc
 	loadEvents LoadMatchEventsFunc
 	entityRefs domain.EntityRefResolver
 	loadNames  LoadMatchNamesFunc
 }
 
-func NewMatchEventsHandler(authorize AuthorizeMatchFunc, loadEvents LoadMatchEventsFunc, entityRefs domain.EntityRefResolver, loadNames LoadMatchNamesFunc) *MatchEventsHandler {
-	return &MatchEventsHandler{authorize: authorize, loadEvents: loadEvents, entityRefs: entityRefs, loadNames: loadNames}
+func NewMatchEventsHandler(open OpenMatchFunc, loadEvents LoadMatchEventsFunc, entityRefs domain.EntityRefResolver, loadNames LoadMatchNamesFunc) *MatchEventsHandler {
+	return &MatchEventsHandler{open: open, loadEvents: loadEvents, entityRefs: entityRefs, loadNames: loadNames}
 }
 
 // after の版より後を、古い順にすべて返す（対戦の長さはラウンドの上限で決まるので、ページ分けしない）。
 // 参加していない・無い対戦は ErrMatchNotFound
 func (q *MatchEventsHandler) ListAfter(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID, after int64) ([]MatchEvent, error) {
-	id, err := q.authorize(ctx, playerID, matchID)
+	id, current, viewer, err := q.open(ctx, playerID, matchID)
 	if err != nil {
 		return nil, err
 	}
+	seat := viewerSeat(current, viewer)
 	loaded, err := q.loadEvents(ctx, id)
 	if err != nil {
 		return nil, err
@@ -621,7 +663,7 @@ func (q *MatchEventsHandler) ListAfter(ctx context.Context, playerID uuid.UUID, 
 	result := make([]MatchEvent, 0, len(events))
 	for _, event := range events {
 		version := event.GetMeta().AggregateVersion
-		converted, err := fromMatchEvent(event, previousStates[version], cards, inputs, changes[version])
+		converted, err := fromMatchEvent(event, previousStates[version], cards, inputs, changes[version], seat)
 		if err != nil {
 			return nil, err
 		}
@@ -798,9 +840,37 @@ func (q *MatchEventsHandler) cardsOf(ctx context.Context, events []match.Event, 
 	return cards, nil
 }
 
+// 戦闘に出したアイテム（援護で出したクリーチャーを含む）のカード。出さなかったら無い
+func battleItemRef(combatant match.BattleCombatant) (card.Ref, bool) {
+	switch {
+	case combatant.Item != nil:
+		return combatant.Item.Card, true
+	case combatant.CreatureAsItem != nil:
+		return combatant.CreatureAsItem.Card, true
+	}
+	return card.Ref{}, false
+}
+
+func battleItemCard(combatant match.BattleCombatant, cards map[domain.EntityRef]MatchCard) *MatchCard {
+	ref, ok := battleItemRef(combatant)
+	if !ok {
+		return nil
+	}
+	found := cardOf(ref, cards)
+	return &found
+}
+
 // イベントが述べる、対戦の中のカード（名前を 1 回でまとめて引くため）。fromMatchEvent が同じ関数で引く
 func cardsOfEvent(event match.Event, previous match.Match, input match.BattleInput) []card.Ref {
 	switch e := event.(type) {
+	case *match.BattleStartedEvent:
+		var refs []card.Ref
+		for _, combatant := range []match.BattleCombatant{e.Input.Attacker, e.Input.Defender} {
+			if ref, ok := battleItemRef(combatant); ok {
+				refs = append(refs, ref)
+			}
+		}
+		return refs
 	case *match.HandsDealtEvent:
 		var refs []card.Ref
 		for _, dealt := range dealtHands(previous, e) {
@@ -822,6 +892,10 @@ func cardsOfEvent(event match.Event, previous match.Match, input match.BattleInp
 	case *match.ItemUsedEvent:
 		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
 	case *match.CreatureUsedAsItemEvent:
+		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
+	case *match.ItemChosenEvent:
+		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
+	case *match.CreatureAsItemChosenEvent:
 		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
 	case *match.SpellUsedEvent:
 		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
@@ -964,8 +1038,23 @@ func cardOf(ref card.Ref, cards map[domain.EntityRef]MatchCard) MatchCard {
 	return cards[domain.NewEntityRef(ref.EntityType, ref.ID)]
 }
 
-func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.EntityRef]MatchCard, battleInputs map[int64]match.BattleInput, changes MatchEventChanges) (MatchEvent, error) {
+// 見ているプレイヤーが参加者の何番目か。参加せずに見ている部屋の持ち主は、どの参加者でもない -1
+func viewerSeat(current match.Match, viewer player.ID) int {
+	for index, participant := range current.Participants {
+		if participant.Participant.Player != nil && participant.Participant.Player.Player == viewer {
+			return index
+		}
+	}
+	return -1
+}
+
+// seat は見ているプレイヤーの席（参加していなければ -1）。戦闘のアイテムの選び（選んだ・援護に選んだ・出さなかった）は、選んだ本人に
+// だけ中身を返し、ほかの人には「手札を決めた」だけを返す（戦闘が始まるまで、出したか・何を出したかを見せないため。core#185）
+func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.EntityRef]MatchCard, battleInputs map[int64]match.BattleInput, changes MatchEventChanges, seat int) (MatchEvent, error) {
 	meta := MatchEventMeta{Revision: event.GetMeta().AggregateVersion, OccurredAt: event.GetMeta().OccurredAt, Changes: changes}
+	if chooser, ok := itemChooser(event); ok && chooser.Int() != seat {
+		return MatchItemChoiceConcealedEvent{meta, chooser.Int()}, nil
+	}
 	switch e := event.(type) {
 	case *match.CreatedEvent:
 		return MatchCreatedEvent{meta}, nil
@@ -1109,10 +1198,14 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 		return MatchTerritoryInvadedEvent{meta, e.Participant.Int(), e.HandIndex, invading, boardPosition(position), e.Cost.Int(), cardOf(creatureAt(previous, position).Card, cards), intChoices(previous.InvadeChoices())}, nil
 	case *match.SpellUsedEvent:
 		return MatchSpellUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int(), spellChoicesOf(previous)}, nil
+	case *match.ItemChosenEvent:
+		return MatchItemChosenEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
+	case *match.CreatureAsItemChosenEvent:
+		return MatchCreatureAsItemChosenEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
 	case *match.ItemUsedEvent:
-		return MatchItemUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int(), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
+		return MatchItemUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int()}, nil
 	case *match.CreatureUsedAsItemEvent:
-		return MatchCreatureUsedAsItemEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int(), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
+		return MatchCreatureUsedAsItemEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int()}, nil
 	case *match.ItemSkippedEvent:
 		return MatchItemSkippedEvent{meta, e.Participant.Int(), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
 	case *match.LandLeveledUpEvent:
@@ -1134,7 +1227,13 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 		return MatchCreatureExchangedEvent{meta, e.Participant.Int(), boardPosition(e.Position), e.HandIndex, exchanged, e.Creature.Int(), e.Cost.Int(), returned, exchangeChoicesOf(previous)}, nil
 	case *match.BattleStartedEvent:
 		attacker, defender := e.Input.Attacker, e.Input.Defender
-		return MatchBattleStartedEvent{meta, MatchBattleStats{attacker.Attack.Int(), attacker.HitPoints.Int()}, MatchBattleStats{defender.Attack.Int(), defender.HitPoints.Int()}}, nil
+		return MatchBattleStartedEvent{
+			meta,
+			MatchBattleStats{attacker.Attack.Int(), attacker.HitPoints.Int()},
+			MatchBattleStats{defender.Attack.Int(), defender.HitPoints.Int()},
+			battleItemCard(attacker, cards),
+			battleItemCard(defender, cards),
+		}, nil
 	case *match.BattleSupportEffectActivatedEvent:
 		input, ok := battleInputs[e.AggregateVersion]
 		if !ok || previous.Battle == nil {

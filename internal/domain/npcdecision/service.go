@@ -538,6 +538,9 @@ func allZero(weights npcmindset.CriterionWeights) bool {
 // match.Evolve は変えるスライスと map を先に Clone してから変えるので、Match の値のまま渡せば元の状態は変わらない（テストで確かめる）。
 // Decide に渡す now はイベントの発生時刻にしか使われず、ここで出すイベントは捨てるので、ゼロ値でよい
 func scoreCandidates(origin, current match.Match, by match.ParticipantIndex, candidates []match.Command, weights npcmindset.CriterionWeights, laps *lapBoard, random match.Random) ([]float64, error) {
+	if current.Phase == match.PhaseDefending {
+		return scoreDefenses(origin, current, by, candidates, weights, laps, random)
+	}
 	scores := make([]float64, len(candidates))
 	for i, candidate := range candidates {
 		measured, err := measure(origin, current, by, candidate, weights, laps, battleSamples, random)
@@ -547,6 +550,55 @@ func scoreCandidates(origin, current match.Match, by match.ParticipantIndex, can
 		scores[i] = score(current, measured, weights)
 	}
 	return scores, nil
+}
+
+// 守る側のアイテムの選び。攻める側が選んだアイテムは戦闘が始まるまで伏せる決まりなので（core#185）、状態にある攻める側の選びを見ずに、
+// 攻める側が選べたもの（アイテム・援護・出さない）のうち自分に一番悪いものを出されたと考えて測る（今の先読みの「相手は自分に一番悪い
+// 手を選ぶ」と同じ考え。攻める側は出さないと考える案は、守りが甘くなるので採らなかった。2026-11-27 オーナー）
+func scoreDefenses(origin, current match.Match, by match.ParticipantIndex, candidates []match.Command, weights npcmindset.CriterionWeights, laps *lapBoard, random match.Random) ([]float64, error) {
+	alternatives, err := attackerAlternatives(current)
+	if err != nil {
+		return nil, err
+	}
+	scores := make([]float64, len(candidates))
+	for i, candidate := range candidates {
+		for j, alternative := range alternatives {
+			measured, err := measure(origin, alternative, by, candidate, weights, laps, battleSamples, random)
+			if err != nil {
+				return nil, err
+			}
+			value := score(current, measured, weights)
+			if j == 0 || value < scores[i] {
+				scores[i] = value
+			}
+		}
+	}
+	return scores, nil
+}
+
+// 守る段階の状態から、攻める側の選びを外して選び直したときの守る段階の状態（攻める側が選べたものごと）
+func attackerAlternatives(current match.Match) ([]match.Match, error) {
+	if current.Invasion == nil {
+		return nil, fmt.Errorf("npcdecision: no invasion to defend: %w", match.ErrInvalidState)
+	}
+	attacking := current
+	invasion := *current.Invasion
+	invasion.AttackerItem = nil
+	attacking.Invasion = &invasion
+	attacking.Phase = match.PhaseAttacking
+	attacker, ok := attacking.CurrentParticipant()
+	if !ok {
+		return nil, fmt.Errorf("npcdecision: no attacker: %w", match.ErrInvalidState)
+	}
+	var alternatives []match.Match
+	for _, option := range battleOptions(attacking, attacker) {
+		after, err := apply(attacking, option, rand.New(rand.NewPCG(0, 0)))
+		if err != nil {
+			return nil, err
+		}
+		alternatives = append(alternatives, after)
+	}
+	return alternatives, nil
 }
 
 // 候補 1 つを当てた後の値。戦闘になる候補は、戦闘の乱数の違う先読みを samples 回当てて平均する

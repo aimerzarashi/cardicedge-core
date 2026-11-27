@@ -499,7 +499,6 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 		}
 		return &model.MatchItemUsedEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost,
-			ItemChoices: e.ItemChoices, CreatureAsItemChoices: e.CreatureAsItemChoices,
 		}, nil
 	case query.MatchCreatureUsedAsItemEvent:
 		card, err := fromMatchCard(e.Card)
@@ -508,7 +507,28 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 		}
 		return &model.MatchCreatureUsedAsItemEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost,
+		}, nil
+	case query.MatchItemChosenEvent:
+		card, err := fromMatchCard(e.Card)
+		if err != nil {
+			return nil, err
+		}
+		return &model.MatchItemChosenEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card,
 			ItemChoices: e.ItemChoices, CreatureAsItemChoices: e.CreatureAsItemChoices,
+		}, nil
+	case query.MatchCreatureAsItemChosenEvent:
+		card, err := fromMatchCard(e.Card)
+		if err != nil {
+			return nil, err
+		}
+		return &model.MatchCreatureAsItemChosenEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card,
+			ItemChoices: e.ItemChoices, CreatureAsItemChoices: e.CreatureAsItemChoices,
+		}, nil
+	case query.MatchItemChoiceConcealedEvent:
+		return &model.MatchItemChoiceConcealedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant,
 		}, nil
 	case query.MatchItemSkippedEvent:
 		return &model.MatchItemSkippedEvent{
@@ -563,7 +583,18 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 			ExchangeChoices: fromQueryExchangeChoices(e.ExchangeChoices),
 		}, nil
 	case query.MatchBattleStartedEvent:
-		return &model.MatchBattleStartedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Attacker: fromMatchBattleStats(e.Attacker), Defender: fromMatchBattleStats(e.Defender)}, nil
+		attackerItem, err := fromOptionalMatchCard(e.AttackerItem)
+		if err != nil {
+			return nil, err
+		}
+		defenderItem, err := fromOptionalMatchCard(e.DefenderItem)
+		if err != nil {
+			return nil, err
+		}
+		return &model.MatchBattleStartedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Attacker: fromMatchBattleStats(e.Attacker), Defender: fromMatchBattleStats(e.Defender),
+			AttackerItem: attackerItem, DefenderItem: defenderItem,
+		}, nil
 	case query.MatchBattleSupportEffectActivatedEvent:
 		side, err := fromMatchBattleSide(e.Side)
 		if err != nil {
@@ -744,6 +775,13 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 
 func fromMatchCard(card query.MatchCard) (model.CardInfo, error) {
 	return fromCard(card.Type, card.ID, card.Name, card.Cost, card.Rarity, card.Creature, card.Item, card.Spell)
+}
+
+func fromOptionalMatchCard(card *query.MatchCard) (model.CardInfo, error) {
+	if card == nil {
+		return nil, nil
+	}
+	return fromMatchCard(*card)
 }
 
 func fromMatchBattleStats(stats query.MatchBattleStats) *model.MatchBattleStats {

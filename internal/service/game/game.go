@@ -184,7 +184,7 @@ func New(registry *domaindef.Registry, config Config) *Game {
 			roomReader.FindByMatch,
 			roomReader.OwnsMatch,
 		),
-		matchEvents: query.NewMatchEventsHandler(matchAccess.Authorize, func(ctx context.Context, id match.ID) ([]match.Event, error) {
+		matchEvents: query.NewMatchEventsHandler(matchAccess.Open, func(ctx context.Context, id match.ID) ([]match.Event, error) {
 			loaded, err := matchEventLoader.LoadEvents(ctx, id.Int64())
 			if err != nil {
 				return nil, err

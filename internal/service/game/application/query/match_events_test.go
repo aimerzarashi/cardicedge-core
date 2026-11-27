@@ -24,6 +24,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/match/matchtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck/npcdecktest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/player"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/player/playertest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/spell/spelltest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/query"
@@ -94,17 +95,24 @@ func newEventsFixture(t *testing.T, events []match.Event) *eventsFixture {
 	f := &eventsFixture{matchID: uuid.New(), cardID: uuid.New(), viewer: uuid.New()}
 	creature := cardtest.CreatureRef(t, 101)
 	refs := fakeEntityRefs{publicIDs: map[domain.EntityRef]uuid.UUID{domain.NewEntityRef(creature.EntityType, creature.ID): f.cardID}}
-	authorize := func(_ context.Context, playerID uuid.UUID, matchID uuid.UUID) (match.ID, error) {
+	// 見ているのは、参加者 0 のプレイヤー（playertest.ID(t, 10)）
+	open := func(_ context.Context, playerID uuid.UUID, matchID uuid.UUID) (match.ID, match.Match, player.ID, error) {
 		if playerID != f.viewer || matchID != f.matchID {
-			return 0, query.ErrMatchNotFound
+			return 0, match.Match{}, 0, query.ErrMatchNotFound
 		}
-		return matchtest.ID(t, 7), nil
+		var state match.State = match.InitialState()
+		for _, event := range events {
+			var err error
+			state, err = match.Evolve(state, event)
+			require.NoError(t, err)
+		}
+		return matchtest.ID(t, 7), state.(match.Match), playertest.ID(t, 10), nil
 	}
 	loadNames := func(_ context.Context, _, _, cardIDs []uuid.UUID) (query.MatchNames, error) {
 		require.Equal(t, []uuid.UUID{f.cardID}, cardIDs)
 		return query.MatchNames{Cards: map[uuid.UUID]query.MatchCard{f.cardID: {ID: f.cardID, Name: "ドラゴン", Type: query.CardTypeCreature}}}, nil
 	}
-	f.handler = query.NewMatchEventsHandler(authorize, func(context.Context, match.ID) ([]match.Event, error) { return events, nil }, refs, loadNames)
+	f.handler = query.NewMatchEventsHandler(open, func(context.Context, match.ID) ([]match.Event, error) { return events, nil }, refs, loadNames)
 	return f
 }
 
@@ -365,18 +373,20 @@ func TestMatchEventsHandler_ReturnsTheCreatureUsedAsItemAndItsActivation(t *test
 		&match.PieceMovedEvent{EventMeta: eventMeta(t, 13), Participant: player, To: boardtest.Position(t, 1, 0)},
 		&match.PieceMovedEvent{EventMeta: eventMeta(t, 14), Participant: player, To: boardtest.Position(t, 2, 0)},
 		&match.TerritoryInvadedEvent{EventMeta: eventMeta(t, 15), Participant: player, Cost: cardtest.Cost(t, 10)},
-		&match.CreatureUsedAsItemEvent{EventMeta: eventMeta(t, 16), Participant: player, HandIndex: 0, Cost: cardtest.Cost(t, 10)},
-		battleStartedWith(t, 17, input),
-		&match.BattleCreatureEffectActivatedEvent{EventMeta: eventMeta(t, 18), Side: match.BattleSideAttacker, Effect: effect.KindUseCreatureAsItem, Change: &match.BattleStatChange{AttackDelta: 10, HitPointsDelta: 30}},
+		&match.CreatureAsItemChosenEvent{EventMeta: eventMeta(t, 16), Participant: player, HandIndex: 0},
+		&match.ItemSkippedEvent{EventMeta: eventMeta(t, 17), Participant: matchtest.Index(t, 1)},
+		battleStartedWith(t, 18, input),
+		&match.CreatureUsedAsItemEvent{EventMeta: eventMeta(t, 19), Participant: player, HandIndex: 0, Cost: cardtest.Cost(t, 10)},
+		&match.BattleCreatureEffectActivatedEvent{EventMeta: eventMeta(t, 20), Side: match.BattleSideAttacker, Effect: effect.KindUseCreatureAsItem, Change: &match.BattleStatChange{AttackDelta: 10, HitPointsDelta: 30}},
 	)
 	f := newEventsFixture(t, events)
 	dragon := placedDragon(f.cardID)
 
-	listed, err := f.handler.ListAfter(t.Context(), f.viewer, f.matchID, 15)
+	listed, err := f.handler.ListAfter(t.Context(), f.viewer, f.matchID, 17)
 
 	require.NoError(t, err)
 	require.Len(t, listed, 3)
-	used, ok := listed[0].(query.MatchCreatureUsedAsItemEvent)
+	used, ok := listed[1].(query.MatchCreatureUsedAsItemEvent)
 	require.True(t, ok)
 	require.Equal(t, []int{0, 0, 10}, []int{used.Participant, used.HandIndex, used.Cost})
 	require.Equal(t, dragon, used.Card)
@@ -386,6 +396,52 @@ func TestMatchEventsHandler_ReturnsTheCreatureUsedAsItemAndItsActivation(t *test
 	require.Equal(t, dragon, activated.Card)
 	require.Equal(t, query.Effect{UseCreatureAsItem: &query.EffectUseCreatureAsItem{Elements: []string{"fire", "earth", "water", "wind", "neutral"}}}, activated.ActivatedEffect)
 	require.Equal(t, &query.MatchBattleStatChange{AttackDelta: 10, HitPointsDelta: 30, Attack: 20, HitPoints: 50}, activated.Change)
+}
+
+// 戦闘の選びは、選んだ本人にだけ中身（カード・選べた手札）を返し、ほかの人には「手札を決めた」だけを返す。何を出したかは戦闘が始まった
+// 出来事で、出した（払った）ことはその直後の出す出来事で全員に返す（core#185）
+func TestMatchEventsHandler_ConcealsTheItemChoicesOfOthersUntilTheBattleStarts(t *testing.T) {
+	player, npc := matchtest.Index(t, 0), matchtest.Index(t, 1)
+	input := battleInput(t)
+	input.Attacker.Spec.Effects = effecttest.Effects(t, effecttest.UseCreatureAsItem(t))
+	input.Attacker.CreatureAsItem = &match.BattleCreatureAsItem{Card: cardtest.CreatureRef(t, 101), Spec: input.Defender.Spec}
+	choices := append(sampleEvents(t)[:9],
+		&match.TurnEndedEvent{EventMeta: eventMeta(t, 10), Participant: npc},
+		&match.CardDrawnEvent{EventMeta: eventMeta(t, 11), Participant: player},
+		&match.DiceRolledEvent{EventMeta: eventMeta(t, 12), Participant: player, Value: 2},
+		&match.PieceMovedEvent{EventMeta: eventMeta(t, 13), Participant: player, To: boardtest.Position(t, 1, 0)},
+		&match.PieceMovedEvent{EventMeta: eventMeta(t, 14), Participant: player, To: boardtest.Position(t, 2, 0)},
+		&match.TerritoryInvadedEvent{EventMeta: eventMeta(t, 15), Participant: player, Cost: cardtest.Cost(t, 10)},
+		&match.CreatureAsItemChosenEvent{EventMeta: eventMeta(t, 16), Participant: player, HandIndex: 0},
+		&match.ItemSkippedEvent{EventMeta: eventMeta(t, 17), Participant: npc},
+		battleStartedWith(t, 18, input),
+		&match.CreatureUsedAsItemEvent{EventMeta: eventMeta(t, 19), Participant: player, HandIndex: 0, Cost: cardtest.Cost(t, 10)},
+	)
+	f := newEventsFixture(t, choices)
+	dragon := placedDragon(f.cardID)
+
+	listed, err := f.handler.ListAfter(t.Context(), f.viewer, f.matchID, 15)
+
+	require.NoError(t, err)
+	require.Len(t, listed, 4)
+	// 見ているプレイヤー（参加者 0）自身の選びは中身を返す
+	chosen, ok := listed[0].(query.MatchCreatureAsItemChosenEvent)
+	require.True(t, ok)
+	require.Equal(t, []int{0, 0}, []int{chosen.Participant, chosen.HandIndex})
+	require.Equal(t, dragon, chosen.Card)
+	// NPC の選び（出さなかった）は、出さなかったことも見せない
+	concealed, ok := listed[1].(query.MatchItemChoiceConcealedEvent)
+	require.True(t, ok)
+	require.Equal(t, 1, concealed.Participant)
+	// 伏せていた選びは、戦闘が始まったときに両方分かる（出さなかった側は nil）
+	started, ok := listed[2].(query.MatchBattleStartedEvent)
+	require.True(t, ok)
+	require.Equal(t, &dragon, started.AttackerItem)
+	require.Nil(t, started.DefenderItem)
+	// 出した（払った）ことは、戦闘が始まった直後に全員へ返す
+	used, ok := listed[3].(query.MatchCreatureUsedAsItemEvent)
+	require.True(t, ok)
+	require.Equal(t, []int{0, 0, 10}, []int{used.Participant, used.HandIndex, used.Cost})
 }
 
 // 発動のイベントは増減だけを持ち、根拠の値は戦闘の開始の入力から、当てた後の値は直前の戦闘の中の値から添える（core#171・core#175）

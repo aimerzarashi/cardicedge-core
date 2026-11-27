@@ -1262,7 +1262,7 @@ type MatchSpellUsedEvent implements MatchEvent {
   spellChoices: [MatchSpellChoice!]!
 }
 
-"戦闘に、アイテムの代わりに手札のクリーチャーを出した（援護。攻める側も守る側も同じ。足す AT・HP は続く MatchBattleCreatureEffectActivatedEvent）"
+"戦闘が始まった直後に、援護に選んだ手札のクリーチャーを出した（攻める側も守る側も同じ。魔力を払い、手札から捨て札へ移る。全員に返す。足す AT・HP は続く MatchBattleCreatureEffectActivatedEvent）"
 type MatchCreatureUsedAsItemEvent implements MatchEvent {
   "対戦の版"
   revision: Int!
@@ -1278,13 +1278,9 @@ type MatchCreatureUsedAsItemEvent implements MatchEvent {
   card: CardInfo!
   "払った魔力"
   cost: Int!
-  "この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）"
-  itemChoices: [Int!]!
-  "この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）"
-  creatureAsItemChoices: [Int!]!
 }
 
-"戦闘に手札のアイテムを出した（攻める側も守る側も同じ。効果はまだ無い）"
+"戦闘が始まった直後に、選んだ手札のアイテムを出した（攻める側も守る側も同じ。魔力を払い、手札から捨て札へ移る。全員に返す。効果はまだ無い）"
 type MatchItemUsedEvent implements MatchEvent {
   "対戦の版"
   revision: Int!
@@ -1300,13 +1296,64 @@ type MatchItemUsedEvent implements MatchEvent {
   card: CardInfo!
   "払った魔力"
   cost: Int!
+}
+
+# 戦闘の選び（選んだ・援護に選んだ・出さなかった）は、選んだ本人にだけ中身を返し、ほかの人には MatchItemChoiceConcealedEvent を返す。
+# 戦闘が始まるまで、出したか・何を出したかを見せないため（何を出したかは MatchBattleStartedEvent で分かり、魔力と手札はその直後の MatchItemUsedEvent・MatchCreatureUsedAsItemEvent
+# まで変わらない。core#185）
+"戦闘に出すアイテムを選んだ（攻める側も守る側も同じ。選んだ本人にだけ返す。魔力と手札はまだ変わらない）"
+type MatchItemChosenEvent implements MatchEvent {
+  "対戦の版"
+  revision: Int!
+  "起きた時刻"
+  occurredAt: DateTime!
+  "このイベントで変わった、描画に要る core の決まりで決まる値"
+  changes: MatchEventChanges!
+  "選んだ参加者（Match.participants の何番目か）"
+  participant: Int!
+  "選んだ手札の番号（0 始まり）"
+  handIndex: Int!
+  "選んだカード（性能は対戦を始めたときの写し）"
+  card: CardInfo!
   "この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）"
   itemChoices: [Int!]!
   "この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）"
   creatureAsItemChoices: [Int!]!
 }
 
-"戦闘にアイテムを出さなかった（攻める側も守る側も同じ）"
+"戦闘に、アイテムの代わりに出す手札のクリーチャーを選んだ（援護。選んだ本人にだけ返す。魔力と手札はまだ変わらない）"
+type MatchCreatureAsItemChosenEvent implements MatchEvent {
+  "対戦の版"
+  revision: Int!
+  "起きた時刻"
+  occurredAt: DateTime!
+  "このイベントで変わった、描画に要る core の決まりで決まる値"
+  changes: MatchEventChanges!
+  "選んだ参加者（Match.participants の何番目か）"
+  participant: Int!
+  "選んだ手札の番号（0 始まり）"
+  handIndex: Int!
+  "選んだクリーチャーのカード（性能は対戦を始めたときの写し）"
+  card: CardInfo!
+  "この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）"
+  itemChoices: [Int!]!
+  "この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）"
+  creatureAsItemChoices: [Int!]!
+}
+
+"ほかの参加者が、戦闘に出すもの（アイテム・援護・出さない）を決めた。何を決めたかは、戦闘が始まった MatchBattleStartedEvent の attackerItem・defenderItem まで見せない"
+type MatchItemChoiceConcealedEvent implements MatchEvent {
+  "対戦の版"
+  revision: Int!
+  "起きた時刻"
+  occurredAt: DateTime!
+  "このイベントで変わった、描画に要る core の決まりで決まる値"
+  changes: MatchEventChanges!
+  "決めた参加者（Match.participants の何番目か）"
+  participant: Int!
+}
+
+"戦闘にアイテムを出さなかった（攻める側も守る側も同じ。選んだ本人にだけ返す）"
 type MatchItemSkippedEvent implements MatchEvent {
   "対戦の版"
   revision: Int!
@@ -1456,6 +1503,12 @@ type MatchBattleStartedEvent implements MatchEvent {
   attacker: MatchBattleStats!
   "守る側"
   defender: MatchBattleStats!
+  # 選んだ時点は選んだ本人にしか返さないので、伏せていた選びは戦闘が始まったこのイベントで初めて分かる。払うのは続く
+  # MatchItemUsedEvent・MatchCreatureUsedAsItemEvent（core#185）
+  "攻める側が戦闘に出したアイテム（援護で出したクリーチャーを含む。性能は対戦を始めたときの写し）。出さなかったら null"
+  attackerItem: CardInfo
+  "守る側が戦闘に出したアイテム（援護で出したクリーチャーを含む。性能は対戦を始めたときの写し）。出さなかったら null"
+  defenderItem: CardInfo
 }
 
 # 戦闘の発動のイベントは、core と同じく出どころ（支援効果・地形効果・クリーチャーの能力・アイテムの能力）ごとに型を分ける（core#175）。
