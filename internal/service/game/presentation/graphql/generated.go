@@ -1069,6 +1069,7 @@ type ComplexityRoot struct {
 	}
 
 	MatchTerritory struct {
+		ChainCount      func(childComplexity int) int
 		Creature        func(childComplexity int) int
 		Owner           func(childComplexity int) int
 		Position        func(childComplexity int) int
@@ -5331,6 +5332,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.MatchSpellUsedEvent.SpellChoices(childComplexity), true
 
+	case "MatchTerritory.chainCount":
+		if e.ComplexityRoot.MatchTerritory.ChainCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchTerritory.ChainCount(childComplexity), true
 	case "MatchTerritory.creature":
 		if e.ComplexityRoot.MatchTerritory.Creature == nil {
 			break
@@ -7782,6 +7789,8 @@ func (ec *executionContext) childFields_MatchTerritory(ctx context.Context, fiel
 		return ec.fieldContext_MatchTerritory_owner(ctx, field)
 	case "creature":
 		return ec.fieldContext_MatchTerritory_creature(ctx, field)
+	case "chainCount":
+		return ec.fieldContext_MatchTerritory_chainCount(ctx, field)
 	case "value":
 		return ec.fieldContext_MatchTerritory_value(ctx, field)
 	case "toll":
@@ -24253,6 +24262,29 @@ func (ec *executionContext) fieldContext_MatchTerritory_creature(_ context.Conte
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _MatchTerritory_chainCount(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritory) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchTerritory_chainCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ChainCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchTerritory_chainCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchTerritory", field, false, false, "Int")
 }
 
 func (ec *executionContext) _MatchTerritory_value(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritory) (ret graphql.Marshaler) {
@@ -43815,6 +43847,11 @@ func (ec *executionContext) _MatchTerritory(ctx context.Context, sel ast.Selecti
 			}
 		case "creature":
 			out.Values[i] = ec._MatchTerritory_creature(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "chainCount":
+			out.Values[i] = ec._MatchTerritory_chainCount(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

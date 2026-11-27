@@ -205,6 +205,8 @@ type MatchTerritory struct {
 	Position BoardPosition
 	Owner    int
 	Creature MatchPlacedCreature
+	// 連鎖の数（同じ持ち主の同じ属性の土地の数。価値の根拠）
+	ChainCount int
 	// 今の価値（連鎖を含む）・他人が止まったときの通行料・手放したときに受け取る魔力
 	Value           int
 	Toll            int
@@ -650,8 +652,8 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 		card := withSpec(found, match.CardSpec{Cost: current.CardSpecs()[placed.Card].Cost, Rarity: current.CardSpecs()[placed.Card].Rarity, Creature: &base})
 		result.Territories = append(result.Territories, MatchTerritory{
 			Position: NewBoardPosition(territory.Position.X.Int(), territory.Position.Y.Int()), Owner: placed.Owner.Int(),
-			Creature: MatchPlacedCreature{ID: placed.ID.Int(), Card: card, HitPoints: placed.HitPoints.Int()},
-			Value:    current.TerritoryValue(territory), Toll: current.TerritoryToll(territory), RelinquishMagic: current.TerritoryRelinquishMagic(territory),
+			Creature:   MatchPlacedCreature{ID: placed.ID.Int(), Card: card, HitPoints: placed.HitPoints.Int()},
+			ChainCount: current.TerritoryChainCount(territory), Value: current.TerritoryValue(territory), Toll: current.TerritoryToll(territory), RelinquishMagic: current.TerritoryRelinquishMagic(territory),
 		})
 	}
 	for i, participant := range current.Participants {

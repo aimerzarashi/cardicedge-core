@@ -36,7 +36,7 @@ const matchQuery = `query ($id: UUID!) {
 			creatureAsItemChoices
 			invasion { position { x y } card { id name } hitPoints }
 			phase actionChoices dice remainingSteps pathChoices { x y } pathStops { x y } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } lands { position { x y } level element } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
-			territories { position { x y } owner value toll relinquishMagic creature { id hitPoints card { id name cost rarity elements attack hitPoints } } }
+			territories { position { x y } owner chainCount value toll relinquishMagic creature { id hitPoints card { id name cost rarity elements attack hitPoints } } }
 		}
 		... on MatchNotFoundError { message }
 		... on PlayerNotRegisteredError { message }
@@ -969,6 +969,8 @@ func TestMatchEvents_ChangesUpToTheCurrentRevisionAddUpToTheMatch(t *testing.T) 
 		require.Equal(t, territory["value"], found["value"])
 		require.Equal(t, territory["toll"], found["toll"])
 		require.Equal(t, levels[key(territory["position"])], found["level"])
+		// 開いた時点の連鎖の数は、出来事ごとの変化を順に当てた値と同じ（game#135）
+		require.Equal(t, territory["chainCount"], found["chainCount"])
 		require.GreaterOrEqual(t, found["chainCount"], float64(1))
 	}
 }

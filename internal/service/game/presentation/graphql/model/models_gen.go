@@ -3154,6 +3154,8 @@ type MatchTerritory struct {
 	Owner int `json:"owner"`
 	// そこにいるクリーチャー
 	Creature *MatchPlacedCreature `json:"creature"`
+	// 連鎖の数（価値の連鎖の倍率の根拠）
+	ChainCount int `json:"chainCount"`
 	// 土地の今の価値（基本の値 × レベルの倍率 × 連鎖の倍率。端数は切り捨て）
 	Value int `json:"value"`
 	// 盤面の通行料（価値 × 通行料の割合。いるクリーチャーの通行料の倍率は掛けず、払うときに発動する（MatchTollCreatureEffectActivatedEvent））
