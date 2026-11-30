@@ -183,7 +183,7 @@ func TestMatchEventsHandler_ReturnsOnlyEventsAfterTheRevisionInOrder(t *testing.
 			MatchEventMeta: metaAt(9, changesOf(phaseOf(query.MatchPhaseEnding), []query.MatchTotalMagicChange{total(1, 690)}, territoryValue(2, 100, 60, 1))),
 			Participant:    1, Card: dragon, Creature: 1, Position: query.NewBoardPosition(2, 0), Cost: 10,
 			// 配置する直前に選べた手札（core#200）
-			PlaceChoices: []int{0, 1},
+			PlaceChoices: []int{0, 1}, PlaceUnselectables: []query.MatchUnselectableHand{},
 		},
 		query.MatchEndedEvent{MatchEventMeta: metaAt(10, changesOf(phaseOf(query.MatchPhaseEnded), nil)), Winners: []int{1}, Ranks: []int{2, 1}, Reason: query.MatchEndReasonRoundLimit},
 	}, events)
@@ -242,10 +242,13 @@ func TestMatchEventsHandler_ShowsTheStartWithoutTheDeckOrder(t *testing.T) {
 		query.MatchCreatedEvent{MatchEventMeta: metaAt(1, changesOf(nil, []query.MatchTotalMagicChange{total(0, 600), total(1, 600)}))},
 		query.MatchTurnOrderDecidedEvent{MatchEventMeta: metaAt(2, changesOf(nil, nil)), Order: []int{1, 0}},
 		query.MatchDrawPilesShuffledEvent{MatchEventMeta: metaAt(3, changesOf(nil, nil))},
-		// 山札の並びは見せないが、配った手札は参加者ごとに見せる（始まりから再生できるように。core#202）
+		// 山札の並びは見せないが、配った手札と配った後の山札の枚数は参加者ごとに見せる（始まりから再生できるように。core#202・core#213）
 		query.MatchHandsDealtEvent{
 			MatchEventMeta: metaAt(4, changesOf(phaseOf(query.MatchPhaseDrawing), nil)), Cards: 1,
-			Hands: []query.MatchDealtHand{{Participant: 0, Cards: []query.MatchCard{dragon}}, {Participant: 1, Cards: []query.MatchCard{dragon}}},
+			Hands: []query.MatchDealtHand{
+				{Participant: 0, Cards: []query.MatchCard{dragon}, DrawPileCount: 2},
+				{Participant: 1, Cards: []query.MatchCard{dragon}, DrawPileCount: 2},
+			},
 		},
 	}, events)
 }
@@ -501,11 +504,11 @@ func TestMatchEventsHandler_ReturnsTheBasisAndTheStatsAfterEachActivation(t *tes
 	}, events)
 }
 
-// 倍率は制約を満たす一番高い効果を、地形効果を無視するは相手の HP が地形効果の分を除いた値になる変化を添える（core#177）
+// 倍率は制約を満たす一番高い効果を、相手の地形効果を無効にするは相手の HP が地形効果の分を除いた値になる変化を添える（core#177）
 func TestMatchEventsHandler_ReturnsTheActivatedCardEffectAndTheIgnoredTerrainEffect(t *testing.T) {
 	input := battleInput(t)
 	scroll := match.ItemSpec{Category: card.ItemCategoryScroll, Effects: effecttest.Effects(t,
-		effecttest.AttackMultiplier(t, 200, "water"), effecttest.AttackMultiplier(t, 150, "neutral"), effecttest.AttackMultiplier(t, 120, "neutral"), effect.NewIgnoreTerrainEffect(),
+		effecttest.AttackMultiplier(t, 200, "water"), effecttest.AttackMultiplier(t, 150, "neutral"), effecttest.AttackMultiplier(t, 120, "neutral"), effect.NewNullifyOpponentTerrainEffect(),
 	)}
 	input.Attacker.Item = &match.BattleItem{Card: cardtest.CreatureRef(t, 101), Spec: scroll}
 	input.Land = match.BattleLand{Element: element.LandFire, Level: 2}
@@ -513,11 +516,11 @@ func TestMatchEventsHandler_ReturnsTheActivatedCardEffectAndTheIgnoredTerrainEff
 		battleStartedWith(t, 16, input),
 		&match.BattleTerrainEffectActivatedEvent{EventMeta: eventMeta(t, 17), HitPointsDelta: 20},
 		&match.BattleItemEffectActivatedEvent{EventMeta: eventMeta(t, 18), Side: match.BattleSideAttacker, Effect: effect.KindAttackMultiplier, Change: &match.BattleStatChange{AttackDelta: 5}},
-		&match.BattleItemEffectActivatedEvent{EventMeta: eventMeta(t, 19), Side: match.BattleSideAttacker, Effect: effect.KindIgnoreTerrainEffect},
+		&match.BattleItemEffectActivatedEvent{EventMeta: eventMeta(t, 19), Side: match.BattleSideAttacker, Effect: effect.KindNullifyOpponentTerrainEffect},
 	))
 	dragon := placedDragon(f.cardID)
 	strike := query.Effect{AttackMultiplier: &query.EffectAttackMultiplier{Percent: 150, Constraints: []query.EffectConstraint{{OpponentCreatureElements: []string{"neutral"}}}}}
-	ignore := query.Effect{IgnoreTerrainEffect: true}
+	ignore := query.Effect{NullifyOpponentTerrainEffect: true}
 
 	events, err := f.handler.ListAfter(t.Context(), f.viewer, f.matchID, 17)
 
@@ -529,7 +532,7 @@ func TestMatchEventsHandler_ReturnsTheActivatedCardEffectAndTheIgnoredTerrainEff
 			Change:          &query.MatchBattleStatChange{AttackDelta: 5, Attack: 15, HitPoints: 20},
 		},
 		query.MatchBattleItemEffectActivatedEvent{
-			MatchEventMeta: metaAt(19, changesOf(nil, nil)), Side: query.MatchBattleSideAttacker, Effect: query.EffectKindIgnoreTerrainEffect, Card: dragon,
+			MatchEventMeta: metaAt(19, changesOf(nil, nil)), Side: query.MatchBattleSideAttacker, Effect: query.EffectKindNullifyOpponentTerrainEffect, Card: dragon,
 			ActivatedEffect: ignore,
 			OpponentChange:  &query.MatchBattleStatChange{HitPointsDelta: -20, Attack: 10, HitPoints: 20},
 		},
@@ -644,7 +647,7 @@ func TestMatchEventsHandler_ReturnsAFailedInvasionWithTheChangesItMade(t *testin
 		query.MatchTerritoryInvadedEvent{
 			MatchEventMeta: metaAt(14, changesOf(phaseOf(query.MatchPhaseAttacking), []query.MatchTotalMagicChange{total(0, 590)})),
 			Participant:    0, Card: dragon, Position: query.NewBoardPosition(2, 0), Cost: 10, DefendingCreatureCard: dragon,
-			InvadeChoices: []int{0},
+			InvadeChoices: []int{0}, InvadeUnselectables: []query.MatchUnselectableHand{},
 		},
 		// 出せるアイテムが無くても、空の選択肢を添える
 		query.MatchItemSkippedEvent{
@@ -672,10 +675,10 @@ func TestMatchEventsHandler_ConqueringMovesTheTotalMagicAndTheTerritoryIntoTheCo
 
 	require.NoError(t, err)
 	require.Equal(t, []query.MatchEvent{
-		// 破壊で守る側の総魔力から領地が抜け、侵略の成功で攻めた側に入る（core#181）
+		// 破壊で守る側の総魔力から領地が抜け、侵略の成功で攻めた側に入る（core#181）。持ち主は今の番の人でなく守る側（core#213）
 		query.MatchDefendingCreatureDestroyedEvent{
 			MatchEventMeta: metaAt(18, changesOf(nil, []query.MatchTotalMagicChange{total(1, 590)})),
-			Participant:    0, Card: placedDragon(f.cardID), Position: query.NewBoardPosition(2, 0),
+			Participant:    0, Card: placedDragon(f.cardID), Position: query.NewBoardPosition(2, 0), Owner: 1,
 		},
 		query.MatchInvasionSucceededEvent{
 			// 奪った領地は価値が同じでも、奪った側の連鎖に新しく入るので入る（前の連鎖の数は無し）

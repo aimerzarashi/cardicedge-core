@@ -112,21 +112,21 @@ type ItemMetadata struct {
 
 // 効果（アイテムとクリーチャーで共有する。core#178）。domain の effect.Effect と同じ形（持っている種類の名前の下に値を置く）
 type EffectMetadata struct {
-	AttackModifier            *ValueEffectMetadata       `json:"attack_modifier,omitempty"`
-	HitPointsModifier         *ValueEffectMetadata       `json:"hit_points_modifier,omitempty"`
-	AttackOverride            *RangeEffectMetadata       `json:"attack_override,omitempty"`
-	HitPointsOverride         *RangeEffectMetadata       `json:"hit_points_override,omitempty"`
-	AttackMultiplier          *PercentEffectMetadata     `json:"attack_multiplier,omitempty"`
-	IgnoreTerrainEffect       *EmptyEffectMetadata       `json:"ignore_terrain_effect,omitempty"`
-	StrikeFirst               *EmptyEffectMetadata       `json:"strike_first,omitempty"`
-	StrikeLast                *EmptyEffectMetadata       `json:"strike_last,omitempty"`
-	NullifyReceivedDamage     *ConstrainedEffectMetadata `json:"nullify_received_damage,omitempty"`
-	TollMultiplier            *PercentEffectMetadata     `json:"toll_multiplier,omitempty"`
-	ForbidInvasion            *EmptyEffectMetadata       `json:"forbid_invasion,omitempty"`
-	ForbidMovement            *EmptyEffectMetadata       `json:"forbid_movement,omitempty"`
-	ReturnToHandOnDestruction *DestructionEffectMetadata `json:"return_to_hand_on_destruction,omitempty"`
-	GainMagicOnDestruction    *DestructionEffectMetadata `json:"gain_magic_on_destruction,omitempty"`
-	UseCreatureAsItem         *ElementsEffectMetadata    `json:"use_creature_as_item,omitempty"`
+	AttackModifier               *ValueEffectMetadata       `json:"attack_modifier,omitempty"`
+	HitPointsModifier            *ValueEffectMetadata       `json:"hit_points_modifier,omitempty"`
+	AttackOverride               *RangeEffectMetadata       `json:"attack_override,omitempty"`
+	HitPointsOverride            *RangeEffectMetadata       `json:"hit_points_override,omitempty"`
+	AttackMultiplier             *PercentEffectMetadata     `json:"attack_multiplier,omitempty"`
+	NullifyOpponentTerrainEffect *EmptyEffectMetadata       `json:"nullify_opponent_terrain_effect,omitempty"`
+	StrikeFirst                  *EmptyEffectMetadata       `json:"strike_first,omitempty"`
+	StrikeLast                   *EmptyEffectMetadata       `json:"strike_last,omitempty"`
+	NullifyReceivedDamage        *ConstrainedEffectMetadata `json:"nullify_received_damage,omitempty"`
+	TollMultiplier               *PercentEffectMetadata     `json:"toll_multiplier,omitempty"`
+	ForbidInvasion               *EmptyEffectMetadata       `json:"forbid_invasion,omitempty"`
+	ForbidMovement               *EmptyEffectMetadata       `json:"forbid_movement,omitempty"`
+	ReturnToHandOnDestruction    *DestructionEffectMetadata `json:"return_to_hand_on_destruction,omitempty"`
+	GainMagicOnDestruction       *DestructionEffectMetadata `json:"gain_magic_on_destruction,omitempty"`
+	UseCreatureAsItem            *ElementsEffectMetadata    `json:"use_creature_as_item,omitempty"`
 }
 
 // 属性の集合を持つ効果（手札のクリーチャーをアイテムとして使える）。属性はクリーチャーの属性と同じ名前（火・地・水・風・無の順）
@@ -190,8 +190,8 @@ func effectsMetadata(effects effect.Effects) []EffectMetadata {
 		case value.AttackMultiplier != nil:
 			// AT の倍率は制約が無くても [] で書く（ゲームが項目の欠けと見分けるため）
 			values[i].AttackMultiplier = &PercentEffectMetadata{Percent: value.AttackMultiplier.Percent.Int(), Constraints: append([]ConstraintMetadata{}, constraintsMetadata(value.AttackMultiplier.Constraints)...)}
-		case value.IgnoreTerrainEffect != nil:
-			values[i].IgnoreTerrainEffect = &EmptyEffectMetadata{}
+		case value.NullifyOpponentTerrainEffect != nil:
+			values[i].NullifyOpponentTerrainEffect = &EmptyEffectMetadata{}
 		case value.StrikeFirst != nil:
 			values[i].StrikeFirst = &EmptyEffectMetadata{}
 		case value.StrikeLast != nil:

@@ -423,7 +423,7 @@ func TestLoadMaster_RejectsInvalidCreatureEffects(t *testing.T) {
 	}{
 		{name: "missing_effects", effects: nil},
 		{name: "unknown_kind", effects: []masterEffect{{Kind: "defensive"}}},
-		{name: "effect_creatures_cannot_have", effects: []masterEffect{{Kind: "ignore_terrain_effect"}}},
+		{name: "effect_creatures_cannot_have", effects: []masterEffect{{Kind: "nullify_opponent_terrain_effect"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

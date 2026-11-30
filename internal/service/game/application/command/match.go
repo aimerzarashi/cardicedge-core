@@ -377,8 +377,8 @@ func newEffect(copied master.Effect) (effect.Effect, error) {
 			return effect.Effect{}, err
 		}
 		return effect.NewUseCreatureAsItemEffect(elements), nil
-	case copied.IgnoreTerrainEffect:
-		return effect.NewIgnoreTerrainEffect(), nil
+	case copied.NullifyOpponentTerrainEffect:
+		return effect.NewNullifyOpponentTerrainEffect(), nil
 	case copied.StrikeFirst:
 		return effect.NewStrikeFirstEffect(), nil
 	case copied.StrikeLast:

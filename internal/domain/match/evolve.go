@@ -853,13 +853,13 @@ func evolveBattle(battle *Battle, event Event) (*Battle, error) {
 				return nil, ErrInvalidState
 			}
 			return battle.withModifier(e.Side, BattleModifierSource{Kind: BattleModifierSourceItemEffect, Effect: e.Effect}, *e.Change), nil
-		case effect.KindIgnoreTerrainEffect:
-			// 無視されるのは相手の地形効果なので、相手の側に持たせる
+		case effect.KindNullifyOpponentTerrainEffect:
+			// 無効にされるのは相手の地形効果なので、相手の側に持たせる
 			if e.Change != nil {
 				return nil, ErrInvalidState
 			}
 			opponent := battle.Creature(e.Side.opponent())
-			opponent.TerrainEffectIgnored = true
+			opponent.TerrainEffectNullified = true
 			return battle.withCreature(e.Side.opponent(), opponent), nil
 		}
 		return nil, ErrInvalidState

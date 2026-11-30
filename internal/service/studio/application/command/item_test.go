@@ -159,7 +159,7 @@ func TestChangeItemCategoryAndEffects_ChangeSpecOfDraft(t *testing.T) {
 	require.NoError(t, err)
 	changed, err := commands.ChangeEffects(ctx, categorized.ID, categorized.Revision, []command.Effect{
 		{Kind: command.EffectAttackOverride, Minimum: new(30), Maximum: new(30)},
-		{Kind: command.EffectIgnoreTerrainEffect},
+		{Kind: command.EffectNullifyOpponentTerrainEffect},
 		{Kind: command.EffectAttackMultiplier, Percent: new(150), Constraints: []command.EffectConstraint{{Kind: command.EffectConstraintOpponentCreatureElement, Elements: []string{"fire"}}}},
 	})
 

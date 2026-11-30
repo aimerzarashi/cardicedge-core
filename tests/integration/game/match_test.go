@@ -34,6 +34,11 @@ const matchQuery = `query ($id: UUID!) {
 			invadeChoices
 			itemChoices
 			creatureAsItemChoices
+			placeUnselectables { handIndex reasons }
+			invadeUnselectables { handIndex reasons }
+			spellUnselectables { handIndex reasons }
+			itemUnselectables { handIndex reasons }
+			exchangeUnselectables { position { x y } handIndex reasons }
 			invasion { position { x y } card { id name } hitPoints }
 			phase actionChoices dice remainingSteps pathChoices { x y } pathStops { x y } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } lands { position { x y } level element } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
 			territories { position { x y } owner chainCount value toll relinquishMagic creature { id hitPoints card { id name cost rarity elements attack hitPoints } } }
@@ -463,6 +468,13 @@ func assertOperationsAreRejected(t *testing.T, token, strangerToken, matchID str
 		require.Equal(t, "ValidationErrors", spell["__typename"])
 		require.Equal(t, []any{map[string]any{"__typename": "FieldOutOfRange", "field": "handIndex", "min": float64(0), "max": float64(len(m["participants"].([]any)[0].(map[string]any)["hand"].([]any)) - 1)}}, spell["errors"])
 		require.Empty(t, m["spellChoices"])
+		// 選べない手札はすべて、スペルでないという理由つきで返る（core#213）
+		hand := m["participants"].([]any)[0].(map[string]any)["hand"].([]any)
+		unselectables := m["spellUnselectables"].([]any)
+		require.Len(t, unselectables, len(hand))
+		for i, unselectable := range unselectables {
+			require.Equal(t, map[string]any{"handIndex": float64(i), "reasons": []any{"NOT_SPELL"}}, unselectable)
+		}
 	} else {
 		require.Equal(t, "MatchPhaseNotAllowedError", spell["__typename"])
 	}

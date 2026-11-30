@@ -365,7 +365,7 @@ func masterEffects(effects []query.Effect) []master.Effect {
 	values := make([]master.Effect, len(effects))
 	for i, value := range effects {
 		values[i] = master.Effect{
-			AttackModifier: value.AttackModifier, HitPointsModifier: value.HitPointsModifier, IgnoreTerrainEffect: value.IgnoreTerrainEffect,
+			AttackModifier: value.AttackModifier, HitPointsModifier: value.HitPointsModifier, NullifyOpponentTerrainEffect: value.NullifyOpponentTerrainEffect,
 			StrikeFirst: value.StrikeFirst, StrikeLast: value.StrikeLast, TollMultiplierPercent: value.TollMultiplierPercent,
 			ForbidInvasion: value.ForbidInvasion, ForbidMovement: value.ForbidMovement,
 		}

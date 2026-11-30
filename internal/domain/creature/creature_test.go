@@ -428,7 +428,7 @@ func TestDecide_ChangeEffectsEmitsEventOnlyWhenDraftAndChanged(t *testing.T) {
 	require.ErrorIs(t, err, card.ErrNotDraft)
 }
 
-// 持てる効果の表（2026-11-15 オーナー。core#178）。アイテムだけの種類（倍率・地形効果を無視する）は持てない
+// 持てる効果の表（2026-11-15 オーナー。core#178）。アイテムだけの種類（倍率・相手の地形効果を無効にする）は持てない
 func TestAllowedEffectKinds_AreTheKindsOfTheSampleCreatures(t *testing.T) {
 	require.Equal(t, []effect.Kind{
 		effect.KindAttackModifier, effect.KindHitPointsModifier, effect.KindAttackOverride, effect.KindHitPointsOverride,
@@ -442,7 +442,7 @@ func TestDecide_ChangeEffectsRejectsEffectsNotAllowedForCreatures(t *testing.T) 
 	f := newFixture(t)
 	registered, _ := f.register(t)
 
-	for _, notAllowed := range []effect.Effect{effecttest.AttackMultiplier(t, 150), effect.NewIgnoreTerrainEffect()} {
+	for _, notAllowed := range []effect.Effect{effecttest.AttackMultiplier(t, 150), effect.NewNullifyOpponentTerrainEffect()} {
 		_, err := creature.Decide(registered, &creature.ChangeEffectsCommand{Effects: effecttest.Effects(t, notAllowed), ChangedBy: f.registeredBy}, changedAt)
 
 		require.ErrorIs(t, err, creature.ErrEffectNotAllowed)
