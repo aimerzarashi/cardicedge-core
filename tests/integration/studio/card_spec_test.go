@@ -368,7 +368,7 @@ func TestChangeCreatureEffects_RejectsInvalidInputAtEachField(t *testing.T) {
 		{"kind": "RETURN_TO_HAND_ON_DESTRUCTION", "destructions": []string{}},
 		{"kind": "GAIN_MAGIC_ON_DESTRUCTION", "destructions": []string{"BOARD"}, "amount": 0},
 		{"kind": "USE_CREATURE_AS_ITEM", "elements": []string{}},
-		{"kind": "IGNORE_TERRAIN_EFFECT"},
+		{"kind": "NULLIFY_OPPONENT_TERRAIN_EFFECT"},
 	})
 	conflicted := change([]map[string]any{{"kind": "STRIKE_FIRST"}, {"kind": "STRIKE_LAST"}})
 
@@ -529,7 +529,7 @@ func TestItem_CategoryAndEffectsCanBeChangedWhileDraft(t *testing.T) {
 	require.Equal(t, "ChangeItemCategorySuccess", categorized["__typename"])
 	effects := []map[string]any{
 		{"kind": "ATTACK_OVERRIDE", "minimum": 30, "maximum": 30},
-		{"kind": "IGNORE_TERRAIN_EFFECT"},
+		{"kind": "NULLIFY_OPPONENT_TERRAIN_EFFECT"},
 		{"kind": "ATTACK_MULTIPLIER", "percent": 150, "constraints": []map[string]any{{"kind": "OPPONENT_CREATURE_ELEMENT", "elements": []string{"WATER", "FIRE"}}}},
 	}
 	changed := client.Data(t, token, changeItemEffectsMutation, map[string]any{"input": map[string]any{"id": registered["id"], "revision": categorized["revision"], "effects": effects}}, "changeItemEffects")
@@ -539,9 +539,9 @@ func TestItem_CategoryAndEffectsCanBeChangedWhileDraft(t *testing.T) {
 	testhelper.Eventually(t, func(c *assert.CollectT) {
 		card, err := client.TryData(t.Context(), token, itemEffectsQuery, map[string]any{"id": registered["id"]}, "card")
 		if assert.NoError(c, err) {
-			assert.Equal(c, map[string]any{"__typename": "Item", "category": "SCROLL", "allowedEffectKinds": []any{"ATTACK_OVERRIDE", "ATTACK_MULTIPLIER", "IGNORE_TERRAIN_EFFECT"}, "effects": []any{
+			assert.Equal(c, map[string]any{"__typename": "Item", "category": "SCROLL", "allowedEffectKinds": []any{"ATTACK_OVERRIDE", "ATTACK_MULTIPLIER", "NULLIFY_OPPONENT_TERRAIN_EFFECT"}, "effects": []any{
 				map[string]any{"__typename": "AttackOverrideEffect", "kind": "ATTACK_OVERRIDE", "minimum": float64(30), "maximum": float64(30)},
-				map[string]any{"__typename": "IgnoreTerrainEffect", "kind": "IGNORE_TERRAIN_EFFECT"},
+				map[string]any{"__typename": "NullifyOpponentTerrainEffect", "kind": "NULLIFY_OPPONENT_TERRAIN_EFFECT"},
 				map[string]any{"__typename": "AttackMultiplierEffect", "kind": "ATTACK_MULTIPLIER", "percent": float64(150), "constraints": []any{
 					map[string]any{"__typename": "OpponentCreatureElementConstraint", "kind": "OPPONENT_CREATURE_ELEMENT", "elements": []any{"FIRE", "WATER"}},
 				}},

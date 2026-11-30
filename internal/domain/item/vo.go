@@ -36,7 +36,7 @@ const DefaultCategory = card.ItemCategoryWeapon
 var allowedEffectKinds = map[card.ItemCategory][]effect.Kind{
 	card.ItemCategoryWeapon: {effect.KindAttackModifier, effect.KindAttackMultiplier},
 	card.ItemCategoryArmor:  {effect.KindHitPointsModifier},
-	card.ItemCategoryScroll: {effect.KindAttackOverride, effect.KindAttackMultiplier, effect.KindIgnoreTerrainEffect},
+	card.ItemCategoryScroll: {effect.KindAttackOverride, effect.KindAttackMultiplier, effect.KindNullifyOpponentTerrainEffect},
 }
 
 // その分類で持てる効果の種類（選べる効果の表の並び）。studio の画面が、選べるものだけを出すのに使う

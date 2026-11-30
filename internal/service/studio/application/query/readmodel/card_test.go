@@ -254,14 +254,14 @@ func TestCard_ItemHasItsSpecFromRegistrationAndChanges(t *testing.T) {
 	require.Equal(t, &readmodel.ItemMetadata{Category: "weapon", Effects: []readmodel.EffectMetadata{}}, registered.Metadata.Item)
 	meta := item.EventMeta{EntityID: itemtest.ID(t, 1), AggregateVersion: 2, OccurredAt: at}
 
-	effects := effecttest.Effects(t, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect(), effecttest.AttackMultiplier(t, 150, "water", "fire"))
+	effects := effecttest.Effects(t, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect(), effecttest.AttackMultiplier(t, 150, "water", "fire"))
 
 	categorized := registered.Evolve(&item.CategoryChangedEvent{EventMeta: meta, Category: card.ItemCategoryScroll, ChangedBy: operatortest.ID(t, 10)})
 	changed := categorized.Evolve(&item.EffectsChangedEvent{EventMeta: meta, Effects: effects, ChangedBy: operatortest.ID(t, 10)})
 
 	require.Equal(t, &readmodel.ItemMetadata{Category: "scroll", Effects: []readmodel.EffectMetadata{
 		{AttackOverride: &readmodel.RangeEffectMetadata{Minimum: 30, Maximum: 30}},
-		{IgnoreTerrainEffect: &readmodel.EmptyEffectMetadata{}},
+		{NullifyOpponentTerrainEffect: &readmodel.EmptyEffectMetadata{}},
 		{AttackMultiplier: &readmodel.PercentEffectMetadata{Percent: 150, Constraints: []readmodel.ConstraintMetadata{
 			{OpponentCreatureElement: &readmodel.OpponentCreatureElementConstraintMetadata{Elements: []string{"fire", "water"}}},
 		}}},

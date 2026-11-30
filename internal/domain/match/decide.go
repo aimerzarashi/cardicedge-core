@@ -802,7 +802,7 @@ func terrainMatches(land element.Land, elements creature.Elements) bool {
 }
 
 // アイテムの位置。効果を並びの順に、増減・上書きだけ当てる（増減が 0 でも発動を表すので出す。倍率は倍率の段階、
-// 地形効果を無視するは攻撃の直前に発動する）
+// 相手の地形効果を無効にするは攻撃の直前に発動する）
 func (b *battleResolver) applyItem(side BattleSide, random Random) error {
 	if creatureAsItem := b.input.Combatant(side).CreatureAsItem; creatureAsItem != nil {
 		return b.applyCreatureAsItem(side, *creatureAsItem)
@@ -856,17 +856,17 @@ func (b *battleResolver) applyAttackMultiplier(side BattleSide) error {
 	return b.emit(&BattleItemEffectActivatedEvent{Side: side, Effect: effect.KindAttackMultiplier, Change: &change})
 }
 
-// 地形効果を無視する効果を持つ側が攻撃する直前に、相手に地形効果の層があれば発動する（無視するものが無ければ状態が変わらないので
+// 相手の地形効果を無効にする効果を持つ側が攻撃する直前に、相手に地形効果の層があれば発動する（無効にするものが無ければ状態が変わらないので
 // 出さない。2026-11-14 オーナー）
-func (b *battleResolver) ignoreTerrainEffect(striker BattleSide) error {
+func (b *battleResolver) nullifyOpponentTerrainEffect(striker BattleSide) error {
 	used := b.input.Combatant(striker).Item
 	if used == nil || !b.battle.Creature(striker.opponent()).hasTerrainEffect() {
 		return nil
 	}
-	if !slices.ContainsFunc(used.Spec.Effects, func(effect effect.Effect) bool { return effect.IgnoreTerrainEffect != nil }) {
+	if !slices.ContainsFunc(used.Spec.Effects, func(effect effect.Effect) bool { return effect.NullifyOpponentTerrainEffect != nil }) {
 		return nil
 	}
-	return b.emit(&BattleItemEffectActivatedEvent{Side: striker, Effect: effect.KindIgnoreTerrainEffect})
+	return b.emit(&BattleItemEffectActivatedEvent{Side: striker, Effect: effect.KindNullifyOpponentTerrainEffect})
 }
 
 // 今の値に当てて下限（0）で止まった後の、実際の増減
@@ -906,8 +906,8 @@ func (b *battleResolver) strikeOrder() []BattleSide {
 // 発動するか（制約を満たすか）は入力の性能で判定し、ダメージを 0 にするかは発動で得た戦闘の中の値で決める（core#175）
 func (b *battleResolver) strike(striker BattleSide) error {
 	receiver := striker.opponent()
-	// 地形効果を無視する（攻める側の効果）→ 受けるダメージを 0 にする（受ける側の効果）→ 攻撃の順（2026-11-14 オーナー）
-	if err := b.ignoreTerrainEffect(striker); err != nil {
+	// 相手の地形効果を無効にする（攻める側の効果）→ 受けるダメージを 0 にする（受ける側の効果）→ 攻撃の順（2026-11-14 オーナー）
+	if err := b.nullifyOpponentTerrainEffect(striker); err != nil {
 		return err
 	}
 	if b.input.Combatant(receiver).Spec.nullifiesDamageFrom(b.input.Combatant(striker).Spec) {

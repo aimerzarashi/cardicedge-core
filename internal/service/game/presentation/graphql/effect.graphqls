@@ -14,8 +14,8 @@ enum EffectKind {
   HIT_POINTS_OVERRIDE
   "AT の倍率（制約を満たすとき、増減・上書きの後に AT に倍率を掛ける。発動したうち一番高い倍率を 1 回だけ）"
   ATTACK_MULTIPLIER
-  "地形効果を無視する（相手の地形効果を無視してダメージを与える）"
-  IGNORE_TERRAIN_EFFECT
+  "相手の地形効果を無効にする（持ち主が攻撃する直前に、相手の地形効果の分を戦闘の値から除く）"
+  NULLIFY_OPPONENT_TERRAIN_EFFECT
   "先に攻撃する（戦闘で、先に攻撃する効果の無い相手より先に攻撃する。後に攻撃すると一緒には持てない）"
   STRIKE_FIRST
   "後に攻撃する（戦闘で、後に攻撃する効果の無い相手より後に攻撃する。先に攻撃すると一緒には持てない）"
@@ -99,8 +99,8 @@ type AttackMultiplierEffect implements Effect {
   constraints: [EffectConstraint!]!
 }
 
-"地形効果を無視する"
-type IgnoreTerrainEffect implements Effect {
+"相手の地形効果を無効にする"
+type NullifyOpponentTerrainEffect implements Effect {
   "効果の種類"
   kind: EffectKind!
 }

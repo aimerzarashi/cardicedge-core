@@ -38,8 +38,8 @@ func fromEffect(effect query.Effect) (model.Effect, error) {
 			return nil, err
 		}
 		return &model.AttackMultiplierEffect{Kind: model.EffectKindAttackMultiplier, Percent: effect.AttackMultiplier.Percent, Constraints: constraints}, nil
-	case effect.IgnoreTerrainEffect:
-		return &model.IgnoreTerrainEffect{Kind: model.EffectKindIgnoreTerrainEffect}, nil
+	case effect.NullifyOpponentTerrainEffect:
+		return &model.NullifyOpponentTerrainEffect{Kind: model.EffectKindNullifyOpponentTerrainEffect}, nil
 	case effect.StrikeFirst:
 		return &model.StrikeFirstEffect{Kind: model.EffectKindStrikeFirst}, nil
 	case effect.StrikeLast:

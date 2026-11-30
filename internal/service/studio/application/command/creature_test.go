@@ -249,7 +249,7 @@ func TestChangeCreatureEffects_RejectsKindsNotAllowedAndStrikeFirstWithStrikeLas
 	registered, err := commands.Register(ctx, "ドラゴン")
 	require.NoError(t, err)
 
-	_, notAllowed := commands.ChangeEffects(ctx, registered.ID, registered.Revision, []command.Effect{{Kind: command.EffectStrikeFirst}, {Kind: command.EffectIgnoreTerrainEffect}})
+	_, notAllowed := commands.ChangeEffects(ctx, registered.ID, registered.Revision, []command.Effect{{Kind: command.EffectStrikeFirst}, {Kind: command.EffectNullifyOpponentTerrainEffect}})
 	_, conflicted := commands.ChangeEffects(ctx, registered.ID, registered.Revision, []command.Effect{{Kind: command.EffectStrikeFirst}, {Kind: command.EffectStrikeLast}})
 
 	require.Equal(t, input.Errors{&input.InvalidFormat{Field: "effects.1"}}, notAllowed)

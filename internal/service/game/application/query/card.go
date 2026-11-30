@@ -79,10 +79,10 @@ type Effect struct {
 	// HP の上書きの範囲。持っていなければ nil
 	HitPointsOverride *EffectRange
 	// AT の倍率。持っていなければ nil
-	AttackMultiplier    *EffectAttackMultiplier
-	IgnoreTerrainEffect bool
-	StrikeFirst         bool
-	StrikeLast          bool
+	AttackMultiplier             *EffectAttackMultiplier
+	NullifyOpponentTerrainEffect bool
+	StrikeFirst                  bool
+	StrikeLast                   bool
 	// 受けるダメージを 0 にする。持っていなければ nil
 	NullifyReceivedDamage *EffectNullifyReceivedDamage
 	// 通行料の倍率（百分率）。持っていなければ nil

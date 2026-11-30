@@ -9,21 +9,21 @@ import (
 
 // 効果の種類（domain の種類の名前と同じ）。アイテムとクリーチャーで共有する（効果の型を共有するため。core#178）
 const (
-	EffectAttackModifier            = "attack_modifier"
-	EffectHitPointsModifier         = "hit_points_modifier"
-	EffectAttackOverride            = "attack_override"
-	EffectHitPointsOverride         = "hit_points_override"
-	EffectAttackMultiplier          = "attack_multiplier"
-	EffectIgnoreTerrainEffect       = "ignore_terrain_effect"
-	EffectStrikeFirst               = "strike_first"
-	EffectStrikeLast                = "strike_last"
-	EffectNullifyReceivedDamage     = "nullify_received_damage"
-	EffectTollMultiplier            = "toll_multiplier"
-	EffectForbidInvasion            = "forbid_invasion"
-	EffectForbidMovement            = "forbid_movement"
-	EffectReturnToHandOnDestruction = "return_to_hand_on_destruction"
-	EffectGainMagicOnDestruction    = "gain_magic_on_destruction"
-	EffectUseCreatureAsItem         = "use_creature_as_item"
+	EffectAttackModifier               = "attack_modifier"
+	EffectHitPointsModifier            = "hit_points_modifier"
+	EffectAttackOverride               = "attack_override"
+	EffectHitPointsOverride            = "hit_points_override"
+	EffectAttackMultiplier             = "attack_multiplier"
+	EffectNullifyOpponentTerrainEffect = "nullify_opponent_terrain_effect"
+	EffectStrikeFirst                  = "strike_first"
+	EffectStrikeLast                   = "strike_last"
+	EffectNullifyReceivedDamage        = "nullify_received_damage"
+	EffectTollMultiplier               = "toll_multiplier"
+	EffectForbidInvasion               = "forbid_invasion"
+	EffectForbidMovement               = "forbid_movement"
+	EffectReturnToHandOnDestruction    = "return_to_hand_on_destruction"
+	EffectGainMagicOnDestruction       = "gain_magic_on_destruction"
+	EffectUseCreatureAsItem            = "use_creature_as_item"
 )
 
 // 効果の制約の種類（domain の種類の名前と同じ）
@@ -77,21 +77,21 @@ type effectValues struct {
 }
 
 var effectShapes = map[string]effectValues{
-	EffectAttackModifier:            {value: true},
-	EffectHitPointsModifier:         {value: true},
-	EffectAttackOverride:            {rangeValues: true},
-	EffectHitPointsOverride:         {rangeValues: true},
-	EffectAttackMultiplier:          {percent: true, constraints: true},
-	EffectIgnoreTerrainEffect:       {},
-	EffectStrikeFirst:               {},
-	EffectStrikeLast:                {},
-	EffectNullifyReceivedDamage:     {constraints: true},
-	EffectTollMultiplier:            {percent: true},
-	EffectForbidInvasion:            {},
-	EffectForbidMovement:            {},
-	EffectReturnToHandOnDestruction: {destructions: true},
-	EffectGainMagicOnDestruction:    {destructions: true, amount: true},
-	EffectUseCreatureAsItem:         {elements: true},
+	EffectAttackModifier:               {value: true},
+	EffectHitPointsModifier:            {value: true},
+	EffectAttackOverride:               {rangeValues: true},
+	EffectHitPointsOverride:            {rangeValues: true},
+	EffectAttackMultiplier:             {percent: true, constraints: true},
+	EffectNullifyOpponentTerrainEffect: {},
+	EffectStrikeFirst:                  {},
+	EffectStrikeLast:                   {},
+	EffectNullifyReceivedDamage:        {constraints: true},
+	EffectTollMultiplier:               {percent: true},
+	EffectForbidInvasion:               {},
+	EffectForbidMovement:               {},
+	EffectReturnToHandOnDestruction:    {destructions: true},
+	EffectGainMagicOnDestruction:       {destructions: true, amount: true},
+	EffectUseCreatureAsItem:            {elements: true},
 }
 
 func (e Effect) matches(shape effectValues) bool {
@@ -152,8 +152,8 @@ func (e Effect) domain(field string) (effect.Effect, input.Errors) {
 			return effect.Effect{}, input.Errors{&input.InvalidFormat{Field: field + ".elements"}}
 		}
 		return effect.NewUseCreatureAsItemEffect(elements), nil
-	case EffectIgnoreTerrainEffect:
-		return effect.NewIgnoreTerrainEffect(), nil
+	case EffectNullifyOpponentTerrainEffect:
+		return effect.NewNullifyOpponentTerrainEffect(), nil
 	case EffectStrikeFirst:
 		return effect.NewStrikeFirstEffect(), nil
 	case EffectStrikeLast:

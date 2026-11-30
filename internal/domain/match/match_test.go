@@ -2390,7 +2390,7 @@ func battleLines(events []match.Event) []string {
 				lines = append(lines, modified(e.Side, "item:"+string(e.Effect), *e.Change))
 				break
 			}
-			// 地形効果を無視する: 相手の HP から地形効果の分を除く
+			// 相手の地形効果を無効にする: 相手の HP から地形効果の分を除く
 			opponent := match.BattleSideDefender
 			if e.Side == match.BattleSideDefender {
 				opponent = match.BattleSideAttacker
@@ -2491,23 +2491,23 @@ func TestResolveBattle_ProducesTheEventsFromTheInput(t *testing.T) {
 			want: []string{"defender item:attack_multiplier AT+20 HP+0 → 30/40", "attacker strikes 10 → 30", "defender strikes 30 → 10"}},
 		{name: "scroll_ignores_the_terrain_effect_of_the_defender",
 			input: matchtest.Battle(t).Elements(defender, "fire").Land(element.LandFire, 2).
-				Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire")),
+				Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire")),
 			want: []string{
 				"attacker item:attack_override AT+20 HP+0 → 30/40", "defender terrain AT+0 HP+20 → 10/60", "attacker item:attack_multiplier AT+15 HP+0 → 45/40",
-				"attacker activates item:ignore_terrain_effect → defender 10/40", "attacker strikes 45 → 0",
+				"attacker activates item:nullify_opponent_terrain_effect → defender 10/40", "attacker strikes 45 → 0",
 			}},
-		{name: "ignore_terrain_effect_without_a_terrain_effect", input: matchtest.Battle(t).Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect()),
+		{name: "nullify_opponent_terrain_effect_without_a_terrain_effect", input: matchtest.Battle(t).Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect()),
 			want: []string{"attacker item:attack_override AT+20 HP+0 → 30/40", "attacker strikes 30 → 10", "defender strikes 10 → 30"}},
-		{name: "ignore_terrain_effect_after_the_defender_strikes_first",
-			input: matchtest.Battle(t).Elements(defender, "fire").Land(element.LandFire, 1).Effects(defender, first).Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect()),
+		{name: "nullify_opponent_terrain_effect_after_the_defender_strikes_first",
+			input: matchtest.Battle(t).Elements(defender, "fire").Land(element.LandFire, 1).Effects(defender, first).Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect()),
 			want: []string{
 				"attacker item:attack_override AT+20 HP+0 → 30/40", "defender terrain AT+0 HP+10 → 10/50", "defender activates strike_first",
-				"defender strikes 10 → 30", "attacker activates item:ignore_terrain_effect → defender 10/40", "attacker strikes 30 → 10",
+				"defender strikes 10 → 30", "attacker activates item:nullify_opponent_terrain_effect → defender 10/40", "attacker strikes 30 → 10",
 			}},
-		{name: "ignore_terrain_effect_then_nullify_received_damage",
-			input: matchtest.Battle(t).Elements(attacker, "fire").Elements(defender, "fire").Land(element.LandFire, 1).Effects(defender, immunity).Item(attacker, card.ItemCategoryScroll, effect.NewIgnoreTerrainEffect()),
+		{name: "nullify_opponent_terrain_effect_then_nullify_received_damage",
+			input: matchtest.Battle(t).Elements(attacker, "fire").Elements(defender, "fire").Land(element.LandFire, 1).Effects(defender, immunity).Item(attacker, card.ItemCategoryScroll, effect.NewNullifyOpponentTerrainEffect()),
 			want: []string{
-				"defender terrain AT+0 HP+10 → 10/50", "attacker activates item:ignore_terrain_effect → defender 10/40", "defender activates nullify_received_damage",
+				"defender terrain AT+0 HP+10 → 10/50", "attacker activates item:nullify_opponent_terrain_effect → defender 10/40", "defender activates nullify_received_damage",
 				"attacker strikes 0 → 40", "defender strikes 10 → 30",
 			}},
 		// アイテムの増減は、クリーチャーの効果と同じく増減が 0 でも発動する（core#175）
@@ -2659,7 +2659,7 @@ func goldenBattleInput(t *testing.T) match.BattleInput {
 	// 攻める側はアイテムの代わりにクリーチャーを出した（援護。アイテムの枠は 1 つなので、守る側のアイテムと分けて形を確かめる）
 	input.Attacker.Spec.Effects = effecttest.Effects(t, effecttest.UseCreatureAsItem(t, "earth", "neutral"))
 	input.Attacker.CreatureAsItem = &match.BattleCreatureAsItem{Card: cardtest.CreatureRef(t, 151), Spec: *creatureSpec(t, 151)}
-	input.Defender.Item = battleItem(t, 302, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire"))
+	input.Defender.Item = battleItem(t, 302, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire"))
 	input.Defender.Spec.Effects = effecttest.Effects(t, effecttest.HitPointsModifier(20))
 	input.Attacker.AdjacentTerritories = []board.Position{boardtest.Position(t, 0, 0), boardtest.Position(t, 2, 0)}
 	input.Defender.AdjacentTerritories = []board.Position{boardtest.Position(t, 3, 1)}
@@ -2842,17 +2842,17 @@ func TestDecide_BattleStartsWithTheInputGatheredFromTheState(t *testing.T) {
 	require.Nil(t, state.Battle)
 }
 
-// 地形効果を無視されると、増えた分で傷を防げず、受けたダメージがそのまま領地に残る
-func TestDecide_IgnoredTerrainEffectDoesNotAbsorbTheDamageOfTheTerritory(t *testing.T) {
+// 地形効果を無効にされると、増えた分で傷を防げず、受けたダメージがそのまま領地に残る
+func TestDecide_NullifiedTerrainEffectDoesNotAbsorbTheDamageOfTheTerritory(t *testing.T) {
 	state := withTerritory(t, newMatch(t, territoryBoard(t), defaultRules(t)), 0, 2, 2)
 	state, _ = drawAndRoll(t, state, 1, 2)
-	state, scroll := withBattleItem(t, attacking(t, state), 1, 301, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect())
+	state, scroll := withBattleItem(t, attacking(t, state), 1, 301, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect())
 	state = attackWithItem(t, state, scroll)
 	state = withDefenderElements(t, withBattlers(t, state, 10, 40, 20, 40), "fire")
 
 	state, events := defend(t, state)
 
-	// 地形効果 +20 は無視され、HP 40 に 30 のダメージ（無視されなければ、増えた 20 を超えた 10 だけが傷になり 30 が残る）
+	// 地形効果 +20 は無効にされ、HP 40 に 30 のダメージ（無効にされなければ、増えた 20 を超えた 10 だけが傷になり 30 が残る）
 	require.Equal(t, 1, countOf[*match.BattleTerrainEffectActivatedEvent](events))
 	repelled := eventOf[*match.InvasionFailedEvent](t, events)
 	require.Equal(t, creaturetest.HitPoints(t, 10), repelled.TerritoryHitPoints)
@@ -4407,5 +4407,128 @@ func TestDecide_AcceptsExactlyTheActionChoices(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// 選べる手札と選べない手札（理由つき）は、場面ごとに手札をちょうど分ける（選べるものは理由の無いものなので、決まりは 1 か所。core#213）
+func TestMatch_UnselectablesAndChoicesSplitTheHand(t *testing.T) {
+	tests := []struct {
+		name          string
+		state         func(t *testing.T) match.Match
+		by            int
+		choices       func(match.Match) []int
+		unselectables func(match.Match) []match.UnselectableHand
+	}{
+		{
+			name:          "place",
+			state:         func(t *testing.T) match.Match { return rolledTo(t, territoryBoardMatch(t), 2) },
+			by:            1,
+			choices:       match.Match.PlaceChoices,
+			unselectables: match.Match.PlaceUnselectables,
+		},
+		{
+			name:          "invade",
+			state:         invadingMatch,
+			by:            1,
+			choices:       match.Match.InvadeChoices,
+			unselectables: match.Match.InvadeUnselectables,
+		},
+		{
+			name:  "spell",
+			state: rollingWithSpell,
+			by:    1,
+			choices: func(state match.Match) []int {
+				var indices []int
+				for _, choice := range state.SpellChoices() {
+					indices = append(indices, choice.HandIndex)
+				}
+				return indices
+			},
+			unselectables: match.Match.SpellUnselectables,
+		},
+		{
+			name:  "item",
+			state: func(t *testing.T) match.Match { return withItemInHand(t, attacking(t, invadingMatch(t)), 1, 301, 20) },
+			by:    1,
+			choices: func(state match.Match) []int {
+				return append(state.ItemChoices(), state.CreatureAsItemChoices()...)
+			},
+			unselectables: match.Match.ItemUnselectables,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			state := tt.state(t)
+			unselectables := tt.unselectables(state)
+			indices := slices.Clone(tt.choices(state))
+			for _, unselectable := range unselectables {
+				require.NotEmpty(t, unselectable.Reasons)
+				indices = append(indices, unselectable.HandIndex)
+			}
+			slices.Sort(indices)
+			hand := make([]int, len(state.Participants[tt.by].Hand))
+			for i := range hand {
+				hand[i] = i
+			}
+			require.Equal(t, hand, indices)
+		})
+	}
+}
+
+// 配置で選べない手札は、当たる理由をすべて持つ（クリーチャーでない手札は種類の理由だけ）
+func TestMatch_PlaceUnselectablesGiveEveryReason(t *testing.T) {
+	state := withHandRestrictedFrom(t, rolledTo(t, territoryBoardMatch(t), 2), 1, "fire")
+	state.Participants = slices.Clone(state.Participants)
+	state.Participants[1].Magic = 0
+	specs := state.CardSpecs()
+
+	unselectables := state.PlaceUnselectables()
+
+	require.Len(t, unselectables, len(state.Participants[1].Hand))
+	for _, unselectable := range unselectables {
+		if specs[state.Participants[1].Hand[unselectable.HandIndex]].Creature == nil {
+			require.Equal(t, []match.UnselectableReason{match.UnselectableNotCreature}, unselectable.Reasons)
+			continue
+		}
+		require.Equal(t, []match.UnselectableReason{match.UnselectableInsufficientMagic, match.UnselectablePlacementRestricted}, unselectable.Reasons)
+	}
+}
+
+// スペルを使ったターンは、どのスペルにも「もう使った」が付く
+func TestMatch_SpellUnselectablesAfterASpellIsUsed(t *testing.T) {
+	state := rollingWithSpell(t)
+	state.SpellUsed = true
+
+	unselectables := state.SpellUnselectables()
+
+	require.Contains(t, unselectables, match.UnselectableHand{HandIndex: spellIndex(state), Reasons: []match.UnselectableReason{match.UnselectableSpellAlreadyUsed}})
+	require.Empty(t, state.SpellChoices())
+}
+
+// 戦闘で、戦うクリーチャーが持てない分類のアイテムには「アイテム制限」が付く
+func TestMatch_ItemUnselectablesGiveTheItemRestriction(t *testing.T) {
+	state := withLastItemCategory(t, withItemInHand(t, attacking(t, invadingMatch(t)), 1, 301, 20), 1, card.ItemCategoryArmor)
+	invasion := *state.Invasion
+	invasion.Base.ItemRestrictions = creaturetest.ItemRestrictions(t, "armor")
+	state.Invasion = &invasion
+
+	require.Contains(t, state.ItemUnselectables(), match.UnselectableHand{
+		HandIndex: len(state.Participants[1].Hand) - 1, Reasons: []match.UnselectableReason{match.UnselectableItemRestricted},
+	})
+}
+
+// 交換で選べない組は、使える領地ごとに、その土地での理由を持つ
+func TestMatch_ExchangeUnselectablesAreGivenPerTerritory(t *testing.T) {
+	state := withHandRestrictedFrom(t, rolledTo(t, withTerritory(t, territoryBoardMatch(t), 1, 1, 1), 2), 1, "fire")
+	specs := state.CardSpecs()
+
+	unselectables := state.ExchangeUnselectables()
+
+	require.NotEmpty(t, unselectables)
+	for _, unselectable := range unselectables {
+		require.Equal(t, pos(t, 1, 0), unselectable.Position)
+		if specs[state.Participants[1].Hand[unselectable.HandIndex]].Creature != nil {
+			require.Contains(t, unselectable.Reasons, match.UnselectablePlacementRestricted)
+		}
 	}
 }

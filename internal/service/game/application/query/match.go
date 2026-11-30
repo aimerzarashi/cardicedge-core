@@ -71,6 +71,36 @@ const (
 	MatchActionEndTurn             MatchAction = "end_turn"
 )
 
+// 手札を選べない理由（match.UnselectableReason。core#213）
+type MatchUnselectableReason string
+
+const (
+	MatchUnselectableNotCreature             MatchUnselectableReason = "not_creature"
+	MatchUnselectableNotSpell                MatchUnselectableReason = "not_spell"
+	MatchUnselectableNotItem                 MatchUnselectableReason = "not_item"
+	MatchUnselectableInsufficientMagic       MatchUnselectableReason = "insufficient_magic"
+	MatchUnselectablePlacementRestricted     MatchUnselectableReason = "placement_restricted"
+	MatchUnselectableInvasionForbidden       MatchUnselectableReason = "invasion_forbidden"
+	MatchUnselectableSpellWithoutEffect      MatchUnselectableReason = "spell_without_effect"
+	MatchUnselectableSpellWithoutTarget      MatchUnselectableReason = "spell_without_target"
+	MatchUnselectableSpellAlreadyUsed        MatchUnselectableReason = "spell_already_used"
+	MatchUnselectableItemRestricted          MatchUnselectableReason = "item_restricted"
+	MatchUnselectableCreatureNotUsableAsItem MatchUnselectableReason = "creature_not_usable_as_item"
+)
+
+// 選べない手札 1 枚と、当たる理由すべて
+type MatchUnselectableHand struct {
+	HandIndex int
+	Reasons   []MatchUnselectableReason
+}
+
+// 交換で選べない、領地と手札の組 1 つ
+type MatchUnselectableExchange struct {
+	Position  BoardPosition
+	HandIndex int
+	Reasons   []MatchUnselectableReason
+}
+
 type MatchEndReason string
 
 const (
@@ -291,6 +321,12 @@ type Match struct {
 	ItemChoices []int
 	// 操作を待っている人が、アイテムの代わりに戦闘に出せる手札のクリーチャーの番号（援護。手札の順）
 	CreatureAsItemChoices []int
+	// 選べない手札と理由（場面ごと。選べる手札と並べて画面が理由の札を出すため。core#213）
+	PlaceUnselectables    []MatchUnselectableHand
+	InvadeUnselectables   []MatchUnselectableHand
+	SpellUnselectables    []MatchUnselectableHand
+	ItemUnselectables     []MatchUnselectableHand
+	ExchangeUnselectables []MatchUnselectableExchange
 	// 今の番の人が手放せる領地の位置。手放す段階のときだけ中身がある
 	RelinquishChoices []BoardPosition
 	// 盤面のすべての土地の今のレベルと属性（盤面の並び。Board は始めた時点の属性のまま。core#206）
@@ -612,6 +648,9 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 		ItemChoices: intChoices(current.ItemChoices()), CreatureAsItemChoices: intChoices(current.CreatureAsItemChoices()), RelinquishChoices: fromBoardPositions(current.RelinquishChoices()), Territories: []MatchTerritory{},
 		Lands: landsOf(current), LevelUpChoices: []MatchLevelUpChoice{}, ExchangeChoices: exchangeChoicesOf(current), ElementChangeChoices: []MatchElementChangeChoice{},
 		MoveChoices: []MatchMoveChoice{}, ActionChoices: []MatchAction{},
+	}
+	if err := withUnselectables(&result, current); err != nil {
+		return Match{}, err
 	}
 	for _, action := range current.ActionChoices() {
 		converted, err := fromMatchAction(action)
@@ -945,7 +984,7 @@ func queryEffects(effects effect.Effects) []Effect {
 
 func queryEffect(value effect.Effect) Effect {
 	converted := Effect{
-		IgnoreTerrainEffect: value.IgnoreTerrainEffect != nil, StrikeFirst: value.StrikeFirst != nil, StrikeLast: value.StrikeLast != nil,
+		NullifyOpponentTerrainEffect: value.NullifyOpponentTerrainEffect != nil, StrikeFirst: value.StrikeFirst != nil, StrikeLast: value.StrikeLast != nil,
 		ForbidInvasion: value.ForbidInvasion != nil, ForbidMovement: value.ForbidMovement != nil,
 	}
 	switch {
@@ -997,4 +1036,83 @@ func queryConstraints(constraints effect.Constraints) []EffectConstraint {
 		values[i].OpponentCreatureElements = elements
 	}
 	return values
+}
+
+// 選べない手札と理由を場面ごとに写す
+func withUnselectables(result *Match, current match.Match) error {
+	var err error
+	if result.PlaceUnselectables, err = fromUnselectableHands(current.PlaceUnselectables()); err != nil {
+		return err
+	}
+	if result.InvadeUnselectables, err = fromUnselectableHands(current.InvadeUnselectables()); err != nil {
+		return err
+	}
+	if result.SpellUnselectables, err = fromUnselectableHands(current.SpellUnselectables()); err != nil {
+		return err
+	}
+	if result.ItemUnselectables, err = fromUnselectableHands(current.ItemUnselectables()); err != nil {
+		return err
+	}
+	result.ExchangeUnselectables = []MatchUnselectableExchange{}
+	for _, unselectable := range current.ExchangeUnselectables() {
+		reasons, err := fromUnselectableReasons(unselectable.Reasons)
+		if err != nil {
+			return err
+		}
+		result.ExchangeUnselectables = append(result.ExchangeUnselectables, MatchUnselectableExchange{
+			Position: NewBoardPosition(unselectable.Position.X.Int(), unselectable.Position.Y.Int()), HandIndex: unselectable.HandIndex, Reasons: reasons,
+		})
+	}
+	return nil
+}
+
+func fromUnselectableHands(hands []match.UnselectableHand) ([]MatchUnselectableHand, error) {
+	converted := []MatchUnselectableHand{}
+	for _, hand := range hands {
+		reasons, err := fromUnselectableReasons(hand.Reasons)
+		if err != nil {
+			return nil, err
+		}
+		converted = append(converted, MatchUnselectableHand{HandIndex: hand.HandIndex, Reasons: reasons})
+	}
+	return converted, nil
+}
+
+func fromUnselectableReasons(reasons []match.UnselectableReason) ([]MatchUnselectableReason, error) {
+	converted := make([]MatchUnselectableReason, len(reasons))
+	for i, reason := range reasons {
+		var err error
+		if converted[i], err = fromUnselectableReason(reason); err != nil {
+			return nil, err
+		}
+	}
+	return converted, nil
+}
+
+func fromUnselectableReason(reason match.UnselectableReason) (MatchUnselectableReason, error) {
+	switch reason {
+	case match.UnselectableNotCreature:
+		return MatchUnselectableNotCreature, nil
+	case match.UnselectableNotSpell:
+		return MatchUnselectableNotSpell, nil
+	case match.UnselectableNotItem:
+		return MatchUnselectableNotItem, nil
+	case match.UnselectableInsufficientMagic:
+		return MatchUnselectableInsufficientMagic, nil
+	case match.UnselectablePlacementRestricted:
+		return MatchUnselectablePlacementRestricted, nil
+	case match.UnselectableInvasionForbidden:
+		return MatchUnselectableInvasionForbidden, nil
+	case match.UnselectableSpellWithoutEffect:
+		return MatchUnselectableSpellWithoutEffect, nil
+	case match.UnselectableSpellWithoutTarget:
+		return MatchUnselectableSpellWithoutTarget, nil
+	case match.UnselectableSpellAlreadyUsed:
+		return MatchUnselectableSpellAlreadyUsed, nil
+	case match.UnselectableItemRestricted:
+		return MatchUnselectableItemRestricted, nil
+	case match.UnselectableCreatureNotUsableAsItem:
+		return MatchUnselectableCreatureNotUsableAsItem, nil
+	}
+	return "", fmt.Errorf("query: unknown unselectable reason %q", reason)
 }

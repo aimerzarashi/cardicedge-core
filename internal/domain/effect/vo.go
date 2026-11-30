@@ -268,8 +268,8 @@ type Effect struct {
 	// AT の倍率（画面のラベルは強打）。制約を満たすとき、増減・上書きがすべて済んだ後に AT に倍率を掛ける（切り捨て）。
 	// 発動したうち一番高い倍率を 1 回だけ掛け、掛けたものだけが発動のイベントを出す（2026-11-14 オーナー）
 	AttackMultiplier *AttackMultiplierEffect `json:"attack_multiplier,omitempty"`
-	// 地形効果を無視する。持ち主が攻撃する直前に発動し、相手の地形効果を無視してダメージを与える（相手に地形効果が無ければ発動しない）
-	IgnoreTerrainEffect *IgnoreTerrainEffect `json:"ignore_terrain_effect,omitempty"`
+	// 相手の地形効果を無効にする。持ち主が攻撃する直前に発動し、相手の地形効果の分を戦闘の値から除いてからダメージを与える（相手に地形効果が無ければ発動しない）
+	NullifyOpponentTerrainEffect *NullifyOpponentTerrainEffect `json:"nullify_opponent_terrain_effect,omitempty"`
 	// 先に攻撃する（画面のラベルは先制）。戦闘で、先に攻撃する効果の無い相手より先に攻撃する。発動は攻撃の前（持っていれば効き目が無くても出す）
 	StrikeFirst *StrikeFirstEffect `json:"strike_first,omitempty"`
 	// 後に攻撃する（画面のラベルは後手）。戦闘で、後に攻撃する効果の無い相手より後に攻撃する。発動は先に攻撃すると同じ
@@ -318,7 +318,7 @@ type AttackMultiplierEffect struct {
 	Constraints Constraints             `json:"constraints"`
 }
 
-type IgnoreTerrainEffect struct{}
+type NullifyOpponentTerrainEffect struct{}
 
 type StrikeFirstEffect struct{}
 
@@ -377,8 +377,8 @@ func NewAttackMultiplierEffect(percent AttackMultiplierPercent, constraints Cons
 	return Effect{AttackMultiplier: &AttackMultiplierEffect{Percent: percent, Constraints: append(Constraints{}, constraints...)}}
 }
 
-func NewIgnoreTerrainEffect() Effect {
-	return Effect{IgnoreTerrainEffect: &IgnoreTerrainEffect{}}
+func NewNullifyOpponentTerrainEffect() Effect {
+	return Effect{NullifyOpponentTerrainEffect: &NullifyOpponentTerrainEffect{}}
 }
 
 func NewStrikeFirstEffect() Effect {
@@ -442,26 +442,26 @@ func NewForbidMovementEffect() Effect {
 type Kind string
 
 const (
-	KindAttackModifier            Kind = "attack_modifier"
-	KindHitPointsModifier         Kind = "hit_points_modifier"
-	KindAttackOverride            Kind = "attack_override"
-	KindHitPointsOverride         Kind = "hit_points_override"
-	KindAttackMultiplier          Kind = "attack_multiplier"
-	KindIgnoreTerrainEffect       Kind = "ignore_terrain_effect"
-	KindStrikeFirst               Kind = "strike_first"
-	KindStrikeLast                Kind = "strike_last"
-	KindNullifyReceivedDamage     Kind = "nullify_received_damage"
-	KindTollMultiplier            Kind = "toll_multiplier"
-	KindForbidInvasion            Kind = "forbid_invasion"
-	KindForbidMovement            Kind = "forbid_movement"
-	KindReturnToHandOnDestruction Kind = "return_to_hand_on_destruction"
-	KindGainMagicOnDestruction    Kind = "gain_magic_on_destruction"
-	KindUseCreatureAsItem         Kind = "use_creature_as_item"
+	KindAttackModifier               Kind = "attack_modifier"
+	KindHitPointsModifier            Kind = "hit_points_modifier"
+	KindAttackOverride               Kind = "attack_override"
+	KindHitPointsOverride            Kind = "hit_points_override"
+	KindAttackMultiplier             Kind = "attack_multiplier"
+	KindNullifyOpponentTerrainEffect Kind = "nullify_opponent_terrain_effect"
+	KindStrikeFirst                  Kind = "strike_first"
+	KindStrikeLast                   Kind = "strike_last"
+	KindNullifyReceivedDamage        Kind = "nullify_received_damage"
+	KindTollMultiplier               Kind = "toll_multiplier"
+	KindForbidInvasion               Kind = "forbid_invasion"
+	KindForbidMovement               Kind = "forbid_movement"
+	KindReturnToHandOnDestruction    Kind = "return_to_hand_on_destruction"
+	KindGainMagicOnDestruction       Kind = "gain_magic_on_destruction"
+	KindUseCreatureAsItem            Kind = "use_creature_as_item"
 )
 
 // 一覧の並び（Effect の項目の順）
 var kinds = []Kind{
-	KindAttackModifier, KindHitPointsModifier, KindAttackOverride, KindHitPointsOverride, KindAttackMultiplier, KindIgnoreTerrainEffect,
+	KindAttackModifier, KindHitPointsModifier, KindAttackOverride, KindHitPointsOverride, KindAttackMultiplier, KindNullifyOpponentTerrainEffect,
 	KindStrikeFirst, KindStrikeLast, KindNullifyReceivedDamage, KindTollMultiplier, KindForbidInvasion, KindForbidMovement,
 	KindReturnToHandOnDestruction, KindGainMagicOnDestruction, KindUseCreatureAsItem,
 }
@@ -481,7 +481,7 @@ func (k Kind) String() string {
 func (e Effect) Kind() Kind {
 	present := []bool{
 		e.AttackModifier != nil, e.HitPointsModifier != nil, e.AttackOverride != nil, e.HitPointsOverride != nil, e.AttackMultiplier != nil,
-		e.IgnoreTerrainEffect != nil, e.StrikeFirst != nil, e.StrikeLast != nil, e.NullifyReceivedDamage != nil, e.TollMultiplier != nil,
+		e.NullifyOpponentTerrainEffect != nil, e.StrikeFirst != nil, e.StrikeLast != nil, e.NullifyReceivedDamage != nil, e.TollMultiplier != nil,
 		e.ForbidInvasion != nil, e.ForbidMovement != nil, e.ReturnToHandOnDestruction != nil, e.GainMagicOnDestruction != nil,
 		e.UseCreatureAsItem != nil,
 	}

@@ -1232,17 +1232,6 @@ func (HitPointsOverrideEffect) IsEffect() {}
 // 効果の種類
 func (this HitPointsOverrideEffect) GetKind() EffectKind { return this.Kind }
 
-// 地形効果を無視する
-type IgnoreTerrainEffect struct {
-	// 効果の種類
-	Kind EffectKind `json:"kind"`
-}
-
-func (IgnoreTerrainEffect) IsEffect() {}
-
-// 効果の種類
-func (this IgnoreTerrainEffect) GetKind() EffectKind { return this.Kind }
-
 // 止まった他人の領地を侵略する入力
 type InvadeMatchTerritoryInput struct {
 	// 対戦の公開用の ID
@@ -1376,6 +1365,16 @@ type Match struct {
 	ItemChoices []int `json:"itemChoices"`
 	// 操作を待っている人が、アイテムの代わりに戦闘に出せる手札のクリーチャーの番号（援護。0 始まり。手札の順。ATTACKING と DEFENDING のときだけ、戦うクリーチャーが援護を持つときに中身がある。useMatchCreatureAsItem で出す）
 	CreatureAsItemChoices []int `json:"creatureAsItemChoices"`
+	// 今の番の人が配置できない手札と理由（手札の順。PLACING のときだけ中身がある。placeChoices に無い手札がすべて入る）
+	PlaceUnselectables []*MatchUnselectableHand `json:"placeUnselectables"`
+	// 今の番の人が侵略に出せない手札と理由（手札の順。INVADING のときだけ中身がある）
+	InvadeUnselectables []*MatchUnselectableHand `json:"invadeUnselectables"`
+	// 今の番の人が使えないスペル・スペルでない手札と理由（手札の順。ROLLING のときだけ中身がある。このターンにもう使ったときも理由が付く）
+	SpellUnselectables []*MatchUnselectableHand `json:"spellUnselectables"`
+	// 操作を待っている人が、戦闘にアイテムとしても援護としても出せない手札と理由（手札の順。ATTACKING と DEFENDING のときだけ中身がある）
+	ItemUnselectables []*MatchUnselectableHand `json:"itemUnselectables"`
+	// 今の番の人が交換に出せない、領地と手札の組と理由（使える領地の順・手札の順。PLACING・INVADING・TERRITORY_COMMANDING のときだけ中身がある）
+	ExchangeUnselectables []*MatchUnselectableExchange `json:"exchangeUnselectables"`
 	// 今の番の人が手放せる領地の位置（できた順。RELINQUISHING のときだけ中身がある）
 	RelinquishChoices []*BoardPosition `json:"relinquishChoices"`
 	// 盤面のすべての土地の今のレベルと属性（盤面の並び）
@@ -1465,7 +1464,7 @@ func (this MatchBattleCreatureEffectActivatedEvent) GetChanges() *MatchEventChan
 	return this.Changes
 }
 
-// 出したアイテムの効果が発動した（増減・上書きは増減が 0 でも出る。倍率は掛けたものだけ、地形効果を無視するは相手に地形効果があるときだけ出る）
+// 出したアイテムの効果が発動した（増減・上書きは増減が 0 でも出る。倍率は掛けたものだけ、相手の地形効果を無効にするは相手に地形効果があるときだけ出る）
 type MatchBattleItemEffectActivatedEvent struct {
 	// 対戦の版
 	Revision int `json:"revision"`
@@ -1479,9 +1478,9 @@ type MatchBattleItemEffectActivatedEvent struct {
 	Card CardInfo `json:"card"`
 	// 発動したカードの効果（種類と、下限で止まる前の値。倍率は制約を満たす一番高いもの）
 	ActivatedEffect Effect `json:"activatedEffect"`
-	// アイテムを出した側の増減と当てた後の値（AT・HP を変える効果のときだけ。地形効果を無視するは null）
+	// アイテムを出した側の増減と当てた後の値（AT・HP を変える効果のときだけ。相手の地形効果を無効にするは null）
 	Change *MatchBattleStatChange `json:"change,omitempty"`
-	// 相手の増減と当てた後の値（地形効果を無視するときだけ。相手の HP が地形効果の分を除いた値になる。ほかは null）
+	// 相手の増減と当てた後の値（相手の地形効果を無効にするときだけ。相手の HP が地形効果の分を除いた値になる。ほかは null）
 	OpponentChange *MatchBattleStatChange `json:"opponentChange,omitempty"`
 }
 
@@ -1638,6 +1637,8 @@ type MatchBoardCreatureDestroyedEvent struct {
 	Card CardInfo `json:"card"`
 	// 破壊された場所（その領地）
 	Position *BoardPosition `json:"position"`
+	// 破壊されたクリーチャーの持ち主（Match.participants の何番目か。今の番の参加者と違うことがある）
+	Owner int `json:"owner"`
 }
 
 func (MatchBoardCreatureDestroyedEvent) IsMatchEvent() {}
@@ -1833,6 +1834,8 @@ type MatchCreatureExchangedEvent struct {
 	ReturnedCard CardInfo `json:"returnedCard"`
 	// この出来事の直前に、選んだ参加者が選べた交換（直前の Match.exchangeChoices と同じ）
 	ExchangeChoices []*MatchExchangeChoice `json:"exchangeChoices"`
+	// 同じ直前の状態で交換に出せなかった手札と理由（領地ごと。直前の Match.exchangeUnselectables と同じ）
+	ExchangeUnselectables []*MatchUnselectableExchange `json:"exchangeUnselectables"`
 }
 
 func (MatchCreatureExchangedEvent) IsMatchEvent() {}
@@ -1897,6 +1900,8 @@ type MatchCreaturePlacedEvent struct {
 	Cost int `json:"cost"`
 	// この出来事の直前に、選んだ参加者が選べた配置できる手札の番号（直前の Match.placeChoices と同じ。再生で、誰の番でもプレイヤーの番と同じく選べる手札を出すため）
 	PlaceChoices []int `json:"placeChoices"`
+	// 同じ直前の状態で配置できなかった手札と理由（直前の Match.placeUnselectables と同じ。再生で、誰の番でも選べない理由を出すため）
+	PlaceUnselectables []*MatchUnselectableHand `json:"placeUnselectables"`
 }
 
 func (MatchCreaturePlacedEvent) IsMatchEvent() {}
@@ -1974,6 +1979,8 @@ type MatchDealtHand struct {
 	Participant int `json:"participant"`
 	// 配ったカード（手札の順。カードの型はデッキのカードと同じ）
 	Cards []CardInfo `json:"cards"`
+	// 配った後の山札の枚数（配った後の状態から作る。始まりから再生するときに、山札の残りをここから数え始められるようにする）
+	DrawPileCount int `json:"drawPileCount"`
 }
 
 // 戦闘で、守るクリーチャーが破壊された（カードは持ち主の捨て札に入り、土地は空き地になる。レベルは土地に残る）
@@ -1990,6 +1997,8 @@ type MatchDefendingCreatureDestroyedEvent struct {
 	Card CardInfo `json:"card"`
 	// 破壊された場所（戦場）
 	Position *BoardPosition `json:"position"`
+	// 破壊されたクリーチャーの持ち主（Match.participants の何番目か。今の番の参加者と違うことがある）
+	Owner int `json:"owner"`
 }
 
 func (MatchDefendingCreatureDestroyedEvent) IsMatchEvent() {}
@@ -3133,6 +3142,8 @@ type MatchSpellUsedEvent struct {
 	Cost int `json:"cost"`
 	// この出来事の直前に、選んだ参加者が選べたスペル（直前の Match.spellChoices と同じ）
 	SpellChoices []*MatchSpellChoice `json:"spellChoices"`
+	// 同じ直前の状態で使えなかったスペルの手札と理由（直前の Match.spellUnselectables と同じ）
+	SpellUnselectables []*MatchUnselectableHand `json:"spellUnselectables"`
 }
 
 func (MatchSpellUsedEvent) IsMatchEvent() {}
@@ -3219,6 +3230,8 @@ type MatchTerritoryInvadedEvent struct {
 	DefendingCreatureCard CardInfo `json:"defendingCreatureCard"`
 	// この出来事の直前に、選んだ参加者が選べた侵略に出せる手札の番号（直前の Match.invadeChoices と同じ）
 	InvadeChoices []int `json:"invadeChoices"`
+	// 同じ直前の状態で侵略に出せなかった手札と理由（直前の Match.invadeUnselectables と同じ）
+	InvadeUnselectables []*MatchUnselectableHand `json:"invadeUnselectables"`
 }
 
 func (MatchTerritoryInvadedEvent) IsMatchEvent() {}
@@ -3391,6 +3404,24 @@ func (this MatchTurnOrderDecidedEvent) GetOccurredAt() time.Time { return this.O
 // このイベントで変わった、描画に要る core の決まりで決まる値
 func (this MatchTurnOrderDecidedEvent) GetChanges() *MatchEventChanges { return this.Changes }
 
+// 交換で選べない、領地と手札の組 1 つ
+type MatchUnselectableExchange struct {
+	// 使える領地の位置
+	Position *BoardPosition `json:"position"`
+	// 手札の番号（0 始まり）
+	HandIndex int `json:"handIndex"`
+	// 当たる理由すべて
+	Reasons []MatchUnselectableReason `json:"reasons"`
+}
+
+// 選べない手札 1 枚と、当たる理由すべて
+type MatchUnselectableHand struct {
+	// 手札の番号（0 始まり）
+	HandIndex int `json:"handIndex"`
+	// 当たる理由すべて
+	Reasons []MatchUnselectableReason `json:"reasons"`
+}
+
 // 領地コマンドを使える自分の領地のクリーチャーを動かす入力
 type MoveMatchCreatureInput struct {
 	// 対戦の公開用の ID
@@ -3476,6 +3507,17 @@ type NpcMindset struct {
 	// 名前
 	Name string `json:"name"`
 }
+
+// 相手の地形効果を無効にする
+type NullifyOpponentTerrainEffect struct {
+	// 効果の種類
+	Kind EffectKind `json:"kind"`
+}
+
+func (NullifyOpponentTerrainEffect) IsEffect() {}
+
+// 効果の種類
+func (this NullifyOpponentTerrainEffect) GetKind() EffectKind { return this.Kind }
 
 // 受けるダメージを 0 にする
 type NullifyReceivedDamageEffect struct {
@@ -4730,8 +4772,8 @@ const (
 	EffectKindHitPointsOverride EffectKind = "HIT_POINTS_OVERRIDE"
 	// AT の倍率（制約を満たすとき、増減・上書きの後に AT に倍率を掛ける。発動したうち一番高い倍率を 1 回だけ）
 	EffectKindAttackMultiplier EffectKind = "ATTACK_MULTIPLIER"
-	// 地形効果を無視する（相手の地形効果を無視してダメージを与える）
-	EffectKindIgnoreTerrainEffect EffectKind = "IGNORE_TERRAIN_EFFECT"
+	// 相手の地形効果を無効にする（持ち主が攻撃する直前に、相手の地形効果の分を戦闘の値から除く）
+	EffectKindNullifyOpponentTerrainEffect EffectKind = "NULLIFY_OPPONENT_TERRAIN_EFFECT"
 	// 先に攻撃する（戦闘で、先に攻撃する効果の無い相手より先に攻撃する。後に攻撃すると一緒には持てない）
 	EffectKindStrikeFirst EffectKind = "STRIKE_FIRST"
 	// 後に攻撃する（戦闘で、後に攻撃する効果の無い相手より後に攻撃する。先に攻撃すると一緒には持てない）
@@ -4758,7 +4800,7 @@ var AllEffectKind = []EffectKind{
 	EffectKindAttackOverride,
 	EffectKindHitPointsOverride,
 	EffectKindAttackMultiplier,
-	EffectKindIgnoreTerrainEffect,
+	EffectKindNullifyOpponentTerrainEffect,
 	EffectKindStrikeFirst,
 	EffectKindStrikeLast,
 	EffectKindNullifyReceivedDamage,
@@ -4772,7 +4814,7 @@ var AllEffectKind = []EffectKind{
 
 func (e EffectKind) IsValid() bool {
 	switch e {
-	case EffectKindAttackModifier, EffectKindHitPointsModifier, EffectKindAttackOverride, EffectKindHitPointsOverride, EffectKindAttackMultiplier, EffectKindIgnoreTerrainEffect, EffectKindStrikeFirst, EffectKindStrikeLast, EffectKindNullifyReceivedDamage, EffectKindTollMultiplier, EffectKindForbidInvasion, EffectKindForbidMovement, EffectKindReturnToHandOnDestruction, EffectKindGainMagicOnDestruction, EffectKindUseCreatureAsItem:
+	case EffectKindAttackModifier, EffectKindHitPointsModifier, EffectKindAttackOverride, EffectKindHitPointsOverride, EffectKindAttackMultiplier, EffectKindNullifyOpponentTerrainEffect, EffectKindStrikeFirst, EffectKindStrikeLast, EffectKindNullifyReceivedDamage, EffectKindTollMultiplier, EffectKindForbidInvasion, EffectKindForbidMovement, EffectKindReturnToHandOnDestruction, EffectKindGainMagicOnDestruction, EffectKindUseCreatureAsItem:
 		return true
 	}
 	return false
@@ -5240,6 +5282,91 @@ func (e *MatchPhase) UnmarshalJSON(b []byte) error {
 }
 
 func (e MatchPhase) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// 手札を選べない理由
+type MatchUnselectableReason string
+
+const (
+	// クリーチャーでない
+	MatchUnselectableReasonNotCreature MatchUnselectableReason = "NOT_CREATURE"
+	// スペルでない
+	MatchUnselectableReasonNotSpell MatchUnselectableReason = "NOT_SPELL"
+	// アイテムでもクリーチャーでもない（戦闘に出せない種類）
+	MatchUnselectableReasonNotItem MatchUnselectableReason = "NOT_ITEM"
+	// コストが今の魔力より大きい
+	MatchUnselectableReasonInsufficientMagic MatchUnselectableReason = "INSUFFICIENT_MAGIC"
+	// 配置制限（その土地で活動できない）
+	MatchUnselectableReasonPlacementRestricted MatchUnselectableReason = "PLACEMENT_RESTRICTED"
+	// 侵略できない効果を持つ
+	MatchUnselectableReasonInvasionForbidden MatchUnselectableReason = "INVASION_FORBIDDEN"
+	// 効果の無いスペル
+	MatchUnselectableReasonSpellWithoutEffect MatchUnselectableReason = "SPELL_WITHOUT_EFFECT"
+	// クリーチャーを選ぶスペルで、選べる領地のクリーチャーがいない
+	MatchUnselectableReasonSpellWithoutTarget MatchUnselectableReason = "SPELL_WITHOUT_TARGET"
+	// このターンにもうスペルを使った（1 ターンに 1 枚まで）
+	MatchUnselectableReasonSpellAlreadyUsed MatchUnselectableReason = "SPELL_ALREADY_USED"
+	// 戦うクリーチャーのアイテム制限に当たる
+	MatchUnselectableReasonItemRestricted MatchUnselectableReason = "ITEM_RESTRICTED"
+	// 戦うクリーチャーの援護が、そのクリーチャーを受け付けない（援護を持たないときも）
+	MatchUnselectableReasonCreatureNotUsableAsItem MatchUnselectableReason = "CREATURE_NOT_USABLE_AS_ITEM"
+)
+
+var AllMatchUnselectableReason = []MatchUnselectableReason{
+	MatchUnselectableReasonNotCreature,
+	MatchUnselectableReasonNotSpell,
+	MatchUnselectableReasonNotItem,
+	MatchUnselectableReasonInsufficientMagic,
+	MatchUnselectableReasonPlacementRestricted,
+	MatchUnselectableReasonInvasionForbidden,
+	MatchUnselectableReasonSpellWithoutEffect,
+	MatchUnselectableReasonSpellWithoutTarget,
+	MatchUnselectableReasonSpellAlreadyUsed,
+	MatchUnselectableReasonItemRestricted,
+	MatchUnselectableReasonCreatureNotUsableAsItem,
+}
+
+func (e MatchUnselectableReason) IsValid() bool {
+	switch e {
+	case MatchUnselectableReasonNotCreature, MatchUnselectableReasonNotSpell, MatchUnselectableReasonNotItem, MatchUnselectableReasonInsufficientMagic, MatchUnselectableReasonPlacementRestricted, MatchUnselectableReasonInvasionForbidden, MatchUnselectableReasonSpellWithoutEffect, MatchUnselectableReasonSpellWithoutTarget, MatchUnselectableReasonSpellAlreadyUsed, MatchUnselectableReasonItemRestricted, MatchUnselectableReasonCreatureNotUsableAsItem:
+		return true
+	}
+	return false
+}
+
+func (e MatchUnselectableReason) String() string {
+	return string(e)
+}
+
+func (e *MatchUnselectableReason) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = MatchUnselectableReason(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid MatchUnselectableReason", str)
+	}
+	return nil
+}
+
+func (e MatchUnselectableReason) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *MatchUnselectableReason) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e MatchUnselectableReason) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

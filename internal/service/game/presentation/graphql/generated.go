@@ -383,10 +383,6 @@ type ComplexityRoot struct {
 		Minimum func(childComplexity int) int
 	}
 
-	IgnoreTerrainEffect struct {
-		Kind func(childComplexity int) int
-	}
-
 	InvadeMatchTerritorySuccess struct {
 		ID       func(childComplexity int) int
 		Revision func(childComplexity int) int
@@ -421,10 +417,13 @@ type ComplexityRoot struct {
 		Dice                  func(childComplexity int) int
 		ElementChangeChoices  func(childComplexity int) int
 		ExchangeChoices       func(childComplexity int) int
+		ExchangeUnselectables func(childComplexity int) int
 		ID                    func(childComplexity int) int
 		InvadeChoices         func(childComplexity int) int
+		InvadeUnselectables   func(childComplexity int) int
 		Invasion              func(childComplexity int) int
 		ItemChoices           func(childComplexity int) int
+		ItemUnselectables     func(childComplexity int) int
 		Lands                 func(childComplexity int) int
 		LevelUpChoices        func(childComplexity int) int
 		MoveChoices           func(childComplexity int) int
@@ -435,6 +434,7 @@ type ComplexityRoot struct {
 		PathStops             func(childComplexity int) int
 		Phase                 func(childComplexity int) int
 		PlaceChoices          func(childComplexity int) int
+		PlaceUnselectables    func(childComplexity int) int
 		RelinquishChoices     func(childComplexity int) int
 		RemainingSteps        func(childComplexity int) int
 		Revision              func(childComplexity int) int
@@ -443,6 +443,7 @@ type ComplexityRoot struct {
 		Round                 func(childComplexity int) int
 		Rules                 func(childComplexity int) int
 		SpellChoices          func(childComplexity int) int
+		SpellUnselectables    func(childComplexity int) int
 		Territories           func(childComplexity int) int
 	}
 
@@ -533,6 +534,7 @@ type ComplexityRoot struct {
 		Card        func(childComplexity int) int
 		Changes     func(childComplexity int) int
 		OccurredAt  func(childComplexity int) int
+		Owner       func(childComplexity int) int
 		Participant func(childComplexity int) int
 		Position    func(childComplexity int) int
 		Revision    func(childComplexity int) int
@@ -591,17 +593,18 @@ type ComplexityRoot struct {
 	}
 
 	MatchCreatureExchangedEvent struct {
-		Card            func(childComplexity int) int
-		Changes         func(childComplexity int) int
-		Cost            func(childComplexity int) int
-		Creature        func(childComplexity int) int
-		ExchangeChoices func(childComplexity int) int
-		HandIndex       func(childComplexity int) int
-		OccurredAt      func(childComplexity int) int
-		Participant     func(childComplexity int) int
-		Position        func(childComplexity int) int
-		ReturnedCard    func(childComplexity int) int
-		Revision        func(childComplexity int) int
+		Card                  func(childComplexity int) int
+		Changes               func(childComplexity int) int
+		Cost                  func(childComplexity int) int
+		Creature              func(childComplexity int) int
+		ExchangeChoices       func(childComplexity int) int
+		ExchangeUnselectables func(childComplexity int) int
+		HandIndex             func(childComplexity int) int
+		OccurredAt            func(childComplexity int) int
+		Participant           func(childComplexity int) int
+		Position              func(childComplexity int) int
+		ReturnedCard          func(childComplexity int) int
+		Revision              func(childComplexity int) int
 	}
 
 	MatchCreatureMovedEvent struct {
@@ -615,16 +618,17 @@ type ComplexityRoot struct {
 	}
 
 	MatchCreaturePlacedEvent struct {
-		Card         func(childComplexity int) int
-		Changes      func(childComplexity int) int
-		Cost         func(childComplexity int) int
-		Creature     func(childComplexity int) int
-		HandIndex    func(childComplexity int) int
-		OccurredAt   func(childComplexity int) int
-		Participant  func(childComplexity int) int
-		PlaceChoices func(childComplexity int) int
-		Position     func(childComplexity int) int
-		Revision     func(childComplexity int) int
+		Card               func(childComplexity int) int
+		Changes            func(childComplexity int) int
+		Cost               func(childComplexity int) int
+		Creature           func(childComplexity int) int
+		HandIndex          func(childComplexity int) int
+		OccurredAt         func(childComplexity int) int
+		Participant        func(childComplexity int) int
+		PlaceChoices       func(childComplexity int) int
+		PlaceUnselectables func(childComplexity int) int
+		Position           func(childComplexity int) int
+		Revision           func(childComplexity int) int
 	}
 
 	MatchCreatureStruckEvent struct {
@@ -648,14 +652,16 @@ type ComplexityRoot struct {
 	}
 
 	MatchDealtHand struct {
-		Cards       func(childComplexity int) int
-		Participant func(childComplexity int) int
+		Cards         func(childComplexity int) int
+		DrawPileCount func(childComplexity int) int
+		Participant   func(childComplexity int) int
 	}
 
 	MatchDefendingCreatureDestroyedEvent struct {
 		Card        func(childComplexity int) int
 		Changes     func(childComplexity int) int
 		OccurredAt  func(childComplexity int) int
+		Owner       func(childComplexity int) int
 		Participant func(childComplexity int) int
 		Position    func(childComplexity int) int
 		Revision    func(childComplexity int) int
@@ -1058,14 +1064,15 @@ type ComplexityRoot struct {
 	}
 
 	MatchSpellUsedEvent struct {
-		Card         func(childComplexity int) int
-		Changes      func(childComplexity int) int
-		Cost         func(childComplexity int) int
-		HandIndex    func(childComplexity int) int
-		OccurredAt   func(childComplexity int) int
-		Participant  func(childComplexity int) int
-		Revision     func(childComplexity int) int
-		SpellChoices func(childComplexity int) int
+		Card               func(childComplexity int) int
+		Changes            func(childComplexity int) int
+		Cost               func(childComplexity int) int
+		HandIndex          func(childComplexity int) int
+		OccurredAt         func(childComplexity int) int
+		Participant        func(childComplexity int) int
+		Revision           func(childComplexity int) int
+		SpellChoices       func(childComplexity int) int
+		SpellUnselectables func(childComplexity int) int
 	}
 
 	MatchTerritory struct {
@@ -1097,6 +1104,7 @@ type ComplexityRoot struct {
 		DefendingCreatureCard func(childComplexity int) int
 		HandIndex             func(childComplexity int) int
 		InvadeChoices         func(childComplexity int) int
+		InvadeUnselectables   func(childComplexity int) int
 		OccurredAt            func(childComplexity int) int
 		Participant           func(childComplexity int) int
 		Position              func(childComplexity int) int
@@ -1159,6 +1167,17 @@ type ComplexityRoot struct {
 		OccurredAt func(childComplexity int) int
 		Order      func(childComplexity int) int
 		Revision   func(childComplexity int) int
+	}
+
+	MatchUnselectableExchange struct {
+		HandIndex func(childComplexity int) int
+		Position  func(childComplexity int) int
+		Reasons   func(childComplexity int) int
+	}
+
+	MatchUnselectableHand struct {
+		HandIndex func(childComplexity int) int
+		Reasons   func(childComplexity int) int
 	}
 
 	MoveMatchCreatureSuccess struct {
@@ -1230,6 +1249,10 @@ type ComplexityRoot struct {
 	NpcMindset struct {
 		ID   func(childComplexity int) int
 		Name func(childComplexity int) int
+	}
+
+	NullifyOpponentTerrainEffect struct {
+		Kind func(childComplexity int) int
 	}
 
 	NullifyReceivedDamageEffect struct {
@@ -2582,13 +2605,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.HitPointsOverrideEffect.Minimum(childComplexity), true
 
-	case "IgnoreTerrainEffect.kind":
-		if e.ComplexityRoot.IgnoreTerrainEffect.Kind == nil {
-			break
-		}
-
-		return e.ComplexityRoot.IgnoreTerrainEffect.Kind(childComplexity), true
-
 	case "InvadeMatchTerritorySuccess.id":
 		if e.ComplexityRoot.InvadeMatchTerritorySuccess.ID == nil {
 			break
@@ -2719,6 +2735,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Match.ExchangeChoices(childComplexity), true
+	case "Match.exchangeUnselectables":
+		if e.ComplexityRoot.Match.ExchangeUnselectables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Match.ExchangeUnselectables(childComplexity), true
 	case "Match.id":
 		if e.ComplexityRoot.Match.ID == nil {
 			break
@@ -2731,6 +2753,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Match.InvadeChoices(childComplexity), true
+	case "Match.invadeUnselectables":
+		if e.ComplexityRoot.Match.InvadeUnselectables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Match.InvadeUnselectables(childComplexity), true
 	case "Match.invasion":
 		if e.ComplexityRoot.Match.Invasion == nil {
 			break
@@ -2743,6 +2771,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Match.ItemChoices(childComplexity), true
+	case "Match.itemUnselectables":
+		if e.ComplexityRoot.Match.ItemUnselectables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Match.ItemUnselectables(childComplexity), true
 	case "Match.lands":
 		if e.ComplexityRoot.Match.Lands == nil {
 			break
@@ -2803,6 +2837,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Match.PlaceChoices(childComplexity), true
+	case "Match.placeUnselectables":
+		if e.ComplexityRoot.Match.PlaceUnselectables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Match.PlaceUnselectables(childComplexity), true
 	case "Match.relinquishChoices":
 		if e.ComplexityRoot.Match.RelinquishChoices == nil {
 			break
@@ -2851,6 +2891,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Match.SpellChoices(childComplexity), true
+	case "Match.spellUnselectables":
+		if e.ComplexityRoot.Match.SpellUnselectables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Match.SpellUnselectables(childComplexity), true
 	case "Match.territories":
 		if e.ComplexityRoot.Match.Territories == nil {
 			break
@@ -3204,6 +3250,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchBoardCreatureDestroyedEvent.OccurredAt(childComplexity), true
+	case "MatchBoardCreatureDestroyedEvent.owner":
+		if e.ComplexityRoot.MatchBoardCreatureDestroyedEvent.Owner == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchBoardCreatureDestroyedEvent.Owner(childComplexity), true
 	case "MatchBoardCreatureDestroyedEvent.participant":
 		if e.ComplexityRoot.MatchBoardCreatureDestroyedEvent.Participant == nil {
 			break
@@ -3463,6 +3515,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchCreatureExchangedEvent.ExchangeChoices(childComplexity), true
+	case "MatchCreatureExchangedEvent.exchangeUnselectables":
+		if e.ComplexityRoot.MatchCreatureExchangedEvent.ExchangeUnselectables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchCreatureExchangedEvent.ExchangeUnselectables(childComplexity), true
 	case "MatchCreatureExchangedEvent.handIndex":
 		if e.ComplexityRoot.MatchCreatureExchangedEvent.HandIndex == nil {
 			break
@@ -3591,6 +3649,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchCreaturePlacedEvent.PlaceChoices(childComplexity), true
+	case "MatchCreaturePlacedEvent.placeUnselectables":
+		if e.ComplexityRoot.MatchCreaturePlacedEvent.PlaceUnselectables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchCreaturePlacedEvent.PlaceUnselectables(childComplexity), true
 	case "MatchCreaturePlacedEvent.position":
 		if e.ComplexityRoot.MatchCreaturePlacedEvent.Position == nil {
 			break
@@ -3696,6 +3760,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchDealtHand.Cards(childComplexity), true
+	case "MatchDealtHand.drawPileCount":
+		if e.ComplexityRoot.MatchDealtHand.DrawPileCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchDealtHand.DrawPileCount(childComplexity), true
 	case "MatchDealtHand.participant":
 		if e.ComplexityRoot.MatchDealtHand.Participant == nil {
 			break
@@ -3721,6 +3791,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchDefendingCreatureDestroyedEvent.OccurredAt(childComplexity), true
+	case "MatchDefendingCreatureDestroyedEvent.owner":
+		if e.ComplexityRoot.MatchDefendingCreatureDestroyedEvent.Owner == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchDefendingCreatureDestroyedEvent.Owner(childComplexity), true
 	case "MatchDefendingCreatureDestroyedEvent.participant":
 		if e.ComplexityRoot.MatchDefendingCreatureDestroyedEvent.Participant == nil {
 			break
@@ -5331,6 +5407,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchSpellUsedEvent.SpellChoices(childComplexity), true
+	case "MatchSpellUsedEvent.spellUnselectables":
+		if e.ComplexityRoot.MatchSpellUsedEvent.SpellUnselectables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchSpellUsedEvent.SpellUnselectables(childComplexity), true
 
 	case "MatchTerritory.chainCount":
 		if e.ComplexityRoot.MatchTerritory.ChainCount == nil {
@@ -5466,6 +5548,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchTerritoryInvadedEvent.InvadeChoices(childComplexity), true
+	case "MatchTerritoryInvadedEvent.invadeUnselectables":
+		if e.ComplexityRoot.MatchTerritoryInvadedEvent.InvadeUnselectables == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchTerritoryInvadedEvent.InvadeUnselectables(childComplexity), true
 	case "MatchTerritoryInvadedEvent.occurredAt":
 		if e.ComplexityRoot.MatchTerritoryInvadedEvent.OccurredAt == nil {
 			break
@@ -5719,6 +5807,38 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.MatchTurnOrderDecidedEvent.Revision(childComplexity), true
+
+	case "MatchUnselectableExchange.handIndex":
+		if e.ComplexityRoot.MatchUnselectableExchange.HandIndex == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchUnselectableExchange.HandIndex(childComplexity), true
+	case "MatchUnselectableExchange.position":
+		if e.ComplexityRoot.MatchUnselectableExchange.Position == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchUnselectableExchange.Position(childComplexity), true
+	case "MatchUnselectableExchange.reasons":
+		if e.ComplexityRoot.MatchUnselectableExchange.Reasons == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchUnselectableExchange.Reasons(childComplexity), true
+
+	case "MatchUnselectableHand.handIndex":
+		if e.ComplexityRoot.MatchUnselectableHand.HandIndex == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchUnselectableHand.HandIndex(childComplexity), true
+	case "MatchUnselectableHand.reasons":
+		if e.ComplexityRoot.MatchUnselectableHand.Reasons == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MatchUnselectableHand.Reasons(childComplexity), true
 
 	case "MoveMatchCreatureSuccess.id":
 		if e.ComplexityRoot.MoveMatchCreatureSuccess.ID == nil {
@@ -6154,6 +6274,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcMindset.Name(childComplexity), true
+
+	case "NullifyOpponentTerrainEffect.kind":
+		if e.ComplexityRoot.NullifyOpponentTerrainEffect.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NullifyOpponentTerrainEffect.Kind(childComplexity), true
 
 	case "NullifyReceivedDamageEffect.constraints":
 		if e.ComplexityRoot.NullifyReceivedDamageEffect.Constraints == nil {
@@ -7459,6 +7586,16 @@ func (ec *executionContext) childFields_Match(ctx context.Context, field graphql
 		return ec.fieldContext_Match_itemChoices(ctx, field)
 	case "creatureAsItemChoices":
 		return ec.fieldContext_Match_creatureAsItemChoices(ctx, field)
+	case "placeUnselectables":
+		return ec.fieldContext_Match_placeUnselectables(ctx, field)
+	case "invadeUnselectables":
+		return ec.fieldContext_Match_invadeUnselectables(ctx, field)
+	case "spellUnselectables":
+		return ec.fieldContext_Match_spellUnselectables(ctx, field)
+	case "itemUnselectables":
+		return ec.fieldContext_Match_itemUnselectables(ctx, field)
+	case "exchangeUnselectables":
+		return ec.fieldContext_Match_exchangeUnselectables(ctx, field)
 	case "relinquishChoices":
 		return ec.fieldContext_Match_relinquishChoices(ctx, field)
 	case "lands":
@@ -7543,6 +7680,8 @@ func (ec *executionContext) childFields_MatchDealtHand(ctx context.Context, fiel
 		return ec.fieldContext_MatchDealtHand_participant(ctx, field)
 	case "cards":
 		return ec.fieldContext_MatchDealtHand_cards(ctx, field)
+	case "drawPileCount":
+		return ec.fieldContext_MatchDealtHand_drawPileCount(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type MatchDealtHand", field.Name)
 }
@@ -7827,6 +7966,28 @@ func (ec *executionContext) childFields_MatchTotalMagicChange(ctx context.Contex
 		return ec.fieldContext_MatchTotalMagicChange_totalMagic(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type MatchTotalMagicChange", field.Name)
+}
+
+func (ec *executionContext) childFields_MatchUnselectableExchange(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "position":
+		return ec.fieldContext_MatchUnselectableExchange_position(ctx, field)
+	case "handIndex":
+		return ec.fieldContext_MatchUnselectableExchange_handIndex(ctx, field)
+	case "reasons":
+		return ec.fieldContext_MatchUnselectableExchange_reasons(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MatchUnselectableExchange", field.Name)
+}
+
+func (ec *executionContext) childFields_MatchUnselectableHand(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "handIndex":
+		return ec.fieldContext_MatchUnselectableHand_handIndex(ctx, field)
+	case "reasons":
+		return ec.fieldContext_MatchUnselectableHand_reasons(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MatchUnselectableHand", field.Name)
 }
 
 func (ec *executionContext) childFields_NpcAvatar(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -12646,29 +12807,6 @@ func (ec *executionContext) fieldContext_HitPointsOverrideEffect_maximum(_ conte
 	return graphql.NewScalarFieldContext("HitPointsOverrideEffect", field, false, false, "Int")
 }
 
-func (ec *executionContext) _IgnoreTerrainEffect_kind(ctx context.Context, field graphql.CollectedField, obj *model.IgnoreTerrainEffect) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IgnoreTerrainEffect_kind(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Kind, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.EffectKind) graphql.Marshaler {
-			return ec.marshalNEffectKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐEffectKind(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_IgnoreTerrainEffect_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("IgnoreTerrainEffect", field, false, false, "EffectKind")
-}
-
 func (ec *executionContext) _InvadeMatchTerritorySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.InvadeMatchTerritorySuccess) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -13466,6 +13604,166 @@ func (ec *executionContext) _Match_creatureAsItemChoices(ctx context.Context, fi
 }
 func (ec *executionContext) fieldContext_Match_creatureAsItemChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("Match", field, false, false, "Int")
+}
+
+func (ec *executionContext) _Match_placeUnselectables(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Match_placeUnselectables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PlaceUnselectables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchUnselectableHand) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHandᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Match_placeUnselectables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Match",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchUnselectableHand(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Match_invadeUnselectables(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Match_invadeUnselectables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InvadeUnselectables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchUnselectableHand) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHandᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Match_invadeUnselectables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Match",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchUnselectableHand(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Match_spellUnselectables(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Match_spellUnselectables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SpellUnselectables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchUnselectableHand) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHandᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Match_spellUnselectables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Match",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchUnselectableHand(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Match_itemUnselectables(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Match_itemUnselectables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ItemUnselectables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchUnselectableHand) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHandᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Match_itemUnselectables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Match",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchUnselectableHand(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Match_exchangeUnselectables(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Match_exchangeUnselectables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExchangeUnselectables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchUnselectableExchange) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableExchange2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableExchangeᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Match_exchangeUnselectables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Match",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchUnselectableExchange(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Match_relinquishChoices(ctx context.Context, field graphql.CollectedField, obj *model.Match) (ret graphql.Marshaler) {
@@ -15425,6 +15723,29 @@ func (ec *executionContext) fieldContext_MatchBoardCreatureDestroyedEvent_positi
 	return fc, nil
 }
 
+func (ec *executionContext) _MatchBoardCreatureDestroyedEvent_owner(ctx context.Context, field graphql.CollectedField, obj *model.MatchBoardCreatureDestroyedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchBoardCreatureDestroyedEvent_owner(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Owner, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchBoardCreatureDestroyedEvent_owner(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchBoardCreatureDestroyedEvent", field, false, false, "Int")
+}
+
 func (ec *executionContext) _MatchCardDiscardedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchCardDiscardedEvent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -16604,6 +16925,38 @@ func (ec *executionContext) fieldContext_MatchCreatureExchangedEvent_exchangeCho
 	return fc, nil
 }
 
+func (ec *executionContext) _MatchCreatureExchangedEvent_exchangeUnselectables(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreatureExchangedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchCreatureExchangedEvent_exchangeUnselectables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ExchangeUnselectables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchUnselectableExchange) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableExchange2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableExchangeᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchCreatureExchangedEvent_exchangeUnselectables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchCreatureExchangedEvent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchUnselectableExchange(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _MatchCreatureMovedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreatureMovedEvent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -17049,6 +17402,38 @@ func (ec *executionContext) fieldContext_MatchCreaturePlacedEvent_placeChoices(_
 	return graphql.NewScalarFieldContext("MatchCreaturePlacedEvent", field, false, false, "Int")
 }
 
+func (ec *executionContext) _MatchCreaturePlacedEvent_placeUnselectables(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreaturePlacedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchCreaturePlacedEvent_placeUnselectables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.PlaceUnselectables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchUnselectableHand) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHandᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchCreaturePlacedEvent_placeUnselectables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchCreaturePlacedEvent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchUnselectableHand(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _MatchCreatureStruckEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchCreatureStruckEvent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -17453,6 +17838,29 @@ func (ec *executionContext) fieldContext_MatchDealtHand_cards(_ context.Context,
 	return fc, nil
 }
 
+func (ec *executionContext) _MatchDealtHand_drawPileCount(ctx context.Context, field graphql.CollectedField, obj *model.MatchDealtHand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchDealtHand_drawPileCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.DrawPileCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchDealtHand_drawPileCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchDealtHand", field, false, false, "Int")
+}
+
 func (ec *executionContext) _MatchDefendingCreatureDestroyedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchDefendingCreatureDestroyedEvent) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -17616,6 +18024,29 @@ func (ec *executionContext) fieldContext_MatchDefendingCreatureDestroyedEvent_po
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _MatchDefendingCreatureDestroyedEvent_owner(ctx context.Context, field graphql.CollectedField, obj *model.MatchDefendingCreatureDestroyedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchDefendingCreatureDestroyedEvent_owner(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Owner, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchDefendingCreatureDestroyedEvent_owner(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchDefendingCreatureDestroyedEvent", field, false, false, "Int")
 }
 
 func (ec *executionContext) _MatchDestructionCreatureEffectActivatedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchDestructionCreatureEffectActivatedEvent) (ret graphql.Marshaler) {
@@ -24177,6 +24608,38 @@ func (ec *executionContext) fieldContext_MatchSpellUsedEvent_spellChoices(_ cont
 	return fc, nil
 }
 
+func (ec *executionContext) _MatchSpellUsedEvent_spellUnselectables(ctx context.Context, field graphql.CollectedField, obj *model.MatchSpellUsedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchSpellUsedEvent_spellUnselectables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.SpellUnselectables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchUnselectableHand) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHandᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchSpellUsedEvent_spellUnselectables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchSpellUsedEvent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchUnselectableHand(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _MatchTerritory_position(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritory) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -24872,6 +25335,38 @@ func (ec *executionContext) _MatchTerritoryInvadedEvent_invadeChoices(ctx contex
 }
 func (ec *executionContext) fieldContext_MatchTerritoryInvadedEvent_invadeChoices(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("MatchTerritoryInvadedEvent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchTerritoryInvadedEvent_invadeUnselectables(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritoryInvadedEvent) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchTerritoryInvadedEvent_invadeUnselectables(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.InvadeUnselectables, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MatchUnselectableHand) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHandᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchTerritoryInvadedEvent_invadeUnselectables(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchTerritoryInvadedEvent",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MatchUnselectableHand(ctx, field)
+		},
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _MatchTerritoryRelinquishedEvent_revision(ctx context.Context, field graphql.CollectedField, obj *model.MatchTerritoryRelinquishedEvent) (ret graphql.Marshaler) {
@@ -25804,6 +26299,130 @@ func (ec *executionContext) _MatchTurnOrderDecidedEvent_order(ctx context.Contex
 }
 func (ec *executionContext) fieldContext_MatchTurnOrderDecidedEvent_order(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("MatchTurnOrderDecidedEvent", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchUnselectableExchange_position(ctx context.Context, field graphql.CollectedField, obj *model.MatchUnselectableExchange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchUnselectableExchange_position(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Position, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.BoardPosition) graphql.Marshaler {
+			return ec.marshalNBoardPosition2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐBoardPosition(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchUnselectableExchange_position(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MatchUnselectableExchange",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BoardPosition(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MatchUnselectableExchange_handIndex(ctx context.Context, field graphql.CollectedField, obj *model.MatchUnselectableExchange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchUnselectableExchange_handIndex(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.HandIndex, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchUnselectableExchange_handIndex(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchUnselectableExchange", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchUnselectableExchange_reasons(ctx context.Context, field graphql.CollectedField, obj *model.MatchUnselectableExchange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchUnselectableExchange_reasons(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reasons, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []model.MatchUnselectableReason) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableReason2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableReasonᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchUnselectableExchange_reasons(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchUnselectableExchange", field, false, false, "MatchUnselectableReason")
+}
+
+func (ec *executionContext) _MatchUnselectableHand_handIndex(ctx context.Context, field graphql.CollectedField, obj *model.MatchUnselectableHand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchUnselectableHand_handIndex(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.HandIndex, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchUnselectableHand_handIndex(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchUnselectableHand", field, false, false, "Int")
+}
+
+func (ec *executionContext) _MatchUnselectableHand_reasons(ctx context.Context, field graphql.CollectedField, obj *model.MatchUnselectableHand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MatchUnselectableHand_reasons(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Reasons, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []model.MatchUnselectableReason) graphql.Marshaler {
+			return ec.marshalNMatchUnselectableReason2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableReasonᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MatchUnselectableHand_reasons(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MatchUnselectableHand", field, false, false, "MatchUnselectableReason")
 }
 
 func (ec *executionContext) _MoveMatchCreatureSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.MoveMatchCreatureSuccess) (ret graphql.Marshaler) {
@@ -27530,6 +28149,29 @@ func (ec *executionContext) _NpcMindset_name(ctx context.Context, field graphql.
 }
 func (ec *executionContext) fieldContext_NpcMindset_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("NpcMindset", field, false, false, "String")
+}
+
+func (ec *executionContext) _NullifyOpponentTerrainEffect_kind(ctx context.Context, field graphql.CollectedField, obj *model.NullifyOpponentTerrainEffect) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NullifyOpponentTerrainEffect_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.EffectKind) graphql.Marshaler {
+			return ec.marshalNEffectKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐEffectKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NullifyOpponentTerrainEffect_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NullifyOpponentTerrainEffect", field, false, false, "EffectKind")
 }
 
 func (ec *executionContext) _NullifyReceivedDamageEffect_kind(ctx context.Context, field graphql.CollectedField, obj *model.NullifyReceivedDamageEffect) (ret graphql.Marshaler) {
@@ -35051,13 +35693,13 @@ func (ec *executionContext) _Effect(ctx context.Context, sel ast.SelectionSet, o
 			return graphql.Null
 		}
 		return ec._NullifyReceivedDamageEffect(ctx, sel, obj)
-	case model.IgnoreTerrainEffect:
-		return ec._IgnoreTerrainEffect(ctx, sel, &obj)
-	case *model.IgnoreTerrainEffect:
+	case model.NullifyOpponentTerrainEffect:
+		return ec._NullifyOpponentTerrainEffect(ctx, sel, &obj)
+	case *model.NullifyOpponentTerrainEffect:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._IgnoreTerrainEffect(ctx, sel, obj)
+		return ec._NullifyOpponentTerrainEffect(ctx, sel, obj)
 	case model.HitPointsOverrideEffect:
 		return ec._HitPointsOverrideEffect(ctx, sel, &obj)
 	case *model.HitPointsOverrideEffect:
@@ -39359,39 +40001,6 @@ func (ec *executionContext) _HitPointsOverrideEffect(ctx context.Context, sel as
 	return out
 }
 
-var ignoreTerrainEffectImplementors = []string{"IgnoreTerrainEffect", "Effect"}
-
-func (ec *executionContext) _IgnoreTerrainEffect(ctx context.Context, sel ast.SelectionSet, obj *model.IgnoreTerrainEffect) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, ignoreTerrainEffectImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("IgnoreTerrainEffect")
-		case "kind":
-			out.Values[i] = ec._IgnoreTerrainEffect_kind(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
 var invadeMatchTerritorySuccessImplementors = []string{"InvadeMatchTerritorySuccess", "InvadeMatchTerritoryResult"}
 
 func (ec *executionContext) _InvadeMatchTerritorySuccess(ctx context.Context, sel ast.SelectionSet, obj *model.InvadeMatchTerritorySuccess) graphql.Marshaler {
@@ -39672,6 +40281,31 @@ func (ec *executionContext) _Match(ctx context.Context, sel ast.SelectionSet, ob
 			}
 		case "creatureAsItemChoices":
 			out.Values[i] = ec._Match_creatureAsItemChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "placeUnselectables":
+			out.Values[i] = ec._Match_placeUnselectables(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "invadeUnselectables":
+			out.Values[i] = ec._Match_invadeUnselectables(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "spellUnselectables":
+			out.Values[i] = ec._Match_spellUnselectables(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "itemUnselectables":
+			out.Values[i] = ec._Match_itemUnselectables(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "exchangeUnselectables":
+			out.Values[i] = ec._Match_exchangeUnselectables(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -40338,6 +40972,11 @@ func (ec *executionContext) _MatchBoardCreatureDestroyedEvent(ctx context.Contex
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "owner":
+			out.Values[i] = ec._MatchBoardCreatureDestroyedEvent_owner(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -40759,6 +41398,11 @@ func (ec *executionContext) _MatchCreatureExchangedEvent(ctx context.Context, se
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "exchangeUnselectables":
+			out.Values[i] = ec._MatchCreatureExchangedEvent_exchangeUnselectables(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -40897,6 +41541,11 @@ func (ec *executionContext) _MatchCreaturePlacedEvent(ctx context.Context, sel a
 			}
 		case "placeChoices":
 			out.Values[i] = ec._MatchCreaturePlacedEvent_placeChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "placeUnselectables":
+			out.Values[i] = ec._MatchCreaturePlacedEvent_placeUnselectables(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -41064,6 +41713,11 @@ func (ec *executionContext) _MatchDealtHand(ctx context.Context, sel ast.Selecti
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "drawPileCount":
+			out.Values[i] = ec._MatchDealtHand_drawPileCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -41119,6 +41773,11 @@ func (ec *executionContext) _MatchDefendingCreatureDestroyedEvent(ctx context.Co
 			}
 		case "position":
 			out.Values[i] = ec._MatchDefendingCreatureDestroyedEvent_position(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "owner":
+			out.Values[i] = ec._MatchDefendingCreatureDestroyedEvent_owner(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -43807,6 +44466,11 @@ func (ec *executionContext) _MatchSpellUsedEvent(ctx context.Context, sel ast.Se
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "spellUnselectables":
+			out.Values[i] = ec._MatchSpellUsedEvent_spellUnselectables(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -44018,6 +44682,11 @@ func (ec *executionContext) _MatchTerritoryInvadedEvent(ctx context.Context, sel
 			}
 		case "invadeChoices":
 			out.Values[i] = ec._MatchTerritoryInvadedEvent_invadeChoices(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "invadeUnselectables":
+			out.Values[i] = ec._MatchTerritoryInvadedEvent_invadeUnselectables(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -44399,6 +45068,87 @@ func (ec *executionContext) _MatchTurnOrderDecidedEvent(ctx context.Context, sel
 			}
 		case "order":
 			out.Values[i] = ec._MatchTurnOrderDecidedEvent_order(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var matchUnselectableExchangeImplementors = []string{"MatchUnselectableExchange"}
+
+func (ec *executionContext) _MatchUnselectableExchange(ctx context.Context, sel ast.SelectionSet, obj *model.MatchUnselectableExchange) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, matchUnselectableExchangeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MatchUnselectableExchange")
+		case "position":
+			out.Values[i] = ec._MatchUnselectableExchange_position(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "handIndex":
+			out.Values[i] = ec._MatchUnselectableExchange_handIndex(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reasons":
+			out.Values[i] = ec._MatchUnselectableExchange_reasons(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var matchUnselectableHandImplementors = []string{"MatchUnselectableHand"}
+
+func (ec *executionContext) _MatchUnselectableHand(ctx context.Context, sel ast.SelectionSet, obj *model.MatchUnselectableHand) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, matchUnselectableHandImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MatchUnselectableHand")
+		case "handIndex":
+			out.Values[i] = ec._MatchUnselectableHand_handIndex(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "reasons":
+			out.Values[i] = ec._MatchUnselectableHand_reasons(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -44926,6 +45676,39 @@ func (ec *executionContext) _NpcMindset(ctx context.Context, sel ast.SelectionSe
 			}
 		case "name":
 			out.Values[i] = ec._NpcMindset_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var nullifyOpponentTerrainEffectImplementors = []string{"NullifyOpponentTerrainEffect", "Effect"}
+
+func (ec *executionContext) _NullifyOpponentTerrainEffect(ctx context.Context, sel ast.SelectionSet, obj *model.NullifyOpponentTerrainEffect) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, nullifyOpponentTerrainEffectImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NullifyOpponentTerrainEffect")
+		case "kind":
+			out.Values[i] = ec._NullifyOpponentTerrainEffect_kind(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -48789,6 +49572,94 @@ func (ec *executionContext) marshalNMatchTotalMagicChange2ᚖgitlabᚗcomᚋaime
 		return graphql.Null
 	}
 	return ec._MatchTotalMagicChange(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNMatchUnselectableExchange2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableExchangeᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MatchUnselectableExchange) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMatchUnselectableExchange2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableExchange(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNMatchUnselectableExchange2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableExchange(ctx context.Context, sel ast.SelectionSet, v *model.MatchUnselectableExchange) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "MatchUnselectableExchange!")
+		return graphql.Null
+	}
+	return ec._MatchUnselectableExchange(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNMatchUnselectableHand2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHandᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MatchUnselectableHand) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMatchUnselectableHand2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHand(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNMatchUnselectableHand2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableHand(ctx context.Context, sel ast.SelectionSet, v *model.MatchUnselectableHand) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "MatchUnselectableHand!")
+		return graphql.Null
+	}
+	return ec._MatchUnselectableHand(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNMatchUnselectableReason2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableReason(ctx context.Context, v any) (model.MatchUnselectableReason, error) {
+	var res model.MatchUnselectableReason
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNMatchUnselectableReason2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableReason(ctx context.Context, sel ast.SelectionSet, v model.MatchUnselectableReason) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) unmarshalNMatchUnselectableReason2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableReasonᚄ(ctx context.Context, v any) ([]model.MatchUnselectableReason, error) {
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]model.MatchUnselectableReason, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNMatchUnselectableReason2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableReason(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalNMatchUnselectableReason2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableReasonᚄ(ctx context.Context, sel ast.SelectionSet, v []model.MatchUnselectableReason) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMatchUnselectableReason2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMatchUnselectableReason(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) marshalNMeResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋgameᚋpresentationᚋgraphqlᚋmodelᚐMeResult(ctx context.Context, sel ast.SelectionSet, v model.MeResult) graphql.Marshaler {

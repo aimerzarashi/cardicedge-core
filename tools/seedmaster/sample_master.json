@@ -334,7 +334,7 @@
       "cost": 30,
       "rarity": "normal",
       "category": "scroll",
-      "effects": [{ "kind": "attack_override", "minimum": 30, "maximum": 30 }, { "kind": "ignore_terrain_effect" }, { "kind": "attack_multiplier", "percent": 150, "constraints": [{ "kind": "opponent_creature_element", "elements": ["fire"] }] }]
+      "effects": [{ "kind": "attack_override", "minimum": 30, "maximum": 30 }, { "kind": "nullify_opponent_terrain_effect" }, { "kind": "attack_multiplier", "percent": 150, "constraints": [{ "kind": "opponent_creature_element", "elements": ["fire"] }] }]
     },
     {
       "type": "item",
@@ -342,7 +342,7 @@
       "cost": 30,
       "rarity": "normal",
       "category": "scroll",
-      "effects": [{ "kind": "attack_override", "minimum": 30, "maximum": 30 }, { "kind": "ignore_terrain_effect" }, { "kind": "attack_multiplier", "percent": 150, "constraints": [{ "kind": "opponent_creature_element", "elements": ["earth"] }] }]
+      "effects": [{ "kind": "attack_override", "minimum": 30, "maximum": 30 }, { "kind": "nullify_opponent_terrain_effect" }, { "kind": "attack_multiplier", "percent": 150, "constraints": [{ "kind": "opponent_creature_element", "elements": ["earth"] }] }]
     },
     {
       "type": "item",
@@ -350,7 +350,7 @@
       "cost": 30,
       "rarity": "normal",
       "category": "scroll",
-      "effects": [{ "kind": "attack_override", "minimum": 30, "maximum": 30 }, { "kind": "ignore_terrain_effect" }, { "kind": "attack_multiplier", "percent": 150, "constraints": [{ "kind": "opponent_creature_element", "elements": ["wind"] }] }]
+      "effects": [{ "kind": "attack_override", "minimum": 30, "maximum": 30 }, { "kind": "nullify_opponent_terrain_effect" }, { "kind": "attack_multiplier", "percent": 150, "constraints": [{ "kind": "opponent_creature_element", "elements": ["wind"] }] }]
     },
     {
       "type": "item",
@@ -358,7 +358,7 @@
       "cost": 30,
       "rarity": "normal",
       "category": "scroll",
-      "effects": [{ "kind": "attack_override", "minimum": 30, "maximum": 30 }, { "kind": "ignore_terrain_effect" }, { "kind": "attack_multiplier", "percent": 150, "constraints": [{ "kind": "opponent_creature_element", "elements": ["water"] }] }]
+      "effects": [{ "kind": "attack_override", "minimum": 30, "maximum": 30 }, { "kind": "nullify_opponent_terrain_effect" }, { "kind": "attack_multiplier", "percent": 150, "constraints": [{ "kind": "opponent_creature_element", "elements": ["water"] }] }]
     },
     {
       "type": "spell",

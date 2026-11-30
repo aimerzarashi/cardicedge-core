@@ -12,21 +12,21 @@ import (
 // 効果の変換はアイテムとクリーチャーで共有する（core#178）
 
 var effectKinds = map[model.EffectKind]string{
-	model.EffectKindAttackModifier:            command.EffectAttackModifier,
-	model.EffectKindHitPointsModifier:         command.EffectHitPointsModifier,
-	model.EffectKindAttackOverride:            command.EffectAttackOverride,
-	model.EffectKindHitPointsOverride:         command.EffectHitPointsOverride,
-	model.EffectKindAttackMultiplier:          command.EffectAttackMultiplier,
-	model.EffectKindIgnoreTerrainEffect:       command.EffectIgnoreTerrainEffect,
-	model.EffectKindStrikeFirst:               command.EffectStrikeFirst,
-	model.EffectKindStrikeLast:                command.EffectStrikeLast,
-	model.EffectKindNullifyReceivedDamage:     command.EffectNullifyReceivedDamage,
-	model.EffectKindTollMultiplier:            command.EffectTollMultiplier,
-	model.EffectKindForbidInvasion:            command.EffectForbidInvasion,
-	model.EffectKindForbidMovement:            command.EffectForbidMovement,
-	model.EffectKindReturnToHandOnDestruction: command.EffectReturnToHandOnDestruction,
-	model.EffectKindGainMagicOnDestruction:    command.EffectGainMagicOnDestruction,
-	model.EffectKindUseCreatureAsItem:         command.EffectUseCreatureAsItem,
+	model.EffectKindAttackModifier:               command.EffectAttackModifier,
+	model.EffectKindHitPointsModifier:            command.EffectHitPointsModifier,
+	model.EffectKindAttackOverride:               command.EffectAttackOverride,
+	model.EffectKindHitPointsOverride:            command.EffectHitPointsOverride,
+	model.EffectKindAttackMultiplier:             command.EffectAttackMultiplier,
+	model.EffectKindNullifyOpponentTerrainEffect: command.EffectNullifyOpponentTerrainEffect,
+	model.EffectKindStrikeFirst:                  command.EffectStrikeFirst,
+	model.EffectKindStrikeLast:                   command.EffectStrikeLast,
+	model.EffectKindNullifyReceivedDamage:        command.EffectNullifyReceivedDamage,
+	model.EffectKindTollMultiplier:               command.EffectTollMultiplier,
+	model.EffectKindForbidInvasion:               command.EffectForbidInvasion,
+	model.EffectKindForbidMovement:               command.EffectForbidMovement,
+	model.EffectKindReturnToHandOnDestruction:    command.EffectReturnToHandOnDestruction,
+	model.EffectKindGainMagicOnDestruction:       command.EffectGainMagicOnDestruction,
+	model.EffectKindUseCreatureAsItem:            command.EffectUseCreatureAsItem,
 }
 
 var effectDestructions = map[model.EffectDestruction]string{
@@ -160,8 +160,8 @@ func fromEffect(effect command.Effect) (model.Effect, error) {
 			return nil, err
 		}
 		return &model.AttackMultiplierEffect{Kind: kind, Percent: *effect.Percent, Constraints: constraints}, nil
-	case command.EffectIgnoreTerrainEffect:
-		return &model.IgnoreTerrainEffect{Kind: kind}, nil
+	case command.EffectNullifyOpponentTerrainEffect:
+		return &model.NullifyOpponentTerrainEffect{Kind: kind}, nil
 	case command.EffectStrikeFirst:
 		return &model.StrikeFirstEffect{Kind: kind}, nil
 	case command.EffectStrikeLast:
@@ -238,8 +238,8 @@ func effectOfMetadata(metadata readmodel.EffectMetadata) (command.Effect, error)
 		return command.Effect{Kind: command.EffectHitPointsOverride, Minimum: &metadata.HitPointsOverride.Minimum, Maximum: &metadata.HitPointsOverride.Maximum}, nil
 	case metadata.AttackMultiplier != nil:
 		return command.Effect{Kind: command.EffectAttackMultiplier, Percent: &metadata.AttackMultiplier.Percent, Constraints: constraintsOfMetadata(metadata.AttackMultiplier.Constraints)}, nil
-	case metadata.IgnoreTerrainEffect != nil:
-		return command.Effect{Kind: command.EffectIgnoreTerrainEffect}, nil
+	case metadata.NullifyOpponentTerrainEffect != nil:
+		return command.Effect{Kind: command.EffectNullifyOpponentTerrainEffect}, nil
 	case metadata.StrikeFirst != nil:
 		return command.Effect{Kind: command.EffectStrikeFirst}, nil
 	case metadata.StrikeLast != nil:

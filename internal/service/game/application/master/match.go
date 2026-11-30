@@ -85,18 +85,18 @@ type ItemSpec struct {
 
 // 効果の写し。種類ごとの値のどれか 1 つだけを持つ（query.Effect と同じ形。アイテムとクリーチャーで共有する。core#178）
 type Effect struct {
-	AttackModifier        *int
-	HitPointsModifier     *int
-	AttackOverride        *EffectRange
-	HitPointsOverride     *EffectRange
-	AttackMultiplier      *EffectAttackMultiplier
-	IgnoreTerrainEffect   bool
-	StrikeFirst           bool
-	StrikeLast            bool
-	NullifyReceivedDamage *EffectNullifyReceivedDamage
-	TollMultiplierPercent *int
-	ForbidInvasion        bool
-	ForbidMovement        bool
+	AttackModifier               *int
+	HitPointsModifier            *int
+	AttackOverride               *EffectRange
+	HitPointsOverride            *EffectRange
+	AttackMultiplier             *EffectAttackMultiplier
+	NullifyOpponentTerrainEffect bool
+	StrikeFirst                  bool
+	StrikeLast                   bool
+	NullifyReceivedDamage        *EffectNullifyReceivedDamage
+	TollMultiplierPercent        *int
+	ForbidInvasion               bool
+	ForbidMovement               bool
 	// 発動する破壊（invading・defending・board）
 	ReturnToHandOnDestruction *EffectReturnToHandOnDestruction
 	GainMagicOnDestruction    *EffectGainMagicOnDestruction
