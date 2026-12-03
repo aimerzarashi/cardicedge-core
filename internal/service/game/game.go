@@ -42,7 +42,7 @@ import (
 type Config struct {
 	Verifier *idp.Verifier
 	Issuer   string
-	// 対戦の進み（Subscription）を、変わらなくても送り直す間隔。通知の取りこぼしを埋める。環境ごとに変える値ではなく、
+	// 対戦の進み（Subscription）を DB から読み直して送る間隔（変わらなくても送る）。環境ごとに変える値ではなく、
 	// テストが短くできるように組み立てで渡す
 	MatchProgressInterval time.Duration
 }
@@ -94,8 +94,19 @@ func New(registry *domaindef.Registry, config Config) *Game {
 	roomReader := repository.NewRoomReader()
 	matchSources := repository.NewMatchSourceReader(entityRefs)
 	matchStore := eventstore.New(registry, match.NewID, match.NewEventType, match.InitialState, match.Evolve)
-	matchAccess := query.NewMatchAccess(matchStore, identifier.New(registry, match.NewID), identifier.New(registry, player.NewID), roomReader.OwnsMatch)
+	matchAccess := query.NewMatchAccess(matchStore, identifier.New(registry, match.NewID), identifier.New(registry, player.NewID))
 	matchEventLoader := eventstore.NewEventLoader(registry, match.NewID, match.NewEventType)
+	loadMatchEvents := func(ctx context.Context, id match.ID) ([]match.Event, error) {
+		loaded, err := matchEventLoader.LoadEvents(ctx, id.Int64())
+		if err != nil {
+			return nil, err
+		}
+		events := make([]match.Event, len(loaded))
+		for i, event := range loaded {
+			events[i] = event.Event.(match.Event)
+		}
+		return events, nil
+	}
 	matchNames := repository.NewMatchNameReader()
 	collections := command.NewCollectionHandler(
 		eventstore.New(registry, collection.NewID, collection.NewEventType, collection.InitialState, collection.Evolve),
@@ -182,19 +193,9 @@ func New(registry *domaindef.Registry, config Config) *Game {
 			entityRefs,
 			repository.NewMatchNameReader().Load,
 			roomReader.FindByMatch,
-			roomReader.OwnsMatch,
+			loadMatchEvents,
 		),
-		matchEvents: query.NewMatchEventsHandler(matchAccess.Authorize, func(ctx context.Context, id match.ID) ([]match.Event, error) {
-			loaded, err := matchEventLoader.LoadEvents(ctx, id.Int64())
-			if err != nil {
-				return nil, err
-			}
-			events := make([]match.Event, len(loaded))
-			for i, event := range loaded {
-				events[i] = event.Event.(match.Event)
-			}
-			return events, nil
-		}, entityRefs, matchNames.Load),
+		matchEvents:   query.NewMatchEventsHandler(matchAccess.Open, loadMatchEvents, entityRefs, matchNames.Load),
 		matchProgress: query.NewMatchProgressBroker(matchAccess.Authorize, repository.NewMatchHeadReader().Load, config.MatchProgressInterval),
 		playerQuery:   query.NewPlayerHandler(repository.NewPlayerReader().GetStarterGrantStatus),
 		avatars: command.NewAvatarHandler(
@@ -301,18 +302,6 @@ func (g *Game) RegisterPolicies(hub *eventdriven.Hub) error {
 		Handle: func(ctx context.Context, event eventstore.LoadedEvent) error {
 			return g.grants.Handle(ctx, event.Event)
 		},
-	})
-}
-
-// 対戦のイベントの通知を、その台でつないでいる Subscription（対戦の進み）に配る。投影・ポリシーと違い処理の記録を持たない
-// （取りこぼしは配り役が間隔ごとに DB から読み直して埋める）。名前は購読者の一覧に載せない
-func (g *Game) RegisterWatchers(hub *eventdriven.Hub) error {
-	return hub.Watch(match.Types().EntityType, func(ref eventdriven.EventRef) {
-		id, err := match.NewID(ref.EntityID)
-		if err != nil {
-			return
-		}
-		g.matchProgress.Notify(id, ref.AggregateVersion)
 	})
 }
 

@@ -268,6 +268,8 @@ func TestEvent_PayloadMatchesGoldenV1(t *testing.T) {
 		&match.MagicDepletedEvent{EventMeta: meta, Participant: by, Magic: 600},
 		&match.CreaturePlacedEvent{EventMeta: meta, Participant: by, HandIndex: 2, Creature: matchtest.PlacedCreatureID(t, 1), Cost: cardtest.Cost(t, 10)},
 		&match.TerritoryInvadedEvent{EventMeta: meta, Participant: by, HandIndex: 2, Cost: cardtest.Cost(t, 10)},
+		&match.ItemChosenEvent{EventMeta: meta, Participant: by, HandIndex: 0},
+		&match.CreatureAsItemChosenEvent{EventMeta: meta, Participant: by, HandIndex: 1},
 		&match.ItemUsedEvent{EventMeta: meta, Participant: by, HandIndex: 0, Cost: cardtest.Cost(t, 20)},
 		&match.CreatureUsedAsItemEvent{EventMeta: meta, Participant: by, HandIndex: 1, Cost: cardtest.Cost(t, 50)},
 		&match.CreatureStruckEvent{EventMeta: meta, Striker: match.BattleSideAttacker, Damage: creaturetest.Attack(t, 10), RemainingHitPoints: creaturetest.HitPoints(t, 5)},
@@ -352,6 +354,57 @@ func ringBoard(t *testing.T) match.Board {
 	}
 }
 
+// 拠点 (0,0) を含む 3×3 の外周の輪に、(1,0) から (1,1) を通って (1,2) へ近道を足した盤面。分かれ道は (1,0) と (1,2)。
+// チェックポイントは (checkpointX, checkpointY)（外周のマス）で、ほかは土地
+func shortcutBoard(t *testing.T, checkpointX, checkpointY int) match.Board {
+	t.Helper()
+	tile := func(x, y int) board.Tile {
+		switch {
+		case x == 0 && y == 0:
+			return boardtest.Tile(t, x, y, "base", "")
+		case x == checkpointX && y == checkpointY:
+			return boardtest.Tile(t, x, y, "checkpoint", "")
+		default:
+			return boardtest.Tile(t, x, y, "land", "fire")
+		}
+	}
+	var tiles []board.Tile
+	for y := range 3 {
+		for x := range 3 {
+			tiles = append(tiles, tile(x, y))
+		}
+	}
+	return match.Board{
+		ID:    boardtest.ID(t, 5),
+		Size:  boardtest.Size(t, 3, 3),
+		Tiles: tiles,
+		Connections: []board.Connection{
+			boardtest.Connection(t, 0, 0, 1, 0), boardtest.Connection(t, 1, 0, 2, 0), boardtest.Connection(t, 2, 0, 2, 1),
+			boardtest.Connection(t, 2, 1, 2, 2), boardtest.Connection(t, 1, 2, 2, 2), boardtest.Connection(t, 0, 2, 1, 2),
+			boardtest.Connection(t, 0, 1, 0, 2), boardtest.Connection(t, 0, 0, 0, 1),
+			boardtest.Connection(t, 1, 0, 1, 1), boardtest.Connection(t, 1, 1, 1, 2),
+		},
+	}
+}
+
+// 3×3 の、すべての隣どうしがつながった盤面（拠点は (0,0)）
+func gridBoard(t *testing.T, checkpointX, checkpointY int) match.Board {
+	t.Helper()
+	b := shortcutBoard(t, checkpointX, checkpointY)
+	b.Connections = nil
+	for y := range 3 {
+		for x := range 3 {
+			if x < 2 {
+				b.Connections = append(b.Connections, boardtest.Connection(t, x, y, x+1, y))
+			}
+			if y < 2 {
+				b.Connections = append(b.Connections, boardtest.Connection(t, x, y, x, y+1))
+			}
+		}
+	}
+	return b
+}
+
 func pos(t *testing.T, x, y int) board.Position {
 	t.Helper()
 	return boardtest.Position(t, x, y)
@@ -398,9 +451,15 @@ func endTurn(t *testing.T, state match.Match, by int) (match.Match, []match.Even
 	return apply(t, state, matchtest.NewRandom(), &match.EndTurnCommand{By: matchtest.Index(t, by)})
 }
 
+func choosePath(t *testing.T, state match.Match, by int, path []board.Position) match.Match {
+	t.Helper()
+	after, _ := apply(t, state, matchtest.NewRandom(), &match.ChoosePathCommand{By: matchtest.Index(t, by), Path: path})
+	return after
+}
+
 func choose(t *testing.T, state match.Match, by int, x, y int) (match.Match, []match.Event) {
 	t.Helper()
-	return apply(t, state, matchtest.NewRandom(), &match.ChoosePathCommand{By: matchtest.Index(t, by), To: pos(t, x, y)})
+	return apply(t, state, matchtest.NewRandom(), &match.ChoosePathCommand{By: matchtest.Index(t, by), Path: []board.Position{pos(t, x, y)}})
 }
 
 func countOf[T match.Event](events []match.Event) int {
@@ -447,7 +506,7 @@ func TestDecide_RejectsCommandThatDoesNotFitThePhase(t *testing.T) {
 	tests := map[string]match.Command{
 		"roll_while_drawing":        &match.RollCommand{By: by},
 		"discard_while_drawing":     &match.DiscardCommand{By: by, HandIndex: 0},
-		"choose_path_while_drawing": &match.ChoosePathCommand{By: by, To: pos(t, 1, 0)},
+		"choose_path_while_drawing": &match.ChoosePathCommand{By: by, Path: []board.Position{pos(t, 1, 0)}},
 		"end_turn_while_drawing":    &match.EndTurnCommand{By: by},
 	}
 	for name, cmd := range tests {
@@ -465,7 +524,7 @@ func TestDecide_RejectsEveryCommandAfterTheMatchEnded(t *testing.T) {
 		"draw":        &match.DrawCommand{By: by},
 		"discard":     &match.DiscardCommand{By: by},
 		"roll":        &match.RollCommand{By: by},
-		"choose_path": &match.ChoosePathCommand{By: by, To: pos(t, 1, 0)},
+		"choose_path": &match.ChoosePathCommand{By: by, Path: []board.Position{pos(t, 1, 0)}},
 		"end_turn":    &match.EndTurnCommand{By: by},
 		"other_turn":  &match.DrawCommand{By: matchtest.Index(t, 0)},
 	}
@@ -707,7 +766,7 @@ func TestDecide_ForkStopsToChooseThePathAndRejectsAPlaceThatCannotBeChosen(t *te
 	require.Equal(t, match.PhaseChoosingPath, state.Phase)
 	require.Equal(t, 2, state.RemainingSteps)
 	require.Equal(t, []board.Position{pos(t, 2, 0), pos(t, 1, 1)}, state.PathChoices())
-	err := decideErr(t, state, &match.ChoosePathCommand{By: matchtest.Index(t, 1), To: pos(t, 0, 0)})
+	err := decideErr(t, state, &match.ChoosePathCommand{By: matchtest.Index(t, 1), Path: []board.Position{pos(t, 0, 0)}})
 	require.ErrorIs(t, err, match.ErrPathNotAllowed)
 }
 
@@ -722,6 +781,140 @@ func TestDecide_ChoosingThePathContinuesTheRemainingSteps(t *testing.T) {
 	require.Equal(t, pos(t, 1, 1), *state.Participants[1].Previous)
 	require.Equal(t, match.PhaseEnding, state.Phase)
 	require.Equal(t, 1, countOf[*match.CheckpointPassedEvent](events))
+}
+
+// 止まれるマスは、途中の分かれ道も先までたどった止まるマス（core#204）
+func TestMatch_PathStopsFollowTheNextForksToWhereThePieceStops(t *testing.T) {
+	state := newMatch(t, shortcutBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 3)
+
+	stops, err := state.PathStops()
+
+	require.NoError(t, err)
+	// (1,0) は次の分かれ道で、外周の (2,0) と近道の (1,1) に分かれる。左回りの (0,1) からも (1,2) に止まる
+	require.Equal(t, []board.Position{pos(t, 2, 1), pos(t, 1, 2)}, stops)
+}
+
+// 止まるマスだけでは、そのマスに止まるすべての道の数と、通るマスを返す（core#204）
+func TestMatch_PathCourseCountsEveryRouteToTheStop(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 4)
+
+	course, err := state.PathCourse(pos(t, 2, 2), nil)
+
+	require.NoError(t, err)
+	// (2,2) へ 4 歩で着く道は、右に 2 回・下に 2 回の並べ方の 6 通り。結果が同じ道もまとめない
+	require.Equal(t, 6, course.Count)
+	require.Equal(t, []board.Position{
+		pos(t, 1, 0), pos(t, 2, 0), pos(t, 0, 1), pos(t, 1, 1), pos(t, 2, 1), pos(t, 0, 2), pos(t, 1, 2),
+	}, course.Tiles)
+	require.Empty(t, course.Routes)
+}
+
+// 通るマスを足すと、そのマスをすべて通る道だけに狭まる。通る順は問わない（core#204）
+func TestMatch_PathCourseNarrowsToRoutesThroughEveryChosenTileInAnyOrder(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 4)
+
+	course, err := state.PathCourse(pos(t, 2, 2), []board.Position{pos(t, 1, 1), pos(t, 1, 0)})
+
+	require.NoError(t, err)
+	require.Equal(t, 2, course.Count)
+	require.Equal(t, []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 2, 1), pos(t, 1, 2)}, course.Tiles)
+	require.Empty(t, course.Routes)
+}
+
+// 残りが 1 つになったら、その道（分かれ道ごとに選ぶ行き先の並び。1 本道のマスは入らない）を返し、その path を 1 回選べば止まるマスまで進む（core#204）
+func TestMatch_PathCourseReturnsTheRouteWhenOnlyOneIsLeft(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 4)
+
+	course, err := state.PathCourse(pos(t, 2, 2), []board.Position{pos(t, 2, 0)})
+
+	require.NoError(t, err)
+	require.Equal(t, 1, course.Count)
+	require.Equal(t, []board.Position{pos(t, 1, 0), pos(t, 2, 0), pos(t, 2, 1)}, course.Tiles)
+	require.Equal(t, []match.PathRoute{{
+		Path:      []board.Position{pos(t, 1, 0), pos(t, 2, 0), pos(t, 2, 2)},
+		Positions: []board.Position{pos(t, 1, 0), pos(t, 2, 0), pos(t, 2, 1), pos(t, 2, 2)},
+	}}, course.Routes)
+	after := choosePath(t, state, 1, course.Routes[0].Path)
+	require.Equal(t, pos(t, 2, 2), after.Participants[1].Position)
+	require.NotEqual(t, match.PhaseChoosingPath, after.Phase)
+}
+
+// 残りの道がどれも同じマスを通り、マスでは狭められない（四角を時計回りと反時計回りに回る）ときは、残りの道をすべて返す（core#204）
+func TestMatch_PathCourseReturnsTheRoutesWhenTilesCannotNarrowThem(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 6)
+
+	course, err := state.PathCourse(pos(t, 1, 1), []board.Position{pos(t, 0, 1), pos(t, 0, 2), pos(t, 1, 0), pos(t, 1, 2)})
+
+	require.NoError(t, err)
+	require.Equal(t, 2, course.Count)
+	require.Equal(t, []match.PathRoute{
+		{
+			Path:      []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 0, 1), pos(t, 0, 2), pos(t, 1, 1)},
+			Positions: []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 0, 1), pos(t, 0, 2), pos(t, 1, 2), pos(t, 1, 1)},
+		},
+		{
+			Path:      []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 1, 2), pos(t, 0, 2), pos(t, 1, 1)},
+			Positions: []board.Position{pos(t, 1, 0), pos(t, 1, 1), pos(t, 1, 2), pos(t, 0, 2), pos(t, 0, 1), pos(t, 1, 1)},
+		},
+	}, course.Routes)
+}
+
+func TestMatch_PathCourseIsEmptyForATileThePieceCannotStopAt(t *testing.T) {
+	state := newMatch(t, gridBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 4)
+
+	course, err := state.PathCourse(pos(t, 1, 0), nil)
+
+	require.NoError(t, err)
+	require.Zero(t, course.Count)
+	require.Empty(t, course.Tiles)
+	require.Empty(t, course.Routes)
+}
+
+// 行き先の並びが尽きてもまだ分かれ道なら、選ぶ段階のまま次の分かれ道で待つ（NPC は 1 つずつ選ぶ）
+func TestDecide_ChoosingPartOfThePathWaitsAtTheNextFork(t *testing.T) {
+	state := newMatch(t, shortcutBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 3)
+
+	after := choosePath(t, state, 1, []board.Position{pos(t, 1, 0)})
+
+	require.Equal(t, pos(t, 1, 0), after.Participants[1].Position)
+	require.Equal(t, match.PhaseChoosingPath, after.Phase)
+}
+
+func TestDecide_RejectsPathBeyondTheStop(t *testing.T) {
+	state := newMatch(t, shortcutBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 3)
+
+	// (0,1) からは分かれ道が無く (1,2) で止まるので、2 つ目の行き先は選べない
+	err := decideErr(t, state, &match.ChoosePathCommand{By: matchtest.Index(t, 1), Path: []board.Position{pos(t, 0, 1), pos(t, 0, 2)}})
+
+	require.ErrorIs(t, err, match.ErrPathNotAllowed)
+}
+
+func TestDecide_RejectsEmptyPath(t *testing.T) {
+	state := newMatch(t, shortcutBoard(t, 2, 2), defaultRules(t))
+	state, _ = drawAndRoll(t, state, 1, 3)
+
+	err := decideErr(t, state, &match.ChoosePathCommand{By: matchtest.Index(t, 1)})
+
+	require.ErrorIs(t, err, match.ErrPathNotAllowed)
+}
+
+func TestMatch_PathStopsAndCourseAreEmptyOutsideChoosingThePath(t *testing.T) {
+	state := newMatch(t, forkBoard(t), defaultRules(t))
+
+	stops, err := state.PathStops()
+	require.NoError(t, err)
+	require.Empty(t, stops)
+	course, err := state.PathCourse(pos(t, 1, 0), nil)
+	require.NoError(t, err)
+	require.Zero(t, course.Count)
 }
 
 func TestDecide_FirstStepOffTheBaseOffersEveryConnectedTile(t *testing.T) {
@@ -1349,6 +1542,7 @@ func valueAt(t *testing.T, state match.Match, x int) int {
 	return state.TerritoryValue(territory)
 }
 
+// 1 つずつ引く TerritoryValue と、まとめて数える TerritoryValues は同じ値になる
 func TestMatch_TerritoryValueMultipliesTheBaseTheLevelAndTheChain(t *testing.T) {
 	type owned struct{ owner, x, level int }
 	tests := []struct {
@@ -1375,6 +1569,7 @@ func TestMatch_TerritoryValueMultipliesTheBaseTheLevelAndTheChain(t *testing.T) 
 				state = withTerritory(t, state, territory.owner, territory.x, territory.level)
 			}
 			require.Equal(t, tt.want, valueAt(t, state, tt.x))
+			require.Equal(t, tt.want, state.TerritoryValues()[pos(t, tt.x, 0)])
 		})
 	}
 }
@@ -1412,12 +1607,30 @@ func TestMatch_ChainAboveTheListUsesTheLastMultiplier(t *testing.T) {
 	require.Equal(t, 150, valueAt(t, state, 1))
 }
 
+// 総魔力は領地の価値（TerritoryValue と同じ数え方）を持ち主ごとに足す
 func TestMatch_TotalMagicAddsTheValueOfOwnTerritories(t *testing.T) {
-	state := newMatch(t, territoryBoard(t), defaultRules(t))
-	state = withTerritory(t, state, 0, 1, 1)
-	state = withTerritory(t, state, 0, 2, 1)
+	type owned struct{ owner, x, level int }
+	tests := []struct {
+		name        string
+		territories []owned
+		want        []int
+	}{
+		{name: "two_of_the_same_element", territories: []owned{{0, 1, 1}, {0, 2, 1}}, want: []int{600 + 150 + 150, 600}},
+		{name: "other_owner_does_not_chain", territories: []owned{{0, 1, 1}, {1, 2, 1}}, want: []int{600 + 100, 600 + 100}},
+		{name: "multi_does_not_chain", territories: []owned{{0, 5, 1}, {0, 1, 1}}, want: []int{600 + 100 + 100, 600}},
+		{name: "level_and_chain_together", territories: []owned{{0, 1, 2}, {0, 2, 1}}, want: []int{600 + 300 + 150, 600}},
+		{name: "neutral_chains", territories: []owned{{0, 6, 1}, {0, 7, 1}}, want: []int{600 + 150 + 150, 600}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			state := newMatch(t, territoryBoard(t), defaultRules(t))
+			for _, territory := range tt.territories {
+				state = withTerritory(t, state, territory.owner, territory.x, territory.level)
+			}
 
-	require.Equal(t, []int{600 + 150 + 150, 600}, state.TotalMagics())
+			require.Equal(t, tt.want, state.TotalMagics())
+		})
+	}
 }
 
 // 通行料を払う
@@ -1873,17 +2086,18 @@ func TestDecide_InvadeIsSettledAtOnceAndAsksTheAttackerForAnItem(t *testing.T) {
 	require.Equal(t, matchtest.Index(t, 1), awaiting)
 }
 
-func TestDecide_AttackWithAnItemPaysItAndAsksTheOwner(t *testing.T) {
+// 選んだ時点では控えるだけで、払うのも手札から移すのも戦闘が始まった直後（戦闘が始まるまで相手に読ませないため。core#185）
+func TestDecide_AttackWithAnItemChoosesItWithoutPayingAndAsksTheOwner(t *testing.T) {
 	state := withItemInHand(t, attacking(t, invadingMatch(t)), 1, 301, 20)
 	itemIndex := len(state.Participants[1].Hand) - 1
 
 	state, events := apply(t, state, matchtest.NewRandom(), &match.AttackCommand{By: matchtest.Index(t, 1), ItemHandIndex: &itemIndex})
 
-	used := eventOf[*match.ItemUsedEvent](t, events)
-	require.Equal(t, itemIndex, used.HandIndex)
-	require.Equal(t, matchtest.Index(t, 1), used.Participant)
-	require.Equal(t, 600-10-20, state.Participants[1].Magic)
-	require.NotContains(t, state.Participants[1].Hand, cardtest.Ref(t, card.ItemEntityType, 301))
+	chosen := eventOf[*match.ItemChosenEvent](t, events)
+	require.Equal(t, match.ItemChosenEvent{EventMeta: chosen.EventMeta, Participant: matchtest.Index(t, 1), HandIndex: itemIndex}, *chosen)
+	require.Zero(t, countOf[*match.ItemUsedEvent](events))
+	require.Equal(t, 600-10, state.Participants[1].Magic)
+	require.Contains(t, state.Participants[1].Hand, cardtest.Ref(t, card.ItemEntityType, 301))
 	require.Equal(t, match.PhaseDefending, state.Phase)
 	awaiting, _ := state.AwaitingParticipant()
 	require.Equal(t, matchtest.Index(t, 0), awaiting)
@@ -1908,7 +2122,7 @@ func withCreatureInHand(t *testing.T, state match.Match, participant int, id int
 	return state
 }
 
-func TestDecide_AttackWithACreatureAsItemPaysItAndAsksTheOwner(t *testing.T) {
+func TestDecide_AttackWithACreatureAsItemChoosesItWithoutPayingAndAsksTheOwner(t *testing.T) {
 	// 手札の残りは無属性なので、地属性だけを受け付ける援護で出せるのは足したクリーチャーだけ
 	state := withCreatureEffects(t, attacking(t, invadingMatch(t)), []effect.Effect{effecttest.UseCreatureAsItem(t, "earth")}, nil)
 	state = withCreatureInHand(t, state, 1, 151, 20, 30, 30, "earth")
@@ -1918,10 +2132,10 @@ func TestDecide_AttackWithACreatureAsItemPaysItAndAsksTheOwner(t *testing.T) {
 
 	state, events := apply(t, state, matchtest.NewRandom(), &match.UseCreatureAsItemCommand{By: matchtest.Index(t, 1), HandIndex: creatureIndex})
 
-	used := eventOf[*match.CreatureUsedAsItemEvent](t, events)
-	require.Equal(t, match.CreatureUsedAsItemEvent{EventMeta: used.EventMeta, Participant: matchtest.Index(t, 1), HandIndex: creatureIndex, Cost: cardtest.Cost(t, 20)}, *used)
-	require.Equal(t, 600-10-20, state.Participants[1].Magic)
-	require.Equal(t, []card.Ref{cardtest.CreatureRef(t, 151)}, state.Participants[1].DiscardPile)
+	chosen := eventOf[*match.CreatureAsItemChosenEvent](t, events)
+	require.Equal(t, match.CreatureAsItemChosenEvent{EventMeta: chosen.EventMeta, Participant: matchtest.Index(t, 1), HandIndex: creatureIndex}, *chosen)
+	require.Equal(t, 600-10, state.Participants[1].Magic)
+	require.Empty(t, state.Participants[1].DiscardPile)
 	require.Equal(t, match.PhaseDefending, state.Phase)
 }
 
@@ -2176,7 +2390,7 @@ func battleLines(events []match.Event) []string {
 				lines = append(lines, modified(e.Side, "item:"+string(e.Effect), *e.Change))
 				break
 			}
-			// 地形効果を無視する: 相手の HP から地形効果の分を除く
+			// 相手の地形効果を無効にする: 相手の HP から地形効果の分を除く
 			opponent := match.BattleSideDefender
 			if e.Side == match.BattleSideDefender {
 				opponent = match.BattleSideAttacker
@@ -2277,23 +2491,23 @@ func TestResolveBattle_ProducesTheEventsFromTheInput(t *testing.T) {
 			want: []string{"defender item:attack_multiplier AT+20 HP+0 → 30/40", "attacker strikes 10 → 30", "defender strikes 30 → 10"}},
 		{name: "scroll_ignores_the_terrain_effect_of_the_defender",
 			input: matchtest.Battle(t).Elements(defender, "fire").Land(element.LandFire, 2).
-				Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire")),
+				Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire")),
 			want: []string{
 				"attacker item:attack_override AT+20 HP+0 → 30/40", "defender terrain AT+0 HP+20 → 10/60", "attacker item:attack_multiplier AT+15 HP+0 → 45/40",
-				"attacker activates item:ignore_terrain_effect → defender 10/40", "attacker strikes 45 → 0",
+				"attacker activates item:nullify_opponent_terrain_effect → defender 10/40", "attacker strikes 45 → 0",
 			}},
-		{name: "ignore_terrain_effect_without_a_terrain_effect", input: matchtest.Battle(t).Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect()),
+		{name: "nullify_opponent_terrain_effect_without_a_terrain_effect", input: matchtest.Battle(t).Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect()),
 			want: []string{"attacker item:attack_override AT+20 HP+0 → 30/40", "attacker strikes 30 → 10", "defender strikes 10 → 30"}},
-		{name: "ignore_terrain_effect_after_the_defender_strikes_first",
-			input: matchtest.Battle(t).Elements(defender, "fire").Land(element.LandFire, 1).Effects(defender, first).Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect()),
+		{name: "nullify_opponent_terrain_effect_after_the_defender_strikes_first",
+			input: matchtest.Battle(t).Elements(defender, "fire").Land(element.LandFire, 1).Effects(defender, first).Item(attacker, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect()),
 			want: []string{
 				"attacker item:attack_override AT+20 HP+0 → 30/40", "defender terrain AT+0 HP+10 → 10/50", "defender activates strike_first",
-				"defender strikes 10 → 30", "attacker activates item:ignore_terrain_effect → defender 10/40", "attacker strikes 30 → 10",
+				"defender strikes 10 → 30", "attacker activates item:nullify_opponent_terrain_effect → defender 10/40", "attacker strikes 30 → 10",
 			}},
-		{name: "ignore_terrain_effect_then_nullify_received_damage",
-			input: matchtest.Battle(t).Elements(attacker, "fire").Elements(defender, "fire").Land(element.LandFire, 1).Effects(defender, immunity).Item(attacker, card.ItemCategoryScroll, effect.NewIgnoreTerrainEffect()),
+		{name: "nullify_opponent_terrain_effect_then_nullify_received_damage",
+			input: matchtest.Battle(t).Elements(attacker, "fire").Elements(defender, "fire").Land(element.LandFire, 1).Effects(defender, immunity).Item(attacker, card.ItemCategoryScroll, effect.NewNullifyOpponentTerrainEffect()),
 			want: []string{
-				"defender terrain AT+0 HP+10 → 10/50", "attacker activates item:ignore_terrain_effect → defender 10/40", "defender activates nullify_received_damage",
+				"defender terrain AT+0 HP+10 → 10/50", "attacker activates item:nullify_opponent_terrain_effect → defender 10/40", "defender activates nullify_received_damage",
 				"attacker strikes 0 → 40", "defender strikes 10 → 30",
 			}},
 		// アイテムの増減は、クリーチャーの効果と同じく増減が 0 でも発動する（core#175）
@@ -2445,7 +2659,7 @@ func goldenBattleInput(t *testing.T) match.BattleInput {
 	// 攻める側はアイテムの代わりにクリーチャーを出した（援護。アイテムの枠は 1 つなので、守る側のアイテムと分けて形を確かめる）
 	input.Attacker.Spec.Effects = effecttest.Effects(t, effecttest.UseCreatureAsItem(t, "earth", "neutral"))
 	input.Attacker.CreatureAsItem = &match.BattleCreatureAsItem{Card: cardtest.CreatureRef(t, 151), Spec: *creatureSpec(t, 151)}
-	input.Defender.Item = battleItem(t, 302, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire"))
+	input.Defender.Item = battleItem(t, 302, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire"))
 	input.Defender.Spec.Effects = effecttest.Effects(t, effecttest.HitPointsModifier(20))
 	input.Attacker.AdjacentTerritories = []board.Position{boardtest.Position(t, 0, 0), boardtest.Position(t, 2, 0)}
 	input.Defender.AdjacentTerritories = []board.Position{boardtest.Position(t, 3, 1)}
@@ -2559,6 +2773,43 @@ func TestEvolve_BattleCreatureKeepsEachLayer(t *testing.T) {
 	require.Equal(t, match.BattleStats{Attack: creaturetest.Attack(t, 55), HitPoints: creaturetest.HitPoints(t, 20)}, attacker.Stats())
 }
 
+// 両方が選び終えたら戦闘が始まり（伏せていたアイテムが分かる）、その直後に控えたアイテムを攻める側 → 守る側の順に出す（払って捨て札へ。
+// 始まる前に払うと、戦闘の前に中身を明かすことになる。core#185）
+func TestDecide_BattleStartsThenUsesTheChosenItemsInOrder(t *testing.T) {
+	state := withTerritory(t, newMatch(t, territoryBoard(t), defaultRules(t)), 0, 2, 2)
+	state, _ = drawAndRoll(t, state, 1, 2)
+	state, weapon := withBattleItem(t, attacking(t, state), 1, 301, card.ItemCategoryWeapon, effect.NewAttackModifierEffect(effect.NewAttackModifier(25)))
+	state = attackWithItem(t, state, weapon)
+	state, armor := withBattleItem(t, state, 0, 302, card.ItemCategoryArmor, effect.NewHitPointsModifierEffect(effect.NewHitPointsModifier(15)))
+	attackerMagic, defenderMagic := state.Participants[1].Magic, state.Participants[0].Magic
+
+	_, events := defendWithItem(t, state, armor)
+
+	chosen, ok := events[0].(*match.ItemChosenEvent)
+	require.True(t, ok)
+	require.Equal(t, matchtest.Index(t, 0), chosen.Participant)
+	_, ok = events[1].(*match.BattleStartedEvent)
+	require.True(t, ok)
+	attackerUsed, ok := events[2].(*match.ItemUsedEvent)
+	require.True(t, ok)
+	require.Equal(t, match.ItemUsedEvent{EventMeta: attackerUsed.EventMeta, Participant: matchtest.Index(t, 1), HandIndex: weapon, Cost: attackerUsed.Cost}, *attackerUsed)
+	defenderUsed, ok := events[3].(*match.ItemUsedEvent)
+	require.True(t, ok)
+	require.Equal(t, match.ItemUsedEvent{EventMeta: defenderUsed.EventMeta, Participant: matchtest.Index(t, 0), HandIndex: armor, Cost: defenderUsed.Cost}, *defenderUsed)
+	// 出し終えた時点の状態（戦闘の後は通行料などで魔力が変わるため）
+	var next match.State = state
+	for _, event := range events[:4] {
+		var err error
+		next, err = match.Evolve(next, event)
+		require.NoError(t, err)
+	}
+	state = next.(match.Match)
+	require.Equal(t, attackerMagic-attackerUsed.Cost.Int(), state.Participants[1].Magic)
+	require.Equal(t, defenderMagic-defenderUsed.Cost.Int(), state.Participants[0].Magic)
+	require.Contains(t, state.Participants[1].DiscardPile, cardtest.Ref(t, card.ItemEntityType, 301))
+	require.Contains(t, state.Participants[0].DiscardPile, cardtest.Ref(t, card.ItemEntityType, 302))
+}
+
 // 戦闘の入力は、戦闘が始まる時点の状態から集める（決まりそのものは TestResolveBattle_ProducesTheEventsFromTheInput）
 func TestDecide_BattleStartsWithTheInputGatheredFromTheState(t *testing.T) {
 	state := withTerritory(t, newMatch(t, territoryBoard(t), defaultRules(t)), 0, 2, 2)
@@ -2572,9 +2823,7 @@ func TestDecide_BattleStartsWithTheInputGatheredFromTheState(t *testing.T) {
 
 	state, events := defendWithItem(t, state, armor)
 
-	started, ok := events[1].(*match.BattleStartedEvent)
-	require.True(t, ok)
-	input := started.Input
+	input := eventOf[*match.BattleStartedEvent](t, events).Input
 	require.Equal(t, creaturetest.Attack(t, 10), input.Attacker.Spec.Attack)
 	require.Equal(t, creaturetest.HitPoints(t, 40), input.Attacker.HitPoints)
 	require.Equal(t, creaturetest.Attack(t, 20), input.Defender.Spec.Attack)
@@ -2593,17 +2842,17 @@ func TestDecide_BattleStartsWithTheInputGatheredFromTheState(t *testing.T) {
 	require.Nil(t, state.Battle)
 }
 
-// 地形効果を無視されると、増えた分で傷を防げず、受けたダメージがそのまま領地に残る
-func TestDecide_IgnoredTerrainEffectDoesNotAbsorbTheDamageOfTheTerritory(t *testing.T) {
+// 地形効果を無効にされると、増えた分で傷を防げず、受けたダメージがそのまま領地に残る
+func TestDecide_NullifiedTerrainEffectDoesNotAbsorbTheDamageOfTheTerritory(t *testing.T) {
 	state := withTerritory(t, newMatch(t, territoryBoard(t), defaultRules(t)), 0, 2, 2)
 	state, _ = drawAndRoll(t, state, 1, 2)
-	state, scroll := withBattleItem(t, attacking(t, state), 1, 301, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect())
+	state, scroll := withBattleItem(t, attacking(t, state), 1, 301, card.ItemCategoryScroll, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect())
 	state = attackWithItem(t, state, scroll)
 	state = withDefenderElements(t, withBattlers(t, state, 10, 40, 20, 40), "fire")
 
 	state, events := defend(t, state)
 
-	// 地形効果 +20 は無視され、HP 40 に 30 のダメージ（無視されなければ、増えた 20 を超えた 10 だけが傷になり 30 が残る）
+	// 地形効果 +20 は無効にされ、HP 40 に 30 のダメージ（無効にされなければ、増えた 20 を超えた 10 だけが傷になり 30 が残る）
 	require.Equal(t, 1, countOf[*match.BattleTerrainEffectActivatedEvent](events))
 	repelled := eventOf[*match.InvasionFailedEvent](t, events)
 	require.Equal(t, creaturetest.HitPoints(t, 10), repelled.TerritoryHitPoints)
@@ -2671,7 +2920,8 @@ func TestDecide_AttackerDestroyedByAnEffectGoesToTheDiscardPileAndPaysTheToll(t 
 
 	repelled := eventOf[*match.InvasionFailedEvent](t, events)
 	require.Equal(t, creaturetest.HitPoints(t, 30), repelled.TerritoryHitPoints)
-	require.Len(t, state.Participants[1].Hand, handBefore)
+	// 選んだアイテムは戦闘が始まった直後に手札から出て、倒されたクリーチャーは手札に戻らない（core#185）
+	require.Len(t, state.Participants[1].Hand, handBefore-1)
 	require.Equal(t, 1, countOf[*match.TollPaidEvent](events))
 }
 
@@ -4015,7 +4265,7 @@ func commandOf(t *testing.T, state match.Match, action matchaction.Action) match
 	case matchaction.ActionChoosePath:
 		cmd := &match.ChoosePathCommand{By: by}
 		if choices := state.PathChoices(); len(choices) > 0 {
-			cmd.To = choices[0]
+			cmd.Path = choices[:1]
 		}
 		return cmd
 	case matchaction.ActionPlaceCreature:
@@ -4157,5 +4407,128 @@ func TestDecide_AcceptsExactlyTheActionChoices(t *testing.T) {
 				})
 			}
 		})
+	}
+}
+
+// 選べる手札と選べない手札（理由つき）は、場面ごとに手札をちょうど分ける（選べるものは理由の無いものなので、決まりは 1 か所。core#213）
+func TestMatch_UnselectablesAndChoicesSplitTheHand(t *testing.T) {
+	tests := []struct {
+		name          string
+		state         func(t *testing.T) match.Match
+		by            int
+		choices       func(match.Match) []int
+		unselectables func(match.Match) []match.UnselectableHand
+	}{
+		{
+			name:          "place",
+			state:         func(t *testing.T) match.Match { return rolledTo(t, territoryBoardMatch(t), 2) },
+			by:            1,
+			choices:       match.Match.PlaceChoices,
+			unselectables: match.Match.PlaceUnselectables,
+		},
+		{
+			name:          "invade",
+			state:         invadingMatch,
+			by:            1,
+			choices:       match.Match.InvadeChoices,
+			unselectables: match.Match.InvadeUnselectables,
+		},
+		{
+			name:  "spell",
+			state: rollingWithSpell,
+			by:    1,
+			choices: func(state match.Match) []int {
+				var indices []int
+				for _, choice := range state.SpellChoices() {
+					indices = append(indices, choice.HandIndex)
+				}
+				return indices
+			},
+			unselectables: match.Match.SpellUnselectables,
+		},
+		{
+			name:  "item",
+			state: func(t *testing.T) match.Match { return withItemInHand(t, attacking(t, invadingMatch(t)), 1, 301, 20) },
+			by:    1,
+			choices: func(state match.Match) []int {
+				return append(state.ItemChoices(), state.CreatureAsItemChoices()...)
+			},
+			unselectables: match.Match.ItemUnselectables,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			state := tt.state(t)
+			unselectables := tt.unselectables(state)
+			indices := slices.Clone(tt.choices(state))
+			for _, unselectable := range unselectables {
+				require.NotEmpty(t, unselectable.Reasons)
+				indices = append(indices, unselectable.HandIndex)
+			}
+			slices.Sort(indices)
+			hand := make([]int, len(state.Participants[tt.by].Hand))
+			for i := range hand {
+				hand[i] = i
+			}
+			require.Equal(t, hand, indices)
+		})
+	}
+}
+
+// 配置で選べない手札は、当たる理由をすべて持つ（クリーチャーでない手札は種類の理由だけ）
+func TestMatch_PlaceUnselectablesGiveEveryReason(t *testing.T) {
+	state := withHandRestrictedFrom(t, rolledTo(t, territoryBoardMatch(t), 2), 1, "fire")
+	state.Participants = slices.Clone(state.Participants)
+	state.Participants[1].Magic = 0
+	specs := state.CardSpecs()
+
+	unselectables := state.PlaceUnselectables()
+
+	require.Len(t, unselectables, len(state.Participants[1].Hand))
+	for _, unselectable := range unselectables {
+		if specs[state.Participants[1].Hand[unselectable.HandIndex]].Creature == nil {
+			require.Equal(t, []match.UnselectableReason{match.UnselectableNotCreature}, unselectable.Reasons)
+			continue
+		}
+		require.Equal(t, []match.UnselectableReason{match.UnselectableInsufficientMagic, match.UnselectablePlacementRestricted}, unselectable.Reasons)
+	}
+}
+
+// スペルを使ったターンは、どのスペルにも「もう使った」が付く
+func TestMatch_SpellUnselectablesAfterASpellIsUsed(t *testing.T) {
+	state := rollingWithSpell(t)
+	state.SpellUsed = true
+
+	unselectables := state.SpellUnselectables()
+
+	require.Contains(t, unselectables, match.UnselectableHand{HandIndex: spellIndex(state), Reasons: []match.UnselectableReason{match.UnselectableSpellAlreadyUsed}})
+	require.Empty(t, state.SpellChoices())
+}
+
+// 戦闘で、戦うクリーチャーが持てない分類のアイテムには「アイテム制限」が付く
+func TestMatch_ItemUnselectablesGiveTheItemRestriction(t *testing.T) {
+	state := withLastItemCategory(t, withItemInHand(t, attacking(t, invadingMatch(t)), 1, 301, 20), 1, card.ItemCategoryArmor)
+	invasion := *state.Invasion
+	invasion.Base.ItemRestrictions = creaturetest.ItemRestrictions(t, "armor")
+	state.Invasion = &invasion
+
+	require.Contains(t, state.ItemUnselectables(), match.UnselectableHand{
+		HandIndex: len(state.Participants[1].Hand) - 1, Reasons: []match.UnselectableReason{match.UnselectableItemRestricted},
+	})
+}
+
+// 交換で選べない組は、使える領地ごとに、その土地での理由を持つ
+func TestMatch_ExchangeUnselectablesAreGivenPerTerritory(t *testing.T) {
+	state := withHandRestrictedFrom(t, rolledTo(t, withTerritory(t, territoryBoardMatch(t), 1, 1, 1), 2), 1, "fire")
+	specs := state.CardSpecs()
+
+	unselectables := state.ExchangeUnselectables()
+
+	require.NotEmpty(t, unselectables)
+	for _, unselectable := range unselectables {
+		require.Equal(t, pos(t, 1, 0), unselectable.Position)
+		if specs[state.Participants[1].Hand[unselectable.HandIndex]].Creature != nil {
+			require.Contains(t, unselectable.Reasons, match.UnselectablePlacementRestricted)
+		}
 	}
 }

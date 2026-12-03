@@ -370,7 +370,7 @@ func TestDecide_RegisterGivesTheDefaultCategoryAndNoEffects(t *testing.T) {
 func TestDecide_CategoryAndEffectsChangeWhileDraft(t *testing.T) {
 	f := newFixture(t)
 	registered, _ := f.register(t)
-	effects := effecttest.Effects(t, effecttest.AttackOverride(t, 30), effect.NewIgnoreTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire"))
+	effects := effecttest.Effects(t, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect(), effecttest.AttackMultiplier(t, 150, "fire"))
 
 	categorized, _ := f.decide(t, registered, &item.ChangeCategoryCommand{Category: card.ItemCategoryScroll, ChangedBy: f.registeredBy})
 	state, _ := f.decide(t, categorized, &item.ChangeEffectsCommand{Effects: effects, ChangedBy: f.registeredBy})
@@ -430,9 +430,9 @@ func TestCategory_AllowsTheEffectKindsOfTheTable(t *testing.T) {
 	}{
 		{name: "weapon", category: card.ItemCategoryWeapon, allowed: []effect.Kind{effect.KindAttackModifier, effect.KindAttackMultiplier}},
 		{name: "armor", category: card.ItemCategoryArmor, allowed: []effect.Kind{effect.KindHitPointsModifier}},
-		{name: "scroll", category: card.ItemCategoryScroll, allowed: []effect.Kind{effect.KindAttackOverride, effect.KindAttackMultiplier, effect.KindIgnoreTerrainEffect}},
+		{name: "scroll", category: card.ItemCategoryScroll, allowed: []effect.Kind{effect.KindAttackOverride, effect.KindAttackMultiplier, effect.KindNullifyOpponentTerrainEffect}},
 	}
-	kinds := []effect.Kind{effect.KindAttackModifier, effect.KindHitPointsModifier, effect.KindAttackOverride, effect.KindAttackMultiplier, effect.KindIgnoreTerrainEffect}
+	kinds := []effect.Kind{effect.KindAttackModifier, effect.KindHitPointsModifier, effect.KindAttackOverride, effect.KindAttackMultiplier, effect.KindNullifyOpponentTerrainEffect}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, kind := range kinds {

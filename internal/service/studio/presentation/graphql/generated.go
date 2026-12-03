@@ -467,10 +467,6 @@ type ComplexityRoot struct {
 		Minimum func(childComplexity int) int
 	}
 
-	IgnoreTerrainEffect struct {
-		Kind func(childComplexity int) int
-	}
-
 	InvalidBoardStatusTransitionError struct {
 		Message func(childComplexity int) int
 	}
@@ -711,6 +707,10 @@ type ComplexityRoot struct {
 
 	NpcMindsetNotFoundError struct {
 		Message func(childComplexity int) int
+	}
+
+	NullifyOpponentTerrainEffect struct {
+		Kind func(childComplexity int) int
 	}
 
 	NullifyReceivedDamageEffect struct {
@@ -2417,13 +2417,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.HitPointsOverrideEffect.Minimum(childComplexity), true
 
-	case "IgnoreTerrainEffect.kind":
-		if e.ComplexityRoot.IgnoreTerrainEffect.Kind == nil {
-			break
-		}
-
-		return e.ComplexityRoot.IgnoreTerrainEffect.Kind(childComplexity), true
-
 	case "InvalidBoardStatusTransitionError.message":
 		if e.ComplexityRoot.InvalidBoardStatusTransitionError.Message == nil {
 			break
@@ -3607,6 +3600,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcMindsetNotFoundError.Message(childComplexity), true
+
+	case "NullifyOpponentTerrainEffect.kind":
+		if e.ComplexityRoot.NullifyOpponentTerrainEffect.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NullifyOpponentTerrainEffect.Kind(childComplexity), true
 
 	case "NullifyReceivedDamageEffect.constraints":
 		if e.ComplexityRoot.NullifyReceivedDamageEffect.Constraints == nil {
@@ -11401,29 +11401,6 @@ func (ec *executionContext) fieldContext_HitPointsOverrideEffect_maximum(_ conte
 	return graphql.NewScalarFieldContext("HitPointsOverrideEffect", field, false, false, "Int")
 }
 
-func (ec *executionContext) _IgnoreTerrainEffect_kind(ctx context.Context, field graphql.CollectedField, obj *model.IgnoreTerrainEffect) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_IgnoreTerrainEffect_kind(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Kind, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.EffectKind) graphql.Marshaler {
-			return ec.marshalNEffectKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐEffectKind(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_IgnoreTerrainEffect_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("IgnoreTerrainEffect", field, false, false, "EffectKind")
-}
-
 func (ec *executionContext) _InvalidBoardStatusTransitionError_message(ctx context.Context, field graphql.CollectedField, obj *model.InvalidBoardStatusTransitionError) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -16079,6 +16056,29 @@ func (ec *executionContext) _NpcMindsetNotFoundError_message(ctx context.Context
 }
 func (ec *executionContext) fieldContext_NpcMindsetNotFoundError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("NpcMindsetNotFoundError", field, false, false, "String")
+}
+
+func (ec *executionContext) _NullifyOpponentTerrainEffect_kind(ctx context.Context, field graphql.CollectedField, obj *model.NullifyOpponentTerrainEffect) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NullifyOpponentTerrainEffect_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.EffectKind) graphql.Marshaler {
+			return ec.marshalNEffectKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐEffectKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NullifyOpponentTerrainEffect_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NullifyOpponentTerrainEffect", field, false, false, "EffectKind")
 }
 
 func (ec *executionContext) _NullifyReceivedDamageEffect_kind(ctx context.Context, field graphql.CollectedField, obj *model.NullifyReceivedDamageEffect) (ret graphql.Marshaler) {
@@ -27794,13 +27794,13 @@ func (ec *executionContext) _Effect(ctx context.Context, sel ast.SelectionSet, o
 			return graphql.Null
 		}
 		return ec._NullifyReceivedDamageEffect(ctx, sel, obj)
-	case model.IgnoreTerrainEffect:
-		return ec._IgnoreTerrainEffect(ctx, sel, &obj)
-	case *model.IgnoreTerrainEffect:
+	case model.NullifyOpponentTerrainEffect:
+		return ec._NullifyOpponentTerrainEffect(ctx, sel, &obj)
+	case *model.NullifyOpponentTerrainEffect:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._IgnoreTerrainEffect(ctx, sel, obj)
+		return ec._NullifyOpponentTerrainEffect(ctx, sel, obj)
 	case model.HitPointsOverrideEffect:
 		return ec._HitPointsOverrideEffect(ctx, sel, &obj)
 	case *model.HitPointsOverrideEffect:
@@ -33829,39 +33829,6 @@ func (ec *executionContext) _HitPointsOverrideEffect(ctx context.Context, sel as
 	return out
 }
 
-var ignoreTerrainEffectImplementors = []string{"IgnoreTerrainEffect", "Effect"}
-
-func (ec *executionContext) _IgnoreTerrainEffect(ctx context.Context, sel ast.SelectionSet, obj *model.IgnoreTerrainEffect) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, ignoreTerrainEffectImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("IgnoreTerrainEffect")
-		case "kind":
-			out.Values[i] = ec._IgnoreTerrainEffect_kind(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
 var invalidBoardStatusTransitionErrorImplementors = []string{"InvalidBoardStatusTransitionError", "RetireBoardResult"}
 
 func (ec *executionContext) _InvalidBoardStatusTransitionError(ctx context.Context, sel ast.SelectionSet, obj *model.InvalidBoardStatusTransitionError) graphql.Marshaler {
@@ -35629,6 +35596,39 @@ func (ec *executionContext) _NpcMindsetNotFoundError(ctx context.Context, sel as
 			out.Values[i] = graphql.MarshalString("NpcMindsetNotFoundError")
 		case "message":
 			out.Values[i] = ec._NpcMindsetNotFoundError_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var nullifyOpponentTerrainEffectImplementors = []string{"NullifyOpponentTerrainEffect", "Effect"}
+
+func (ec *executionContext) _NullifyOpponentTerrainEffect(ctx context.Context, sel ast.SelectionSet, obj *model.NullifyOpponentTerrainEffect) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, nullifyOpponentTerrainEffectImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NullifyOpponentTerrainEffect")
+		case "kind":
+			out.Values[i] = ec._NullifyOpponentTerrainEffect_kind(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

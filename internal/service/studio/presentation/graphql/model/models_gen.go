@@ -2022,17 +2022,6 @@ func (HitPointsOverrideEffect) IsEffect() {}
 // 効果の種類
 func (this HitPointsOverrideEffect) GetKind() EffectKind { return this.Kind }
 
-// 地形効果を無視する
-type IgnoreTerrainEffect struct {
-	// 効果の種類
-	Kind EffectKind `json:"kind"`
-}
-
-func (IgnoreTerrainEffect) IsEffect() {}
-
-// 効果の種類
-func (this IgnoreTerrainEffect) GetKind() EffectKind { return this.Kind }
-
 // 準備中のボードを使用不可にしようとした（準備中から移れるのは公開中だけ）
 type InvalidBoardStatusTransitionError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
@@ -2488,6 +2477,17 @@ func (NpcMindsetNotFoundError) IsDeleteNpcMindsetResult() {}
 func (NpcMindsetNotFoundError) IsPublishNpcMindsetResult() {}
 
 func (NpcMindsetNotFoundError) IsRetireNpcMindsetResult() {}
+
+// 相手の地形効果を無効にする
+type NullifyOpponentTerrainEffect struct {
+	// 効果の種類
+	Kind EffectKind `json:"kind"`
+}
+
+func (NullifyOpponentTerrainEffect) IsEffect() {}
+
+// 効果の種類
+func (this NullifyOpponentTerrainEffect) GetKind() EffectKind { return this.Kind }
 
 // 受けるダメージを 0 にする
 type NullifyReceivedDamageEffect struct {
@@ -4420,8 +4420,8 @@ const (
 	EffectKindHitPointsOverride EffectKind = "HIT_POINTS_OVERRIDE"
 	// AT の倍率（制約を満たすとき、増減・上書きの後に AT に倍率を掛ける。発動したうち一番高い倍率を 1 回だけ）
 	EffectKindAttackMultiplier EffectKind = "ATTACK_MULTIPLIER"
-	// 地形効果を無視する（相手の地形効果を無視してダメージを与える）
-	EffectKindIgnoreTerrainEffect EffectKind = "IGNORE_TERRAIN_EFFECT"
+	// 相手の地形効果を無効にする（持ち主が攻撃する直前に、相手の地形効果の分を戦闘の値から除く）
+	EffectKindNullifyOpponentTerrainEffect EffectKind = "NULLIFY_OPPONENT_TERRAIN_EFFECT"
 	// 先に攻撃する（戦闘で、先に攻撃する効果の無い相手より先に攻撃する。後に攻撃すると一緒には持てない）
 	EffectKindStrikeFirst EffectKind = "STRIKE_FIRST"
 	// 後に攻撃する（戦闘で、後に攻撃する効果の無い相手より後に攻撃する。先に攻撃すると一緒には持てない）
@@ -4448,7 +4448,7 @@ var AllEffectKind = []EffectKind{
 	EffectKindAttackOverride,
 	EffectKindHitPointsOverride,
 	EffectKindAttackMultiplier,
-	EffectKindIgnoreTerrainEffect,
+	EffectKindNullifyOpponentTerrainEffect,
 	EffectKindStrikeFirst,
 	EffectKindStrikeLast,
 	EffectKindNullifyReceivedDamage,
@@ -4462,7 +4462,7 @@ var AllEffectKind = []EffectKind{
 
 func (e EffectKind) IsValid() bool {
 	switch e {
-	case EffectKindAttackModifier, EffectKindHitPointsModifier, EffectKindAttackOverride, EffectKindHitPointsOverride, EffectKindAttackMultiplier, EffectKindIgnoreTerrainEffect, EffectKindStrikeFirst, EffectKindStrikeLast, EffectKindNullifyReceivedDamage, EffectKindTollMultiplier, EffectKindForbidInvasion, EffectKindForbidMovement, EffectKindReturnToHandOnDestruction, EffectKindGainMagicOnDestruction, EffectKindUseCreatureAsItem:
+	case EffectKindAttackModifier, EffectKindHitPointsModifier, EffectKindAttackOverride, EffectKindHitPointsOverride, EffectKindAttackMultiplier, EffectKindNullifyOpponentTerrainEffect, EffectKindStrikeFirst, EffectKindStrikeLast, EffectKindNullifyReceivedDamage, EffectKindTollMultiplier, EffectKindForbidInvasion, EffectKindForbidMovement, EffectKindReturnToHandOnDestruction, EffectKindGainMagicOnDestruction, EffectKindUseCreatureAsItem:
 		return true
 	}
 	return false

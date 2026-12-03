@@ -21,13 +21,14 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 )
 
-var ErrListenerStopped = errors.New("eventdriven: listener stopped before ready")
-
 type Options struct {
 	WorkerCount int
-	// やることの表を読む間隔。起動時と再接続時は間隔によらずすぐ読むため、間隔で拾うのは失敗した集約の試し直しと、
-	// 投影を足したとき・作り直すときに入れた行
+	// やることの表を読み、前に読んだときから増えた行・版が上がった行を積む間隔。新しいイベントは、これで拾う（core#198）
 	PollInterval time.Duration
+	// やることの表の行を、前に読んだときと比べずにすべて積む間隔。版が変わらずに残った行（失敗した集約・ほかの台が処理の途中で
+	// 止まった行・投影を足したとき・作り直すときに入れた行）は、これで拾う。PollInterval で毎回すべてを積まないのは、失敗し続ける投影を
+	// その間隔ごとに作り直して ERROR のログを出し、残ったポリシーの行にもその間隔ごとにロックと失敗の記録の読み込みをするため
+	FullPollInterval time.Duration
 	// ポリシーが失敗してから、やり直すまでの間隔。投影には使わない（投影は何度作り直しても害が無く、失敗の記録を持たない）
 	RetryInterval time.Duration
 	// ポリシーが 1 つの集約で失敗できる回数。この回数に達すると、デッドレターとしてやり直さなくなる
@@ -49,14 +50,10 @@ type Hub struct {
 	loaders        map[domaindef.EntityTypeID]eventstore.EventLoader
 	registered     map[int16]*registeredSubscriber
 	// 集約の種別 → その種別を購読する購読者（投影・ポリシー）の id
-	routes map[domaindef.EntityTypeID][]int16
-	// 集約の種別 → 通知を見るだけの口（Watch）
-	watchers  map[domaindef.EntityTypeID][]func(EventRef)
+	routes    map[domaindef.EntityTypeID][]int16
 	scheduler *scheduler
 	// 複数台で、1 つの単位を 1 台だけが処理するためのロック（lock.go）
-	locks unitLocks
-	// 再接続の合図。容量 1 で、待たずに送る（探している最中に何回来ても、終わった後に 1 回探すだけ）
-	pollNow chan struct{}
+	locks   unitLocks
 	started atomic.Bool
 	cancel  context.CancelFunc
 	wg      sync.WaitGroup
@@ -80,6 +77,9 @@ func NewHub(subscribers []SubscriberDef, registry *domaindef.Registry, options O
 	if options.PollInterval <= 0 {
 		return nil, fmt.Errorf("eventdriven: PollInterval must be positive: %s", options.PollInterval)
 	}
+	if options.FullPollInterval <= 0 {
+		return nil, fmt.Errorf("eventdriven: FullPollInterval must be positive: %s", options.FullPollInterval)
+	}
 	if options.RetryInterval <= 0 {
 		return nil, fmt.Errorf("eventdriven: RetryInterval must be positive: %s", options.RetryInterval)
 	}
@@ -99,9 +99,7 @@ func NewHub(subscribers []SubscriberDef, registry *domaindef.Registry, options O
 		loaders:        make(map[domaindef.EntityTypeID]eventstore.EventLoader, len(loaders)),
 		registered:     make(map[int16]*registeredSubscriber),
 		routes:         make(map[domaindef.EntityTypeID][]int16),
-		watchers:       make(map[domaindef.EntityTypeID][]func(EventRef)),
 		scheduler:      newScheduler(),
-		pollNow:        make(chan struct{}, 1),
 	}
 	var errs []error
 	ids := make(map[int16]bool, len(subscribers))
@@ -176,44 +174,12 @@ func (h *Hub) register(sub *registeredSubscriber, subscriptions []domain.EntityT
 	return nil
 }
 
-// 集約の種別の通知（EventRef）を見るだけの口を足す。投影・ポリシーと違い、やることの表・チェックポイント・失敗の記録を持たず、
-// 知らせが届いた台で呼ぶだけ（取りこぼしは見る側が自分で読み直して埋める）。watch は Listener の受信を止めないよう、待たずに返すこと
-// （Listener は 1 本で全種別の通知を受けるため、待つと投影・ポリシーへの知らせも止まる）。Start の前に足す
-func (h *Hub) Watch(entityType domain.EntityType, watch func(EventRef)) error {
-	if h.started.Load() {
-		return fmt.Errorf("eventdriven: watcher of %s is registered after Start", entityType)
-	}
-	entityTypeID, err := h.registry.EntityTypeID(entityType)
-	if err != nil {
-		return fmt.Errorf("eventdriven: watcher: %w", err)
-	}
-	h.watchers[entityTypeID] = append(h.watchers[entityTypeID], watch)
-	return nil
-}
-
-// ctx には rdb.WithDB で DB を載せる（ワーカーがトランザクションを始めるのに使う）。LISTEN を張り終えてから返す
-// （張る前に commit されたイベントの知らせは届かないため）。投影はすべて Start の前に登録する
-func (h *Hub) Start(ctx context.Context, listener *Listener) error {
+// ctx には rdb.WithDB で DB を載せる（ワーカーがトランザクションを始めるのに使う）。投影・ポリシーはすべて Start の前に登録する
+func (h *Hub) Start(ctx context.Context) error {
 	if !h.started.CompareAndSwap(false, true) {
 		return errors.New("eventdriven: hub is already started")
 	}
 	ctx, h.cancel = context.WithCancel(ctx)
-
-	stopped := make(chan struct{})
-	h.wg.Go(func() {
-		defer close(stopped)
-		listener.Run(ctx, h)
-	})
-	select {
-	case <-listener.Ready():
-	case <-stopped:
-		h.Stop()
-		return ErrListenerStopped
-	case <-ctx.Done():
-		h.Stop()
-		return ctx.Err()
-	}
-
 	for range h.options.WorkerCount {
 		h.wg.Go(func() {
 			h.work(ctx)
@@ -237,34 +203,6 @@ func (h *Hub) Stop() {
 	h.locks.close()
 }
 
-// ListenerHandler。Listener から呼ばれる
-func (h *Hub) HandleEvent(ref EventRef) {
-	for _, watch := range h.watchers[ref.EntityTypeID] {
-		callWatcher(watch, ref)
-	}
-	for _, subscriberID := range h.routes[ref.EntityTypeID] {
-		h.scheduler.enqueue(workKey{subscriberID: subscriberID, entityTypeID: ref.EntityTypeID, entityID: ref.EntityID})
-	}
-}
-
-// 見る側の誤りで Listener の受信ループを落とさない（落ちると全種別の通知が止まる）
-func callWatcher(watch func(EventRef), ref EventRef) {
-	defer func() {
-		if r := recover(); r != nil {
-			slog.Error("eventdriven: watcher panicked", "entity_type_id", ref.EntityTypeID, "entity_id", ref.EntityID, "panic", r, "stack", string(debug.Stack()))
-		}
-	}()
-	watch(ref)
-}
-
-// ListenerHandler。つながり直す間の知らせは失われているため、間隔を待たずにやることの表を読む
-func (h *Hub) HandleReconnect() {
-	select {
-	case h.pollNow <- struct{}{}:
-	default:
-	}
-}
-
 func (h *Hub) work(ctx context.Context) {
 	for {
 		key, ok := h.scheduler.next()
@@ -276,7 +214,7 @@ func (h *Hub) work(ctx context.Context) {
 }
 
 // panic も拾い、エラーと同じ扱いにする（拾わないとプロセスごと落ち、キーの印も戻らない）。
-// 投影の失敗はログに出すだけで、次の知らせか Poller で作り直す。ポリシーの失敗は失敗の記録に残し、間隔と上限で扱う（policy.go）
+// 投影の失敗はログに出すだけで、次のイベントで版が上がったときか、Poller の長い間隔で作り直す。ポリシーの失敗は失敗の記録に残し、間隔と上限で扱う（policy.go）
 func (h *Hub) process(ctx context.Context, key workKey) {
 	registered := h.registered[key.subscriberID]
 	lock, acquired, err := h.locks.tryLock(ctx, key)

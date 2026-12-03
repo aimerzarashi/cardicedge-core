@@ -1,27 +1,6 @@
--- イベント駆動（internal/eventdriven）の土台。domain_events に入ったイベントを通知し、購読者（Projection・Policy）が処理した位置と、
--- まだ作り直していない集約（やることの表）を持つ
-
--- 知らせの中身: entity_type_id:event_type_id:entity_id:aggregate_version:event_id（参照の api と同じ）。
--- 振り分けに使う値を先に並べ、受け取った側が DB を引かずに、どの集約のどの版かを知れるようにする。
--- 通知は commit のときに届くため、rollback したイベントは通知されない。イベントストアは版の衝突を ON CONFLICT DO NOTHING で
--- 受けるため、衝突して行が入らなかったときはトリガーも動かない。チャンネルはデータベースの単位なので、core_studio・core_game を
--- 別の DB にしていれば、互いの知らせは混ざらない（core#33）
-CREATE FUNCTION notify_domain_event() RETURNS TRIGGER AS $$
-BEGIN
-  PERFORM pg_notify(
-    'domain_events_channel',
-    NEW.entity_type_id || ':' || NEW.event_type_id || ':' || NEW.entity_id || ':' || NEW.aggregate_version || ':' || NEW.id
-  );
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-COMMENT ON FUNCTION notify_domain_event() IS 'domain_events への INSERT を domain_events_channel に通知する（中身: entity_type_id:event_type_id:entity_id:aggregate_version:event_id）';
-
-CREATE TRIGGER domain_events_notify
-  AFTER INSERT ON domain_events
-  FOR EACH ROW
-  EXECUTE FUNCTION notify_domain_event();
+-- イベント駆動（internal/eventdriven）の土台。購読者（Projection・Policy）が処理した位置と、まだ作り直していない集約（やることの表）を持つ。
+-- 新しいイベントは、Hub がやることの表を間隔ごとに読んで拾う。LISTEN/NOTIFY は使わない（DB を PostgreSQL に縛らないためと、
+-- commit のときの通知のキューのロックを無くすため。core#198）
 
 -- 購読者・購読の行はマイグレーションでは入れず、起動時に、そのサービスの組み立て（RegisterProjections 等）とコードの一覧
 -- （internal/wiring）から入れる（core#33）。id は自動で振らない（種別と同じ理由）

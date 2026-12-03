@@ -14,6 +14,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/match"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/player"
 )
 
 // 対戦のイベントを版の順にすべて返す（イベントストアから読む）
@@ -79,6 +80,16 @@ type MatchHandsDealtEvent struct {
 	MatchEventMeta
 	// 全員に配った枚数（山札が足りなければ、ある分だけ）
 	Cards int
+	// 参加者ごとに配ったカード（参加者の順・手札の順）。配った後の状態から作る（core#171 の決まり③。始まりから再生する画面が、
+	// 誰の手札の中身も同じに再生できるようにする。core#202）
+	Hands []MatchDealtHand
+}
+
+type MatchDealtHand struct {
+	Participant int
+	Cards       []MatchCard
+	// 配った後の山札の枚数（始まりから再生する画面が、山札の残りをここから数え始めるため。2026-11-28 オーナー。core#213）
+	DrawPileCount int
 }
 
 type MatchCardDrawnEvent struct {
@@ -168,6 +179,9 @@ type MatchDefendingCreatureDestroyedEvent struct {
 	// 破壊されたクリーチャーのカードと、破壊された場所（戦場）
 	Card     MatchCard
 	Position BoardPosition
+	// 破壊されたクリーチャーの持ち主（今の番の人と違うことがあり、画面のログの行が持ち主の名前で書くため。直前の状態から引く。
+	// 2026-11-28 オーナー。core#213）
+	Owner int
 }
 
 // ボードで、領地のクリーチャーが破壊された
@@ -177,6 +191,9 @@ type MatchBoardCreatureDestroyedEvent struct {
 	// 破壊されたクリーチャーのカードと、破壊された場所（その領地）
 	Card     MatchCard
 	Position BoardPosition
+	// 破壊されたクリーチャーの持ち主（今の番の人と違うことがあり、画面のログの行が持ち主の名前で書くため。直前の状態から引く。
+	// 2026-11-28 オーナー。core#213）
+	Owner int
 }
 
 // 自分のターンを終えて、続いていたスペルの効果が終わった
@@ -277,6 +294,11 @@ type MatchCreaturePlacedEvent struct {
 	Position  BoardPosition
 	// 払った魔力
 	Cost int
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	PlaceChoices []int
+	// 同じ直前の状態で選べなかった手札と理由（Match の同じ名前の項目。ほかの人の番でも選べない理由の札を出すため。core#213）
+	PlaceUnselectables []MatchUnselectableHand
 }
 
 // 止まった他人の領地を、手札のクリーチャーで侵略した。Cost は払った魔力
@@ -290,6 +312,11 @@ type MatchTerritoryInvadedEvent struct {
 	Cost      int
 	// 領地にいて、これから戦う守る側のクリーチャーのカード
 	DefendingCreatureCard MatchCard
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	InvadeChoices []int
+	// 同じ直前の状態で選べなかった手札と理由（Match の同じ名前の項目。ほかの人の番でも選べない理由の札を出すため。core#213）
+	InvadeUnselectables []MatchUnselectableHand
 }
 
 // サイコロを振る前に、手札のスペルを使った。Cost は払った魔力。効果は続くイベント（引いたカード等）
@@ -300,9 +327,45 @@ type MatchSpellUsedEvent struct {
 	HandIndex int
 	Card      MatchCard
 	Cost      int
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	SpellChoices []MatchSpellChoice
+	// 同じ直前の状態で選べなかった手札と理由（Match の同じ名前の項目。ほかの人の番でも選べない理由の札を出すため。core#213）
+	SpellUnselectables []MatchUnselectableHand
 }
 
-// 戦闘に手札のアイテムを出した（攻める側も守る側も同じ）。Cost は払った魔力
+// 戦闘に出すアイテムを選んだ（攻める側も守る側も同じ）。選んだ本人にだけ返し、ほかの人には MatchItemChoiceConcealedEvent を返す
+type MatchItemChosenEvent struct {
+	MatchEventMeta
+	Participant int
+	// 手札の何番目か（0 始まり）
+	HandIndex int
+	Card      MatchCard
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	ItemChoices           []int
+	CreatureAsItemChoices []int
+}
+
+// 戦闘に、アイテムの代わりに出す手札のクリーチャーを選んだ（援護）。選んだ本人にだけ返す
+type MatchCreatureAsItemChosenEvent struct {
+	MatchEventMeta
+	Participant int
+	// 手札の何番目か（0 始まり）
+	HandIndex int
+	Card      MatchCard
+	// この出来事の直前に、選んだ人が選べた手札（core#200）
+	ItemChoices           []int
+	CreatureAsItemChoices []int
+}
+
+// ほかの人が戦闘に出すもの（アイテム・援護・出さない）を決めた。何を決めたかは、戦闘が始まった出来事まで見せない（core#185）
+type MatchItemChoiceConcealedEvent struct {
+	MatchEventMeta
+	Participant int
+}
+
+// 戦闘が始まった直後に、選んだアイテムを出した（攻める側も守る側も同じ）。Cost は払った魔力
 type MatchItemUsedEvent struct {
 	MatchEventMeta
 	Participant int
@@ -312,7 +375,7 @@ type MatchItemUsedEvent struct {
 	Cost      int
 }
 
-// 戦闘に、アイテムの代わりに手札のクリーチャーを出した（援護。攻める側も守る側も同じ）。Cost は払った魔力
+// 戦闘が始まった直後に、援護に選んだクリーチャーを出した（攻める側も守る側も同じ）。Cost は払った魔力
 type MatchCreatureUsedAsItemEvent struct {
 	MatchEventMeta
 	Participant int
@@ -322,10 +385,27 @@ type MatchCreatureUsedAsItemEvent struct {
 	Cost      int
 }
 
-// 戦闘にアイテムを出さなかった（攻める側も守る側も同じ）
+// 戦闘の選びの出来事（選んだ・援護に選んだ・出さなかった）と、選んだ参加者
+func itemChooser(event match.Event) (match.ParticipantIndex, bool) {
+	switch e := event.(type) {
+	case *match.ItemChosenEvent:
+		return e.Participant, true
+	case *match.CreatureAsItemChosenEvent:
+		return e.Participant, true
+	case *match.ItemSkippedEvent:
+		return e.Participant, true
+	}
+	return 0, false
+}
+
+// 戦闘にアイテムを出さなかった（攻める側も守る側も同じ）。選んだ本人にだけ返す
 type MatchItemSkippedEvent struct {
 	MatchEventMeta
 	Participant int
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	ItemChoices           []int
+	CreatureAsItemChoices []int
 }
 
 // 戦闘のどちら側か
@@ -347,6 +427,10 @@ type MatchBattleStartedEvent struct {
 	MatchEventMeta
 	Attacker MatchBattleStats
 	Defender MatchBattleStats
+	// 両方が戦闘に出したアイテム（援護で出したクリーチャーを含む）。出さなかったら nil。伏せていた選びは、戦闘が始まって初めて分かる
+	// （選んだ時点は、選んだ本人にしか返さないため。core#185）
+	AttackerItem *MatchCard
+	DefenderItem *MatchCard
 }
 
 // 戦闘の AT・HP の増減（下限で止まった後の実際の量）と当てた後の値。当てた後の値はイベントに無く、直前の状態の戦闘の中の値に
@@ -391,7 +475,7 @@ type MatchBattleCreatureEffectActivatedEvent struct {
 
 // アイテムの効果が発動した。アイテムのカードと、発動したカードの効果（値は下限で止まる前の値）を戦闘の入力から添える。
 // カードの効果は同じ種類の最初のもの（倍率は制約を満たす一番高いもの）を採る（1 枚が同じ種類を重ねる見本が無いため。重ねるカードを
-// 作るときに見直す）。地形効果を無視するは、相手の HP が地形効果の分を除いた値になる変化を OpponentChange に持つ（core#177）
+// 作るときに見直す）。相手の地形効果を無効にするは、相手の HP が地形効果の分を除いた値になる変化を OpponentChange に持つ（core#177）
 type MatchBattleItemEffectActivatedEvent struct {
 	MatchEventMeta
 	Side            MatchBattleSide
@@ -406,21 +490,21 @@ type MatchBattleItemEffectActivatedEvent struct {
 type EffectKind string
 
 const (
-	EffectKindAttackModifier            EffectKind = "attack_modifier"
-	EffectKindHitPointsModifier         EffectKind = "hit_points_modifier"
-	EffectKindAttackOverride            EffectKind = "attack_override"
-	EffectKindHitPointsOverride         EffectKind = "hit_points_override"
-	EffectKindAttackMultiplier          EffectKind = "attack_multiplier"
-	EffectKindIgnoreTerrainEffect       EffectKind = "ignore_terrain_effect"
-	EffectKindStrikeFirst               EffectKind = "strike_first"
-	EffectKindStrikeLast                EffectKind = "strike_last"
-	EffectKindNullifyReceivedDamage     EffectKind = "nullify_received_damage"
-	EffectKindTollMultiplier            EffectKind = "toll_multiplier"
-	EffectKindForbidInvasion            EffectKind = "forbid_invasion"
-	EffectKindForbidMovement            EffectKind = "forbid_movement"
-	EffectKindReturnToHandOnDestruction EffectKind = "return_to_hand_on_destruction"
-	EffectKindGainMagicOnDestruction    EffectKind = "gain_magic_on_destruction"
-	EffectKindUseCreatureAsItem         EffectKind = "use_creature_as_item"
+	EffectKindAttackModifier               EffectKind = "attack_modifier"
+	EffectKindHitPointsModifier            EffectKind = "hit_points_modifier"
+	EffectKindAttackOverride               EffectKind = "attack_override"
+	EffectKindHitPointsOverride            EffectKind = "hit_points_override"
+	EffectKindAttackMultiplier             EffectKind = "attack_multiplier"
+	EffectKindNullifyOpponentTerrainEffect EffectKind = "nullify_opponent_terrain_effect"
+	EffectKindStrikeFirst                  EffectKind = "strike_first"
+	EffectKindStrikeLast                   EffectKind = "strike_last"
+	EffectKindNullifyReceivedDamage        EffectKind = "nullify_received_damage"
+	EffectKindTollMultiplier               EffectKind = "toll_multiplier"
+	EffectKindForbidInvasion               EffectKind = "forbid_invasion"
+	EffectKindForbidMovement               EffectKind = "forbid_movement"
+	EffectKindReturnToHandOnDestruction    EffectKind = "return_to_hand_on_destruction"
+	EffectKindGainMagicOnDestruction       EffectKind = "gain_magic_on_destruction"
+	EffectKindUseCreatureAsItem            EffectKind = "use_creature_as_item"
 )
 
 // 破壊されたクリーチャーの「破壊されたとき」の効果が発動した。Owner は持ち主、ActivatedEffect は発動したカードの効果（core#182）
@@ -534,6 +618,11 @@ type MatchCreatureExchangedEvent struct {
 	Creature     int
 	Cost         int
 	ReturnedCard MatchCard
+	// この出来事の直前に、選んだ人が選べた手札（Match の同じ名前の選択肢を直前の状態で計算したもの。再生の画面が、誰の番でも
+	// プレイヤーの番と同じく選べる・選べないを出すため。core#200）
+	ExchangeChoices []MatchExchangeChoice
+	// 同じ直前の状態で選べなかった手札と理由（Match の同じ名前の項目。ほかの人の番でも選べない理由の札を出すため。core#213）
+	ExchangeUnselectables []MatchUnselectableExchange
 }
 
 // 戦利品のパックから引いた
@@ -548,25 +637,26 @@ type MatchRewardDrawnEvent struct {
 type MatchAllRewardsReceivedEvent struct{ MatchEventMeta }
 
 // 「この版より後のイベント」を返す差分の query。対戦は read model を作らず、イベントストアから読んで写す。
-// 参加者のプレイヤーと、対戦を始めた部屋を作った人だけが読める（MatchAccess）
+// 登録済みのプレイヤーなら、参加していない対戦も読める（MatchAccess）
 type MatchEventsHandler struct {
-	authorize  AuthorizeMatchFunc
+	open       OpenMatchFunc
 	loadEvents LoadMatchEventsFunc
 	entityRefs domain.EntityRefResolver
 	loadNames  LoadMatchNamesFunc
 }
 
-func NewMatchEventsHandler(authorize AuthorizeMatchFunc, loadEvents LoadMatchEventsFunc, entityRefs domain.EntityRefResolver, loadNames LoadMatchNamesFunc) *MatchEventsHandler {
-	return &MatchEventsHandler{authorize: authorize, loadEvents: loadEvents, entityRefs: entityRefs, loadNames: loadNames}
+func NewMatchEventsHandler(open OpenMatchFunc, loadEvents LoadMatchEventsFunc, entityRefs domain.EntityRefResolver, loadNames LoadMatchNamesFunc) *MatchEventsHandler {
+	return &MatchEventsHandler{open: open, loadEvents: loadEvents, entityRefs: entityRefs, loadNames: loadNames}
 }
 
 // after の版より後を、古い順にすべて返す（対戦の長さはラウンドの上限で決まるので、ページ分けしない）。
-// 参加していない・無い対戦は ErrMatchNotFound
+// 無い対戦は ErrMatchNotFound
 func (q *MatchEventsHandler) ListAfter(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID, after int64) ([]MatchEvent, error) {
-	id, err := q.authorize(ctx, playerID, matchID)
+	id, current, viewer, err := q.open(ctx, playerID, matchID)
 	if err != nil {
 		return nil, err
 	}
+	seat := viewerSeat(current, viewer)
 	loaded, err := q.loadEvents(ctx, id)
 	if err != nil {
 		return nil, err
@@ -589,7 +679,7 @@ func (q *MatchEventsHandler) ListAfter(ctx context.Context, playerID uuid.UUID, 
 	result := make([]MatchEvent, 0, len(events))
 	for _, event := range events {
 		version := event.GetMeta().AggregateVersion
-		converted, err := fromMatchEvent(event, previousStates[version], cards, inputs, changes[version])
+		converted, err := fromMatchEvent(event, previousStates[version], cards, inputs, changes[version], seat)
 		if err != nil {
 			return nil, err
 		}
@@ -766,9 +856,43 @@ func (q *MatchEventsHandler) cardsOf(ctx context.Context, events []match.Event, 
 	return cards, nil
 }
 
+// 戦闘に出したアイテム（援護で出したクリーチャーを含む）のカード。出さなかったら無い
+func battleItemRef(combatant match.BattleCombatant) (card.Ref, bool) {
+	switch {
+	case combatant.Item != nil:
+		return combatant.Item.Card, true
+	case combatant.CreatureAsItem != nil:
+		return combatant.CreatureAsItem.Card, true
+	}
+	return card.Ref{}, false
+}
+
+func battleItemCard(combatant match.BattleCombatant, cards map[domain.EntityRef]MatchCard) *MatchCard {
+	ref, ok := battleItemRef(combatant)
+	if !ok {
+		return nil
+	}
+	found := cardOf(ref, cards)
+	return &found
+}
+
 // イベントが述べる、対戦の中のカード（名前を 1 回でまとめて引くため）。fromMatchEvent が同じ関数で引く
 func cardsOfEvent(event match.Event, previous match.Match, input match.BattleInput) []card.Ref {
 	switch e := event.(type) {
+	case *match.BattleStartedEvent:
+		var refs []card.Ref
+		for _, combatant := range []match.BattleCombatant{e.Input.Attacker, e.Input.Defender} {
+			if ref, ok := battleItemRef(combatant); ok {
+				refs = append(refs, ref)
+			}
+		}
+		return refs
+	case *match.HandsDealtEvent:
+		var refs []card.Ref
+		for _, dealt := range dealtParticipants(previous, e) {
+			refs = append(refs, dealt.Hand...)
+		}
+		return refs
 	case *match.CardDrawnEvent:
 		return []card.Ref{topOfDrawPile(previous, e.Participant)}
 	case *match.CardDiscardedEvent:
@@ -784,6 +908,10 @@ func cardsOfEvent(event match.Event, previous match.Match, input match.BattleInp
 	case *match.ItemUsedEvent:
 		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
 	case *match.CreatureUsedAsItemEvent:
+		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
+	case *match.ItemChosenEvent:
+		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
+	case *match.CreatureAsItemChosenEvent:
 		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
 	case *match.SpellUsedEvent:
 		return []card.Ref{handCard(previous, e.Participant, e.HandIndex)}
@@ -823,6 +951,19 @@ func cardsOfEvent(event match.Event, previous match.Match, input match.BattleInp
 }
 
 // 直前の状態から引く値（payload に持たない。core#171）。引けない形のイベントは Evolve が断るので、ここでは零の値で返す
+// 配った後の参加者ごとの状態（参加者の順）。配るイベントは枚数しか持たないので、直前の状態に当てて引く
+func dealtParticipants(previous match.Match, e *match.HandsDealtEvent) []match.ParticipantState {
+	next, err := match.Evolve(previous, e)
+	if err != nil {
+		return nil
+	}
+	dealt, ok := next.(match.Match)
+	if !ok {
+		return nil
+	}
+	return dealt.Participants
+}
+
 func handCard(previous match.Match, participant match.ParticipantIndex, handIndex int) card.Ref {
 	if int(participant) >= len(previous.Participants) {
 		return card.Ref{}
@@ -909,8 +1050,23 @@ func cardOf(ref card.Ref, cards map[domain.EntityRef]MatchCard) MatchCard {
 	return cards[domain.NewEntityRef(ref.EntityType, ref.ID)]
 }
 
-func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.EntityRef]MatchCard, battleInputs map[int64]match.BattleInput, changes MatchEventChanges) (MatchEvent, error) {
+// 見ているプレイヤーが参加者の何番目か。参加せずに見ている部屋の持ち主は、どの参加者でもない -1
+func viewerSeat(current match.Match, viewer player.ID) int {
+	for index, participant := range current.Participants {
+		if participant.Participant.Player != nil && participant.Participant.Player.Player == viewer {
+			return index
+		}
+	}
+	return -1
+}
+
+// seat は見ているプレイヤーの席（参加していなければ -1）。戦闘のアイテムの選び（選んだ・援護に選んだ・出さなかった）は、選んだ本人に
+// だけ中身を返し、ほかの人には「手札を決めた」だけを返す（戦闘が始まるまで、出したか・何を出したかを見せないため。core#185）
+func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.EntityRef]MatchCard, battleInputs map[int64]match.BattleInput, changes MatchEventChanges, seat int) (MatchEvent, error) {
 	meta := MatchEventMeta{Revision: event.GetMeta().AggregateVersion, OccurredAt: event.GetMeta().OccurredAt, Changes: changes}
+	if chooser, ok := itemChooser(event); ok && chooser.Int() != seat {
+		return MatchItemChoiceConcealedEvent{meta, chooser.Int()}, nil
+	}
 	switch e := event.(type) {
 	case *match.CreatedEvent:
 		return MatchCreatedEvent{meta}, nil
@@ -919,7 +1075,15 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 	case *match.DrawPilesShuffledEvent:
 		return MatchDrawPilesShuffledEvent{meta}, nil
 	case *match.HandsDealtEvent:
-		return MatchHandsDealtEvent{meta, e.Cards}, nil
+		hands := []MatchDealtHand{}
+		for participant, dealt := range dealtParticipants(previous, e) {
+			converted := make([]MatchCard, len(dealt.Hand))
+			for i, ref := range dealt.Hand {
+				converted[i] = cardOf(ref, cards)
+			}
+			hands = append(hands, MatchDealtHand{Participant: participant, Cards: converted, DrawPileCount: len(dealt.DrawPile)})
+		}
+		return MatchHandsDealtEvent{meta, e.Cards, hands}, nil
 	case *match.CardDrawnEvent:
 		return MatchCardDrawnEvent{meta, e.Participant.Int(), cardOf(topOfDrawPile(previous, e.Participant), cards)}, nil
 	case *match.DiscardPileShuffledEvent:
@@ -985,13 +1149,15 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 			return nil, fmt.Errorf("query: defending creature destroyed event %d without invasion", e.AggregateVersion)
 		}
 		position := previous.Invasion.Position
-		return MatchDefendingCreatureDestroyedEvent{meta, e.Participant.Int(), cardOf(creatureAt(previous, position).Card, cards), boardPosition(position)}, nil
+		destroyed := creatureAt(previous, position)
+		return MatchDefendingCreatureDestroyedEvent{meta, e.Participant.Int(), cardOf(destroyed.Card, cards), boardPosition(position), destroyed.Owner.Int()}, nil
 	case *match.BoardCreatureDestroyedEvent:
 		position, ok := destroyedOnBoard(previous)
 		if !ok {
 			return nil, fmt.Errorf("query: board creature destroyed event %d without the destroyed creature", e.AggregateVersion)
 		}
-		return MatchBoardCreatureDestroyedEvent{meta, e.Participant.Int(), cardOf(creatureAt(previous, position).Card, cards), boardPosition(position)}, nil
+		destroyed := creatureAt(previous, position)
+		return MatchBoardCreatureDestroyedEvent{meta, e.Participant.Int(), cardOf(destroyed.Card, cards), boardPosition(position), destroyed.Owner.Int()}, nil
 	case *match.MagicGainedEvent:
 		laps, perLap := magicGainedBasis(previous, e.Participant)
 		return MatchMagicGainedEvent{meta, e.Participant.Int(), e.Magic, laps, perLap}, nil
@@ -1038,20 +1204,36 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 	case *match.MagicDepletedEvent:
 		return MatchMagicDepletedEvent{meta, e.Participant.Int(), e.Magic}, nil
 	case *match.CreaturePlacedEvent:
+		var unselectables Match
+		if err := withUnselectables(&unselectables, previous); err != nil {
+			return nil, err
+		}
 		placed := cardOf(handCard(previous, e.Participant, e.HandIndex), cards)
-		return MatchCreaturePlacedEvent{meta, e.Participant.Int(), e.HandIndex, placed, e.Creature.Int(), boardPosition(positionOf(previous, e.Participant)), e.Cost.Int()}, nil
+		return MatchCreaturePlacedEvent{meta, e.Participant.Int(), e.HandIndex, placed, e.Creature.Int(), boardPosition(positionOf(previous, e.Participant)), e.Cost.Int(), intChoices(previous.PlaceChoices()), unselectables.PlaceUnselectables}, nil
 	case *match.TerritoryInvadedEvent:
+		var unselectables Match
+		if err := withUnselectables(&unselectables, previous); err != nil {
+			return nil, err
+		}
 		position := positionOf(previous, e.Participant)
 		invading := cardOf(handCard(previous, e.Participant, e.HandIndex), cards)
-		return MatchTerritoryInvadedEvent{meta, e.Participant.Int(), e.HandIndex, invading, boardPosition(position), e.Cost.Int(), cardOf(creatureAt(previous, position).Card, cards)}, nil
+		return MatchTerritoryInvadedEvent{meta, e.Participant.Int(), e.HandIndex, invading, boardPosition(position), e.Cost.Int(), cardOf(creatureAt(previous, position).Card, cards), intChoices(previous.InvadeChoices()), unselectables.InvadeUnselectables}, nil
 	case *match.SpellUsedEvent:
-		return MatchSpellUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int()}, nil
+		var unselectables Match
+		if err := withUnselectables(&unselectables, previous); err != nil {
+			return nil, err
+		}
+		return MatchSpellUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int(), spellChoicesOf(previous), unselectables.SpellUnselectables}, nil
+	case *match.ItemChosenEvent:
+		return MatchItemChosenEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
+	case *match.CreatureAsItemChosenEvent:
+		return MatchCreatureAsItemChosenEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
 	case *match.ItemUsedEvent:
 		return MatchItemUsedEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int()}, nil
 	case *match.CreatureUsedAsItemEvent:
 		return MatchCreatureUsedAsItemEvent{meta, e.Participant.Int(), e.HandIndex, cardOf(handCard(previous, e.Participant, e.HandIndex), cards), e.Cost.Int()}, nil
 	case *match.ItemSkippedEvent:
-		return MatchItemSkippedEvent{meta, e.Participant.Int()}, nil
+		return MatchItemSkippedEvent{meta, e.Participant.Int(), intChoices(previous.ItemChoices()), intChoices(previous.CreatureAsItemChoices())}, nil
 	case *match.LandLeveledUpEvent:
 		return MatchLandLeveledUpEvent{meta, e.Participant.Int(), boardPosition(e.Position), e.Level, e.Magic}, nil
 	case *match.CreatureMovedEvent:
@@ -1066,12 +1248,22 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 		}
 		return MatchLandElementChangedEvent{meta, e.Participant.Int(), boardPosition(e.Position), element, e.Magic, previous.Rules.BaseLandValue, landElementChangeMultiplier(previous, e.Position, e.Element)}, nil
 	case *match.CreatureExchangedEvent:
+		var unselectables Match
+		if err := withUnselectables(&unselectables, previous); err != nil {
+			return nil, err
+		}
 		exchanged := cardOf(handCard(previous, e.Participant, e.HandIndex), cards)
 		returned := cardOf(creatureAt(previous, e.Position).Card, cards)
-		return MatchCreatureExchangedEvent{meta, e.Participant.Int(), boardPosition(e.Position), e.HandIndex, exchanged, e.Creature.Int(), e.Cost.Int(), returned}, nil
+		return MatchCreatureExchangedEvent{meta, e.Participant.Int(), boardPosition(e.Position), e.HandIndex, exchanged, e.Creature.Int(), e.Cost.Int(), returned, exchangeChoicesOf(previous), unselectables.ExchangeUnselectables}, nil
 	case *match.BattleStartedEvent:
 		attacker, defender := e.Input.Attacker, e.Input.Defender
-		return MatchBattleStartedEvent{meta, MatchBattleStats{attacker.Attack.Int(), attacker.HitPoints.Int()}, MatchBattleStats{defender.Attack.Int(), defender.HitPoints.Int()}}, nil
+		return MatchBattleStartedEvent{
+			meta,
+			MatchBattleStats{attacker.Attack.Int(), attacker.HitPoints.Int()},
+			MatchBattleStats{defender.Attack.Int(), defender.HitPoints.Int()},
+			battleItemCard(attacker, cards),
+			battleItemCard(defender, cards),
+		}, nil
 	case *match.BattleSupportEffectActivatedEvent:
 		input, ok := battleInputs[e.AggregateVersion]
 		if !ok || previous.Battle == nil {
@@ -1145,11 +1337,11 @@ func fromMatchEvent(event match.Event, previous match.Match, cards map[domain.En
 			return nil, fmt.Errorf("query: item effect event %d without the effect %q on the item", e.AggregateVersion, e.Effect)
 		}
 		converted := MatchBattleItemEffectActivatedEvent{MatchEventMeta: meta, Side: side, Effect: kind, Card: cardOf(used.Card, cards), ActivatedEffect: queryEffect(activated)}
-		if e.Effect == effect.KindIgnoreTerrainEffect {
+		if e.Effect == effect.KindNullifyOpponentTerrainEffect {
 			before := previous.Battle.Creature(opponentSide(e.Side))
-			ignored := before
-			ignored.TerrainEffectIgnored = true
-			change := statChange(before, match.BattleStatChange{HitPointsDelta: ignored.Stats().HitPoints.Int() - before.Stats().HitPoints.Int()})
+			nullified := before
+			nullified.TerrainEffectNullified = true
+			change := statChange(before, match.BattleStatChange{HitPointsDelta: nullified.Stats().HitPoints.Int() - before.Stats().HitPoints.Int()})
 			converted.OpponentChange = &change
 		}
 		if e.Change != nil {

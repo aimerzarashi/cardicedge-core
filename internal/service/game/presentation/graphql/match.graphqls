@@ -1,5 +1,6 @@
 # 対戦（部屋の全員が準備完了を申告すると、部屋の条件の写しで始まる集約）。始まった時点で、順番が決まり、山札が混ざり、手札が配られている。
-# read model を持たず、集約の状態から返す。参加者のプレイヤーと、対戦を始めた部屋を作った人（全員 NPC の部屋で見るだけの人。core#179）だけが読める。
+# read model を持たず、集約の状態から返す。登録済みのプレイヤーなら、参加していない対戦も読める（対戦のデバッグの画面を参加者以外も開けるように。
+# 参加していない人は見ている人として扱い、伏せたものは見せない。操作は参加者だけ。core#214）。
 # 番の人は、段階（phase）に合う操作を 1 つずつ行う（引く → 手札が上限を超えたら捨てる → 振る → 分かれ道なら選ぶ →
 # 空いている土地に止まったらクリーチャーを配置するか配置せずにターンを終える／他人の領地なら通行料を払うか侵略する／ほかのマスならターンを終える）。
 # 侵略されたときだけは、番でない領地の持ち主がアイテムを選ぶ（awaitingParticipant）。
@@ -93,10 +94,13 @@ type MatchTerritory {
   position: BoardPosition!
   "持ち主の参加者（Match.participants の何番目か）"
   owner: Int!
+  # 土地のレベルは lands が持つ（レベルは土地のもので、同じ値を 2 か所で返すと読む側がどちらを使うか決めることになるため。core#206）
   "そこにいるクリーチャー"
   creature: MatchPlacedCreature!
-  "土地のレベル（1 始まり）"
-  level: Int!
+  # 連鎖の決まり（同じ持ち主の同じ属性の土地の数。無も連鎖し、複はいつも 1）を画面に持たせないため、core が数えて出す。
+  # 出来事ごとの変化は MatchEventChanges.territoryValues の chainCount（core#168）。開いた時点の値はここ（game#135）
+  "連鎖の数（価値の連鎖の倍率の根拠）"
+  chainCount: Int!
   "土地の今の価値（基本の値 × レベルの倍率 × 連鎖の倍率。端数は切り捨て）"
   value: Int!
   "盤面の通行料（価値 × 通行料の割合。いるクリーチャーの通行料の倍率は掛けず、払うときに発動する（MatchTollCreatureEffectActivatedEvent））"
@@ -219,6 +223,8 @@ type MatchParticipant {
   lastingSpellEffect: MatchLastingSpellEffect
   "拠点を出てから印を付けたチェックポイントの位置（拠点に戻って周回を終えると空に戻る）"
   passedCheckpoints: [BoardPosition!]!
+  "この対戦で周回を終えた回数（チェックポイントの印は周回を終えると空に戻るので、何周したかはこれで見る）"
+  laps: Int!
   "戦利品を受け取ったか（プレイヤーだけ。NPC には配らないので、いつも false）"
   rewardReceived: Boolean!
   "受け取った戦利品のカード（受け取るまでは空）。引いた順で、同じカードは重ならない"
@@ -256,7 +262,9 @@ type Match {
   round: Int!
   "ルール（始めた時点の写し）"
   rules: MatchPlayRules!
-  "盤面（始めた時点の写し）"
+  # 対戦の中で属性を変えても、ここは始めた時点の属性のまま返す（始まりから再生する画面が、始めた時点の盤面から属性を変えた出来事を
+  # 当てて描くため）。今の属性は lands（core#206）
+  "盤面（始めた時点の写し。対戦の中で変えた土地の今の属性は lands）"
   board: MatchBoard!
   "参加者（部屋の席の順）"
   participants: [MatchParticipant!]!
@@ -276,6 +284,10 @@ type Match {
   # 分かれ道の決まり（来たマスには戻らない等）を画面に持たせないため、core が選べる行き先を出す
   "今の番の人が選べる行き先（CHOOSING_PATH のときだけ中身がある。ほかの段階は空）"
   pathChoices: [BoardPosition!]!
+  # 止まるまでの決まり（行き先が 1 つの間は進む・行き止まりで折り返す・転送円・拠点・勝ち）を画面に持たせないため、行き先を選ぶ操作を
+  # 今の状態に当てた結果を core が出す（core#203）。止まるマスまでの道は matchPathCourse で狭めて読む（core#204）
+  "今の番の人が止まれるマス（行の順、同じ行は列の順。途中の分かれ道も先までたどる。CHOOSING_PATH のときだけ中身がある。ほかの段階は空）"
+  pathStops: [BoardPosition!]!
   # 使えるかの決まり（効果のあるスペルか・コストが払えるか・このターンにまだ使っていないか）を画面に持たせないため、core が選べる手札を出す
   "今の番の人が使えるスペル（手札の順。ROLLING で、このターンにまだ使っていないときだけ中身がある）"
   spellChoices: [MatchSpellChoice!]!
@@ -288,10 +300,22 @@ type Match {
   itemChoices: [Int!]!
   "操作を待っている人が、アイテムの代わりに戦闘に出せる手札のクリーチャーの番号（援護。0 始まり。手札の順。ATTACKING と DEFENDING のときだけ、戦うクリーチャーが援護を持つときに中身がある。useMatchCreatureAsItem で出す）"
   creatureAsItemChoices: [Int!]!
+  # 選べない理由の決まり（種類・魔力・配置制限 等）を画面に持たせないため、core が選べない手札ごとに当たる理由をすべて出す（core#213）
+  "今の番の人が配置できない手札と理由（手札の順。PLACING のときだけ中身がある。placeChoices に無い手札がすべて入る）"
+  placeUnselectables: [MatchUnselectableHand!]!
+  "今の番の人が侵略に出せない手札と理由（手札の順。INVADING のときだけ中身がある）"
+  invadeUnselectables: [MatchUnselectableHand!]!
+  "今の番の人が使えないスペル・スペルでない手札と理由（手札の順。ROLLING のときだけ中身がある。このターンにもう使ったときも理由が付く）"
+  spellUnselectables: [MatchUnselectableHand!]!
+  "操作を待っている人が、戦闘にアイテムとしても援護としても出せない手札と理由（手札の順。ATTACKING と DEFENDING のときだけ中身がある）"
+  itemUnselectables: [MatchUnselectableHand!]!
+  "今の番の人が交換に出せない、領地と手札の組と理由（使える領地の順・手札の順。PLACING・INVADING・TERRITORY_COMMANDING のときだけ中身がある）"
+  exchangeUnselectables: [MatchUnselectableExchange!]!
   "今の番の人が手放せる領地の位置（できた順。RELINQUISHING のときだけ中身がある）"
   relinquishChoices: [BoardPosition!]!
-  "レベルを上げた土地（空き地を含む。上げた順。無い土地はレベル 1。レベルは領地ではなく土地のもので、クリーチャーがいなくなっても残る）"
-  landLevels: [MatchLandLevel!]!
+  # 変わった土地だけを返すと、読む側が載っていない土地の値（レベル 1・始めた時点の属性）を知る必要があるため、すべての土地を返す（core#206）
+  "盤面のすべての土地の今のレベルと属性（盤面の並び）"
+  lands: [MatchLand!]!
   "今の番の人が選べるレベルアップ（PLACING・INVADING・TERRITORY_COMMANDING のときだけ中身がある。手持ちの魔力で払える分だけ）"
   levelUpChoices: [MatchLevelUpChoice!]!
   "今の番の人が選べるクリーチャーの交換（PLACING・INVADING・TERRITORY_COMMANDING のときだけ中身がある。手札のクリーチャーで、手持ちの魔力で払える分だけ）"
@@ -314,7 +338,7 @@ type Match {
   number: Int
 }
 
-"自分が参加している対戦が無い（無い・参加していない対戦。存在を明かさないため区別しない）"
+"対戦が無い。操作（mutation）では、参加していない対戦も同じ（存在を明かさないため区別しない）"
 type MatchNotFoundError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
@@ -324,12 +348,41 @@ type MatchNotFoundError {
 union MatchResult = Match | MatchNotFoundError | PlayerNotRegisteredError
 
 extend type Query {
-  "自分が参加している対戦か、自分が作った部屋で始めた対戦の詳細（登録済みのプレイヤーだけ）。無い・どちらでもない対戦は MatchNotFoundError"
+  "対戦の詳細（登録済みのプレイヤーだけ。参加していない対戦も読める）。無い対戦は MatchNotFoundError"
   match(
     "対戦の公開用の ID"
     id: UUID!
   ): MatchResult!
+  """
+  今の番の人が stop に止まり、through のマスをすべて（順は問わない）通る道で狭めたコース（読めるのは match と同じ人）。
+  分かれ道で選ぶ段階でないとき・止まれないマスや通れないマスを渡したときは count が 0
+  """
+  # 画面は止まるマスを選んでから、通りたいマスを押して狭める。押すたびに読む（道をすべて返すと、格子の盤で 12 歩のとき止まるマス 1 つへの
+  # 道が数千になるため。2026-11-24 オーナー。core#204）
+  matchPathCourse(
+    "対戦の公開用の ID"
+    id: UUID!
+    "止まるマス（Match.pathStops の 1 つ）"
+    stop: BoardPositionInput!
+    "通るマス（押した順。順は問わずに狭める。止まるマスは無視する）"
+    through: [BoardPositionInput!]!
+  ): MatchPathCourseResult!
 }
+
+"止まるマスと通るマスで狭めたコース"
+type MatchPathCourse {
+  "読んだ対戦の版（Match.revision。画面は手元の版と違えば捨てる）"
+  revision: Int!
+  "残りの道が通るマス（止まるマスは含めない。行の順、同じ行は列の順）"
+  tiles: [BoardPosition!]!
+  "残りの道の数"
+  count: Int!
+  "残りが 1 つならその道。2 つ以上で、どの道も同じマスを通り tiles では狭められないときは残りのすべての道。ほかは空"
+  routes: [MatchPathRoute!]!
+}
+
+"狭めたコースの結果。ログイン中のプレイヤーが未登録なら PlayerNotRegisteredError"
+union MatchPathCourseResult = MatchPathCourse | MatchNotFoundError | PlayerNotRegisteredError
 
 "今の番の参加者ではない（NPC の番も含む）"
 type MatchNotYourTurnError {
@@ -427,8 +480,8 @@ input ChooseMatchPathInput {
   id: UUID!
   "画面が見ていた対戦の revision"
   revision: Int!
-  "行き先の位置（Match.pathChoices の中から選ぶ。選べないものは ValidationErrors の FieldNotFound）"
-  to: BoardPositionInput!
+  "選ぶ行き先の並び（最初は Match.pathChoices の中から、2 つ目からは前の行き先で着いた次の分かれ道で選ぶもの。matchPathCourse の routes の path をそのまま渡せば止まるマスまで進む。空は ValidationErrors の FieldRequired、選べないものがあれば FieldNotFound（項目名 path）。途中で止まれば残りは選べず、尽きてもまだ分かれ道なら選ぶ段階のまま）"
+  path: [BoardPositionInput!]!
 }
 
 "分かれ道で行き先を選ぶ（成功したら対戦の revision が進む）"
@@ -476,6 +529,15 @@ union PlaceMatchCreatureResult =
   | MatchPhaseNotAllowedError
   | RevisionConflictError
   | PlayerNotRegisteredError
+
+"分かれ道から止まるマスまでの道のり 1 つ"
+# 途中の分かれ道も選んだ先まで並べる。次の分かれ道で切ると、止まるマスを選べずに分かれ道のマスを先に選ぶことになったため（2026-11-24 オーナー。core#204）
+type MatchPathRoute {
+  "選ぶ行き先の並び（最初が pathChoices の 1 つ、2 つ目からは途中の分かれ道で選ぶもの。chooseMatchPath の path にそのまま渡す）"
+  path: [BoardPosition!]!
+  "入るマス（入る順。最初の行き先から止まるマスまで。最後が止まるマス）"
+  positions: [BoardPosition!]!
+}
 
 "使えるスペル 1 枚"
 type MatchSpellChoice {
@@ -692,12 +754,14 @@ union RelinquishMatchTerritoryResult =
   | RevisionConflictError
   | PlayerNotRegisteredError
 
-"土地のレベル"
-type MatchLandLevel {
+"土地 1 つの今の状態"
+type MatchLand {
   "土地の位置"
   position: BoardPosition!
-  "レベル（2 以上）"
+  "レベル（1 始まり。レベルは領地ではなく土地のもので、クリーチャーがいなくなっても残る。手放すと 1 に戻る）"
   level: Int!
+  "今の属性（対戦の中で変えたら変えた後の属性）"
+  element: BoardTileElement!
 }
 
 "領地のレベルを上げる選択肢 1 つ"
@@ -974,10 +1038,10 @@ union MatchProgressResult = MatchProgress | MatchNotFoundError | PlayerNotRegist
 
 extend type Subscription {
   """
-  自分が参加している対戦か、自分が作った部屋で始めた対戦の進み（登録済みのプレイヤーだけ）。つないだ直後に今の版を送り、版が進んだらすぐ、
+  対戦の進み（登録済みのプレイヤーだけ。参加していない対戦も読める）。つないだ直後に今の版を送り、版が進んだらすぐ、
   変わらなくても数秒ごとに送る（つながっていることの確認も兼ねる）。全員が戦利品を受け取り終えたら、その版を送ってから閉じる
   （対戦が終わっただけでは閉じない。受け取らないまま離れた人がいると閉じない）。
-  無い・どちらでもない対戦は MatchNotFoundError を 1 回送って閉じる。SSE（graphql-sse）でつなぐ
+  無い対戦は MatchNotFoundError を 1 回送って閉じる。SSE（graphql-sse）でつなぐ
   """
   matchProgress(
     "対戦の公開用の ID"
@@ -1078,6 +1142,18 @@ type MatchHandsDealtEvent implements MatchEvent {
   changes: MatchEventChanges!
   "全員に配った枚数（山札が足りなければ、ある分だけ）"
   cards: Int!
+  "参加者ごとに配ったカード（参加者の順）。配った後の状態から作る（始まりから再生するときに、誰の手札の中身もわかるようにする）"
+  hands: [MatchDealtHand!]!
+}
+
+"1 人の参加者に配ったカード"
+type MatchDealtHand {
+  "参加者（Match.participants の何番目か）"
+  participant: Int!
+  "配ったカード（手札の順。カードの型はデッキのカードと同じ）"
+  cards: [CardInfo!]!
+  "配った後の山札の枚数（配った後の状態から作る。始まりから再生するときに、山札の残りをここから数え始められるようにする）"
+  drawPileCount: Int!
 }
 
 "カードを引いた"
@@ -1160,6 +1236,10 @@ type MatchCreaturePlacedEvent implements MatchEvent {
   position: BoardPosition!
   "払った魔力"
   cost: Int!
+  "この出来事の直前に、選んだ参加者が選べた配置できる手札の番号（直前の Match.placeChoices と同じ。再生で、誰の番でもプレイヤーの番と同じく選べる手札を出すため）"
+  placeChoices: [Int!]!
+  "同じ直前の状態で配置できなかった手札と理由（直前の Match.placeUnselectables と同じ。再生で、誰の番でも選べない理由を出すため）"
+  placeUnselectables: [MatchUnselectableHand!]!
 }
 
 "止まった他人の領地を、手札のクリーチャーで侵略した"
@@ -1182,6 +1262,10 @@ type MatchTerritoryInvadedEvent implements MatchEvent {
   cost: Int!
   "領地にいて、これから戦う守る側のクリーチャーのカード（性能は対戦を始めたときの写し）"
   defendingCreatureCard: CardInfo!
+  "この出来事の直前に、選んだ参加者が選べた侵略に出せる手札の番号（直前の Match.invadeChoices と同じ）"
+  invadeChoices: [Int!]!
+  "同じ直前の状態で侵略に出せなかった手札と理由（直前の Match.invadeUnselectables と同じ）"
+  invadeUnselectables: [MatchUnselectableHand!]!
 }
 
 "サイコロを振る前に、手札のスペルを使った（効果は続くイベント。スペルは捨て札に入る）"
@@ -1200,9 +1284,13 @@ type MatchSpellUsedEvent implements MatchEvent {
   card: CardInfo!
   "払った魔力"
   cost: Int!
+  "この出来事の直前に、選んだ参加者が選べたスペル（直前の Match.spellChoices と同じ）"
+  spellChoices: [MatchSpellChoice!]!
+  "同じ直前の状態で使えなかったスペルの手札と理由（直前の Match.spellUnselectables と同じ）"
+  spellUnselectables: [MatchUnselectableHand!]!
 }
 
-"戦闘に、アイテムの代わりに手札のクリーチャーを出した（援護。攻める側も守る側も同じ。足す AT・HP は続く MatchBattleCreatureEffectActivatedEvent）"
+"戦闘が始まった直後に、援護に選んだ手札のクリーチャーを出した（攻める側も守る側も同じ。魔力を払い、手札から捨て札へ移る。全員に返す。足す AT・HP は続く MatchBattleCreatureEffectActivatedEvent）"
 type MatchCreatureUsedAsItemEvent implements MatchEvent {
   "対戦の版"
   revision: Int!
@@ -1220,7 +1308,7 @@ type MatchCreatureUsedAsItemEvent implements MatchEvent {
   cost: Int!
 }
 
-"戦闘に手札のアイテムを出した（攻める側も守る側も同じ。効果はまだ無い）"
+"戦闘が始まった直後に、選んだ手札のアイテムを出した（攻める側も守る側も同じ。魔力を払い、手札から捨て札へ移る。全員に返す。効果はまだ無い）"
 type MatchItemUsedEvent implements MatchEvent {
   "対戦の版"
   revision: Int!
@@ -1238,7 +1326,62 @@ type MatchItemUsedEvent implements MatchEvent {
   cost: Int!
 }
 
-"戦闘にアイテムを出さなかった（攻める側も守る側も同じ）"
+# 戦闘の選び（選んだ・援護に選んだ・出さなかった）は、選んだ本人にだけ中身を返し、ほかの人には MatchItemChoiceConcealedEvent を返す。
+# 戦闘が始まるまで、出したか・何を出したかを見せないため（何を出したかは MatchBattleStartedEvent で分かり、魔力と手札はその直後の MatchItemUsedEvent・MatchCreatureUsedAsItemEvent
+# まで変わらない。core#185）
+"戦闘に出すアイテムを選んだ（攻める側も守る側も同じ。選んだ本人にだけ返す。魔力と手札はまだ変わらない）"
+type MatchItemChosenEvent implements MatchEvent {
+  "対戦の版"
+  revision: Int!
+  "起きた時刻"
+  occurredAt: DateTime!
+  "このイベントで変わった、描画に要る core の決まりで決まる値"
+  changes: MatchEventChanges!
+  "選んだ参加者（Match.participants の何番目か）"
+  participant: Int!
+  "選んだ手札の番号（0 始まり）"
+  handIndex: Int!
+  "選んだカード（性能は対戦を始めたときの写し）"
+  card: CardInfo!
+  "この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）"
+  itemChoices: [Int!]!
+  "この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）"
+  creatureAsItemChoices: [Int!]!
+}
+
+"戦闘に、アイテムの代わりに出す手札のクリーチャーを選んだ（援護。選んだ本人にだけ返す。魔力と手札はまだ変わらない）"
+type MatchCreatureAsItemChosenEvent implements MatchEvent {
+  "対戦の版"
+  revision: Int!
+  "起きた時刻"
+  occurredAt: DateTime!
+  "このイベントで変わった、描画に要る core の決まりで決まる値"
+  changes: MatchEventChanges!
+  "選んだ参加者（Match.participants の何番目か）"
+  participant: Int!
+  "選んだ手札の番号（0 始まり）"
+  handIndex: Int!
+  "選んだクリーチャーのカード（性能は対戦を始めたときの写し）"
+  card: CardInfo!
+  "この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）"
+  itemChoices: [Int!]!
+  "この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）"
+  creatureAsItemChoices: [Int!]!
+}
+
+"ほかの参加者が、戦闘に出すもの（アイテム・援護・出さない）を決めた。何を決めたかは、戦闘が始まった MatchBattleStartedEvent の attackerItem・defenderItem まで見せない"
+type MatchItemChoiceConcealedEvent implements MatchEvent {
+  "対戦の版"
+  revision: Int!
+  "起きた時刻"
+  occurredAt: DateTime!
+  "このイベントで変わった、描画に要る core の決まりで決まる値"
+  changes: MatchEventChanges!
+  "決めた参加者（Match.participants の何番目か）"
+  participant: Int!
+}
+
+"戦闘にアイテムを出さなかった（攻める側も守る側も同じ。選んだ本人にだけ返す）"
 type MatchItemSkippedEvent implements MatchEvent {
   "対戦の版"
   revision: Int!
@@ -1248,6 +1391,10 @@ type MatchItemSkippedEvent implements MatchEvent {
   changes: MatchEventChanges!
   "出さなかった参加者（Match.participants の何番目か）"
   participant: Int!
+  "この出来事の直前に、選んだ参加者が選べたアイテムの手札の番号（直前の Match.itemChoices と同じ）"
+  itemChoices: [Int!]!
+  "この出来事の直前に、選んだ参加者が選べた援護に出せるクリーチャーの手札の番号（直前の Match.creatureAsItemChoices と同じ）"
+  creatureAsItemChoices: [Int!]!
 }
 
 "戦闘のどちら側か"
@@ -1360,6 +1507,10 @@ type MatchCreatureExchangedEvent implements MatchEvent {
   cost: Int!
   "手札の最後に戻ったカード（性能は対戦を始めたときの写し）"
   returnedCard: CardInfo!
+  "この出来事の直前に、選んだ参加者が選べた交換（直前の Match.exchangeChoices と同じ）"
+  exchangeChoices: [MatchExchangeChoice!]!
+  "同じ直前の状態で交換に出せなかった手札と理由（領地ごと。直前の Match.exchangeUnselectables と同じ）"
+  exchangeUnselectables: [MatchUnselectableExchange!]!
 }
 
 "戦闘の中の AT・HP"
@@ -1382,6 +1533,12 @@ type MatchBattleStartedEvent implements MatchEvent {
   attacker: MatchBattleStats!
   "守る側"
   defender: MatchBattleStats!
+  # 選んだ時点は選んだ本人にしか返さないので、伏せていた選びは戦闘が始まったこのイベントで初めて分かる。払うのは続く
+  # MatchItemUsedEvent・MatchCreatureUsedAsItemEvent（core#185）
+  "攻める側が戦闘に出したアイテム（援護で出したクリーチャーを含む。性能は対戦を始めたときの写し）。出さなかったら null"
+  attackerItem: CardInfo
+  "守る側が戦闘に出したアイテム（援護で出したクリーチャーを含む。性能は対戦を始めたときの写し）。出さなかったら null"
+  defenderItem: CardInfo
 }
 
 # 戦闘の発動のイベントは、core と同じく出どころ（支援効果・地形効果・クリーチャーの能力・アイテムの能力）ごとに型を分ける（core#175）。
@@ -1460,7 +1617,7 @@ type MatchBattleCreatureEffectActivatedEvent implements MatchEvent {
   change: MatchBattleStatChange
 }
 
-"出したアイテムの効果が発動した（増減・上書きは増減が 0 でも出る。倍率は掛けたものだけ、地形効果を無視するは相手に地形効果があるときだけ出る）"
+"出したアイテムの効果が発動した（増減・上書きは増減が 0 でも出る。倍率は掛けたものだけ、相手の地形効果を無効にするは相手に地形効果があるときだけ出る）"
 type MatchBattleItemEffectActivatedEvent implements MatchEvent {
   "対戦の版"
   revision: Int!
@@ -1474,9 +1631,9 @@ type MatchBattleItemEffectActivatedEvent implements MatchEvent {
   card: CardInfo!
   "発動したカードの効果（種類と、下限で止まる前の値。倍率は制約を満たす一番高いもの）"
   activatedEffect: Effect!
-  "アイテムを出した側の増減と当てた後の値（AT・HP を変える効果のときだけ。地形効果を無視するは null）"
+  "アイテムを出した側の増減と当てた後の値（AT・HP を変える効果のときだけ。相手の地形効果を無効にするは null）"
   change: MatchBattleStatChange
-  "相手の増減と当てた後の値（地形効果を無視するときだけ。相手の HP が地形効果の分を除いた値になる。ほかは null）"
+  "相手の増減と当てた後の値（相手の地形効果を無効にするときだけ。相手の HP が地形効果の分を除いた値になる。ほかは null）"
   opponentChange: MatchBattleStatChange
 }
 
@@ -1764,6 +1921,8 @@ type MatchDefendingCreatureDestroyedEvent implements MatchEvent {
   card: CardInfo!
   "破壊された場所（戦場）"
   position: BoardPosition!
+  "破壊されたクリーチャーの持ち主（Match.participants の何番目か。今の番の参加者と違うことがある）"
+  owner: Int!
 }
 
 "ボードで（今はスペルのダメージで）、領地のクリーチャーが破壊された（カードは持ち主の捨て札に入り、土地は空き地になる。レベルは土地に残る）"
@@ -1780,6 +1939,8 @@ type MatchBoardCreatureDestroyedEvent implements MatchEvent {
   card: CardInfo!
   "破壊された場所（その領地）"
   position: BoardPosition!
+  "破壊されたクリーチャーの持ち主（Match.participants の何番目か。今の番の参加者と違うことがある）"
+  owner: Int!
 }
 
 "自分のターンを終えて、続いていたスペルの効果が終わった"
@@ -1928,11 +2089,55 @@ type MatchEventList {
 union MatchEventsResult = MatchEventList | MatchNotFoundError | PlayerNotRegisteredError
 
 extend type Query {
-  "自分が参加している対戦か、自分が作った部屋で始めた対戦の、指した版より後のイベント（登録済みのプレイヤーだけ）。無い・どちらでもない対戦は MatchNotFoundError"
+  "対戦の、指した版より後のイベント（登録済みのプレイヤーだけ。参加していない対戦も読める）。無い対戦は MatchNotFoundError"
   matchEvents(
     "対戦の公開用の ID"
     id: UUID!
     "手元の版。これより後のイベントを返す（0 なら始めから）"
     after: Int!
   ): MatchEventsResult!
+}
+
+"手札を選べない理由"
+enum MatchUnselectableReason {
+  "クリーチャーでない"
+  NOT_CREATURE
+  "スペルでない"
+  NOT_SPELL
+  "アイテムでもクリーチャーでもない（戦闘に出せない種類）"
+  NOT_ITEM
+  "コストが今の魔力より大きい"
+  INSUFFICIENT_MAGIC
+  "配置制限（その土地で活動できない）"
+  PLACEMENT_RESTRICTED
+  "侵略できない効果を持つ"
+  INVASION_FORBIDDEN
+  "効果の無いスペル"
+  SPELL_WITHOUT_EFFECT
+  "クリーチャーを選ぶスペルで、選べる領地のクリーチャーがいない"
+  SPELL_WITHOUT_TARGET
+  "このターンにもうスペルを使った（1 ターンに 1 枚まで）"
+  SPELL_ALREADY_USED
+  "戦うクリーチャーのアイテム制限に当たる"
+  ITEM_RESTRICTED
+  "戦うクリーチャーの援護が、そのクリーチャーを受け付けない（援護を持たないときも）"
+  CREATURE_NOT_USABLE_AS_ITEM
+}
+
+"選べない手札 1 枚と、当たる理由すべて"
+type MatchUnselectableHand {
+  "手札の番号（0 始まり）"
+  handIndex: Int!
+  "当たる理由すべて"
+  reasons: [MatchUnselectableReason!]!
+}
+
+"交換で選べない、領地と手札の組 1 つ"
+type MatchUnselectableExchange {
+  "使える領地の位置"
+  position: BoardPosition!
+  "手札の番号（0 始まり）"
+  handIndex: Int!
+  "当たる理由すべて"
+  reasons: [MatchUnselectableReason!]!
 }

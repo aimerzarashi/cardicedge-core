@@ -50,8 +50,8 @@ const templateName = "core_template"
 
 var dbNamePattern = regexp.MustCompile(`dbname=\S+`)
 
-// テンプレートから、このテストだけの DB を複製して、接続と接続先（DSN。自分で接続する Listener 等に渡す）を返し、テストの終わりに消す。
-// 共有の DB を使わないのは、通知（NOTIFY）が DB の単位で届き、同時に動くほかのテストのイベントまで届くため（core#9）。
+// テンプレートから、このテストだけの DB を複製して、接続と接続先（DSN。自分で接続するものに渡す）を返し、テストの終わりに消す。
+// 共有の DB を使わないのは、Hub がやることの表を DB の単位で読み、同時に動くほかのテストのイベントまで処理するため（core#9）。
 // 複製はマイグレーションを流すより速い（約 0.15 秒。core#9 で計測）
 func NewDatabase(t *testing.T) (*sql.DB, string) {
 	t.Helper()

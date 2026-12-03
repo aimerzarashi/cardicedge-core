@@ -41,9 +41,12 @@ type RollCommand struct {
 
 func (*RollCommand) isMatchCommand() {}
 
+// 分かれ道で行き先を選ぶ。Path は選ぶ行き先の並びで、最初が今の分かれ道で選ぶもの、2 つ目からは前の行き先で着いた次の分かれ道で
+// 選ぶもの（止まるマスまでを 1 回の操作で決められるように。2026-11-24 オーナー。core#204）。途中で止まって選ぶ段階でなくなれば
+// 残りは選べず、並びが尽きてもまだ分かれ道なら選ぶ段階のまま
 type ChoosePathCommand struct {
-	By ParticipantIndex
-	To board.Position
+	By   ParticipantIndex
+	Path []board.Position
 }
 
 func (*ChoosePathCommand) isMatchCommand() {}

@@ -71,6 +71,36 @@ const (
 	MatchActionEndTurn             MatchAction = "end_turn"
 )
 
+// 手札を選べない理由（match.UnselectableReason。core#213）
+type MatchUnselectableReason string
+
+const (
+	MatchUnselectableNotCreature             MatchUnselectableReason = "not_creature"
+	MatchUnselectableNotSpell                MatchUnselectableReason = "not_spell"
+	MatchUnselectableNotItem                 MatchUnselectableReason = "not_item"
+	MatchUnselectableInsufficientMagic       MatchUnselectableReason = "insufficient_magic"
+	MatchUnselectablePlacementRestricted     MatchUnselectableReason = "placement_restricted"
+	MatchUnselectableInvasionForbidden       MatchUnselectableReason = "invasion_forbidden"
+	MatchUnselectableSpellWithoutEffect      MatchUnselectableReason = "spell_without_effect"
+	MatchUnselectableSpellWithoutTarget      MatchUnselectableReason = "spell_without_target"
+	MatchUnselectableSpellAlreadyUsed        MatchUnselectableReason = "spell_already_used"
+	MatchUnselectableItemRestricted          MatchUnselectableReason = "item_restricted"
+	MatchUnselectableCreatureNotUsableAsItem MatchUnselectableReason = "creature_not_usable_as_item"
+)
+
+// 選べない手札 1 枚と、当たる理由すべて
+type MatchUnselectableHand struct {
+	HandIndex int
+	Reasons   []MatchUnselectableReason
+}
+
+// 交換で選べない、領地と手札の組 1 つ
+type MatchUnselectableExchange struct {
+	Position  BoardPosition
+	HandIndex int
+	Reasons   []MatchUnselectableReason
+}
+
 type MatchEndReason string
 
 const (
@@ -83,6 +113,21 @@ type MatchOutcome struct {
 	Winners []int
 	Ranks   []int
 	Reason  MatchEndReason
+}
+
+// 分かれ道から止まるマスまでの道のり（match.PathRoute の写し。core#203・core#204）
+type MatchPathRoute struct {
+	// 選ぶ行き先の並び（chooseMatchPath の path）
+	Path      []BoardPosition
+	Positions []BoardPosition
+}
+
+// 止まるマスと通るマスで狭めたコース（match.PathCourse の写しに、読んだ版を添える。core#204）
+type MatchPathCourse struct {
+	Revision int64
+	Tiles    []BoardPosition
+	Count    int
+	Routes   []MatchPathRoute
 }
 
 // 使えるスペル 1 枚。Targets は選べる対象のプレイヤー（参加者の番号）で、対象を選ばないスペルは空
@@ -168,6 +213,8 @@ type MatchParticipant struct {
 	TurnOrder   int
 	// 拠点を出てから印を付けたチェックポイントの位置
 	PassedCheckpoints []BoardPosition
+	// この対戦で周回を終えた回数
+	Laps int
 	// 続いているスペルの効果（無ければ nil）
 	LastingSpellEffect *MatchLastingSpellEffect
 	// 戦利品を受け取ったか（プレイヤーだけ。NPC は受け取らないので、いつも false）
@@ -188,18 +235,19 @@ type MatchTerritory struct {
 	Position BoardPosition
 	Owner    int
 	Creature MatchPlacedCreature
-	Level    int
+	// 連鎖の数（同じ持ち主の同じ属性の土地の数。価値の根拠）
+	ChainCount int
 	// 今の価値（連鎖を含む）・他人が止まったときの通行料・手放したときに受け取る魔力
 	Value           int
 	Toll            int
 	RelinquishMagic int
 }
 
-// 戦闘が終わるまでの、侵略しているクリーチャー。カードの性能は出したときの写し、HitPoints は今の体力
-// 土地のレベル（空き地にも残る）
-type MatchLandLevel struct {
+// 土地 1 つの今の状態。レベルは領地ではなく土地のもの（クリーチャーがいなくなっても残る）
+type MatchLand struct {
 	Position BoardPosition
 	Level    int
+	Element  BoardTileElement
 }
 
 // 領地のレベルを上げる選択肢 1 つ。Level は上げた後のレベル、Magic は払う魔力
@@ -229,6 +277,7 @@ type MatchElementChangeChoice struct {
 	Magic    int
 }
 
+// 戦闘が終わるまでの、侵略しているクリーチャー。カードの性能は出したときの写し、HitPoints は今の体力
 type MatchInvasion struct {
 	Position  BoardPosition
 	Card      MatchCard
@@ -260,6 +309,8 @@ type Match struct {
 	RemainingSteps int
 	// 今の番の人が選べる行き先。分かれ道で選ぶ段階のときだけ中身がある
 	PathChoices []BoardPosition
+	// 行き先ごとの道のり（PathChoices の順）。分かれ道で選ぶ段階のときだけ中身がある
+	PathStops []BoardPosition
 	// 今の番の人が使えるスペルの手札の番号。振る段階で、このターンにまだ使っていないときだけ中身がある
 	SpellChoices []MatchSpellChoice
 	// 今の番の人が配置できる手札の番号。配置の段階のときだけ中身がある
@@ -270,10 +321,16 @@ type Match struct {
 	ItemChoices []int
 	// 操作を待っている人が、アイテムの代わりに戦闘に出せる手札のクリーチャーの番号（援護。手札の順）
 	CreatureAsItemChoices []int
+	// 選べない手札と理由（場面ごと。選べる手札と並べて画面が理由の札を出すため。core#213）
+	PlaceUnselectables    []MatchUnselectableHand
+	InvadeUnselectables   []MatchUnselectableHand
+	SpellUnselectables    []MatchUnselectableHand
+	ItemUnselectables     []MatchUnselectableHand
+	ExchangeUnselectables []MatchUnselectableExchange
 	// 今の番の人が手放せる領地の位置。手放す段階のときだけ中身がある
 	RelinquishChoices []BoardPosition
-	// レベルを上げた土地（空き地を含む。上げた順。無い土地はレベル 1）
-	LandLevels []MatchLandLevel
+	// 盤面のすべての土地の今のレベルと属性（盤面の並び。Board は始めた時点の属性のまま。core#206）
+	Lands []MatchLand
 	// 今の番の人が選べるレベルアップ。止まった後の段階（配置・侵略・領地コマンド）のときだけ中身がある
 	LevelUpChoices []MatchLevelUpChoice
 	// 今の番の人が選べるクリーチャーの交換。止まった後の段階（配置・侵略・領地コマンド）のときだけ中身がある
@@ -306,9 +363,10 @@ type MatchNames struct {
 type LoadMatchNamesFunc func(ctx context.Context, avatarIDs, npcAvatarIDs, cardIDs []uuid.UUID) (MatchNames, error)
 
 // 対戦を、read model ではなくイベントストアから読み直した集約の状態から返す（対戦に read model を作らない。組み立ての決まりを 1 か所にするため）。
-// 参加者のプレイヤーと、対戦を始めた部屋を作った人だけが読める（MatchAccess）
+// 登録済みのプレイヤーなら、参加していない対戦も読める（MatchAccess）
 type MatchHandler struct {
 	access     *MatchAccess
+	loadEvents LoadMatchEventsFunc
 	entityRefs domain.EntityRefResolver
 	loadNames  LoadMatchNamesFunc
 	findRoom   FindRoomByMatchFunc
@@ -321,18 +379,37 @@ func NewMatchHandler(
 	entityRefs domain.EntityRefResolver,
 	loadNames LoadMatchNamesFunc,
 	findRoom FindRoomByMatchFunc,
-	ownsRoomOfMatch OwnsRoomOfMatchFunc,
+	loadEvents LoadMatchEventsFunc,
 ) *MatchHandler {
-	return &MatchHandler{access: NewMatchAccess(eventStore, matches, players, ownsRoomOfMatch), entityRefs: entityRefs, loadNames: loadNames, findRoom: findRoom}
+	return &MatchHandler{access: NewMatchAccess(eventStore, matches, players), loadEvents: loadEvents, entityRefs: entityRefs, loadNames: loadNames, findRoom: findRoom}
 }
 
-// 参加していない対戦も、無いのと同じ ErrMatchNotFound にする
+// 対戦を始めた時点の盤面（対戦を作った出来事が持つ写し）。対戦の状態の盤面は属性を変えると書き換わるので（連鎖・地形効果・NPC の
+// 判断がマスの属性を 1 か所で読むため）、始まりから再生する画面に始めた時点の盤面を返すために、出来事から引く（core#206）
+func (q *MatchHandler) initialBoard(ctx context.Context, id match.ID) (match.Board, error) {
+	events, err := q.loadEvents(ctx, id)
+	if err != nil {
+		return match.Board{}, err
+	}
+	for _, event := range events {
+		if created, ok := event.(*match.CreatedEvent); ok {
+			return created.Board, nil
+		}
+	}
+	return match.Board{}, fmt.Errorf("query: match %d has no created event", id.Int64())
+}
+
+// 無い対戦は ErrMatchNotFound
 func (q *MatchHandler) Get(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID) (Match, error) {
-	_, current, viewer, err := q.access.Open(ctx, playerID, matchID)
+	id, current, viewer, err := q.access.Open(ctx, playerID, matchID)
 	if err != nil {
 		return Match{}, err
 	}
-	found, err := q.build(ctx, matchID, current, viewer)
+	initial, err := q.initialBoard(ctx, id)
+	if err != nil {
+		return Match{}, err
+	}
+	found, err := q.build(ctx, matchID, current, initial, viewer)
 	if err != nil {
 		return Match{}, err
 	}
@@ -346,7 +423,51 @@ func (q *MatchHandler) Get(ctx context.Context, playerID uuid.UUID, matchID uuid
 	return found, nil
 }
 
-func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current match.Match, viewer player.ID) (Match, error) {
+// 今の番の人が stop に止まり、through のマスをすべて（順は問わない）通る道で狭めたコース。分かれ道で選ぶ段階でないとき・止まれないマスや
+// 通れないマス（負の位置も）を渡したときは、Count が 0。画面がマスを押すたびに読む（道をすべて返すと、目が大きいときに重いため。core#204）
+func (q *MatchHandler) PathCourse(ctx context.Context, playerID uuid.UUID, matchID uuid.UUID, stop BoardPosition, through []BoardPosition) (MatchPathCourse, error) {
+	_, current, _, err := q.access.Open(ctx, playerID, matchID)
+	if err != nil {
+		return MatchPathCourse{}, err
+	}
+	empty := MatchPathCourse{Revision: current.Version, Tiles: []BoardPosition{}, Routes: []MatchPathRoute{}}
+	stopAt, ok := toBoardPosition(stop)
+	if !ok {
+		return empty, nil
+	}
+	tiles := make([]board.Position, 0, len(through))
+	for _, tile := range through {
+		position, ok := toBoardPosition(tile)
+		if !ok {
+			return empty, nil
+		}
+		tiles = append(tiles, position)
+	}
+	course, err := current.PathCourse(stopAt, tiles)
+	if err != nil {
+		return MatchPathCourse{}, err
+	}
+	result := MatchPathCourse{Revision: current.Version, Tiles: fromBoardPositions(course.Tiles), Count: course.Count, Routes: []MatchPathRoute{}}
+	for _, route := range course.Routes {
+		result.Routes = append(result.Routes, MatchPathRoute{Path: fromBoardPositions(route.Path), Positions: fromBoardPositions(route.Positions)})
+	}
+	return result, nil
+}
+
+// 負の位置は盤面に無いので、止まれない・通れないマスと同じに扱う
+func toBoardPosition(position BoardPosition) (board.Position, bool) {
+	x, err := board.NewX(position.X)
+	if err != nil {
+		return board.Position{}, false
+	}
+	y, err := board.NewY(position.Y)
+	if err != nil {
+		return board.Position{}, false
+	}
+	return board.Position{X: x, Y: y}, true
+}
+
+func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current match.Match, initial match.Board, viewer player.ID) (Match, error) {
 	var refs []domain.EntityRef
 	for _, participant := range current.Participants {
 		switch {
@@ -394,6 +515,7 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 			TotalMagic: totals[i],
 			Magic:      participant.Magic, DrawPileCount: len(participant.DrawPile), TurnOrder: turnOrderOf(current.TurnOrder, i),
 			PassedCheckpoints:  fromBoardPositions(participant.PassedCheckpoints),
+			Laps:               participant.Laps,
 			LastingSpellEffect: fromLastingSpellEffect(participant.LastingSpellEffect),
 		}
 		switch {
@@ -520,11 +642,15 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 	}
 	result := Match{
 		ID: publicID, Revision: current.Version, Round: current.Round, Rules: fromMatchPlayRules(current.Rules),
-		Board: fromMatchBoard(current.Board), Participants: participants,
-		Phase: phase, RemainingSteps: current.RemainingSteps, PathChoices: []BoardPosition{}, RewardPacks: []MatchRewardPack{},
-		SpellChoices: []MatchSpellChoice{}, PlaceChoices: []int{}, InvadeChoices: []int{}, ItemChoices: []int{}, CreatureAsItemChoices: []int{}, RelinquishChoices: fromBoardPositions(current.RelinquishChoices()), Territories: []MatchTerritory{},
-		LandLevels: []MatchLandLevel{}, LevelUpChoices: []MatchLevelUpChoice{}, ExchangeChoices: []MatchExchangeChoice{}, ElementChangeChoices: []MatchElementChangeChoice{},
+		Board: fromMatchBoard(initial), Participants: participants,
+		Phase: phase, RemainingSteps: current.RemainingSteps, PathChoices: []BoardPosition{}, PathStops: []BoardPosition{}, RewardPacks: []MatchRewardPack{},
+		SpellChoices: spellChoicesOf(current), PlaceChoices: intChoices(current.PlaceChoices()), InvadeChoices: intChoices(current.InvadeChoices()),
+		ItemChoices: intChoices(current.ItemChoices()), CreatureAsItemChoices: intChoices(current.CreatureAsItemChoices()), RelinquishChoices: fromBoardPositions(current.RelinquishChoices()), Territories: []MatchTerritory{},
+		Lands: landsOf(current), LevelUpChoices: []MatchLevelUpChoice{}, ExchangeChoices: exchangeChoicesOf(current), ElementChangeChoices: []MatchElementChangeChoice{},
 		MoveChoices: []MatchMoveChoice{}, ActionChoices: []MatchAction{},
+	}
+	if err := withUnselectables(&result, current); err != nil {
+		return Match{}, err
 	}
 	for _, action := range current.ActionChoices() {
 		converted, err := fromMatchAction(action)
@@ -538,9 +664,6 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 			From: NewBoardPosition(choice.From.X.Int(), choice.From.Y.Int()), To: NewBoardPosition(choice.To.X.Int(), choice.To.Y.Int()),
 		})
 	}
-	for _, land := range current.LandLevels {
-		result.LandLevels = append(result.LandLevels, MatchLandLevel{Position: NewBoardPosition(land.Position.X.Int(), land.Position.Y.Int()), Level: land.Level})
-	}
 	for _, choice := range current.ElementChangeChoices() {
 		element, err := NewBoardTileElement(choice.Element.String())
 		if err != nil {
@@ -548,11 +671,6 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 		}
 		result.ElementChangeChoices = append(result.ElementChangeChoices, MatchElementChangeChoice{
 			Position: NewBoardPosition(choice.Position.X.Int(), choice.Position.Y.Int()), Element: element, Magic: choice.Magic,
-		})
-	}
-	for _, choice := range current.ExchangeChoices() {
-		result.ExchangeChoices = append(result.ExchangeChoices, MatchExchangeChoice{
-			Position: NewBoardPosition(choice.Position.X.Int(), choice.Position.Y.Int()), HandIndex: choice.HandIndex, Magic: choice.Magic,
 		})
 	}
 	for _, choice := range current.LevelUpChoices() {
@@ -573,8 +691,8 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 		card := withSpec(found, match.CardSpec{Cost: current.CardSpecs()[placed.Card].Cost, Rarity: current.CardSpecs()[placed.Card].Rarity, Creature: &base})
 		result.Territories = append(result.Territories, MatchTerritory{
 			Position: NewBoardPosition(territory.Position.X.Int(), territory.Position.Y.Int()), Owner: placed.Owner.Int(),
-			Creature: MatchPlacedCreature{ID: placed.ID.Int(), Card: card, HitPoints: placed.HitPoints.Int()},
-			Level:    current.LandLevel(territory.Position), Value: current.TerritoryValue(territory), Toll: current.TerritoryToll(territory), RelinquishMagic: current.TerritoryRelinquishMagic(territory),
+			Creature:   MatchPlacedCreature{ID: placed.ID.Int(), Card: card, HitPoints: placed.HitPoints.Int()},
+			ChainCount: current.TerritoryChainCount(territory), Value: current.TerritoryValue(territory), Toll: current.TerritoryToll(territory), RelinquishMagic: current.TerritoryRelinquishMagic(territory),
 		})
 	}
 	for i, participant := range current.Participants {
@@ -616,25 +734,11 @@ func (q *MatchHandler) build(ctx context.Context, publicID uuid.UUID, current ma
 	}
 	if phase == MatchPhaseChoosingPath {
 		result.PathChoices = fromBoardPositions(current.PathChoices())
-	}
-	for _, choice := range current.SpellChoices() {
-		targets := make([]int, len(choice.Targets))
-		for i, target := range choice.Targets {
-			targets[i] = target.Int()
+		stops, err := current.PathStops()
+		if err != nil {
+			return Match{}, err
 		}
-		result.SpellChoices = append(result.SpellChoices, MatchSpellChoice{HandIndex: choice.HandIndex, Targets: targets, TargetPositions: fromBoardPositions(choice.TargetPositions)})
-	}
-	if choices := current.PlaceChoices(); len(choices) > 0 {
-		result.PlaceChoices = choices
-	}
-	if choices := current.InvadeChoices(); len(choices) > 0 {
-		result.InvadeChoices = choices
-	}
-	if choices := current.ItemChoices(); len(choices) > 0 {
-		result.ItemChoices = choices
-	}
-	if choices := current.CreatureAsItemChoices(); len(choices) > 0 {
-		result.CreatureAsItemChoices = choices
+		result.PathStops = fromBoardPositions(stops)
 	}
 	if current.Result != nil {
 		outcome, err := fromMatchResult(*current.Result)
@@ -740,6 +844,38 @@ func fromMatchResult(result match.Result) (MatchOutcome, error) {
 	return MatchOutcome{Winners: winners, Ranks: slices.Clone(result.Ranks), Reason: reason}, nil
 }
 
+// 選べる手札の番号。無ければ nil でなく空の並び（GraphQL の [Int!]! に null を返さないため）
+func intChoices(choices []int) []int {
+	if len(choices) == 0 {
+		return []int{}
+	}
+	return choices
+}
+
+// 操作を待っている人が選べるスペル。対戦の状態（Match）と、手札から選んだイベントに添える選択肢（matchEvents。core#200）で共有する
+func spellChoicesOf(current match.Match) []MatchSpellChoice {
+	choices := []MatchSpellChoice{}
+	for _, choice := range current.SpellChoices() {
+		targets := make([]int, len(choice.Targets))
+		for i, target := range choice.Targets {
+			targets[i] = target.Int()
+		}
+		choices = append(choices, MatchSpellChoice{HandIndex: choice.HandIndex, Targets: targets, TargetPositions: fromBoardPositions(choice.TargetPositions)})
+	}
+	return choices
+}
+
+// 今の番の人が選べる交換。spellChoicesOf と同じく共有する
+func exchangeChoicesOf(current match.Match) []MatchExchangeChoice {
+	choices := []MatchExchangeChoice{}
+	for _, choice := range current.ExchangeChoices() {
+		choices = append(choices, MatchExchangeChoice{
+			Position: NewBoardPosition(choice.Position.X.Int(), choice.Position.Y.Int()), HandIndex: choice.HandIndex, Magic: choice.Magic,
+		})
+	}
+	return choices
+}
+
 func fromBoardPositions(positions []board.Position) []BoardPosition {
 	converted := make([]BoardPosition, len(positions))
 	for i, position := range positions {
@@ -776,6 +912,20 @@ func fromMatchBoard(source match.Board) MatchBoard {
 		result.Pairs[i] = BoardPair{A: position(pair.A), B: position(pair.B)}
 	}
 	return result
+}
+
+// 盤面の土地ごとの今のレベルと属性
+func landsOf(current match.Match) []MatchLand {
+	lands := []MatchLand{}
+	for _, tile := range current.Board.Tiles {
+		if tile.Kind != board.TileKindLand {
+			continue
+		}
+		lands = append(lands, MatchLand{
+			Position: NewBoardPosition(tile.Position.X.Int(), tile.Position.Y.Int()), Level: current.LandLevel(tile.Position), Element: BoardTileElement(tile.Element),
+		})
+	}
+	return lands
 }
 
 // 順番の何番目か。ParticipantIndex は席の番号なので、番号 i を持つものの位置を探す
@@ -834,7 +984,7 @@ func queryEffects(effects effect.Effects) []Effect {
 
 func queryEffect(value effect.Effect) Effect {
 	converted := Effect{
-		IgnoreTerrainEffect: value.IgnoreTerrainEffect != nil, StrikeFirst: value.StrikeFirst != nil, StrikeLast: value.StrikeLast != nil,
+		NullifyOpponentTerrainEffect: value.NullifyOpponentTerrainEffect != nil, StrikeFirst: value.StrikeFirst != nil, StrikeLast: value.StrikeLast != nil,
 		ForbidInvasion: value.ForbidInvasion != nil, ForbidMovement: value.ForbidMovement != nil,
 	}
 	switch {
@@ -886,4 +1036,83 @@ func queryConstraints(constraints effect.Constraints) []EffectConstraint {
 		values[i].OpponentCreatureElements = elements
 	}
 	return values
+}
+
+// 選べない手札と理由を場面ごとに写す
+func withUnselectables(result *Match, current match.Match) error {
+	var err error
+	if result.PlaceUnselectables, err = fromUnselectableHands(current.PlaceUnselectables()); err != nil {
+		return err
+	}
+	if result.InvadeUnselectables, err = fromUnselectableHands(current.InvadeUnselectables()); err != nil {
+		return err
+	}
+	if result.SpellUnselectables, err = fromUnselectableHands(current.SpellUnselectables()); err != nil {
+		return err
+	}
+	if result.ItemUnselectables, err = fromUnselectableHands(current.ItemUnselectables()); err != nil {
+		return err
+	}
+	result.ExchangeUnselectables = []MatchUnselectableExchange{}
+	for _, unselectable := range current.ExchangeUnselectables() {
+		reasons, err := fromUnselectableReasons(unselectable.Reasons)
+		if err != nil {
+			return err
+		}
+		result.ExchangeUnselectables = append(result.ExchangeUnselectables, MatchUnselectableExchange{
+			Position: NewBoardPosition(unselectable.Position.X.Int(), unselectable.Position.Y.Int()), HandIndex: unselectable.HandIndex, Reasons: reasons,
+		})
+	}
+	return nil
+}
+
+func fromUnselectableHands(hands []match.UnselectableHand) ([]MatchUnselectableHand, error) {
+	converted := []MatchUnselectableHand{}
+	for _, hand := range hands {
+		reasons, err := fromUnselectableReasons(hand.Reasons)
+		if err != nil {
+			return nil, err
+		}
+		converted = append(converted, MatchUnselectableHand{HandIndex: hand.HandIndex, Reasons: reasons})
+	}
+	return converted, nil
+}
+
+func fromUnselectableReasons(reasons []match.UnselectableReason) ([]MatchUnselectableReason, error) {
+	converted := make([]MatchUnselectableReason, len(reasons))
+	for i, reason := range reasons {
+		var err error
+		if converted[i], err = fromUnselectableReason(reason); err != nil {
+			return nil, err
+		}
+	}
+	return converted, nil
+}
+
+func fromUnselectableReason(reason match.UnselectableReason) (MatchUnselectableReason, error) {
+	switch reason {
+	case match.UnselectableNotCreature:
+		return MatchUnselectableNotCreature, nil
+	case match.UnselectableNotSpell:
+		return MatchUnselectableNotSpell, nil
+	case match.UnselectableNotItem:
+		return MatchUnselectableNotItem, nil
+	case match.UnselectableInsufficientMagic:
+		return MatchUnselectableInsufficientMagic, nil
+	case match.UnselectablePlacementRestricted:
+		return MatchUnselectablePlacementRestricted, nil
+	case match.UnselectableInvasionForbidden:
+		return MatchUnselectableInvasionForbidden, nil
+	case match.UnselectableSpellWithoutEffect:
+		return MatchUnselectableSpellWithoutEffect, nil
+	case match.UnselectableSpellWithoutTarget:
+		return MatchUnselectableSpellWithoutTarget, nil
+	case match.UnselectableSpellAlreadyUsed:
+		return MatchUnselectableSpellAlreadyUsed, nil
+	case match.UnselectableItemRestricted:
+		return MatchUnselectableItemRestricted, nil
+	case match.UnselectableCreatureNotUsableAsItem:
+		return MatchUnselectableCreatureNotUsableAsItem, nil
+	}
+	return "", fmt.Errorf("query: unknown unselectable reason %q", reason)
 }

@@ -84,6 +84,7 @@ func fromQueryMatch(match query.Match) (*model.Match, error) {
 			TotalMagic: participant.TotalMagic,
 			Magic:      participant.Magic, Hand: hand, DrawPileCount: participant.DrawPileCount, DiscardPile: discardPile, TurnOrder: participant.TurnOrder,
 			PassedCheckpoints:  fromQueryPositions(participant.PassedCheckpoints),
+			Laps:               participant.Laps,
 			LastingSpellEffect: fromMatchLastingSpellEffect(participant.LastingSpellEffect),
 		}
 	}
@@ -104,11 +105,15 @@ func fromQueryMatch(match query.Match) (*model.Match, error) {
 		}
 		territories[i] = &model.MatchTerritory{
 			Position: &model.BoardPosition{X: territory.Position.X, Y: territory.Position.Y}, Owner: territory.Owner,
-			Creature: &model.MatchPlacedCreature{ID: territory.Creature.ID, Card: creatureCard, HitPoints: territory.Creature.HitPoints},
-			Level:    territory.Level, Value: territory.Value, Toll: territory.Toll, RelinquishMagic: territory.RelinquishMagic,
+			Creature:   &model.MatchPlacedCreature{ID: territory.Creature.ID, Card: creatureCard, HitPoints: territory.Creature.HitPoints},
+			ChainCount: territory.ChainCount, Value: territory.Value, Toll: territory.Toll, RelinquishMagic: territory.RelinquishMagic,
 		}
 	}
 	elementChangeChoices, err := fromQueryElementChangeChoices(match.ElementChangeChoices)
+	if err != nil {
+		return nil, err
+	}
+	lands, err := fromQueryLands(match.Lands)
 	if err != nil {
 		return nil, err
 	}
@@ -129,11 +134,14 @@ func fromQueryMatch(match query.Match) (*model.Match, error) {
 		Participants: participants, CurrentParticipant: match.CurrentParticipant, AwaitingParticipant: match.AwaitingParticipant,
 		RewardPacks: fromQueryRewardPacks(match.RewardPacks),
 		RoomID:      match.RoomID, Number: match.Number,
-		Phase: phase, ActionChoices: actionChoices, Dice: match.Dice, RemainingSteps: match.RemainingSteps, PathChoices: fromQueryPositions(match.PathChoices),
+		Phase: phase, ActionChoices: actionChoices, Dice: match.Dice, RemainingSteps: match.RemainingSteps, PathChoices: fromQueryPositions(match.PathChoices), PathStops: fromQueryPositions(match.PathStops),
 		SpellChoices: fromSpellChoices(match.SpellChoices), PlaceChoices: match.PlaceChoices, InvadeChoices: match.InvadeChoices, ItemChoices: match.ItemChoices, CreatureAsItemChoices: match.CreatureAsItemChoices,
 		RelinquishChoices: fromQueryPositions(match.RelinquishChoices), Territories: territories,
-		LandLevels: fromQueryLandLevels(match.LandLevels), MoveChoices: fromQueryMoveChoices(match.MoveChoices), LevelUpChoices: fromQueryLevelUpChoices(match.LevelUpChoices), ExchangeChoices: fromQueryExchangeChoices(match.ExchangeChoices),
+		Lands: lands, MoveChoices: fromQueryMoveChoices(match.MoveChoices), LevelUpChoices: fromQueryLevelUpChoices(match.LevelUpChoices), ExchangeChoices: fromQueryExchangeChoices(match.ExchangeChoices),
 		ElementChangeChoices: elementChangeChoices,
+	}
+	if err := withUnselectables(converted, match); err != nil {
+		return nil, err
 	}
 	if invasion := match.Invasion; invasion != nil {
 		card, err := fromMatchCard(invasion.Card)
@@ -174,12 +182,16 @@ func fromQueryMoveChoices(choices []query.MatchMoveChoice) []*model.MatchMoveCho
 	return converted
 }
 
-func fromQueryLandLevels(lands []query.MatchLandLevel) []*model.MatchLandLevel {
-	converted := make([]*model.MatchLandLevel, len(lands))
+func fromQueryLands(lands []query.MatchLand) ([]*model.MatchLand, error) {
+	converted := make([]*model.MatchLand, len(lands))
 	for i, land := range lands {
-		converted[i] = &model.MatchLandLevel{Position: &model.BoardPosition{X: land.Position.X, Y: land.Position.Y}, Level: land.Level}
+		element, err := fromBoardTileElement(land.Element)
+		if err != nil {
+			return nil, err
+		}
+		converted[i] = &model.MatchLand{Position: &model.BoardPosition{X: land.Position.X, Y: land.Position.Y}, Level: land.Level, Element: element}
 	}
-	return converted
+	return converted, nil
 }
 
 func fromQueryLevelUpChoices(choices []query.MatchLevelUpChoice) []*model.MatchLevelUpChoice {
@@ -213,6 +225,14 @@ func fromQueryElementChangeChoices(choices []query.MatchElementChangeChoice) ([]
 		converted[i] = &model.MatchElementChangeChoice{Position: &model.BoardPosition{X: choice.Position.X, Y: choice.Position.Y}, Element: element, Magic: choice.Magic}
 	}
 	return converted, nil
+}
+
+func fromQueryPathRoutes(routes []query.MatchPathRoute) []*model.MatchPathRoute {
+	converted := make([]*model.MatchPathRoute, len(routes))
+	for i, route := range routes {
+		converted[i] = &model.MatchPathRoute{Path: fromQueryPositions(route.Path), Positions: fromQueryPositions(route.Positions)}
+	}
+	return converted
 }
 
 func fromQueryPositions(positions []query.BoardPosition) []*model.BoardPosition {
@@ -402,7 +422,19 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 	case query.MatchDrawPilesShuffledEvent:
 		return &model.MatchDrawPilesShuffledEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes}, nil
 	case query.MatchHandsDealtEvent:
-		return &model.MatchHandsDealtEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Cards: e.Cards}, nil
+		hands := make([]*model.MatchDealtHand, len(e.Hands))
+		for i, hand := range e.Hands {
+			dealt := make([]model.CardInfo, len(hand.Cards))
+			for j, card := range hand.Cards {
+				converted, err := fromMatchCard(card)
+				if err != nil {
+					return nil, err
+				}
+				dealt[j] = converted
+			}
+			hands[i] = &model.MatchDealtHand{Participant: hand.Participant, Cards: dealt, DrawPileCount: hand.DrawPileCount}
+		}
+		return &model.MatchHandsDealtEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Cards: e.Cards, Hands: hands}, nil
 	case query.MatchCardDrawnEvent:
 		card, err := fromMatchCard(e.Card)
 		if err != nil {
@@ -444,9 +476,14 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 		if err != nil {
 			return nil, err
 		}
+		placeUnselectables, err := fromUnselectableHands(e.PlaceUnselectables)
+		if err != nil {
+			return nil, err
+		}
 		return &model.MatchCreaturePlacedEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card,
-			Creature: e.Creature, Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, Cost: e.Cost,
+			Creature: e.Creature, Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, Cost: e.Cost, PlaceChoices: e.PlaceChoices,
+			PlaceUnselectables: placeUnselectables,
 		}, nil
 	case query.MatchTerritoryInvadedEvent:
 		card, err := fromMatchCard(e.Card)
@@ -457,30 +494,71 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 		if err != nil {
 			return nil, err
 		}
+		invadeUnselectables, err := fromUnselectableHands(e.InvadeUnselectables)
+		if err != nil {
+			return nil, err
+		}
 		return &model.MatchTerritoryInvadedEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card,
 			Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, Cost: e.Cost, DefendingCreatureCard: defenderCard,
+			InvadeChoices: e.InvadeChoices, InvadeUnselectables: invadeUnselectables,
 		}, nil
 	case query.MatchSpellUsedEvent:
 		card, err := fromMatchCard(e.Card)
 		if err != nil {
 			return nil, err
 		}
-		return &model.MatchSpellUsedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost}, nil
+		spellUnselectables, err := fromUnselectableHands(e.SpellUnselectables)
+		if err != nil {
+			return nil, err
+		}
+		return &model.MatchSpellUsedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost,
+			SpellChoices: fromSpellChoices(e.SpellChoices), SpellUnselectables: spellUnselectables,
+		}, nil
 	case query.MatchItemUsedEvent:
 		card, err := fromMatchCard(e.Card)
 		if err != nil {
 			return nil, err
 		}
-		return &model.MatchItemUsedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost}, nil
+		return &model.MatchItemUsedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost,
+		}, nil
 	case query.MatchCreatureUsedAsItemEvent:
 		card, err := fromMatchCard(e.Card)
 		if err != nil {
 			return nil, err
 		}
-		return &model.MatchCreatureUsedAsItemEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost}, nil
+		return &model.MatchCreatureUsedAsItemEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card, Cost: e.Cost,
+		}, nil
+	case query.MatchItemChosenEvent:
+		card, err := fromMatchCard(e.Card)
+		if err != nil {
+			return nil, err
+		}
+		return &model.MatchItemChosenEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card,
+			ItemChoices: e.ItemChoices, CreatureAsItemChoices: e.CreatureAsItemChoices,
+		}, nil
+	case query.MatchCreatureAsItemChosenEvent:
+		card, err := fromMatchCard(e.Card)
+		if err != nil {
+			return nil, err
+		}
+		return &model.MatchCreatureAsItemChosenEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, HandIndex: e.HandIndex, Card: card,
+			ItemChoices: e.ItemChoices, CreatureAsItemChoices: e.CreatureAsItemChoices,
+		}, nil
+	case query.MatchItemChoiceConcealedEvent:
+		return &model.MatchItemChoiceConcealedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant,
+		}, nil
 	case query.MatchItemSkippedEvent:
-		return &model.MatchItemSkippedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant}, nil
+		return &model.MatchItemSkippedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant,
+			ItemChoices: e.ItemChoices, CreatureAsItemChoices: e.CreatureAsItemChoices,
+		}, nil
 	case query.MatchLandLeveledUpEvent:
 		return &model.MatchLandLeveledUpEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant,
@@ -523,12 +601,28 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 		if err != nil {
 			return nil, err
 		}
+		exchangeUnselectables, err := fromUnselectableExchanges(e.ExchangeUnselectables)
+		if err != nil {
+			return nil, err
+		}
 		return &model.MatchCreatureExchangedEvent{
 			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant,
 			Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, HandIndex: e.HandIndex, Card: card, Creature: e.Creature, Cost: e.Cost, ReturnedCard: returned,
+			ExchangeChoices: fromQueryExchangeChoices(e.ExchangeChoices), ExchangeUnselectables: exchangeUnselectables,
 		}, nil
 	case query.MatchBattleStartedEvent:
-		return &model.MatchBattleStartedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Attacker: fromMatchBattleStats(e.Attacker), Defender: fromMatchBattleStats(e.Defender)}, nil
+		attackerItem, err := fromOptionalMatchCard(e.AttackerItem)
+		if err != nil {
+			return nil, err
+		}
+		defenderItem, err := fromOptionalMatchCard(e.DefenderItem)
+		if err != nil {
+			return nil, err
+		}
+		return &model.MatchBattleStartedEvent{
+			Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Attacker: fromMatchBattleStats(e.Attacker), Defender: fromMatchBattleStats(e.Defender),
+			AttackerItem: attackerItem, DefenderItem: defenderItem,
+		}, nil
 	case query.MatchBattleSupportEffectActivatedEvent:
 		side, err := fromMatchBattleSide(e.Side)
 		if err != nil {
@@ -659,13 +753,13 @@ func fromQueryMatchEvent(event query.MatchEvent) (model.MatchEvent, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &model.MatchDefendingCreatureDestroyedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, Card: card, Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}}, nil
+		return &model.MatchDefendingCreatureDestroyedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, Card: card, Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, Owner: e.Owner}, nil
 	case query.MatchBoardCreatureDestroyedEvent:
 		card, err := fromMatchCard(e.Card)
 		if err != nil {
 			return nil, err
 		}
-		return &model.MatchBoardCreatureDestroyedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, Card: card, Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}}, nil
+		return &model.MatchBoardCreatureDestroyedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant, Card: card, Position: &model.BoardPosition{X: e.Position.X, Y: e.Position.Y}, Owner: e.Owner}, nil
 	case query.MatchSpellEffectEndedEvent:
 		return &model.MatchSpellEffectEndedEvent{Revision: revision, OccurredAt: meta.OccurredAt, Changes: changes, Participant: e.Participant}, nil
 	case query.MatchMagicGainedEvent:
@@ -711,6 +805,13 @@ func fromMatchCard(card query.MatchCard) (model.CardInfo, error) {
 	return fromCard(card.Type, card.ID, card.Name, card.Cost, card.Rarity, card.Creature, card.Item, card.Spell)
 }
 
+func fromOptionalMatchCard(card *query.MatchCard) (model.CardInfo, error) {
+	if card == nil {
+		return nil, nil
+	}
+	return fromMatchCard(*card)
+}
+
 func fromMatchBattleStats(stats query.MatchBattleStats) *model.MatchBattleStats {
 	return &model.MatchBattleStats{Attack: stats.Attack, HitPoints: stats.HitPoints}
 }
@@ -742,4 +843,88 @@ func fromRollingSpellEffect(effect *query.SpellEffect) model.SpellEffect {
 		return nil
 	}
 	return fromSpellEffect(*effect)
+}
+
+// 選べない手札と理由を場面ごとに写す
+func withUnselectables(result *model.Match, match query.Match) error {
+	var err error
+	if result.PlaceUnselectables, err = fromUnselectableHands(match.PlaceUnselectables); err != nil {
+		return err
+	}
+	if result.InvadeUnselectables, err = fromUnselectableHands(match.InvadeUnselectables); err != nil {
+		return err
+	}
+	if result.SpellUnselectables, err = fromUnselectableHands(match.SpellUnselectables); err != nil {
+		return err
+	}
+	if result.ItemUnselectables, err = fromUnselectableHands(match.ItemUnselectables); err != nil {
+		return err
+	}
+	result.ExchangeUnselectables, err = fromUnselectableExchanges(match.ExchangeUnselectables)
+	return err
+}
+
+func fromUnselectableHands(hands []query.MatchUnselectableHand) ([]*model.MatchUnselectableHand, error) {
+	converted := make([]*model.MatchUnselectableHand, len(hands))
+	for i, hand := range hands {
+		reasons, err := fromUnselectableReasons(hand.Reasons)
+		if err != nil {
+			return nil, err
+		}
+		converted[i] = &model.MatchUnselectableHand{HandIndex: hand.HandIndex, Reasons: reasons}
+	}
+	return converted, nil
+}
+
+func fromUnselectableExchanges(exchanges []query.MatchUnselectableExchange) ([]*model.MatchUnselectableExchange, error) {
+	converted := make([]*model.MatchUnselectableExchange, len(exchanges))
+	for i, exchange := range exchanges {
+		reasons, err := fromUnselectableReasons(exchange.Reasons)
+		if err != nil {
+			return nil, err
+		}
+		converted[i] = &model.MatchUnselectableExchange{
+			Position: &model.BoardPosition{X: exchange.Position.X, Y: exchange.Position.Y}, HandIndex: exchange.HandIndex, Reasons: reasons,
+		}
+	}
+	return converted, nil
+}
+
+func fromUnselectableReasons(reasons []query.MatchUnselectableReason) ([]model.MatchUnselectableReason, error) {
+	converted := make([]model.MatchUnselectableReason, len(reasons))
+	for i, reason := range reasons {
+		var err error
+		if converted[i], err = fromUnselectableReason(reason); err != nil {
+			return nil, err
+		}
+	}
+	return converted, nil
+}
+
+func fromUnselectableReason(reason query.MatchUnselectableReason) (model.MatchUnselectableReason, error) {
+	switch reason {
+	case query.MatchUnselectableNotCreature:
+		return model.MatchUnselectableReasonNotCreature, nil
+	case query.MatchUnselectableNotSpell:
+		return model.MatchUnselectableReasonNotSpell, nil
+	case query.MatchUnselectableNotItem:
+		return model.MatchUnselectableReasonNotItem, nil
+	case query.MatchUnselectableInsufficientMagic:
+		return model.MatchUnselectableReasonInsufficientMagic, nil
+	case query.MatchUnselectablePlacementRestricted:
+		return model.MatchUnselectableReasonPlacementRestricted, nil
+	case query.MatchUnselectableInvasionForbidden:
+		return model.MatchUnselectableReasonInvasionForbidden, nil
+	case query.MatchUnselectableSpellWithoutEffect:
+		return model.MatchUnselectableReasonSpellWithoutEffect, nil
+	case query.MatchUnselectableSpellWithoutTarget:
+		return model.MatchUnselectableReasonSpellWithoutTarget, nil
+	case query.MatchUnselectableSpellAlreadyUsed:
+		return model.MatchUnselectableReasonSpellAlreadyUsed, nil
+	case query.MatchUnselectableItemRestricted:
+		return model.MatchUnselectableReasonItemRestricted, nil
+	case query.MatchUnselectableCreatureNotUsableAsItem:
+		return model.MatchUnselectableReasonCreatureNotUsableAsItem, nil
+	}
+	return "", fmt.Errorf("graphql: unknown unselectable reason %q", reason)
 }

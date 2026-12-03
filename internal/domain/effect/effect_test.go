@@ -19,7 +19,7 @@ func TestNewEffects_RejectsAnEffectWithoutAKind(t *testing.T) {
 func TestNewKind_AcceptsTheKindsOfTheEffects(t *testing.T) {
 	for _, value := range []effect.Effect{
 		effecttest.AttackModifier(1), effecttest.HitPointsModifier(1), effecttest.AttackOverride(t, 30), effecttest.HitPointsOverrideRange(t, 10, 70),
-		effecttest.AttackMultiplier(t, 150), effect.NewIgnoreTerrainEffect(), effect.NewStrikeFirstEffect(), effect.NewStrikeLastEffect(),
+		effecttest.AttackMultiplier(t, 150), effect.NewNullifyOpponentTerrainEffect(), effect.NewStrikeFirstEffect(), effect.NewStrikeLastEffect(),
 		effecttest.NullifyReceivedDamage(t, "fire"), effecttest.TollMultiplier(t, 150), effect.NewForbidInvasionEffect(), effect.NewForbidMovementEffect(),
 	} {
 		kind, err := effect.NewKind(value.Kind().String())

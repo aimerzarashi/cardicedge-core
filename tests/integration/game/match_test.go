@@ -27,16 +27,21 @@ const matchQuery = `query ($id: UUID!) {
 		... on Match {
 			id revision round
 			rules { targetMagic startingMagic lapBonus checkpointBonus roundLimit diceMin diceMax baseLandValue lapBonusPerTerritory maxHandCards startingHandCards }
-			board { width height tiles { __typename x y } connections { a { x y } b { x y } } pairs { a { x y } } }
-			participants { kind playerId avatar { id name } position { x y } magic totalMagic hand { __typename id name cost rarity } drawPileCount discardPile { __typename id name } lastingSpellEffect { remainingTurns effect { __typename ... on MultipleDiceSpellEffect { count turns } ... on FixedDiceSpellEffect { value turns } } } turnOrder passedCheckpoints { x y } rewardReceived rewardCards { __typename id name cost rarity } }
+			board { width height tiles { __typename x y ... on LandTile { element } } connections { a { x y } b { x y } } pairs { a { x y } } }
+			participants { kind playerId avatar { id name } position { x y } magic totalMagic hand { __typename id name cost rarity } drawPileCount discardPile { __typename id name } lastingSpellEffect { remainingTurns effect { __typename ... on MultipleDiceSpellEffect { count turns } ... on FixedDiceSpellEffect { value turns } } } turnOrder passedCheckpoints { x y } laps rewardReceived rewardCards { __typename id name cost rarity } }
 			currentParticipant
 			awaitingParticipant
 			invadeChoices
 			itemChoices
 			creatureAsItemChoices
+			placeUnselectables { handIndex reasons }
+			invadeUnselectables { handIndex reasons }
+			spellUnselectables { handIndex reasons }
+			itemUnselectables { handIndex reasons }
+			exchangeUnselectables { position { x y } handIndex reasons }
 			invasion { position { x y } card { id name } hitPoints }
-			phase actionChoices dice remainingSteps pathChoices { x y } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } landLevels { position { x y } level } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
-			territories { position { x y } owner level value toll relinquishMagic creature { id hitPoints card { id name cost rarity elements attack hitPoints } } }
+			phase actionChoices dice remainingSteps pathChoices { x y } pathStops { x y } spellChoices { handIndex targets targetPositions { x y } } placeChoices relinquishChoices { x y } lands { position { x y } level element } levelUpChoices { position { x y } level magic } exchangeChoices { position { x y } handIndex magic } elementChangeChoices { position { x y } element magic } moveChoices { from { x y } to { x y } } outcome { winners ranks reason } rewardPacks { key name }
+			territories { position { x y } owner chainCount value toll relinquishMagic creature { id hitPoints card { id name cost rarity elements attack hitPoints } } }
 		}
 		... on MatchNotFoundError { message }
 		... on PlayerNotRegisteredError { message }
@@ -104,7 +109,7 @@ func startMatchWithSeats(t *testing.T, p roomPlayer, withPlayer bool, npcs int, 
 }
 
 // プレイヤーの席の無い部屋では、NPC だけの対戦を思考パターンが最後まで進め、戦利品を選ぶ人がいないので部屋は次を決める状態に進む。
-// 作った人は参加していなくても対戦を読め、ほかのプレイヤーは読めない（2026-11-17 オーナー。core#179）
+// 作った人もほかのプレイヤーも、参加していなくても対戦を読める（2026-11-17 オーナー。core#179。ほかのプレイヤーは 2026-11-27 オーナー。core#214）
 func TestMatch_OwnerWatchesTheMatchOfOnlyNPCsToTheEnd(t *testing.T) {
 	t.Parallel()
 	p := newRoomPlayer(t)
@@ -113,7 +118,7 @@ func TestMatch_OwnerWatchesTheMatchOfOnlyNPCsToTheEnd(t *testing.T) {
 	ended := waitMatch(t, p.token, matchID, func(m map[string]any) bool { return m["phase"] == "ENDED" })
 	stranger := newPlayerToken(t)
 	registerPlayer(t, stranger)
-	hidden := client.Data(t, stranger, matchQuery, map[string]any{"id": matchID}, "match")
+	watched := client.Data(t, stranger, matchQuery, map[string]any{"id": matchID}, "match")
 	events := matchEvents(t, p.token, matchID, 0)
 
 	participants := ended["participants"].([]any)
@@ -125,7 +130,9 @@ func TestMatch_OwnerWatchesTheMatchOfOnlyNPCsToTheEnd(t *testing.T) {
 	require.Empty(t, ended["rewardPacks"])
 	require.Equal(t, "MatchEventList", events["__typename"])
 	require.NotEmpty(t, events["events"])
-	require.Equal(t, "MatchNotFoundError", hidden["__typename"])
+	require.Equal(t, "Match", watched["__typename"])
+	require.Equal(t, ended["revision"], watched["revision"])
+	require.Empty(t, watched["rewardPacks"])
 	testhelper.Eventually(t, func(c *assert.CollectT) {
 		result, err := client.TryData(t.Context(), p.token, roomMatchQuery, map[string]any{"id": roomID}, "room")
 		if assert.NoError(c, err) {
@@ -134,8 +141,8 @@ func TestMatch_OwnerWatchesTheMatchOfOnlyNPCsToTheEnd(t *testing.T) {
 	})
 }
 
-// 部屋の最後の準備完了で、ポリシーが部屋の条件の写しから対戦を作る。参加者のプレイヤーだけが読め、山札の並びは見せない
-func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testing.T) {
+// 部屋の最後の準備完了で、ポリシーが部屋の条件の写しから対戦を作る。参加していない登録済みのプレイヤーも読め（core#214）、山札の並びは見せない
+func TestMatch_StartsFromRoomConditionsAndIsReadableByAnyRegisteredPlayer(t *testing.T) {
 	t.Parallel()
 	p := newRoomPlayer(t)
 	matchID := startMatch(t, p, 1, nil)
@@ -143,7 +150,7 @@ func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testin
 	found := waitMatch(t, p.token, matchID, func(m map[string]any) bool { return m["awaitingParticipant"] == float64(0) })
 	stranger := newPlayerToken(t)
 	registerPlayer(t, stranger)
-	hidden := client.Data(t, stranger, matchQuery, map[string]any{"id": matchID}, "match")
+	watched := client.Data(t, stranger, matchQuery, map[string]any{"id": matchID}, "match")
 
 	require.Equal(t, "Match", found["__typename"])
 	require.Equal(t, matchID, found["id"])
@@ -170,6 +177,7 @@ func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testin
 	require.Equal(t, float64(300), player["magic"])
 	require.Equal(t, map[string]any{"x": float64(0), "y": float64(0)}, player["position"])
 	require.Empty(t, player["passedCheckpoints"])
+	require.Equal(t, float64(0), player["laps"])
 	// 山札は並びも中身も見せず枚数だけ。手札は配る枚数まで引き、デッキが足りなければある分だけ（NPC のデッキは配る枚数より少ない）
 	require.Len(t, player["hand"], 5)
 	require.Equal(t, float64(2), player["drawPileCount"])
@@ -184,12 +192,14 @@ func TestMatch_StartsFromRoomConditionsAndIsReadableOnlyByParticipants(t *testin
 	require.Nil(t, found["dice"])
 	require.Equal(t, float64(0), found["remainingSteps"])
 	require.Empty(t, found["pathChoices"])
+	require.Empty(t, found["pathStops"])
 	require.Nil(t, found["outcome"])
 	// 戦利品は終わるまで受け取れない
 	require.Equal(t, false, player["rewardReceived"])
 	require.Empty(t, player["rewardCards"])
 	require.Empty(t, found["rewardPacks"])
-	require.Equal(t, "MatchNotFoundError", hidden["__typename"])
+	require.Equal(t, "Match", watched["__typename"])
+	require.Equal(t, matchID, watched["id"])
 }
 
 // 条件に合う対戦の状態になるまで待つ（NPC の番はポリシーが進める）
@@ -232,6 +242,20 @@ func matchOperationQuery(name string) string {
 			... on PlayerNotRegisteredError { message }
 		}
 	}`, upper, name, upper, validation, notYourTurn, alreadyReceived)
+}
+
+const matchPathCourseQuery = `query ($id: UUID!, $stop: BoardPositionInput!, $through: [BoardPositionInput!]!) {
+	matchPathCourse(id: $id, stop: $stop, through: $through) {
+		__typename
+		... on MatchPathCourse { revision tiles { x y } count routes { path { x y } positions { x y } } }
+		... on MatchNotFoundError { message }
+		... on PlayerNotRegisteredError { message }
+	}
+}`
+
+func matchPathCourse(t *testing.T, token, matchID string, stop any, through []any) map[string]any {
+	t.Helper()
+	return client.Data(t, token, matchPathCourseQuery, map[string]any{"id": matchID, "stop": stop, "through": through}, "matchPathCourse")
 }
 
 func matchOperation(t *testing.T, token, name string, input map[string]any) map[string]any {
@@ -277,7 +301,32 @@ func playMatchAction(t *testing.T, token, matchID string, m map[string]any) int 
 	case has("ROLL_DICE"):
 		return operate("rollMatchDice")
 	case has("CHOOSE_PATH"):
-		input["to"] = firstIndex("pathChoices")
+		// 止まるマスを選び、通るマスを足して 1 つの道まで狭める。道の path を渡すと止まるマスまで進む（core#203・core#204）
+		stop := firstIndex("pathStops")
+		through := []any{}
+		course := matchPathCourse(t, token, matchID, stop, through)
+		for course["count"].(float64) > 1 && len(course["routes"].([]any)) == 0 {
+			// 押していない通るマスを 1 つ足すと、道は減るか変わらない（減らなければ次のマスを足す。マスで狭められなければ routes が返る）
+			added := false
+			for _, tile := range course["tiles"].([]any) {
+				if !slices.ContainsFunc(through, func(chosen any) bool { return assert.ObjectsAreEqual(chosen, tile) }) {
+					through, added = append(through, tile), true
+					break
+				}
+			}
+			require.True(t, added)
+			narrowed := matchPathCourse(t, token, matchID, stop, through)
+			require.LessOrEqual(t, narrowed["count"], course["count"])
+			course = narrowed
+		}
+		require.Equal(t, float64(revision), course["revision"])
+		route := course["routes"].([]any)[0].(map[string]any)
+		path := route["path"].([]any)
+		positions := route["positions"].([]any)
+		require.Contains(t, m["pathChoices"], path[0])
+		require.Equal(t, path[0], positions[0])
+		require.Equal(t, stop, positions[len(positions)-1])
+		input["path"] = path
 		return operate("chooseMatchPath")
 	case has("PLACE_CREATURE"):
 		input["handIndex"] = firstIndex("placeChoices")
@@ -384,7 +433,8 @@ func TestMatch_PlayerAndNPCPlayTheMatchToTheEndThroughGraphQL(t *testing.T) {
 	require.Equal(t, "MatchPhaseNotAllowedError", ended["__typename"])
 }
 
-// プレイヤーの番に、今の段階に合わない操作・範囲の外の入力・古い revision・参加していない人の操作が断られ、何も変わらないこと
+// プレイヤーの番に、今の段階に合わない操作・範囲の外の入力・古い revision・参加していない人の操作が断られ、何も変わらないこと。
+// 参加していない人も、読むこと（コース）はできる（core#214）
 func assertOperationsAreRejected(t *testing.T, token, strangerToken, matchID string, m map[string]any) {
 	t.Helper()
 	revision := m["revision"]
@@ -397,6 +447,14 @@ func assertOperationsAreRejected(t *testing.T, token, strangerToken, matchID str
 	require.Equal(t, "RevisionConflictError", stale["__typename"])
 	hidden := matchOperation(t, strangerToken, "drawMatchCard", input)
 	require.Equal(t, "MatchNotFoundError", hidden["__typename"])
+	watchedCourse := matchPathCourse(t, strangerToken, matchID, map[string]any{"x": 0, "y": 0}, []any{})
+	require.Equal(t, "MatchPathCourse", watchedCourse["__typename"])
+	// 分かれ道で選ぶ段階でなければ、道は無い
+	if m["phase"] != "CHOOSING_PATH" {
+		outside := matchPathCourse(t, token, matchID, map[string]any{"x": 0, "y": 0}, []any{})
+		require.Equal(t, "MatchPathCourse", outside["__typename"])
+		require.Equal(t, float64(0), outside["count"])
+	}
 	invalid := matchOperation(t, token, "discardMatchCard", map[string]any{"id": matchID, "revision": revision, "handIndex": 99})
 	if m["phase"] == "DISCARDING" {
 		require.Equal(t, "ValidationErrors", invalid["__typename"])
@@ -410,14 +468,21 @@ func assertOperationsAreRejected(t *testing.T, token, strangerToken, matchID str
 		require.Equal(t, "ValidationErrors", spell["__typename"])
 		require.Equal(t, []any{map[string]any{"__typename": "FieldOutOfRange", "field": "handIndex", "min": float64(0), "max": float64(len(m["participants"].([]any)[0].(map[string]any)["hand"].([]any)) - 1)}}, spell["errors"])
 		require.Empty(t, m["spellChoices"])
+		// 選べない手札はすべて、スペルでないという理由つきで返る（core#213）
+		hand := m["participants"].([]any)[0].(map[string]any)["hand"].([]any)
+		unselectables := m["spellUnselectables"].([]any)
+		require.Len(t, unselectables, len(hand))
+		for i, unselectable := range unselectables {
+			require.Equal(t, map[string]any{"handIndex": float64(i), "reasons": []any{"NOT_SPELL"}}, unselectable)
+		}
 	} else {
 		require.Equal(t, "MatchPhaseNotAllowedError", spell["__typename"])
 	}
 	// (9,9) は盤面に無く、選べる行き先の中に無い
-	unselectable := matchOperation(t, token, "chooseMatchPath", map[string]any{"id": matchID, "revision": revision, "to": map[string]any{"x": 9, "y": 9}})
+	unselectable := matchOperation(t, token, "chooseMatchPath", map[string]any{"id": matchID, "revision": revision, "path": []any{map[string]any{"x": 9, "y": 9}}})
 	if m["phase"] == "CHOOSING_PATH" {
 		require.Equal(t, "ValidationErrors", unselectable["__typename"])
-		require.Equal(t, []any{map[string]any{"__typename": "FieldNotFound", "field": "to"}}, unselectable["errors"])
+		require.Equal(t, []any{map[string]any{"__typename": "FieldNotFound", "field": "path"}}, unselectable["errors"])
 	} else {
 		require.Equal(t, "MatchPhaseNotAllowedError", unselectable["__typename"])
 	}
@@ -440,12 +505,12 @@ const matchEventsQuery = `query ($id: UUID!, $after: Int!) {
 				__typename revision occurredAt
 				changes { phase totalMagics { participant totalMagic } territoryValues { position { x y } value toll level chainCount } }
 				... on MatchTurnOrderDecidedEvent { order }
-				... on MatchHandsDealtEvent { cards }
+				... on MatchHandsDealtEvent { cards hands { participant cards { id name } } }
 				... on MatchCardDrawnEvent { participant card { __typename id name cost rarity } }
 				... on MatchCardDiscardedEvent { participant handIndex card { __typename id name cost rarity } }
 				... on MatchDiscardPileShuffledEvent { participant drawPileCount }
 				... on MatchHandLimitExceededEvent { participant handCount maxHandCards }
-				... on MatchSpellUsedEvent { participant handIndex card { id name } cost }
+				... on MatchSpellUsedEvent { participant handIndex card { id name } cost spellChoices { handIndex } }
 				... on MatchMagicGainedEvent { participant magic laps magicPerLap }
 				... on MatchSpellEffectStartedEvent { participant target effect { remainingTurns effect { __typename ... on MultipleDiceSpellEffect { count turns } ... on FixedDiceSpellEffect { value turns } } } }
 				... on MatchSpellEffectEndedEvent { participant }
@@ -454,21 +519,24 @@ const matchEventsQuery = `query ($id: UUID!, $after: Int!) {
 				... on MatchInvadingCreatureDestroyedEvent { participant card { id name } position { x y } }
 				... on MatchDefendingCreatureDestroyedEvent { participant card { id name } position { x y } }
 				... on MatchBoardCreatureDestroyedEvent { participant card { id name } position { x y } }
-				... on MatchCreaturePlacedEvent { participant handIndex card { __typename id name cost rarity } creature position { x y } cost }
+				... on MatchCreaturePlacedEvent { participant handIndex card { __typename id name cost rarity } creature position { x y } cost placeChoices }
 				... on MatchTollCreatureEffectActivatedEvent { position { x y } percent toll multipliedToll }
 				... on MatchDestructionCreatureEffectActivatedEvent { participant owner card { id name } activatedEffect { kind } }
 				... on MatchCardReturnedToHandEvent { participant owner card { id name } }
 				... on MatchMagicReceivedEvent { participant owner magic }
 				... on MatchTollPaidEvent { participant owner position { x y } magic }
-				... on MatchTerritoryInvadedEvent { participant handIndex card { id name } position { x y } cost defendingCreatureCard { id name } }
+				... on MatchTerritoryInvadedEvent { participant handIndex card { id name } position { x y } cost defendingCreatureCard { id name } invadeChoices }
+				... on MatchItemChosenEvent { participant handIndex card { id name } itemChoices creatureAsItemChoices }
+				... on MatchCreatureAsItemChosenEvent { participant handIndex card { id name } itemChoices creatureAsItemChoices }
+				... on MatchItemChoiceConcealedEvent { participant }
 				... on MatchItemUsedEvent { participant handIndex card { id name } cost }
 				... on MatchCreatureUsedAsItemEvent { participant handIndex card { id name } cost }
-				... on MatchItemSkippedEvent { participant }
+				... on MatchItemSkippedEvent { participant itemChoices creatureAsItemChoices }
 				... on MatchLandLeveledUpEvent { participant position { x y } level magic }
 				... on MatchLandElementChangedEvent { participant position { x y } element magic baseLandValue multiplier }
 				... on MatchCreatureMovedEvent { participant from { x y } to { x y } creature }
 				... on MatchTerritoryInvadedByMoveEvent { participant from { x y } position { x y } creature card { id name } defendingCreatureCard { id name } }
-				... on MatchCreatureExchangedEvent { participant position { x y } handIndex card { id name } creature cost returnedCard { id name } }
+				... on MatchCreatureExchangedEvent { participant position { x y } handIndex card { id name } creature cost returnedCard { id name } exchangeChoices { position { x y } handIndex } }
 				... on MatchBattleStartedEvent { attacker { attack hitPoints } defender { attack hitPoints } }
 				... on MatchBattleSupportEffectActivatedEvent { side positions { x y } bonusPerTerritory change { attackDelta hitPointsDelta attack hitPoints } }
 				... on MatchBattleTerrainEffectActivatedEvent { side element level bonusPerLevel change { attackDelta hitPointsDelta attack hitPoints } }
@@ -547,31 +615,33 @@ func TestMatchProgress_SendsTheCurrentRevisionThenEachAdvanceAndRepeatsWhenUncha
 	require.NotEqual(t, first["occurredAt"], advanced["occurredAt"])
 }
 
-// 参加していない・無い対戦は、MatchNotFoundError を 1 回送って閉じる
-func TestMatchProgress_SendsMatchNotFoundOnceAndClosesForNonParticipantsAndUnknownMatches(t *testing.T) {
+// 無い対戦は、MatchNotFoundError を 1 回送って閉じる
+func TestMatchProgress_SendsMatchNotFoundOnceAndClosesForUnknownMatches(t *testing.T) {
+	t.Parallel()
+	p := newRoomPlayer(t)
+	stream := client.Subscribe(t, p.token, matchProgressSubscription, map[string]any{"id": "00000000-0000-4000-8000-000000000000"})
+
+	result := stream.Next(t, "matchProgress")
+
+	require.Equal(t, "MatchNotFoundError", result["__typename"])
+	stream.RequireCompleted(t)
+}
+
+// 参加していない登録済みのプレイヤーにも、今の版を送る（対戦のデバッグの画面を参加者以外も開けるように。core#214）
+func TestMatchProgress_SendsTheCurrentRevisionToPlayersWhoAreNotParticipants(t *testing.T) {
 	t.Parallel()
 	p := newRoomPlayer(t)
 	matchID := startMatch(t, p, 1, nil)
+	before := waitMyTurn(t, p.token, matchID)
 	stranger := newPlayerToken(t)
 	registerPlayer(t, stranger)
-	tests := []struct {
-		name  string
-		token string
-		id    string
-	}{
-		{name: "not_a_participant", token: stranger, id: matchID},
-		{name: "unknown_match", token: p.token, id: "00000000-0000-4000-8000-000000000000"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			stream := client.Subscribe(t, tt.token, matchProgressSubscription, map[string]any{"id": tt.id})
+	stream := client.Subscribe(t, stranger, matchProgressSubscription, map[string]any{"id": matchID})
 
-			result := stream.Next(t, "matchProgress")
+	result := stream.Next(t, "matchProgress")
 
-			require.Equal(t, "MatchNotFoundError", result["__typename"])
-			stream.RequireCompleted(t)
-		})
-	}
+	require.Equal(t, "MatchProgress", result["__typename"])
+	require.Equal(t, matchID, result["id"])
+	require.Equal(t, before["revision"], result["revision"])
 }
 
 func TestMatchProgress_RejectsConnectionsWithoutAValidToken(t *testing.T) {
@@ -709,7 +779,7 @@ func requireCollectionReceived(t *testing.T, p roomPlayer, matchID string, wantC
 	require.Equal(t, 2, count)
 }
 
-// 手元の版より後のイベントだけが古い順に読め、誰が（参加者の番号）と引いたカードが付く。参加していない人は読めない
+// 手元の版より後のイベントだけが古い順に読め、誰が（参加者の番号）と引いたカードが付く。参加していない人も読める（core#214）
 func TestMatchEvents_ReturnsEventsAfterTheRevisionInOrderWithWhoDidIt(t *testing.T) {
 	t.Parallel()
 	p := newRoomPlayer(t)
@@ -722,7 +792,7 @@ func TestMatchEvents_ReturnsEventsAfterTheRevisionInOrderWithWhoDidIt(t *testing
 	all := matchEvents(t, p.token, matchID, 0)
 	next := matchRevision(t, matchOperation(t, p.token, "drawMatchCard", map[string]any{"id": matchID, "revision": revision}), "drawMatchCard")
 	after := matchEvents(t, p.token, matchID, revision)
-	hidden := matchEvents(t, stranger, matchID, 0)
+	watched := matchEvents(t, stranger, matchID, 0)
 	nothing := matchEvents(t, p.token, matchID, next)
 
 	events := all["events"].([]any)
@@ -736,6 +806,16 @@ func TestMatchEvents_ReturnsEventsAfterTheRevisionInOrderWithWhoDidIt(t *testing
 	}
 	require.ElementsMatch(t, []any{float64(0), float64(1)}, events[1].(map[string]any)["order"])
 	require.Equal(t, float64(5), events[3].(map[string]any)["cards"])
+	// 配った手札は参加者ごとに見え、誰の手札も同じに出る（始まりから再生できるように。core#202）。山札が配る枚数より少ない参加者
+	// （テストの NPC のデッキ）は、ある分だけになる
+	hands := events[3].(map[string]any)["hands"].([]any)
+	require.Len(t, hands, 2)
+	for i, raw := range hands {
+		hand := raw.(map[string]any)
+		require.Equal(t, float64(i), hand["participant"])
+		require.NotEmpty(t, hand["cards"])
+		require.LessOrEqual(t, len(hand["cards"].([]any)), 5)
+	}
 	for i, event := range events {
 		require.Equal(t, float64(i+1), event.(map[string]any)["revision"])
 	}
@@ -754,7 +834,9 @@ func TestMatchEvents_ReturnsEventsAfterTheRevisionInOrderWithWhoDidIt(t *testing
 	// 対戦の中のカードは、始めたときの写しの性能
 	require.Equal(t, float64(10), card["cost"])
 	require.Equal(t, "NORMAL", card["rarity"])
-	require.Equal(t, "MatchNotFoundError", hidden["__typename"])
+	require.Equal(t, "MatchEventList", watched["__typename"])
+	// 版は 1 から抜けなく続くので、引いた後の版までの数
+	require.Len(t, watched["events"], next)
 	require.Empty(t, nothing["events"])
 }
 
@@ -886,6 +968,11 @@ func TestMatchEvents_ChangesUpToTheCurrentRevisionAddUpToTheMatch(t *testing.T) 
 	for i, raw := range final["participants"].([]any) {
 		require.Equal(t, raw.(map[string]any)["totalMagic"], totals[float64(i)])
 	}
+	levels := map[string]any{}
+	for _, raw := range final["lands"].([]any) {
+		land := raw.(map[string]any)
+		levels[key(land["position"])] = land["level"]
+	}
 	require.NotEmpty(t, final["territories"])
 	require.Len(t, values, len(final["territories"].([]any)))
 	for _, raw := range final["territories"].([]any) {
@@ -893,7 +980,9 @@ func TestMatchEvents_ChangesUpToTheCurrentRevisionAddUpToTheMatch(t *testing.T) 
 		found := values[key(territory["position"])]
 		require.Equal(t, territory["value"], found["value"])
 		require.Equal(t, territory["toll"], found["toll"])
-		require.Equal(t, territory["level"], found["level"])
+		require.Equal(t, levels[key(territory["position"])], found["level"])
+		// 開いた時点の連鎖の数は、出来事ごとの変化を順に当てた値と同じ（game#135）
+		require.Equal(t, territory["chainCount"], found["chainCount"])
 		require.GreaterOrEqual(t, found["chainCount"], float64(1))
 	}
 }
@@ -911,6 +1000,7 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 	}
 	require.Equal(t, "公開中B", p.board["name"])
 	matchID := startMatch(t, p, 1, func(rules map[string]any) { rules["roundLimit"] = 10 })
+	initialBoard := waitMatch(t, p.token, matchID, func(map[string]any) bool { return true })["board"]
 	for step := 0; ; step++ {
 		require.Less(t, step, 300)
 		m := waitMatch(t, p.token, matchID, func(m map[string]any) bool {
@@ -948,8 +1038,6 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 	totals := map[any]float64{}
 	for _, territory := range territories {
 		value := territory["value"].(float64)
-		// 領地コマンドでレベルを上げられるので、1 とは限らない
-		require.GreaterOrEqual(t, territory["level"], float64(1))
 		require.GreaterOrEqual(t, value, float64(100))
 		require.Equal(t, float64(int(value)*60/100), territory["toll"])
 		require.Equal(t, float64(int(value)*80/100), territory["relinquishMagic"])
@@ -969,6 +1057,8 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 	var invadingCard any
 	var lastCreature float64
 	var movingFrom any
+	changedElements := map[string]any{}
+	changedLevels := map[string]any{}
 	for _, raw := range matchEvents(t, p.token, matchID, 0)["events"].([]any) {
 		event := raw.(map[string]any)
 		switch event["__typename"] {
@@ -1018,10 +1108,15 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 			delete(expected, key(event["position"]))
 		case "MatchTerritoryRelinquishedEvent":
 			delete(expected, key(event["position"]))
+			// 手放した土地はレベル 1 に戻る（core#193）
+			delete(changedLevels, key(event["position"]))
+		case "MatchLandLeveledUpEvent":
+			changedLevels[key(event["position"])] = event["level"]
 		case "MatchBattleSupportEffectActivatedEvent", "MatchBattleTerrainEffectActivatedEvent", "MatchBattleCreatureEffectActivatedEvent", "MatchBattleItemEffectActivatedEvent":
 			requireStatDeltaMatchesBasis(t, event)
 		case "MatchLandElementChangedEvent":
 			require.Equal(t, event["baseLandValue"].(float64)*event["multiplier"].(float64), event["magic"])
+			changedElements[key(event["position"])] = event["element"]
 		case "MatchMagicGainedEvent":
 			require.Equal(t, (event["laps"].(float64)+1)*event["magicPerLap"].(float64), event["magic"])
 		case "MatchHandLimitExceededEvent":
@@ -1049,6 +1144,26 @@ func TestMatch_PlacedCreaturesBecomeTheTerritoriesTheEventsSay(t *testing.T) {
 	}
 	// 土地が 2 つあるボードで 10 ラウンド進めるので、誰かが配置している
 	require.Positive(t, lastCreature)
+	// 盤面は対戦の中で属性を変えても始めた時点のまま返り、今のレベルと属性は、盤面のすべての土地について、レベルを上げた・属性を変えた
+	// 出来事を順に当てた結果が lands に出る（始まりから再生する画面が、始めた時点の盤面から描くため。core#206）
+	require.Equal(t, initialBoard, final["board"])
+	want := []any{}
+	for _, raw := range initialBoard.(map[string]any)["tiles"].([]any) {
+		tile := raw.(map[string]any)
+		if tile["__typename"] != "LandTile" {
+			continue
+		}
+		position := map[string]any{"x": tile["x"], "y": tile["y"]}
+		level, element := any(float64(1)), tile["element"]
+		if changed, ok := changedLevels[key(position)]; ok {
+			level = changed
+		}
+		if changed, ok := changedElements[key(position)]; ok {
+			element = changed
+		}
+		want = append(want, map[string]any{"position": position, "level": level, "element": element})
+	}
+	require.Equal(t, want, final["lands"])
 	require.Len(t, territories, len(expected))
 	for position, want := range expected {
 		territory, ok := territories[position]
@@ -1168,4 +1283,68 @@ func TestMatch_CopiesTheMindsetOfTheChosenNPCSeatToTheNPCParticipant(t *testing.
 		require.Equal(t, 2, weight)
 	}
 	require.Equal(t, map[string]int{"own_total_magic": 3, "rival_total_magic": 1, "territory_count": 1}, copied.CriterionWeights)
+}
+
+// 手札から選んだ出来事には、その時点で選べた手札が添えられ、選んだ手札はその中にある。NPC の出来事も同じ（再生の画面が、
+// 誰の番でもプレイヤーの番と同じく選べる手札を出すため。2026-11-22 オーナー。core#200）
+func TestMatch_HandPickEventsCarryTheChoicesAtThatTime(t *testing.T) {
+	t.Parallel()
+	p := newRoomPlayer(t)
+	// 見本の部屋のボード（公開中A）には土地が無く配置・侵略が起きないので、土地のある公開中B を選ぶ
+	boards, err := meBoards(t, p.token)
+	require.NoError(t, err)
+	for _, raw := range boards {
+		if found := raw.(map[string]any); found["name"] == "公開中B" {
+			p.board = map[string]any{"id": found["id"], "name": found["name"]}
+		}
+	}
+	require.Equal(t, "公開中B", p.board["name"])
+	matchID, _ := startMatchWithSeats(t, p, false, 2, func(rules map[string]any) { rules["roundLimit"] = 10 })
+	waitMatch(t, p.token, matchID, func(m map[string]any) bool { return m["phase"] == "ENDED" })
+
+	picked := 0
+	// 戦闘の選びの中身は選んだ本人にだけ返り、ほかの参加者の選びは「手札を決めた」だけになる（core#185）
+	shown, concealed := map[any]bool{}, map[any]bool{}
+	for _, raw := range matchEvents(t, p.token, matchID, 0)["events"].([]any) {
+		event := raw.(map[string]any)
+		switch event["__typename"] {
+		case "MatchItemChosenEvent", "MatchCreatureAsItemChosenEvent", "MatchItemSkippedEvent":
+			shown[event["participant"]] = true
+		case "MatchItemChoiceConcealedEvent":
+			concealed[event["participant"]] = true
+		}
+		switch event["__typename"] {
+		case "MatchCreaturePlacedEvent":
+			require.Contains(t, event["placeChoices"], event["handIndex"])
+			picked++
+		case "MatchTerritoryInvadedEvent":
+			require.Contains(t, event["invadeChoices"], event["handIndex"])
+			picked++
+		case "MatchItemChosenEvent":
+			require.Contains(t, event["itemChoices"], event["handIndex"])
+			require.NotNil(t, event["creatureAsItemChoices"])
+		case "MatchCreatureAsItemChosenEvent":
+			require.Contains(t, event["creatureAsItemChoices"], event["handIndex"])
+		case "MatchItemSkippedEvent":
+			require.NotNil(t, event["itemChoices"])
+			require.NotNil(t, event["creatureAsItemChoices"])
+		case "MatchSpellUsedEvent":
+			require.Contains(t, handIndexesOf(event["spellChoices"]), event["handIndex"])
+		case "MatchCreatureExchangedEvent":
+			require.Contains(t, handIndexesOf(event["exchangeChoices"]), event["handIndex"])
+		}
+	}
+	// 土地のあるボードで 10 ラウンドなら、NPC は少なくとも 1 回は配置か侵略をする
+	require.Positive(t, picked)
+	for participant := range concealed {
+		require.False(t, shown[participant])
+	}
+}
+
+func handIndexesOf(choices any) []any {
+	var indexes []any
+	for _, choice := range choices.([]any) {
+		indexes = append(indexes, choice.(map[string]any)["handIndex"])
+	}
+	return indexes
 }

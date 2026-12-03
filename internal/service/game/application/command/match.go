@@ -82,42 +82,9 @@ func (c *MatchStartHandler) Start(ctx context.Context, roomID room.ID, matchID m
 	if !ok || current.MatchRules == nil {
 		return fmt.Errorf("match start: room %d has no conditions: %w", roomID, room.ErrInvalidState)
 	}
-	gameRules, found, err := c.getRules(ctx)
+	cmd, err := c.StartCommand(ctx, matchID, current.Seats, *current.MatchRules)
 	if err != nil {
 		return err
-	}
-	if !found {
-		return rules.ErrNotPublished
-	}
-	// 戦利品の枚数を足す前に写した全体のルールは、枚数が空のまま。既定の枚数に黙って戻さず（写し忘れに気づけない）、写し直せば直る失敗にする
-	if len(gameRules.Match.RewardCardsByRank) == 0 {
-		return fmt.Errorf("match start: game rules have no reward cards by rank: %w", rules.ErrNotPublished)
-	}
-	if len(gameRules.Match.LandLevelMultipliers) == 0 || len(gameRules.Match.ChainMultipliers) == 0 {
-		return fmt.Errorf("match start: game rules have no land multipliers: %w", rules.ErrNotPublished)
-	}
-	participants := make([]match.Participant, len(current.Seats))
-	for i, seat := range current.Seats {
-		if participants[i], err = c.participant(ctx, seat, gameRules.Deck.MaxCardDuplicates); err != nil {
-			return fmt.Errorf("match start: seat %d: %w", i, err)
-		}
-	}
-	snapshot, err := c.getBoard(ctx, current.MatchRules.Board)
-	if err != nil {
-		return err
-	}
-	values := current.MatchRules
-	defaultRules, err := board.NewDefaultRules(values.TargetMagic, values.StartingMagic, values.LapBonus, values.CheckpointBonus,
-		values.RoundLimit, values.DiceMin, values.DiceMax, values.BaseLandValue, values.LapBonusPerTerritory)
-	if err != nil {
-		return err
-	}
-	cmd := &match.StartCommand{
-		ID: matchID, Participants: participants, Board: snapshot,
-		Rules: match.NewRules(defaultRules, gameRules.Match.MaxHandCards, gameRules.Match.StartingHandCards, gameRules.Match.RewardCardsByRank, match.DefaultRewardPacks(),
-			gameRules.Match.LandLevelMultipliers, gameRules.Match.ChainMultipliers, gameRules.Match.TollPercentage, gameRules.Match.RelinquishPercentage,
-			gameRules.Match.TerrainBonusPerLevel, gameRules.Match.AdjacentTerritoryBonus,
-			gameRules.Match.LandElementChangeMultiplier, gameRules.Match.MultiLandElementChangeMultiplier, gameRules.Match.LapHitPointsRecovery),
 	}
 	random := c.newRandom()
 	_, err = rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
@@ -135,6 +102,48 @@ func (c *MatchStartHandler) Start(ctx context.Context, roomID room.ID, matchID m
 		return nil
 	}
 	return err
+}
+
+// 席の順の参加者・デッキのカードの性能・ボードの形・ルールの写しから、対戦を始めるコマンドを作る（部屋のほかに、試しの道具
+// tools/matchbench が同じ写し方で対戦を作るのにも使う。写し方を書き写さないため。core#207）
+func (c *MatchStartHandler) StartCommand(ctx context.Context, matchID match.ID, seats []room.SeatState, matchRules room.MatchRules) (*match.StartCommand, error) {
+	gameRules, found, err := c.getRules(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, rules.ErrNotPublished
+	}
+	// 戦利品の枚数を足す前に写した全体のルールは、枚数が空のまま。既定の枚数に黙って戻さず（写し忘れに気づけない）、写し直せば直る失敗にする
+	if len(gameRules.Match.RewardCardsByRank) == 0 {
+		return nil, fmt.Errorf("match start: game rules have no reward cards by rank: %w", rules.ErrNotPublished)
+	}
+	if len(gameRules.Match.LandLevelMultipliers) == 0 || len(gameRules.Match.ChainMultipliers) == 0 {
+		return nil, fmt.Errorf("match start: game rules have no land multipliers: %w", rules.ErrNotPublished)
+	}
+	participants := make([]match.Participant, len(seats))
+	for i, seat := range seats {
+		if participants[i], err = c.participant(ctx, seat, gameRules.Deck.MaxCardDuplicates); err != nil {
+			return nil, fmt.Errorf("match start: seat %d: %w", i, err)
+		}
+	}
+	snapshot, err := c.getBoard(ctx, matchRules.Board)
+	if err != nil {
+		return nil, err
+	}
+	values := matchRules
+	defaultRules, err := board.NewDefaultRules(values.TargetMagic, values.StartingMagic, values.LapBonus, values.CheckpointBonus,
+		values.RoundLimit, values.DiceMin, values.DiceMax, values.BaseLandValue, values.LapBonusPerTerritory)
+	if err != nil {
+		return nil, err
+	}
+	return &match.StartCommand{
+		ID: matchID, Participants: participants, Board: snapshot,
+		Rules: match.NewRules(defaultRules, gameRules.Match.MaxHandCards, gameRules.Match.StartingHandCards, gameRules.Match.RewardCardsByRank, match.DefaultRewardPacks(),
+			gameRules.Match.LandLevelMultipliers, gameRules.Match.ChainMultipliers, gameRules.Match.TollPercentage, gameRules.Match.RelinquishPercentage,
+			gameRules.Match.TerrainBonusPerLevel, gameRules.Match.AdjacentTerritoryBonus,
+			gameRules.Match.LandElementChangeMultiplier, gameRules.Match.MultiLandElementChangeMultiplier, gameRules.Match.LapHitPointsRecovery),
+	}, nil
 }
 
 func (c *MatchStartHandler) participant(ctx context.Context, seat room.SeatState, maxDuplicates card.MaxDeckQuantity) (match.Participant, error) {
@@ -368,8 +377,8 @@ func newEffect(copied master.Effect) (effect.Effect, error) {
 			return effect.Effect{}, err
 		}
 		return effect.NewUseCreatureAsItemEffect(elements), nil
-	case copied.IgnoreTerrainEffect:
-		return effect.NewIgnoreTerrainEffect(), nil
+	case copied.NullifyOpponentTerrainEffect:
+		return effect.NewNullifyOpponentTerrainEffect(), nil
 	case copied.StrikeFirst:
 		return effect.NewStrikeFirstEffect(), nil
 	case copied.StrikeLast:
@@ -499,15 +508,29 @@ func (c *MatchHandler) Roll(ctx context.Context, id uuid.UUID, revision int64) (
 	})
 }
 
-// 分かれ道で行き先を選ぶ。選べる行き先の中に無ければ input.Errors（NotFound・項目名 to。位置が負の値でも同じ）
-func (c *MatchHandler) ChoosePath(ctx context.Context, id uuid.UUID, revision int64, x, y int) (ChangedMatch, error) {
+// 分かれ道で選ぶ行き先の 1 つ
+type PathStep struct {
+	X, Y int
+}
+
+// 分かれ道で行き先を選ぶ。path は選ぶ行き先の並び（最初が今の分かれ道、2 つ目からは前の行き先で着いた次の分かれ道。matchPathCourse の道の
+// path をそのまま渡せば、止まるマスまで 1 回で進む。core#204）。空なら input.Errors（Required・項目名 path）、選べない行き先が
+// あれば input.Errors（NotFound・項目名 path。位置が負の値でも同じ）
+func (c *MatchHandler) ChoosePath(ctx context.Context, id uuid.UUID, revision int64, path []PathStep) (ChangedMatch, error) {
 	return c.change(ctx, id, revision, func(_ context.Context, _ match.Match, by match.ParticipantIndex) (match.Command, error) {
-		// 負の位置は盤面に無く、選べる行き先の中にも無い。Decide まで通さず、選べない行き先と同じ NotFound にそろえる
-		to, err := newPosition(x, y)
-		if err != nil {
-			return nil, input.Errors{&input.NotFound{Field: "to"}}
+		if len(path) == 0 {
+			return nil, input.Errors{&input.Required{Field: "path"}}
 		}
-		return &match.ChoosePathCommand{By: by, To: to}, nil
+		positions := make([]board.Position, len(path))
+		for i, step := range path {
+			// 負の位置は盤面に無く、選べる行き先の中にも無い。Decide まで通さず、選べない行き先と同じ NotFound にそろえる
+			position, err := newPosition(step.X, step.Y)
+			if err != nil {
+				return nil, input.Errors{&input.NotFound{Field: "path"}}
+			}
+			positions[i] = position
+		}
+		return &match.ChoosePathCommand{By: by, Path: positions}, nil
 	})
 }
 
@@ -772,7 +795,7 @@ func mapMatchError(err error, current match.Match, by match.ParticipantIndex) er
 	case errors.Is(err, match.ErrCreatureNotMovable):
 		return input.Errors{&input.NotFound{Field: "to"}}
 	case errors.Is(err, match.ErrPathNotAllowed):
-		return input.Errors{&input.NotFound{Field: "to"}}
+		return input.Errors{&input.NotFound{Field: "path"}}
 	case errors.Is(err, match.ErrRewardAlreadyReceived):
 		return ErrMatchRewardAlreadyReceived
 	case errors.Is(err, match.ErrRewardPackNotAvailable):

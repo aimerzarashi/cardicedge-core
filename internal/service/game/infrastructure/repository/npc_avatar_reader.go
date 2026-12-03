@@ -116,10 +116,10 @@ type effectMetadata struct {
 		Percent     int                  `json:"percent"`
 		Constraints []constraintMetadata `json:"constraints"`
 	} `json:"attack_multiplier"`
-	IgnoreTerrainEffect   *struct{} `json:"ignore_terrain_effect"`
-	StrikeFirst           *struct{} `json:"strike_first"`
-	StrikeLast            *struct{} `json:"strike_last"`
-	NullifyReceivedDamage *struct {
+	NullifyOpponentTerrainEffect *struct{} `json:"nullify_opponent_terrain_effect"`
+	StrikeFirst                  *struct{} `json:"strike_first"`
+	StrikeLast                   *struct{} `json:"strike_last"`
+	NullifyReceivedDamage        *struct {
 		Constraints []constraintMetadata `json:"constraints"`
 	} `json:"nullify_received_damage"`
 	TollMultiplier *struct {
@@ -144,7 +144,7 @@ func queryEffects(effects []effectMetadata) []query.Effect {
 	values := make([]query.Effect, len(effects))
 	for i, metadata := range effects {
 		value := query.Effect{
-			IgnoreTerrainEffect: metadata.IgnoreTerrainEffect != nil, StrikeFirst: metadata.StrikeFirst != nil, StrikeLast: metadata.StrikeLast != nil,
+			NullifyOpponentTerrainEffect: metadata.NullifyOpponentTerrainEffect != nil, StrikeFirst: metadata.StrikeFirst != nil, StrikeLast: metadata.StrikeLast != nil,
 			ForbidInvasion: metadata.ForbidInvasion != nil, ForbidMovement: metadata.ForbidMovement != nil,
 		}
 		if metadata.AttackModifier != nil {

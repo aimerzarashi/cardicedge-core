@@ -170,7 +170,28 @@ type TerritoryInvadedEvent struct {
 	Cost        card.Cost        `json:"cost"`
 }
 
-// 戦闘に手札のアイテムを出した（手札の何番目か。0 始まり）。コストの分の魔力を払い、手札から捨て札に移る。攻める側も守る側も同じ形で、効果は続く戦闘で BattleItemEffectActivatedEvent になる
+// 戦闘に出すアイテムを選んだ（手札の何番目か。0 始まり）。侵略の枠に控えるだけで、魔力も手札もまだ変えない。払って捨て札に移すのは、
+// 戦闘が始まった直後の ItemUsedEvent（選んだことと出したことを分けるのは、戦闘が始まるまで相手に、出したか・何を出したかを見せないため。
+// 選んだ時点で払うと魔力の減りと手札から消えたカードで読める。2026-11-27 オーナー。core#185）
+type ItemChosenEvent struct {
+	EventMeta   `json:"-"`
+	eventMarker `json:"-"`
+	Participant ParticipantIndex `json:"participant"`
+	HandIndex   int              `json:"hand_index"`
+}
+
+// 戦闘に、アイテムの代わりに出す手札のクリーチャーを選んだ（援護。手札の何番目か）。ItemChosenEvent と同じく控えるだけで、払うのは
+// 戦闘が始まった直後の CreatureUsedAsItemEvent（core#185）
+type CreatureAsItemChosenEvent struct {
+	EventMeta   `json:"-"`
+	eventMarker `json:"-"`
+	Participant ParticipantIndex `json:"participant"`
+	HandIndex   int              `json:"hand_index"`
+}
+
+// 戦闘に手札のアイテムを出した（手札の何番目か。0 始まり）。戦闘が始まった（BattleStartedEvent）直後に、選んだ（ItemChosenEvent）
+// アイテムのコストの分の魔力を払い、手札から捨て札に移る（攻める側 → 守る側の順。core#185）。攻める側も守る側も同じ形で、効果は続く戦闘で
+// BattleItemEffectActivatedEvent になる
 type ItemUsedEvent struct {
 	EventMeta   `json:"-"`
 	eventMarker `json:"-"`
@@ -179,8 +200,8 @@ type ItemUsedEvent struct {
 	Cost        card.Cost        `json:"cost"`
 }
 
-// 戦闘に、アイテムの代わりに手札のクリーチャーを出した（援護。手札の何番目か。0 始まり）。ItemUsedEvent と同じく、コストの分の魔力を払い、
-// 手札から捨て札に移る。アイテムと分けるのは、出したものがアイテムでなく、足すのがカードの AT・HP で、発動がクリーチャーの効果のため
+// 戦闘に、アイテムの代わりに手札のクリーチャーを出した（援護。手札の何番目か。0 始まり）。ItemUsedEvent と同じく、戦闘が始まった直後に、
+// 選んだ（CreatureAsItemChosenEvent）クリーチャーのコストの分の魔力を払い、手札から捨て札に移る。アイテムと分けるのは、出したものがアイテムでなく、足すのがカードの AT・HP で、発動がクリーチャーの効果のため
 // （2026-11-16 オーナー。core#114）。足した AT・HP は続く戦闘で BattleCreatureEffectActivatedEvent になる
 type CreatureUsedAsItemEvent struct {
 	EventMeta   `json:"-"`
@@ -318,7 +339,7 @@ type BattleCreatureEffectActivatedEvent struct {
 }
 
 // Side の側が出したアイテムの効果が発動した（効果の種類ごとのタイミングは effect.Effect のコメント）。AT・HP を変える効果は Change を持つ
-// （増減・上書きは増減が 0 でも出し、倍率は掛けたものだけが出す）。地形効果を無視するは Change を持たず、得た状態（相手の地形効果を
+// （増減・上書きは増減が 0 でも出し、倍率は掛けたものだけが出す）。相手の地形効果を無効にするは Change を持たず、得た状態（相手の地形効果を
 // 無視する）は効果の種類から決まるので書かない。アイテムの何番目の効果かは持たない（1 枚が同じ種類の効果を重ねて持つ見本が無く、
 // どの制約が合ったかは入力から引けるため。重ねるカードを作るときに見直す。2026-11-14 オーナー。core#177）
 type BattleItemEffectActivatedEvent struct {
@@ -533,6 +554,8 @@ var (
 	magicDepletedEventType                      = domain.NewEventName("MagicDepletedEvent")
 	territoryInvadedEventType                   = domain.NewEventName("TerritoryInvadedEvent")
 	itemUsedEventType                           = domain.NewEventName("ItemUsedEvent")
+	itemChosenEventType                         = domain.NewEventName("ItemChosenEvent")
+	creatureAsItemChosenEventType               = domain.NewEventName("CreatureAsItemChosenEvent")
 	creatureUsedAsItemEventType                 = domain.NewEventName("CreatureUsedAsItemEvent")
 	creatureStruckEventType                     = domain.NewEventName("CreatureStruckEvent")
 	invasionSucceededEventType                  = domain.NewEventName("InvasionSucceededEvent")
@@ -715,6 +738,22 @@ func (*TerritoryInvadedEvent) EventType() domain.EventName {
 }
 
 func (*TerritoryInvadedEvent) SchemaVersion() int {
+	return 1
+}
+
+func (*ItemChosenEvent) EventType() domain.EventName {
+	return itemChosenEventType
+}
+
+func (*ItemChosenEvent) SchemaVersion() int {
+	return 1
+}
+
+func (*CreatureAsItemChosenEvent) EventType() domain.EventName {
+	return creatureAsItemChosenEventType
+}
+
+func (*CreatureAsItemChosenEvent) SchemaVersion() int {
 	return 1
 }
 
@@ -955,7 +994,7 @@ func Types() domain.AggregateTypes {
 		spellCreatureDamagedEventType, boardCreatureDestroyedEventType, tollCreatureEffectActivatedEventType,
 		invadingCreatureDestroyedEventType, defendingCreatureDestroyedEventType,
 		destructionCreatureEffectActivatedEventType, cardReturnedToHandEventType, magicReceivedEventType,
-		lapCreatureHitPointsRecoveredEventType, creatureUsedAsItemEventType,
+		lapCreatureHitPointsRecoveredEventType, creatureUsedAsItemEventType, itemChosenEventType, creatureAsItemChosenEventType,
 	}}
 }
 
@@ -1008,6 +1047,10 @@ func (t EventType) Unmarshal(meta EventMeta, _ int, payload []byte) (Event, erro
 		event = &TerritoryInvadedEvent{EventMeta: meta}
 	case EventType(itemUsedEventType):
 		event = &ItemUsedEvent{EventMeta: meta}
+	case EventType(itemChosenEventType):
+		event = &ItemChosenEvent{EventMeta: meta}
+	case EventType(creatureAsItemChosenEventType):
+		event = &CreatureAsItemChosenEvent{EventMeta: meta}
 	case EventType(creatureUsedAsItemEventType):
 		event = &CreatureUsedAsItemEvent{EventMeta: meta}
 	case EventType(creatureStruckEventType):

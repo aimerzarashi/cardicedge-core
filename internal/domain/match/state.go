@@ -88,13 +88,20 @@ type Invasion struct {
 	// 戦闘の前の AT・体力（戦闘の中の値は Battle が持つ）
 	Attack    creature.Attack
 	HitPoints creature.HitPoints
-	// アイテムの枠に出したカード（アイテムか、援護で出したクリーチャー）。出すまでと、出さなかったときは nil
-	AttackerItem *card.Ref
-	DefenderItem *card.Ref
+	// アイテムの枠に選んだカード（アイテムか、援護で出すクリーチャー）。選ぶまでと、出さなかったときは nil。選んだ時点では手札に
+	// 残り、戦闘が始まった直後に払って捨て札へ移る（core#185）
+	AttackerItem *InvasionItem
+	DefenderItem *InvasionItem
+}
+
+// アイテムの枠に選んだカードと、選んだ時点の手札の何番目か（払って捨て札へ移すときに、選んだ 1 枚を指すため）
+type InvasionItem struct {
+	Card      card.Ref
+	HandIndex int
 }
 
 // 戦闘の中の片方のクリーチャー。値を層に分けて持ち、今の AT・HP（Stats）は層から計算する。今の値 1 つに混ぜると、
-// どの効果でいくら増えたか・受けたダメージがいくつかが残らず、地形効果の分だけを除く（地形効果を無視する）・基本の値を見る（制約）といった
+// どの効果でいくら増えたか・受けたダメージがいくつかが残らず、地形効果の分だけを除く（相手の地形効果を無効にする）・基本の値を見る（制約）といった
 // 計算ができないため（2026-11-14 オーナー。core#175）
 type BattleCreature struct {
 	// 基本の AT・HP（カードの性能の値）
@@ -112,8 +119,8 @@ type BattleCreature struct {
 	// 割合で減らす能力を同じ形で持つため（2026-11-14 オーナー。core#175）。複数が発動したら一番小さい割合を採る（倍率の
 	// 「一番高いものを 1 回だけ」と同じ考え方）
 	ReceivedDamagePercent int
-	// 相手の地形効果を無視する効果の発動で、地形効果の層を数えなくなったか（今の HP と戦闘の後に残る体力の両方。core#177）
-	TerrainEffectIgnored bool
+	// 相手の地形効果を無効にする効果の発動で、地形効果の層を数えなくなったか（今の HP と戦闘の後に残る体力の両方。core#177）
+	TerrainEffectNullified bool
 }
 
 // 効果 1 つで増減した量と、その出どころ
@@ -133,11 +140,11 @@ func (c BattleCreature) Stats() BattleStats {
 	return BattleStats{Attack: c.InitialAttack.Modified(attackDelta), HitPoints: c.InitialHitPoints.Modified(c.hitPointsDelta() - c.Damage)}
 }
 
-// HP の増減の合計。地形効果が無視されたら地形効果の層を数えない
+// HP の増減の合計。地形効果が無効にされたら地形効果の層を数えない
 func (c BattleCreature) hitPointsDelta() int {
 	delta := 0
 	for _, modifier := range c.Modifiers {
-		if c.TerrainEffectIgnored && modifier.Source.Kind == BattleModifierSourceTerrainEffect {
+		if c.TerrainEffectNullified && modifier.Source.Kind == BattleModifierSourceTerrainEffect {
 			continue
 		}
 		delta += modifier.HitPointsDelta
@@ -145,7 +152,7 @@ func (c BattleCreature) hitPointsDelta() int {
 	return delta
 }
 
-// 地形効果の層があるか（地形効果を無視する効果は、無視するものが無ければ発動しない）
+// 地形効果の層があるか（相手の地形効果を無効にする効果は、無効にするものが無ければ発動しない）
 func (c BattleCreature) hasTerrainEffect() bool {
 	return slices.ContainsFunc(c.Modifiers, func(modifier BattleStatModifier) bool {
 		return modifier.Source.Kind == BattleModifierSourceTerrainEffect
@@ -229,6 +236,35 @@ type Match struct {
 	SpellUsed bool
 	// 最後に振った配置したクリーチャーの ID。盤面から外れたクリーチャーの ID を使い回さないため、数を数え直さずにここで持つ
 	LastPlacedCreatureID PlacedCreatureID
+	// 参加者のデッキに写したカードの性能（CardSpecs）。デッキは対戦の間変わらないので、作ったときに 1 回だけ作り、写しの間で同じものを
+	// 読むだけで使う（呼ぶたびに作ると、NPC の先読みで重かった。2026-11-25 オーナー。core#204）
+	cardSpecs *cardSpecTable
+}
+
+// 作ったときのデッキ（参加者ごとの並び）と、そこから作った性能。デッキの並びが作ったときと違えば（テストが書き換えた等）使わない
+type cardSpecTable struct {
+	decks []deckSlice
+	specs map[card.Ref]CardSpec
+}
+
+// デッキの並びの元の配列と長さ（同じなら中身も同じ。対戦の中でデッキを書き換えないため）
+type deckSlice struct {
+	first  *DeckCard
+	length int
+}
+
+func newCardSpecTable(participants []ParticipantState) *cardSpecTable {
+	return &cardSpecTable{decks: deckSlicesOf(participants), specs: cardSpecsOf(participants)}
+}
+
+func deckSlicesOf(participants []ParticipantState) []deckSlice {
+	decks := make([]deckSlice, len(participants))
+	for i, participant := range participants {
+		if cards := participant.Participant.Cards; len(cards) > 0 {
+			decks[i] = deckSlice{first: &cards[0], length: len(cards)}
+		}
+	}
+	return decks
 }
 
 func (Match) isMatchState() {}
@@ -309,8 +345,15 @@ func (m Match) allPlayersRewarded() bool {
 // 参加者のデッキに写したカードの性能（手札・山札のカードはどれかの参加者のデッキにある）。同じカードを複数の参加者が持てば、
 // 同じ時点の写しなので同じ値
 func (m Match) CardSpecs() map[card.Ref]CardSpec {
+	if table := m.cardSpecs; table != nil && slices.Equal(table.decks, deckSlicesOf(m.Participants)) {
+		return table.specs
+	}
+	return cardSpecsOf(m.Participants)
+}
+
+func cardSpecsOf(participants []ParticipantState) map[card.Ref]CardSpec {
 	specs := map[card.Ref]CardSpec{}
-	for _, participant := range m.Participants {
+	for _, participant := range participants {
 		for _, entry := range participant.Participant.Cards {
 			specs[entry.Card] = entry.Spec
 		}
@@ -328,11 +371,12 @@ func (m Match) TerritoryAt(position board.Position) (Territory, bool) {
 	return Territory{}, false
 }
 
-// ID で指したクリーチャー
+// ID で指したクリーチャー。見つけたものだけを写す（並びを値で回すと、効果を持つクリーチャーの値を 1 つずつ写し、領地の持ち主を引く
+// たびに重かった。2026-11-25 オーナー。core#207）
 func (m Match) PlacedCreature(id PlacedCreatureID) (PlacedCreature, bool) {
-	for _, placed := range m.PlacedCreatures {
-		if placed.ID == id {
-			return placed, true
+	for i := range m.PlacedCreatures {
+		if m.PlacedCreatures[i].ID == id {
+			return m.PlacedCreatures[i], true
 		}
 	}
 	return PlacedCreature{}, false
@@ -351,19 +395,7 @@ func (m Match) InvadeChoices() []int {
 	if m.Phase != PhaseInvading {
 		return nil
 	}
-	index, ok := m.CurrentParticipant()
-	if !ok || int(index) >= len(m.Participants) {
-		return nil
-	}
-	hand := m.Participants[index].Hand
-	specs := m.CardSpecs()
-	var choices []int
-	for _, handIndex := range m.placeableCreaturesAtStop() {
-		if specs[hand[handIndex]].Creature.canInvade() {
-			choices = append(choices, handIndex)
-		}
-	}
-	return choices
+	return m.selectableHand(m.invadeReasonsAtStop)
 }
 
 // 使えるスペル 1 枚。Targets は選べる対象のプレイヤー（参加者の順）で、対象を選ばないスペルは空
@@ -389,7 +421,7 @@ func (m Match) SpellChoices() []SpellChoice {
 	var choices []SpellChoice
 	for i, ref := range participant.Hand {
 		spec, ok := specs[ref]
-		if !ok || spec.Spell == nil || spec.Spell.Effect.IsNone() || spec.Cost.Int() > participant.Magic {
+		if !ok || len(m.spellReasons(spec, participant.Magic)) > 0 {
 			continue
 		}
 		choice := SpellChoice{HandIndex: i, Targets: []ParticipantIndex{}, TargetPositions: []board.Position{}}
@@ -398,14 +430,10 @@ func (m Match) SpellChoices() []SpellChoice {
 				choice.Targets = append(choice.Targets, ParticipantIndex(target))
 			}
 		}
-		// 自分の領地のクリーチャーも選べる（2026-11-11 オーナー）
+		// 自分の領地のクリーチャーも選べる（2026-11-11 オーナー）。対象がいないときは spellReasons が外している
 		if spec.Spell.Effect.TargetsCreature() {
 			for _, territory := range m.Territories {
 				choice.TargetPositions = append(choice.TargetPositions, territory.Position)
-			}
-			// 対象がいなければ使えない（使っても何も起きないため）
-			if len(choice.TargetPositions) == 0 {
-				continue
 			}
 		}
 		choices = append(choices, choice)
@@ -413,34 +441,20 @@ func (m Match) SpellChoices() []SpellChoice {
 	return choices
 }
 
-// 止まったマスに出せる手札（配置・侵略）
+// 止まったマスに出せる手札（配置）
 func (m Match) placeableCreaturesAtStop() []int {
-	index, ok := m.CurrentParticipant()
-	if !ok || int(index) >= len(m.Participants) {
-		return nil
-	}
-	return m.creaturesPlaceableOn(m.Participants[index].Position)
+	return m.selectableHand(m.placeReasonsAtStop)
 }
 
 // その土地で活動できる、魔力の足りる手札（core#155）
 func (m Match) creaturesPlaceableOn(position board.Position) []int {
-	index, ok := m.CurrentParticipant()
-	if !ok || int(index) >= len(m.Participants) {
-		return nil
-	}
-	element := m.landElement(position)
-	hand := m.Participants[index].Hand
-	specs := m.CardSpecs()
-	var choices []int
-	for _, handIndex := range m.payableCreatures() {
-		if specs[hand[handIndex]].Creature.canBeActiveOn(element) {
-			choices = append(choices, handIndex)
-		}
-	}
-	return choices
+	return m.selectableHand(func(spec CardSpec, magic int) []UnselectableReason {
+		return placeReasons(spec, magic, m.landElement(position))
+	})
 }
 
-func (m Match) payableCreatures() []int {
+// 今の番の人の手札のうち、理由の無い（選べる）ものの番号（手札の順）
+func (m Match) selectableHand(reasons func(spec CardSpec, magic int) []UnselectableReason) []int {
 	index, ok := m.CurrentParticipant()
 	if !ok || int(index) >= len(m.Participants) {
 		return nil
@@ -449,8 +463,7 @@ func (m Match) payableCreatures() []int {
 	specs := m.CardSpecs()
 	var choices []int
 	for i, ref := range participant.Hand {
-		spec, ok := specs[ref]
-		if ok && spec.Creature != nil && spec.Cost.Int() <= participant.Magic {
+		if spec, ok := specs[ref]; ok && len(reasons(spec, participant.Magic)) == 0 {
 			choices = append(choices, i)
 		}
 	}
@@ -475,7 +488,7 @@ func (m Match) ItemChoices() []int {
 	var choices []int
 	for i, ref := range participant.Hand {
 		spec, ok := specs[ref]
-		if ok && ref.EntityType == card.ItemEntityType && spec.Cost.Int() <= participant.Magic && fighter.canUseItem(spec) {
+		if ok && ref.EntityType == card.ItemEntityType && len(itemReasons(ref, spec, participant.Magic, fighter)) == 0 {
 			choices = append(choices, i)
 		}
 	}
@@ -501,7 +514,7 @@ func (m Match) CreatureAsItemChoices() []int {
 	var choices []int
 	for i, ref := range participant.Hand {
 		spec, ok := specs[ref]
-		if ok && ref.EntityType == card.CreatureEntityType && spec.Cost.Int() <= participant.Magic && fighter.canUseCreatureAsItem(spec) {
+		if ok && ref.EntityType == card.CreatureEntityType && len(itemReasons(ref, spec, participant.Magic, fighter)) == 0 {
 			choices = append(choices, i)
 		}
 	}
@@ -873,8 +886,12 @@ func (m Match) LandLevel(position board.Position) int {
 
 // 領地の持ち主。そこにいるクリーチャーの持ち主
 func (m Match) TerritoryOwner(territory Territory) (ParticipantIndex, bool) {
-	placed, ok := m.PlacedCreature(territory.Creature)
-	return placed.Owner, ok
+	for i := range m.PlacedCreatures {
+		if m.PlacedCreatures[i].ID == territory.Creature {
+			return m.PlacedCreatures[i].Owner, true
+		}
+	}
+	return 0, false
 }
 
 // 侵略先の隣にある、その参加者の領地の位置（Position.Compare の順）。隣はボードのつながりだけで数え、転送円・橋の対は数えない（2026-11-09 オーナー）
@@ -910,7 +927,7 @@ func (m Match) landElement(position board.Position) element.Land {
 }
 
 // 領地のクリーチャーが守るときに付く地形効果の HP（属性が土地と合わなければ 0）。数え方は戦闘の地形効果（applyTerrain）と同じ。
-// 相手の地形効果を無視するアイテムは見ない（守る側からは、相手がそれを出すかを決められないため）
+// 相手の地形効果を無効にするアイテムは見ない（守る側からは、相手がそれを出すかを決められないため）
 func (m Match) TerrainBonus(territory Territory) int {
 	placed, ok := m.PlacedCreature(territory.Creature)
 	if !ok || !terrainMatches(m.landElement(territory.Position), placed.Base.Elements) {
@@ -938,7 +955,11 @@ func (m Match) TerritoryChainCount(territory Territory) int {
 
 // 土地の価値（基本の値 × レベルの倍率 × 連鎖の倍率。端数は切り捨て）
 func (m Match) TerritoryValue(territory Territory) int {
-	return m.Rules.BaseLandValue * m.Rules.landLevelMultiplier(m.LandLevel(territory.Position)) * m.Rules.chainMultiplier(m.TerritoryChainCount(territory)) / 100
+	return m.landValue(territory.Position, m.TerritoryChainCount(territory))
+}
+
+func (m Match) landValue(position board.Position, chain int) int {
+	return m.Rules.BaseLandValue * m.Rules.landLevelMultiplier(m.LandLevel(position)) * m.Rules.chainMultiplier(chain) / 100
 }
 
 // 盤面の通行料。価値 × 通行料の割合（端数は切り捨て）。いるクリーチャーの通行料の倍率は掛けない（払うときに発動する。core#159）
@@ -962,16 +983,60 @@ func (m Match) TerritoryRelinquishMagic(territory Territory) int {
 
 // 席の順の総魔力（手持ちの魔力 ＋ 自分の領地の価値の合計）。勝ちと順位はこれで決める
 func (m Match) TotalMagics() []int {
+	return m.TotalMagicsOf(m.TerritoryValues())
+}
+
+// TerritoryValues で数えた価値の表からの総魔力（価値の表をほかにも使うとき、作り直さないため）
+func (m Match) TotalMagicsOf(values map[board.Position]int) []int {
 	totals := make([]int, len(m.Participants))
 	for i, participant := range m.Participants {
 		totals[i] = participant.Magic
 	}
 	for _, territory := range m.Territories {
-		if owner, ok := m.TerritoryOwner(territory); ok && int(owner) < len(totals) {
-			totals[owner] += m.TerritoryValue(territory)
+		value, ok := values[territory.Position]
+		owner, owned := m.TerritoryOwner(territory)
+		if ok && owned && int(owner) < len(totals) {
+			totals[owner] += value
 		}
 	}
 	return totals
+}
+
+// 領地の位置ごとの価値（TerritoryValue と同じ数え方）。持ち主と連鎖の数は、領地ごとに数え直さず 1 回で数える（TerritoryValue を
+// 領地ごとに呼ぶと領地の数の 2 乗の手間になり、NPC が先読みのたびに呼ぶので、領地の多い盤面で重かった。2026-11-25 オーナー。core#204・
+// core#207）
+func (m Match) TerritoryValues() map[board.Position]int {
+	owners := make(map[PlacedCreatureID]ParticipantIndex, len(m.PlacedCreatures))
+	for i := range m.PlacedCreatures {
+		if _, seen := owners[m.PlacedCreatures[i].ID]; !seen {
+			owners[m.PlacedCreatures[i].ID] = m.PlacedCreatures[i].Owner
+		}
+	}
+	type chainKey struct {
+		owner ParticipantIndex
+		land  element.Land
+	}
+	lands := make([]element.Land, len(m.Territories))
+	chains := map[chainKey]int{}
+	for i, territory := range m.Territories {
+		lands[i] = m.landElement(territory.Position)
+		if owner, ok := owners[territory.Creature]; ok {
+			chains[chainKey{owner, lands[i]}]++
+		}
+	}
+	values := make(map[board.Position]int, len(m.Territories))
+	for i, territory := range m.Territories {
+		owner, ok := owners[territory.Creature]
+		if !ok {
+			continue
+		}
+		chain := 1
+		if lands[i] != element.LandMulti {
+			chain = chains[chainKey{owner, lands[i]}]
+		}
+		values[territory.Position] = m.landValue(territory.Position, chain)
+	}
+	return values
 }
 
 // 止まったマスが、まだ誰の領地でもない土地か
@@ -1028,4 +1093,216 @@ func (m Match) destroyedOnBoard() (board.Position, bool) {
 // 対戦の参加者の番号か（今の番の人でない参加者を項目に持つイベントの確かめ）
 func (m Match) validParticipant(index ParticipantIndex) bool {
 	return int(index) >= 0 && int(index) < len(m.Participants)
+}
+
+// 手札を選べない理由（core#213。2026-11-22・2026-11-23 オーナー）。選べるものを決める関数（PlaceChoices 等）は、この理由が
+// 1 つも無い手札を選べるとするので、決まりはここの 1 か所にある。画面は理由を札の短い言葉にする
+type UnselectableReason string
+
+const (
+	// 場面で選ぶ種類のカードでない
+	UnselectableNotCreature UnselectableReason = "not_creature"
+	UnselectableNotSpell    UnselectableReason = "not_spell"
+	UnselectableNotItem     UnselectableReason = "not_item"
+	// コストが今の魔力より大きい
+	UnselectableInsufficientMagic UnselectableReason = "insufficient_magic"
+	// 配置制限（その土地で活動できない）
+	UnselectablePlacementRestricted UnselectableReason = "placement_restricted"
+	// 侵略できない効果を持つ
+	UnselectableInvasionForbidden UnselectableReason = "invasion_forbidden"
+	// 効果の無いスペル
+	UnselectableSpellWithoutEffect UnselectableReason = "spell_without_effect"
+	// クリーチャーを選ぶスペルで、選べる領地のクリーチャーがいない（使っても何も起きないため）
+	UnselectableSpellWithoutTarget UnselectableReason = "spell_without_target"
+	// このターンにもうスペルを使った（1 ターンに 1 枚まで）
+	UnselectableSpellAlreadyUsed UnselectableReason = "spell_already_used"
+	// 戦うクリーチャーのアイテム制限に当たる
+	UnselectableItemRestricted UnselectableReason = "item_restricted"
+	// 戦うクリーチャーの援護が、そのクリーチャーを受け付けない（援護を持たないときも）
+	UnselectableCreatureNotUsableAsItem UnselectableReason = "creature_not_usable_as_item"
+)
+
+// 選べない手札 1 枚と、当たる理由すべて
+type UnselectableHand struct {
+	HandIndex int
+	Reasons   []UnselectableReason
+}
+
+// 交換で選べない、領地と手札の組 1 つ（使える領地が 1 つのとき画面は領地を選ぶ段を飛ばすので、領地ごとに返す）
+type UnselectableExchange struct {
+	Position  board.Position
+	HandIndex int
+	Reasons   []UnselectableReason
+}
+
+// その土地に配置するときの理由
+func placeReasons(spec CardSpec, magic int, land element.Land) []UnselectableReason {
+	if spec.Creature == nil {
+		return []UnselectableReason{UnselectableNotCreature}
+	}
+	var reasons []UnselectableReason
+	if spec.Cost.Int() > magic {
+		reasons = append(reasons, UnselectableInsufficientMagic)
+	}
+	if !spec.Creature.canBeActiveOn(land) {
+		reasons = append(reasons, UnselectablePlacementRestricted)
+	}
+	return reasons
+}
+
+func (m Match) placeReasonsAtStop(spec CardSpec, magic int) []UnselectableReason {
+	return placeReasons(spec, magic, m.landElement(m.currentStop()))
+}
+
+// 止まった他人の領地へ侵略に出すときの理由（配置の理由に、侵略できない効果を足す）
+func (m Match) invadeReasonsAtStop(spec CardSpec, magic int) []UnselectableReason {
+	reasons := m.placeReasonsAtStop(spec, magic)
+	if spec.Creature != nil && !spec.Creature.canInvade() {
+		reasons = append(reasons, UnselectableInvasionForbidden)
+	}
+	return reasons
+}
+
+// 今の番の人がいるマス
+func (m Match) currentStop() board.Position {
+	index, ok := m.CurrentParticipant()
+	if !ok || int(index) >= len(m.Participants) {
+		return board.Position{}
+	}
+	return m.Participants[index].Position
+}
+
+// 振る前にスペルを使うときの理由
+func (m Match) spellReasons(spec CardSpec, magic int) []UnselectableReason {
+	if spec.Spell == nil {
+		return []UnselectableReason{UnselectableNotSpell}
+	}
+	var reasons []UnselectableReason
+	if m.SpellUsed {
+		reasons = append(reasons, UnselectableSpellAlreadyUsed)
+	}
+	if spec.Spell.Effect.IsNone() {
+		reasons = append(reasons, UnselectableSpellWithoutEffect)
+	}
+	if spec.Cost.Int() > magic {
+		reasons = append(reasons, UnselectableInsufficientMagic)
+	}
+	if spec.Spell.Effect.TargetsCreature() && len(m.Territories) == 0 {
+		reasons = append(reasons, UnselectableSpellWithoutTarget)
+	}
+	return reasons
+}
+
+// 戦闘にアイテムとして（クリーチャーは援護として）出すときの理由
+func itemReasons(ref card.Ref, spec CardSpec, magic int, fighter CreatureSpec) []UnselectableReason {
+	var reasons []UnselectableReason
+	switch ref.EntityType {
+	case card.ItemEntityType:
+		if spec.Cost.Int() > magic {
+			reasons = append(reasons, UnselectableInsufficientMagic)
+		}
+		if !fighter.canUseItem(spec) {
+			reasons = append(reasons, UnselectableItemRestricted)
+		}
+	case card.CreatureEntityType:
+		if spec.Cost.Int() > magic {
+			reasons = append(reasons, UnselectableInsufficientMagic)
+		}
+		if !fighter.canUseCreatureAsItem(spec) {
+			reasons = append(reasons, UnselectableCreatureNotUsableAsItem)
+		}
+	default:
+		reasons = append(reasons, UnselectableNotItem)
+	}
+	return reasons
+}
+
+// 手札のうち、理由のあるもの（手札の順）
+func unselectableHandOf(participant ParticipantState, specs map[card.Ref]CardSpec, reasons func(ref card.Ref, spec CardSpec) []UnselectableReason) []UnselectableHand {
+	var unselectables []UnselectableHand
+	for i, ref := range participant.Hand {
+		spec, ok := specs[ref]
+		if !ok {
+			continue
+		}
+		if found := reasons(ref, spec); len(found) > 0 {
+			unselectables = append(unselectables, UnselectableHand{HandIndex: i, Reasons: found})
+		}
+	}
+	return unselectables
+}
+
+// 今の番の人の、配置で選べない手札（配置の段階でだけ中身がある）
+func (m Match) PlaceUnselectables() []UnselectableHand {
+	if m.Phase != PhasePlacing {
+		return nil
+	}
+	return m.currentUnselectables(m.placeReasonsAtStop)
+}
+
+// 今の番の人の、侵略で選べない手札（侵略を選ぶ段階でだけ中身がある）
+func (m Match) InvadeUnselectables() []UnselectableHand {
+	if m.Phase != PhaseInvading {
+		return nil
+	}
+	return m.currentUnselectables(m.invadeReasonsAtStop)
+}
+
+// 今の番の人の、振る前に使えないスペル・スペルでない手札（振る段階でだけ中身がある。もう使ったターンも、すべてに理由が付く）
+func (m Match) SpellUnselectables() []UnselectableHand {
+	if m.Phase != PhaseRolling {
+		return nil
+	}
+	return m.currentUnselectables(m.spellReasons)
+}
+
+func (m Match) currentUnselectables(reasons func(spec CardSpec, magic int) []UnselectableReason) []UnselectableHand {
+	index, ok := m.CurrentParticipant()
+	if !ok || int(index) >= len(m.Participants) {
+		return nil
+	}
+	participant := m.Participants[index]
+	return unselectableHandOf(participant, m.CardSpecs(), func(_ card.Ref, spec CardSpec) []UnselectableReason {
+		return reasons(spec, participant.Magic)
+	})
+}
+
+// 操作を待っている人の、戦闘にアイテムとしても援護としても出せない手札（攻める段階と守る段階でだけ中身がある。画面の手札の並びと
+// 1 対 1 にするため、アイテムと援護をまとめる。2026-11-23 オーナー）
+func (m Match) ItemUnselectables() []UnselectableHand {
+	if m.Phase != PhaseAttacking && m.Phase != PhaseDefending {
+		return nil
+	}
+	index, ok := m.AwaitingParticipant()
+	if !ok || int(index) >= len(m.Participants) {
+		return nil
+	}
+	fighter, ok := m.awaitingFighter()
+	if !ok {
+		return nil
+	}
+	participant := m.Participants[index]
+	return unselectableHandOf(participant, m.CardSpecs(), func(ref card.Ref, spec CardSpec) []UnselectableReason {
+		return itemReasons(ref, spec, participant.Magic, fighter)
+	})
+}
+
+// 今の番の人の、交換で選べない領地と手札の組（使える領地の順・手札の順。止まった後の段階でだけ中身がある）
+func (m Match) ExchangeUnselectables() []UnselectableExchange {
+	index, ok := m.CurrentParticipant()
+	if !m.acceptsTerritoryCommand() || !ok || int(index) >= len(m.Participants) {
+		return nil
+	}
+	participant := m.Participants[index]
+	specs := m.CardSpecs()
+	var unselectables []UnselectableExchange
+	for _, territory := range m.commandableTerritories() {
+		land := m.landElement(territory.Position)
+		for _, hand := range unselectableHandOf(participant, specs, func(_ card.Ref, spec CardSpec) []UnselectableReason {
+			return placeReasons(spec, participant.Magic, land)
+		}) {
+			unselectables = append(unselectables, UnselectableExchange{Position: territory.Position, HandIndex: hand.HandIndex, Reasons: hand.Reasons})
+		}
+	}
+	return unselectables
 }

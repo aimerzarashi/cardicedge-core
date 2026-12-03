@@ -47,6 +47,8 @@ services:
       GAME_JWT_ISSUER: diecardomain-game
       GAME_JWT_AUDIENCE: diecardomain-core
       STUDIO_INITIAL_OPERATOR_EMAIL: operator@example.com
+      # 新しいイベントを拾う間隔（ミリ秒。core#198）。開発は本番と同じ値にし、遊んだときの遅れを本番とそろえる
+      EVENT_POLL_INTERVAL_MS: "500"
       # トレースとログの送り先（OpenTelemetry の標準の環境変数。core#75）。受け手が止まっていても core は普通に動く
       OTEL_EXPORTER_OTLP_ENDPOINT: http://host.docker.internal:4318
       OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf

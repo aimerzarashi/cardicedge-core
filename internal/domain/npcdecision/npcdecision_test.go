@@ -419,9 +419,9 @@ func TestChoose_DoesNotMoveToInvadeWhenTheCreatureOnlyComesBackHurt(t *testing.T
 // 取られる見込みの領地の価値のほうが大きい。守備評価が無いと、交換は費用の分だけ何もしないより悪かった。core#194）
 func TestChoose_ExchangesTheCreatureThatCannotHoldItsTerritory(t *testing.T) {
 	sturdy := cardtest.CreatureRef(t, 201) // HP 40
-	current := advanceUntil(t, func(current match.Match, _ match.ParticipantIndex) bool {
-		return current.Phase == match.PhaseTerritoryCommanding && slices.ContainsFunc(current.ExchangeChoices(), func(choice match.ExchangeChoice) bool {
-			by, _ := current.AwaitingParticipant()
+	// 領地が 1 つだけの場面（ほかの領地があると、費用の要らない移動でそのクリーチャーを動かす道が残るため）
+	current := advanceUntil(t, func(current match.Match, by match.ParticipantIndex) bool {
+		return current.Phase == match.PhaseTerritoryCommanding && current.TerritoryCount(by) == 1 && slices.ContainsFunc(current.ExchangeChoices(), func(choice match.ExchangeChoice) bool {
 			return current.Participants[by].Hand[choice.HandIndex] == sturdy
 		})
 	})
@@ -434,6 +434,9 @@ func TestChoose_ExchangesTheCreatureThatCannotHoldItsTerritory(t *testing.T) {
 	}
 	// AT 0 で、移動の侵略で勝って逃げる道も外す
 	current = withCreatureAt(t, current, position, 0, 1)
+	// 土地のレベルを 1 に戻し、地形効果で守りきれる場面を外す（たどり着く場面は対戦の進みしだいで、レベル 5 の土地で地形効果 +50 に
+	// なり、交換しなくても守れて落ちたことがある。core#185）
+	current.LandLevels = slices.DeleteFunc(slices.Clone(current.LandLevels), func(land match.LandLevel) bool { return land.Position == position })
 	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
 	// 交換だけを払えるようにし（レベルアップ・属性の変更で地形効果を足す道を外す）、相手の攻めを AT 20 のクリーチャー 1 枚にする
 	current.Participants[by].Magic = 20
@@ -450,6 +453,33 @@ func TestChoose_ExchangesTheCreatureThatCannotHoldItsTerritory(t *testing.T) {
 		exchange, ok := cmd.(*match.ExchangeCreatureCommand)
 		require.True(t, ok)
 		require.Equal(t, position, exchange.Position)
+	}
+}
+
+// 守る NPC は、攻める側が選んだアイテム（戦闘が始まるまで伏せる）を見ずに選ぶ。攻める側が選んだもの以外が同じなら、同じ守り方を選ぶ（core#185）
+func TestChoose_DefenseDoesNotDependOnTheAttackersConcealedChoice(t *testing.T) {
+	// 対戦の進みで、守る側がアイテムを選べ、攻める側がアイテムを選んだ場面を何か所か集める
+	for nth := 1; nth <= 10; nth++ {
+		seen := 0
+		armed := advanceUntil(t, func(current match.Match, _ match.ParticipantIndex) bool {
+			if current.Phase != match.PhaseDefending || current.Invasion == nil || current.Invasion.AttackerItem == nil || len(current.ItemChoices()) == 0 {
+				return false
+			}
+			seen++
+			return seen == nth
+		})
+		by, _ := armed.AwaitingParticipant()
+		unarmed := armed
+		invasion := *armed.Invasion
+		invasion.AttackerItem = nil
+		unarmed.Invasion = &invasion
+
+		withItem, err := npcdecision.Choose(armed, by, rand.New(rand.NewPCG(1, 1)))
+		require.NoError(t, err)
+		withoutItem, err := npcdecision.Choose(unarmed, by, rand.New(rand.NewPCG(1, 1)))
+		require.NoError(t, err)
+
+		require.Equal(t, withItem, withoutItem)
 	}
 }
 
@@ -491,8 +521,160 @@ func TestChoose_ChoosesThePathWhoseStopIsBetter(t *testing.T) {
 		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
 
 		require.NoError(t, err)
-		require.Equal(t, &match.ChoosePathCommand{By: by, To: vacant}, cmd)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{vacant}}, cmd)
 	}
+}
+
+// まだ通っていないチェックポイントは、通ったときのボーナスが 0 でも、周回のボーナスの見込みで選ぶ。残り 1 歩で、チェックポイントと
+// 何も起きない空き地（置ける手札も魔力も無い）に分かれるなら、チェックポイントへ行く
+func TestChoose_ChoosesThePathThroughACheckpointNotYetPassed(t *testing.T) {
+	checkpoint := boardtest.Position(t, 2, 2)
+	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
+		if current.Phase != match.PhaseChoosingPath || current.RemainingSteps != 1 || len(current.PathChoices()) != 2 {
+			return false
+		}
+		if !slices.Contains(current.PathChoices(), checkpoint) || slices.Contains(current.Participants[by].PassedCheckpoints, checkpoint) {
+			return false
+		}
+		return !slices.ContainsFunc(current.PathChoices(), func(to board.Position) bool {
+			_, occupied := current.TerritoryAt(to)
+			return occupied
+		})
+	})
+	by, _ := current.AwaitingParticipant()
+	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
+	current.Participants[by].Hand = nil
+	current.Participants[by].Magic = 0
+	current.Rules.CheckpointBonus = 0
+
+	for seed := range uint64(8) {
+		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
+
+		require.NoError(t, err)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{checkpoint}}, cmd)
+	}
+}
+
+// 目標の魔力に届いていれば、拠点を通って勝つ道を選ぶ。まだ通っていないチェックポイントを通る道（周回のボーナスの見込みが付く）より
+// 先に選ぶ（勝ちに点を足さず、勝って終わる行き先も総魔力だけで比べて、チェックポイントの道を選んでいた。2026-11-26 オーナー。core#211）
+func TestChoose_ChoosesThePathThatWinsThroughTheBase(t *testing.T) {
+	checkpoint := boardtest.Position(t, 2, 2)
+	// 拠点 (0, 0) へは (0, 2) → (0, 1) → (0, 0) の 3 歩
+	toBase := boardtest.Position(t, 0, 2)
+	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
+		return current.Phase == match.PhaseChoosingPath && current.RemainingSteps == 3 &&
+			slices.Contains(current.PathChoices(), toBase) && slices.Contains(current.PathChoices(), checkpoint) &&
+			!slices.Contains(current.Participants[by].PassedCheckpoints, checkpoint)
+	})
+	by, _ := current.AwaitingParticipant()
+	// 今の総魔力で目標に届いている。チェックポイントの道は周回のボーナスの見込みが大きい
+	current.Rules.TargetMagic = current.TotalMagics()[by.Int()]
+	current.Rules.LapBonus = 5000
+
+	for seed := range uint64(8) {
+		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
+
+		require.NoError(t, err)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{toBase}}, cmd)
+	}
+}
+
+// チェックポイントをすべて通ったら、拠点へ近づく行き先を選ぶ（今の目で拠点に届かなくても）。残り 1 歩で、(1, 0) から真ん中の (1, 1) と
+// 右の (2, 0) に分かれ、どちらに止まっても何も起きないなら、来たマスへ戻らずに数えて拠点に近い (1, 1) へ行く（(1, 1) からは
+// (1, 2) → (0, 2) → (0, 1) → 拠点の 4 歩、(2, 0) からは 6 歩。2026-11-26 オーナー。core#212）
+func TestChoose_HeadsToTheBaseAfterPassingEveryCheckpoint(t *testing.T) {
+	center := boardtest.Position(t, 1, 1)
+	current, by := atTheForkNextToTheBase(t, false)
+
+	for seed := range uint64(8) {
+		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
+
+		require.NoError(t, err)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{center}}, cmd)
+	}
+}
+
+// 拠点へ近づくより、大きな損を避ける。拠点に近い (1, 1) が相手のレベル 3 の領地（通行料を払うしかない）なら、遠い (2, 0) の空き地へ行く
+func TestChoose_AvoidsAHighRivalLandEvenIfItIsCloserToTheBase(t *testing.T) {
+	center, right := boardtest.Position(t, 1, 1), boardtest.Position(t, 2, 0)
+	current, by := atTheForkNextToTheBase(t, true)
+	current = withCreatureAt(t, current, center, 500, 500)
+	current = withLandLevel(current, center, 3)
+
+	for seed := range uint64(8) {
+		cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(seed, seed)))
+
+		require.NoError(t, err)
+		require.Equal(t, &match.ChoosePathCommand{By: by, Path: []board.Position{right}}, cmd)
+	}
+}
+
+// 拠点の隣 (1, 0) で、拠点から来て残り 1 歩、行き先が真ん中 (1, 1) と右 (2, 0) に分かれる場面。チェックポイントはすべて通っていて、
+// 右に止まっても何も起きない（置ける手札も魔力も無い）。rivalCenter なら真ん中は相手の領地、そうでなければ空き地
+func atTheForkNextToTheBase(t *testing.T, rivalCenter bool) (match.Match, match.ParticipantIndex) {
+	t.Helper()
+	fork, base := boardtest.Position(t, 1, 0), boardtest.Position(t, 0, 0)
+	center, right := boardtest.Position(t, 1, 1), boardtest.Position(t, 2, 0)
+	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
+		participant := current.Participants[by]
+		if current.Phase != match.PhaseChoosingPath || current.RemainingSteps != 1 || participant.Position != fork ||
+			participant.Previous == nil || *participant.Previous != base {
+			return false
+		}
+		if _, occupied := current.TerritoryAt(right); occupied {
+			return false
+		}
+		if rivalCenter {
+			return ownedByOther(current, by, center)
+		}
+		_, occupied := current.TerritoryAt(center)
+		return !occupied
+	})
+	by, _ := current.AwaitingParticipant()
+	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
+	current.Participants[by].Hand = nil
+	current.Participants[by].Magic = 0
+	current.Participants[by].PassedCheckpoints = []board.Position{boardtest.Position(t, 2, 2)}
+	return current, by
+}
+
+// 分かれ道では、先の分かれ道の行き先もつなげて、止まるマスまでの並びを 1 回で送る（分かれ道に着くたびに先読みし直さない）
+func TestChoose_SendsThePathToTheStopAtOnce(t *testing.T) {
+	current := advanceUntilOn(t, forkBoard(t), func(current match.Match, by match.ParticipantIndex) bool {
+		if current.Phase != match.PhaseChoosingPath {
+			return false
+		}
+		// 先にもう 1 つ分かれ道があるとき
+		for _, to := range current.PathChoices() {
+			events, err := match.Decide(current, &match.ChoosePathCommand{By: by, Path: []board.Position{to}}, startedAt, rand.New(rand.NewPCG(0, 0)))
+			if err != nil {
+				return false
+			}
+			var state match.State = current
+			for _, event := range events {
+				if state, err = match.Evolve(state, event); err != nil {
+					return false
+				}
+			}
+			if after, ok := state.(match.Match); ok && after.Phase == match.PhaseChoosingPath {
+				return true
+			}
+		}
+		return false
+	})
+	by, _ := current.AwaitingParticipant()
+
+	cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(1, 1)))
+	require.NoError(t, err)
+	events, err := match.Decide(current, cmd, startedAt, rand.New(rand.NewPCG(0, 0)))
+	require.NoError(t, err)
+	var state match.State = current
+	for _, event := range events {
+		state, err = match.Evolve(state, event)
+		require.NoError(t, err)
+	}
+
+	require.NotEqual(t, match.PhaseChoosingPath, state.(match.Match).Phase)
 }
 
 // 同じカードが 2 枚ある手札の、どちらを置いても点は同じ
@@ -691,8 +873,39 @@ func aheadOnRing(current match.Match, by match.ParticipantIndex) (next, afterNex
 	return next, afterNext, ok
 }
 
-// 振れば 1 マス先の強い守り手の他人の領地に止まって通行料を払い、自分の目を 2 に固定すれば 2 マス先の空き地に止まって配置できるなら、固定する
-func TestChoose_FixesOwnDiceToStopWhereItIsBetter(t *testing.T) {
+// 振れば 1 マス先のレベル 3 の強い守り手の他人の領地に止まって通行料を払い、自分の目を 2 に固定すれば 2 マス先の空き地に止まって配置できるなら、
+// 固定する（避けたい領地がレベル 3 以上なので、深く読んで比べる。core#208）
+func TestChoose_FixesOwnDiceToAvoidAHighRivalLand(t *testing.T) {
+	fixed := cardtest.Ref(t, card.SpellEntityType, 402) // 目を 2 に固定する
+	current := advanceUntil(t, func(current match.Match, by match.ParticipantIndex) bool {
+		if current.Phase != match.PhaseRolling || current.SpellUsed || !slices.Contains(current.Participants[by].Hand, fixed) {
+			return false
+		}
+		next, afterNext, ok := aheadOnRing(current, by)
+		if !ok || !ownedByOther(current, by, next) {
+			return false
+		}
+		_, occupied := current.TerritoryAt(afterNext)
+		return !occupied && slices.ContainsFunc(current.Board.Tiles, func(tile board.Tile) bool { return tile.Position == afterNext && tile.Kind == board.TileKindLand })
+	})
+	by, _ := current.AwaitingParticipant()
+	next, _, _ := aheadOnRing(current, by)
+	current = withCreatureAt(t, current, next, 500, 500)
+	current = withLandLevel(current, next, 3)
+	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
+	current.Participants[by].Hand = []card.Ref{fixed, cardtest.CreatureRef(t, 201)}
+	current.Participants[by].Magic = 1000
+	// 振れば必ず 1 マス進む
+	current.Rules.DiceMin, current.Rules.DiceMax = 1, 1
+
+	cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(1, 1)))
+
+	require.NoError(t, err)
+	require.Equal(t, &match.UseSpellCommand{By: by, HandIndex: 0, Target: &by}, cmd)
+}
+
+// 目を固定しても止まれるマスに効き目が無ければ（狙う土地も避けたい土地もレベル 3 未満）、深く読まずに振る（core#208）
+func TestChoose_RollsWithoutFixingWhenNoStopIsWorthIt(t *testing.T) {
 	fixed := cardtest.Ref(t, card.SpellEntityType, 402) // 目を 2 に固定する
 	current := advanceUntil(t, func(current match.Match, by match.ParticipantIndex) bool {
 		if current.Phase != match.PhaseRolling || current.SpellUsed || !slices.Contains(current.Participants[by].Hand, fixed) {
@@ -711,13 +924,70 @@ func TestChoose_FixesOwnDiceToStopWhereItIsBetter(t *testing.T) {
 	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
 	current.Participants[by].Hand = []card.Ref{fixed, cardtest.CreatureRef(t, 201)}
 	current.Participants[by].Magic = 1000
-	// 振れば必ず 1 マス進む
 	current.Rules.DiceMin, current.Rules.DiceMax = 1, 1
 
 	cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(1, 1)))
 
 	require.NoError(t, err)
-	require.Equal(t, &match.UseSpellCommand{By: by, HandIndex: 0, Target: &by}, cmd)
+	require.Equal(t, &match.RollCommand{By: by}, cmd)
+}
+
+// 相手が固定の目で止まりうるマスがどれもレベル 3 以上の自分の領地なら、その相手の目を固定する（core#208）
+func TestChoose_FixesARivalDiceToLandOnOwnHighLand(t *testing.T) {
+	fixed := cardtest.Ref(t, card.SpellEntityType, 402) // 目を 2 に固定する
+	// 輪なので、相手が 2 の目で止まれるのは 2 マス先だけ。そこが自分の領地で、ほかの相手の 2 マス先ではない場面
+	trap := func(current match.Match, by match.ParticipantIndex) (match.ParticipantIndex, board.Position, bool) {
+		var found []match.ParticipantIndex
+		var target board.Position
+		for i := range current.Participants {
+			rival := matchtest.Index(t, i)
+			if rival == by {
+				continue
+			}
+			if _, afterNext, ok := aheadOnRing(current, rival); ok && !ownedByOther(current, by, afterNext) {
+				if _, occupied := current.TerritoryAt(afterNext); occupied {
+					found, target = append(found, rival), afterNext
+				}
+			}
+		}
+		if len(found) != 1 {
+			return 0, board.Position{}, false
+		}
+		for i := range current.Participants {
+			if rival := matchtest.Index(t, i); rival != by && rival != found[0] {
+				if _, afterNext, ok := aheadOnRing(current, rival); ok && afterNext == target {
+					return 0, board.Position{}, false
+				}
+			}
+		}
+		return found[0], target, true
+	}
+	current := advanceUntil(t, func(current match.Match, by match.ParticipantIndex) bool {
+		if current.Phase != match.PhaseRolling || current.SpellUsed || !slices.Contains(current.Participants[by].Hand, fixed) {
+			return false
+		}
+		_, _, ok := trap(current, by)
+		return ok
+	})
+	by, _ := current.AwaitingParticipant()
+	rival, target, _ := trap(current, by)
+	current = withLandLevel(current, target, 3)
+	current.Participants = append([]match.ParticipantState(nil), current.Participants...)
+	current.Participants[by].Hand = []card.Ref{fixed}
+	current.Participants[by].Magic = 1000
+
+	cmd, err := npcdecision.Choose(current, by, rand.New(rand.NewPCG(1, 1)))
+
+	require.NoError(t, err)
+	require.Equal(t, &match.UseSpellCommand{By: by, HandIndex: 0, Target: &rival}, cmd)
+}
+
+// 土地のレベルを置き換えた写し
+func withLandLevel(current match.Match, position board.Position, level int) match.Match {
+	levels := slices.DeleteFunc(slices.Clone(current.LandLevels), func(land match.LandLevel) bool { return land.Position == position })
+	landLevel := match.LandLevel{Position: position, Level: level}
+	current.LandLevels = append(levels, landLevel)
+	return current
 }
 
 func withMindset(current match.Match, by match.ParticipantIndex, weights npcmindset.ActionWeights, criterionWeights npcmindset.CriterionWeights) match.Match {

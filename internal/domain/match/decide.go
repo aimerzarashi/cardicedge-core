@@ -30,7 +30,7 @@ func Decide(state State, cmd Command, now time.Time, random Random) ([]Event, er
 	case *RollCommand:
 		return playTurn(state, c.By, PhaseRolling, now, func(r *recorder) error { return roll(r, random) })
 	case *ChoosePathCommand:
-		return playTurn(state, c.By, PhaseChoosingPath, now, func(r *recorder) error { return choosePath(r, c.To) })
+		return playTurn(state, c.By, PhaseChoosingPath, now, func(r *recorder) error { return choosePaths(r, c.Path) })
 	case *PlaceCreatureCommand:
 		return playTurn(state, c.By, PhasePlacing, now, func(r *recorder) error { return place(r, c.HandIndex) })
 	case *LevelUpLandCommand:
@@ -219,6 +219,21 @@ func lastingTurns(effect effect.SpellEffect) (int, bool) {
 		return effect.FixedDice.Turns.Int(), true
 	}
 	return 0, false
+}
+
+func choosePaths(r *recorder, path []board.Position) error {
+	if len(path) == 0 {
+		return ErrPathNotAllowed
+	}
+	for i, to := range path {
+		if i > 0 && r.state.Phase != PhaseChoosingPath {
+			return ErrPathNotAllowed
+		}
+		if err := choosePath(r, to); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func choosePath(r *recorder, to board.Position) error {
@@ -476,10 +491,8 @@ func chooseItem(r *recorder, by ParticipantIndex, itemHandIndex *int) error {
 	if !slices.Contains(r.state.ItemChoices(), *itemHandIndex) {
 		return ErrItemNotUsable
 	}
-	ref := r.state.Participants[by].Hand[*itemHandIndex]
-	cost := r.state.CardSpecs()[ref].Cost
 	return r.record(func(meta EventMeta, _ ParticipantIndex) Event {
-		return &ItemUsedEvent{EventMeta: meta, Participant: by, HandIndex: *itemHandIndex, Cost: cost}
+		return &ItemChosenEvent{EventMeta: meta, Participant: by, HandIndex: *itemHandIndex}
 	})
 }
 
@@ -489,10 +502,8 @@ func useCreatureAsItem(r *recorder, by ParticipantIndex, handIndex int, random R
 		return ErrCreatureNotUsableAsItem
 	}
 	defending := r.state.Phase == PhaseDefending
-	ref := r.state.Participants[by].Hand[handIndex]
-	cost := r.state.CardSpecs()[ref].Cost
 	if err := r.record(func(meta EventMeta, _ ParticipantIndex) Event {
-		return &CreatureUsedAsItemEvent{EventMeta: meta, Participant: by, HandIndex: handIndex, Cost: cost}
+		return &CreatureAsItemChosenEvent{EventMeta: meta, Participant: by, HandIndex: handIndex}
 	}); err != nil {
 		return err
 	}
@@ -509,8 +520,13 @@ func defend(r *recorder, by ParticipantIndex, itemHandIndex *int, random Random)
 	return battle(r, random)
 }
 
-// 状態から戦闘の入力を組み立て、戦闘を入力と乱数の元だけで決め（resolveBattle）、出来事を順に残してから結果（奪う・退ける）に進む
+// 両方が選び終えたら、控えたアイテムを攻める側 → 守る側の順に出し（払って捨て札へ）、状態から戦闘の入力を組み立て、戦闘を入力と乱数の
+// 元だけで決め（resolveBattle）、出来事を順に残してから結果（奪う・退ける）に進む
 func battle(r *recorder, random Random) error {
+	chosen, err := r.state.chosenItems()
+	if err != nil {
+		return err
+	}
 	input, err := r.state.battleInput()
 	if err != nil {
 		return err
@@ -519,12 +535,63 @@ func battle(r *recorder, random Random) error {
 	if err != nil {
 		return err
 	}
-	for _, event := range events {
+	for i, event := range events {
 		if err := r.record(func(meta EventMeta, _ ParticipantIndex) Event { return event.withMeta(meta) }); err != nil {
 			return err
 		}
+		// 戦闘が始まって伏せていたアイテムが分かってから、出した分を払う（始まる前に払うと、戦闘の前に中身を明かすことになる。
+		// 戦闘の入力は選んで控えた時点で決まっているので、払う順で結果は変わらない。2026-11-27 オーナー。core#185）
+		if i == 0 {
+			if err := useChosenItems(r, chosen); err != nil {
+				return err
+			}
+		}
 	}
 	return settleBattle(r)
+}
+
+// 控えたアイテムと、出す人（攻める側 → 守る側の順）
+type chosenItem struct {
+	by   ParticipantIndex
+	item InvasionItem
+}
+
+// 両方が選び終えた時点の、控えたアイテム（出さなかった側は含めない）
+func (m Match) chosenItems() ([]chosenItem, error) {
+	attacker, ok := m.CurrentParticipant()
+	if !ok || m.Invasion == nil {
+		return nil, ErrInvalidState
+	}
+	defender, ok := m.AwaitingParticipant()
+	if !ok {
+		return nil, ErrInvalidState
+	}
+	var chosen []chosenItem
+	if item := m.Invasion.AttackerItem; item != nil {
+		chosen = append(chosen, chosenItem{by: attacker, item: *item})
+	}
+	if item := m.Invasion.DefenderItem; item != nil {
+		chosen = append(chosen, chosenItem{by: defender, item: *item})
+	}
+	return chosen, nil
+}
+
+// 選んだ時点では控えるだけだったアイテムを、戦闘が始まった直後に出す（払って捨て札へ移す）。選んだ時点で払うと、戦闘が始まるまで相手に
+// 魔力の減りと手札から消えたカードで読まれるため（core#185）
+func useChosenItems(r *recorder, chosen []chosenItem) error {
+	for _, side := range chosen {
+		item := side.item
+		spec := r.state.CardSpecs()[item.Card]
+		if err := r.record(func(meta EventMeta, _ ParticipantIndex) Event {
+			if spec.Creature != nil {
+				return &CreatureUsedAsItemEvent{EventMeta: meta, Participant: side.by, HandIndex: item.HandIndex, Cost: spec.Cost}
+			}
+			return &ItemUsedEvent{EventMeta: meta, Participant: side.by, HandIndex: item.HandIndex, Cost: spec.Cost}
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // 戦闘の入力。状況（領地・隣の領地・土地・ルール）と、侵略に出したクリーチャーと両方が選んだアイテムを、戦闘が始まる時点の状態から集める
@@ -569,16 +636,16 @@ func (m Match) battleInput() (BattleInput, error) {
 }
 
 // アイテムの枠に出したカード。アイテムならアイテム、クリーチャー（援護）ならアイテムとして出したクリーチャーとして返す
-func (m Match) battleItem(used *card.Ref) (*BattleItem, *BattleCreatureAsItem, error) {
+func (m Match) battleItem(used *InvasionItem) (*BattleItem, *BattleCreatureAsItem, error) {
 	if used == nil {
 		return nil, nil, nil
 	}
-	spec := m.CardSpecs()[*used]
+	spec := m.CardSpecs()[used.Card]
 	switch {
 	case spec.Item != nil:
-		return &BattleItem{Card: *used, Spec: *spec.Item}, nil, nil
+		return &BattleItem{Card: used.Card, Spec: *spec.Item}, nil, nil
 	case spec.Creature != nil:
-		return nil, &BattleCreatureAsItem{Card: *used, Spec: *spec.Creature}, nil
+		return nil, &BattleCreatureAsItem{Card: used.Card, Spec: *spec.Creature}, nil
 	}
 	return nil, nil, ErrInvalidState
 }
@@ -735,7 +802,7 @@ func terrainMatches(land element.Land, elements creature.Elements) bool {
 }
 
 // アイテムの位置。効果を並びの順に、増減・上書きだけ当てる（増減が 0 でも発動を表すので出す。倍率は倍率の段階、
-// 地形効果を無視するは攻撃の直前に発動する）
+// 相手の地形効果を無効にするは攻撃の直前に発動する）
 func (b *battleResolver) applyItem(side BattleSide, random Random) error {
 	if creatureAsItem := b.input.Combatant(side).CreatureAsItem; creatureAsItem != nil {
 		return b.applyCreatureAsItem(side, *creatureAsItem)
@@ -789,17 +856,17 @@ func (b *battleResolver) applyAttackMultiplier(side BattleSide) error {
 	return b.emit(&BattleItemEffectActivatedEvent{Side: side, Effect: effect.KindAttackMultiplier, Change: &change})
 }
 
-// 地形効果を無視する効果を持つ側が攻撃する直前に、相手に地形効果の層があれば発動する（無視するものが無ければ状態が変わらないので
+// 相手の地形効果を無効にする効果を持つ側が攻撃する直前に、相手に地形効果の層があれば発動する（無効にするものが無ければ状態が変わらないので
 // 出さない。2026-11-14 オーナー）
-func (b *battleResolver) ignoreTerrainEffect(striker BattleSide) error {
+func (b *battleResolver) nullifyOpponentTerrainEffect(striker BattleSide) error {
 	used := b.input.Combatant(striker).Item
 	if used == nil || !b.battle.Creature(striker.opponent()).hasTerrainEffect() {
 		return nil
 	}
-	if !slices.ContainsFunc(used.Spec.Effects, func(effect effect.Effect) bool { return effect.IgnoreTerrainEffect != nil }) {
+	if !slices.ContainsFunc(used.Spec.Effects, func(effect effect.Effect) bool { return effect.NullifyOpponentTerrainEffect != nil }) {
 		return nil
 	}
-	return b.emit(&BattleItemEffectActivatedEvent{Side: striker, Effect: effect.KindIgnoreTerrainEffect})
+	return b.emit(&BattleItemEffectActivatedEvent{Side: striker, Effect: effect.KindNullifyOpponentTerrainEffect})
 }
 
 // 今の値に当てて下限（0）で止まった後の、実際の増減
@@ -839,8 +906,8 @@ func (b *battleResolver) strikeOrder() []BattleSide {
 // 発動するか（制約を満たすか）は入力の性能で判定し、ダメージを 0 にするかは発動で得た戦闘の中の値で決める（core#175）
 func (b *battleResolver) strike(striker BattleSide) error {
 	receiver := striker.opponent()
-	// 地形効果を無視する（攻める側の効果）→ 受けるダメージを 0 にする（受ける側の効果）→ 攻撃の順（2026-11-14 オーナー）
-	if err := b.ignoreTerrainEffect(striker); err != nil {
+	// 相手の地形効果を無効にする（攻める側の効果）→ 受けるダメージを 0 にする（受ける側の効果）→ 攻撃の順（2026-11-14 オーナー）
+	if err := b.nullifyOpponentTerrainEffect(striker); err != nil {
 		return err
 	}
 	if b.input.Combatant(receiver).Spec.nullifiesDamageFrom(b.input.Combatant(striker).Spec) {
