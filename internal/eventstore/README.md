@@ -1,6 +1,6 @@
 # internal/eventstore
 
-> Dynamic Consistency Boundary（DCB）を入れる基本方針（core#218 で決めた）。実装はまだ今の形で、マイルストーン「core に Dynamic Consistency Boundary（DCB）を導入する」の Step の順に作り直す。今の実装の説明は README.backup.md（実装を替えたら消す）。議論中の点は、表の「状態」に書いた Step で決める。
+> Dynamic Consistency Boundary（DCB）を入れる基本方針（core#218 で決めた）。マイルストーン「core に Dynamic Consistency Boundary（DCB）を導入する」の Step の順に作り直す。前の実装は core#220 で消した（消す前のリリース v0.21.0 のタグで読める）。前の実装の説明は README.backup.md（Step 1 で実装を作り直したら消す）。議論中の点は、表の「状態」に書いた Step で決める。
 
 ## 決まったこと（2026-12-04・2026-12-05 オーナーと決めた）
 

@@ -7,19 +7,12 @@ package graphql
 
 import (
 	"context"
+	"fmt"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/presentation/graphql/model"
 )
 
 // GameRules is the resolver for the gameRules field.
 func (r *queryResolver) GameRules(ctx context.Context) (model.GameRulesResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	rules, err := r.gameRuleQuery.Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	match := rules.Match
-	return &model.GameRules{Match: &model.MatchRules{MinPlayers: match.MinPlayers, MaxPlayers: match.MaxPlayers, MaxHandCards: match.MaxHandCards, StartingHandCards: match.StartingHandCards}}, nil
+	panic(fmt.Errorf("not implemented: GameRules - gameRules"))
 }

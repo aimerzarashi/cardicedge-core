@@ -11,7 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventdriven"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/config"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/idp"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
@@ -28,15 +27,6 @@ const (
 	shutdownTimeout = 10 * time.Second
 	// 受け手が止まっていると、送り切れずにこの時間まで待つ。HTTP とは別の枠にして、HTTP の待ちが長引いても送る時間を残す
 	telemetryFlushTimeout = 3 * time.Second
-	// ①の規模（カードは数百件、操作するのはオペレーターだけ）で足りる本数。測ってから変える。
-	// DB の接続の上限を設けるときは、上限がこの本数を上回るかを確かめる（rdb.Open）
-	projectionWorkerCount = 4
-	// 新しいイベントを拾う間隔は環境変数 EVENT_POLL_INTERVAL_MS（config.EventPollInterval）で決める。
-	// 版が変わらずに残った行（失敗した集約の試し直し・手で入れたやることの行）を拾う間隔（参照の api の Poller と同じ値）
-	fullPollInterval = 30000 * time.Millisecond
-	// 待てば直る失敗（マスタの未読み込み等）を 10 分ほど待てる値
-	policyRetryInterval = time.Minute
-	policyMaxFailures   = 10
 	// 対戦の進みを、変わらなくても送り直す間隔。何も流れない時間で切る中継（envoy の stream の上限・Cloudflare の Tunnel のおよそ 100 秒）に
 	// 切られないよう、それより十分短くする。版が進んだことも、この間隔で読み直して知る（通知を受けないため。core#198）ので、
 	// 画面に届く遅れも最大でこの分になる。変えたくなったら環境変数に出す
@@ -125,10 +115,6 @@ func run(ctx context.Context) error {
 
 	studioConfig := studio.Config{Verifier: studioVerifier, Issuer: cfg.Studio.Issuer}
 	gameConfig := game.Config{Verifier: gameVerifier, Issuer: cfg.Game.Issuer, MatchProgressInterval: matchProgressInterval}
-	eventDriven := eventdriven.Options{
-		WorkerCount: projectionWorkerCount, PollInterval: cfg.EventPollInterval, FullPollInterval: fullPollInterval,
-		RetryInterval: policyRetryInterval, MaxFailures: policyMaxFailures,
-	}
 	app, err := wiring.Start(ctx, wiring.Config{
 		StudioDB:             studioDB,
 		GameDB:               gameDB,
@@ -136,13 +122,10 @@ func run(ctx context.Context) error {
 		Studio:               studioConfig,
 		Game:                 gameConfig,
 		InitialOperatorEmail: cfg.InitialOperatorEmail,
-		EventDriven:          eventDriven,
 	})
 	if err != nil {
 		return err
 	}
-	// serve が HTTP を止めて返った後に止まる（defer は後に登録したものから先に動くため、db.Close より先）
-	defer app.Stop()
 
 	ln, err := net.Listen("tcp", listenAddr)
 	if err != nil {
@@ -150,7 +133,6 @@ func run(ctx context.Context) error {
 	}
 
 	server := &http.Server{Handler: app.Handler}
-	server.RegisterOnShutdown(app.CloseSubscriptions)
 	slog.Info("HTTP server started", "addr", ln.Addr().String(), "version", version)
 
 	return serve(ctx, server, ln, shutdownTimeout-telemetryFlushTimeout)

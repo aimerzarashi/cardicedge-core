@@ -7,18 +7,12 @@ package graphql
 
 import (
 	"context"
+	"fmt"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // StudioRules is the resolver for the studioRules field.
 func (r *queryResolver) StudioRules(ctx context.Context) (model.StudioRulesResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	rules, err := r.studioRules.Get(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return &model.StudioRules{Board: &model.BoardRules{MinSize: rules.Board.MinSize, MaxSize: rules.Board.MaxSize}}, nil
+	panic(fmt.Errorf("not implemented: StudioRules - studioRules"))
 }

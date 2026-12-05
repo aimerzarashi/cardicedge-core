@@ -1,7 +1,0 @@
-{
-  "player": 10,
-  "name": "火",
-  "cards": [{"card": {"entity_type": "creature", "id": 1}, "quantity": 4}],
-  "starter_grant": 20,
-  "number": 1
-}

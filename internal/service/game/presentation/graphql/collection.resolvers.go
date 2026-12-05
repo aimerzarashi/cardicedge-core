@@ -7,22 +7,12 @@ package graphql
 
 import (
 	"context"
+	"fmt"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/presentation/graphql/model"
 )
 
 // Collection is the resolver for the collection field.
 func (r *playerResolver) Collection(ctx context.Context, obj *model.Player, filter *model.CollectionFilter, first *int, after *string) (model.CollectionResult, error) {
-	collectionFilter, err := toCollectionFilter(filter)
-	if err != nil {
-		return nil, err
-	}
-	connection, err := r.collectionQuery.List(ctx, obj.ID, collectionFilter, first, after)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return toCollectionCardConnection(connection)
+	panic(fmt.Errorf("not implemented: Collection - collection"))
 }

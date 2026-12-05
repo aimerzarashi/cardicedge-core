@@ -7,193 +7,60 @@ package graphql
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // RegisterNpcDeck is the resolver for the registerNpcDeck field.
 func (r *mutationResolver) RegisterNpcDeck(ctx context.Context, input model.RegisterNpcDeckInput) (model.RegisterNpcDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	registered, err := r.npcDecks.Register(ctx, input.Name)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	switch {
-	case errors.Is(err, command.ErrNPCDeckNameAlreadyInUse):
-		return &model.NpcDeckNameAlreadyInUseError{Message: "npc deck name already in use"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RegisterNpcDeckSuccess{ID: registered.ID, Revision: int(registered.Revision)}, nil
+	panic(fmt.Errorf("not implemented: RegisterNpcDeck - registerNpcDeck"))
 }
 
 // RegisterNpcDeckFromPresetDeck is the resolver for the registerNpcDeckFromPresetDeck field.
 func (r *mutationResolver) RegisterNpcDeckFromPresetDeck(ctx context.Context, input model.RegisterNpcDeckFromPresetDeckInput) (model.RegisterNpcDeckFromPresetDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	registered, err := r.npcDecks.RegisterFromPresetDeck(ctx, input.PresetDeckID, input.Name)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	switch {
-	case errors.Is(err, command.ErrPresetDeckNotFound):
-		return &model.PresetDeckNotFoundError{Message: "preset deck not found"}, nil
-	case errors.Is(err, command.ErrNPCDeckNameAlreadyInUse):
-		return &model.NpcDeckNameAlreadyInUseError{Message: "npc deck name already in use"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RegisterNpcDeckFromPresetDeckSuccess{ID: registered.ID, Revision: int(registered.Revision)}, nil
+	panic(fmt.Errorf("not implemented: RegisterNpcDeckFromPresetDeck - registerNpcDeckFromPresetDeck"))
 }
 
 // RenameNpcDeck is the resolver for the renameNpcDeck field.
 func (r *mutationResolver) RenameNpcDeck(ctx context.Context, input model.RenameNpcDeckInput) (model.RenameNpcDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	renamed, err := r.npcDecks.Rename(ctx, input.ID, int64(input.Revision), input.Name)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	switch {
-	case errors.Is(err, command.ErrNPCDeckNotFound):
-		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
-	case errors.Is(err, command.ErrNPCDeckNameAlreadyInUse):
-		return &model.NpcDeckNameAlreadyInUseError{Message: "npc deck name already in use"}, nil
-	case errors.Is(err, command.ErrNPCDeckNotDraft):
-		return &model.NpcDeckNotDraftError{Message: "npc deck is not draft"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RenameNpcDeckSuccess{ID: renamed.ID, Revision: int(renamed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: RenameNpcDeck - renameNpcDeck"))
 }
 
 // SetNpcDeckCardCounts is the resolver for the setNpcDeckCardCounts field.
 func (r *mutationResolver) SetNpcDeckCardCounts(ctx context.Context, input model.SetNpcDeckCardCountsInput) (model.SetNpcDeckCardCountsResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	changed, err := r.npcDecks.SetCardCounts(ctx, input.ID, int64(input.Revision), toCardCountInputs(input.Cards))
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	switch {
-	case errors.Is(err, command.ErrNPCDeckNotFound):
-		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
-	case errors.Is(err, command.ErrNPCDeckNotDraft):
-		return &model.NpcDeckNotDraftError{Message: "npc deck is not draft"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.SetNpcDeckCardCountsSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: SetNpcDeckCardCounts - setNpcDeckCardCounts"))
 }
 
 // DeleteNpcDeck is the resolver for the deleteNpcDeck field.
 func (r *mutationResolver) DeleteNpcDeck(ctx context.Context, input model.DeleteNpcDeckInput) (model.DeleteNpcDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	err := r.npcDecks.Delete(ctx, input.ID, int64(input.Revision))
-	switch {
-	case errors.Is(err, command.ErrNPCDeckNotFound):
-		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
-	case errors.Is(err, command.ErrNPCDeckNotDraft):
-		return &model.NpcDeckNotDraftError{Message: "npc deck is not draft"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.DeleteNpcDeckSuccess{ID: input.ID}, nil
+	panic(fmt.Errorf("not implemented: DeleteNpcDeck - deleteNpcDeck"))
 }
 
 // PublishNpcDeck is the resolver for the publishNpcDeck field.
 func (r *mutationResolver) PublishNpcDeck(ctx context.Context, input model.PublishNpcDeckInput) (model.PublishNpcDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	published, err := r.npcDecks.Publish(ctx, input.ID, int64(input.Revision))
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	switch {
-	case errors.Is(err, command.ErrNPCDeckNotFound):
-		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.PublishNpcDeckSuccess{ID: published.ID, Revision: int(published.Revision)}, nil
+	panic(fmt.Errorf("not implemented: PublishNpcDeck - publishNpcDeck"))
 }
 
 // RetireNpcDeck is the resolver for the retireNpcDeck field.
 func (r *mutationResolver) RetireNpcDeck(ctx context.Context, input model.RetireNpcDeckInput) (model.RetireNpcDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	retired, err := r.npcDecks.Retire(ctx, input.ID, int64(input.Revision))
-	switch {
-	case errors.Is(err, command.ErrNPCDeckNotFound):
-		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
-	case errors.Is(err, command.ErrInvalidNPCDeckStatusTransition):
-		return &model.InvalidNpcDeckStatusTransitionError{Message: "invalid npc deck status transition"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RetireNpcDeckSuccess{ID: retired.ID, Revision: int(retired.Revision)}, nil
+	panic(fmt.Errorf("not implemented: RetireNpcDeck - retireNpcDeck"))
 }
 
 // Cards is the resolver for the cards field.
 func (r *npcDeckResolver) Cards(ctx context.Context, obj *model.NpcDeck) ([]*model.DeckCard, error) {
-	return loadDeckCards(ctx, obj.CardCounts)
+	panic(fmt.Errorf("not implemented: Cards - cards"))
 }
 
 // NpcDecks is the resolver for the npcDecks field.
 func (r *queryResolver) NpcDecks(ctx context.Context, filter *model.NpcDeckFilter, first *int, after *string) (model.NpcDecksResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	npcDeckFilter, err := toNPCDeckFilter(filter)
-	if err != nil {
-		return nil, err
-	}
-	connection, err := r.npcDeckList.List(ctx, npcDeckFilter, first, after)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return toNPCDeckConnection(connection)
+	panic(fmt.Errorf("not implemented: NpcDecks - npcDecks"))
 }
 
 // NpcDeck is the resolver for the npcDeck field.
 func (r *queryResolver) NpcDeck(ctx context.Context, id uuid.UUID) (model.NpcDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	npcDeck, err := r.npcDeckList.Get(ctx, id)
-	if errors.Is(err, query.ErrNPCDeckNotFound) {
-		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return fromQueryNPCDeck(npcDeck)
+	panic(fmt.Errorf("not implemented: NpcDeck - npcDeck"))
 }
 
 // NpcDeck returns NpcDeckResolver implementation.

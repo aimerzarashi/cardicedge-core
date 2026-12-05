@@ -7,48 +7,18 @@ package graphql
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/command"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/presentation/graphql/model"
 )
 
 // NpcAvatars is the resolver for the npcAvatars field.
 func (r *playerResolver) NpcAvatars(ctx context.Context, obj *model.Player) ([]*model.NpcAvatar, error) {
-	avatars, err := r.npcAvatarQuery.ListUnlockedByPlayer(ctx, obj.ID)
-	if err != nil {
-		return nil, err
-	}
-	list := make([]*model.NpcAvatar, len(avatars))
-	for i, avatar := range avatars {
-		list[i], err = fromQueryNPCAvatar(avatar)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return list, nil
+	panic(fmt.Errorf("not implemented: NpcAvatars - npcAvatars"))
 }
 
 // NpcAvatar is the resolver for the npcAvatar field.
 func (r *queryResolver) NpcAvatar(ctx context.Context, id uuid.UUID) (model.NpcAvatarResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	me, err := r.players.Me(ctx)
-	if errors.Is(err, command.ErrPlayerNotRegistered) {
-		return &model.PlayerNotRegisteredError{Message: "player not registered"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	avatar, err := r.npcAvatarQuery.GetUnlocked(ctx, me.ID, id)
-	if errors.Is(err, query.ErrNPCAvatarNotFound) {
-		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return fromQueryNPCAvatar(avatar)
+	panic(fmt.Errorf("not implemented: NpcAvatar - npcAvatar"))
 }

@@ -7,55 +7,23 @@ package graphql
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/presentation/graphql/model"
 )
 
 // Boards is the resolver for the boards field.
 func (r *playerResolver) Boards(ctx context.Context, obj *model.Player) ([]*model.Board, error) {
-	boards, err := r.unlockQuery.ListBoardsByPlayer(ctx, obj.ID)
-	if err != nil {
-		return nil, err
-	}
-	list := make([]*model.Board, len(boards))
-	for i, board := range boards {
-		list[i], err = fromQueryBoard(board)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return list, nil
+	panic(fmt.Errorf("not implemented: Boards - boards"))
 }
 
 // Boards is the resolver for the boards field.
 func (r *queryResolver) Boards(ctx context.Context, first *int, after *string) (model.BoardsResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	connection, err := r.boardQuery.List(ctx, first, after)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return toBoardsConnection(connection)
+	panic(fmt.Errorf("not implemented: Boards - boards"))
 }
 
 // Board is the resolver for the board field.
 func (r *queryResolver) Board(ctx context.Context, id uuid.UUID) (model.BoardResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	board, err := r.boardQuery.Get(ctx, id)
-	if errors.Is(err, query.ErrBoardNotFound) {
-		return &model.BoardNotFoundError{Message: "board not found"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return fromQueryBoard(board)
+	panic(fmt.Errorf("not implemented: Board - board"))
 }

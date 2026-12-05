@@ -7,49 +7,24 @@ package graphql
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/command"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/presentation/graphql/model"
 )
 
 // RegisterPlayer is the resolver for the registerPlayer field.
 func (r *mutationResolver) RegisterPlayer(ctx context.Context) (model.RegisterPlayerResult, error) {
-	registered, err := r.players.Register(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return &model.RegisterPlayerSuccess{Player: &model.Player{ID: registered.ID}}, nil
+	panic(fmt.Errorf("not implemented: RegisterPlayer - registerPlayer"))
 }
 
 // StarterGrant is the resolver for the starterGrant field.
 func (r *playerResolver) StarterGrant(ctx context.Context, obj *model.Player) (model.StarterGrantStatus, error) {
-	status, err := r.playerQuery.StarterGrant(ctx, obj.ID)
-	if err != nil {
-		return "", err
-	}
-	switch status {
-	case query.StarterGrantCompleted:
-		return model.StarterGrantStatusCompleted, nil
-	case query.StarterGrantInProgress:
-		return model.StarterGrantStatusInProgress, nil
-	default:
-		return "", fmt.Errorf("unknown starter grant status %q", status)
-	}
+	panic(fmt.Errorf("not implemented: StarterGrant - starterGrant"))
 }
 
 // Me is the resolver for the me field.
 func (r *queryResolver) Me(ctx context.Context) (model.MeResult, error) {
-	me, err := r.players.Me(ctx)
-	if errors.Is(err, command.ErrPlayerNotRegistered) {
-		return &model.PlayerNotRegisteredError{Message: "player not registered"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.Player{ID: me.ID}, nil
+	panic(fmt.Errorf("not implemented: Me - me"))
 }
 
 // Player returns PlayerResolver implementation.
