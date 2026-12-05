@@ -7,128 +7,45 @@ package graphql
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // RegisterPresetDeck is the resolver for the registerPresetDeck field.
 func (r *mutationResolver) RegisterPresetDeck(ctx context.Context, input model.RegisterPresetDeckInput) (model.RegisterPresetDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	registered, err := r.presetDecks.Register(ctx, input.Name)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if errors.Is(err, command.ErrPresetDeckNameAlreadyInUse) {
-		return &model.PresetDeckNameAlreadyInUseError{Message: "grant deck name already in use"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.RegisterPresetDeckSuccess{ID: registered.ID, Revision: int(registered.Revision)}, nil
+	panic(fmt.Errorf("not implemented: RegisterPresetDeck - registerPresetDeck"))
 }
 
 // RenamePresetDeck is the resolver for the renamePresetDeck field.
 func (r *mutationResolver) RenamePresetDeck(ctx context.Context, input model.RenamePresetDeckInput) (model.RenamePresetDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	renamed, err := r.presetDecks.Rename(ctx, input.ID, int64(input.Revision), input.Name)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	switch {
-	case errors.Is(err, command.ErrPresetDeckNotFound):
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
-	case errors.Is(err, command.ErrPresetDeckNameAlreadyInUse):
-		return &model.PresetDeckNameAlreadyInUseError{Message: "grant deck name already in use"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RenamePresetDeckSuccess{ID: renamed.ID, Revision: int(renamed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: RenamePresetDeck - renamePresetDeck"))
 }
 
 // SetPresetDeckCardCounts is the resolver for the setPresetDeckCardCounts field.
 func (r *mutationResolver) SetPresetDeckCardCounts(ctx context.Context, input model.SetPresetDeckCardCountsInput) (model.SetPresetDeckCardCountsResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	changed, err := r.presetDecks.SetCardCounts(ctx, input.ID, int64(input.Revision), toCardCountInputs(input.Cards))
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	switch {
-	case errors.Is(err, command.ErrPresetDeckNotFound):
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.SetPresetDeckCardCountsSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: SetPresetDeckCardCounts - setPresetDeckCardCounts"))
 }
 
 // DeletePresetDeck is the resolver for the deletePresetDeck field.
 func (r *mutationResolver) DeletePresetDeck(ctx context.Context, input model.DeletePresetDeckInput) (model.DeletePresetDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	err := r.presetDecks.Delete(ctx, input.ID, int64(input.Revision))
-	switch {
-	case errors.Is(err, command.ErrPresetDeckNotFound):
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.DeletePresetDeckSuccess{ID: input.ID}, nil
+	panic(fmt.Errorf("not implemented: DeletePresetDeck - deletePresetDeck"))
 }
 
 // Cards is the resolver for the cards field.
 func (r *presetDeckResolver) Cards(ctx context.Context, obj *model.PresetDeck) ([]*model.DeckCard, error) {
-	return loadDeckCards(ctx, obj.CardCounts)
+	panic(fmt.Errorf("not implemented: Cards - cards"))
 }
 
 // PresetDecks is the resolver for the presetDecks field.
 func (r *queryResolver) PresetDecks(ctx context.Context, filter *model.PresetDeckFilter, first *int, after *string) (model.PresetDecksResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	var presetDeckFilter query.PresetDeckFilter
-	if filter != nil {
-		presetDeckFilter.NameContains = filter.NameContains
-	}
-	connection, err := r.presetDeckList.List(ctx, presetDeckFilter, first, after)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return toPresetDeckConnection(connection), nil
+	panic(fmt.Errorf("not implemented: PresetDecks - presetDecks"))
 }
 
 // PresetDeck is the resolver for the presetDeck field.
 func (r *queryResolver) PresetDeck(ctx context.Context, id uuid.UUID) (model.PresetDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	deck, err := r.presetDeckList.Get(ctx, id)
-	if errors.Is(err, query.ErrPresetDeckNotFound) {
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return fromQueryPresetDeck(deck), nil
+	panic(fmt.Errorf("not implemented: PresetDeck - presetDeck"))
 }
 
 // PresetDeck returns PresetDeckResolver implementation.

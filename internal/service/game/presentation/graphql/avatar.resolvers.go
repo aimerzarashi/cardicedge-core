@@ -7,42 +7,17 @@ package graphql
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/presentation/graphql/model"
 )
 
 // RegisterAvatar is the resolver for the registerAvatar field.
 func (r *mutationResolver) RegisterAvatar(ctx context.Context, input model.RegisterAvatarInput) (model.RegisterAvatarResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	registered, err := r.avatars.Register(ctx, input.Name)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	var limitReached *command.LimitReachedError
-	switch {
-	case errors.Is(err, command.ErrAvatarNameAlreadyInUse):
-		return &model.AvatarNameAlreadyInUseError{Message: "avatar name already in use"}, nil
-	case errors.As(err, &limitReached) && errors.Is(err, command.ErrAvatarLimitReached):
-		return &model.AvatarLimitReachedError{Message: "avatar limit reached", Max: limitReached.Max}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RegisterAvatarSuccess{Avatar: &model.Avatar{ID: registered.ID, Name: registered.Name}}, nil
+	panic(fmt.Errorf("not implemented: RegisterAvatar - registerAvatar"))
 }
 
 // Avatars is the resolver for the avatars field.
 func (r *playerResolver) Avatars(ctx context.Context, obj *model.Player) ([]*model.Avatar, error) {
-	avatars, err := r.avatarQuery.ListByPlayer(ctx, obj.ID)
-	if err != nil {
-		return nil, err
-	}
-	list := make([]*model.Avatar, len(avatars))
-	for i, avatar := range avatars {
-		list[i] = &model.Avatar{ID: avatar.ID, Name: avatar.Name}
-	}
-	return list, nil
+	panic(fmt.Errorf("not implemented: Avatars - avatars"))
 }

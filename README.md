@@ -1,5 +1,9 @@
 # core
 
+> **DCB での作り直しの途中**（マイルストーン「core に Dynamic Consistency Boundary（DCB）を導入する」。方針は internal/eventstore/README.md）。core#220（Step 0）で、作り直すもの（internal の domain・eventstore・constraint・identifier・domaindef・eventdriven、service の application 層・infrastructure 層・resolver の実装、sqlboiler のモデル、マイグレーション、tools の seedmaster・matchbench・synctypes、tests/integration と、それに使う testhelper）を消した。残っているのは、GraphQL のスキーマ（`*.graphqls`。操作は gqlgen の雛形で、呼ぶと panic する）と、土台（internal/platform・cmd/app・internal/wiring の HTTP の入口・tools の createdb・linter）だけ。`make seed-master`・`make publish-master` も消したので、開発の studio・game の画面はこの版の core では動かない。
+>
+> この README と CLAUDE.md の下の説明は消す前の形のまま、作り直しの仕様として残し、Step ごとに直す。消したコードとテストは、消す前のリリース v0.21.0 のタグで読む（例: `git ls-tree -r --name-only v0.21.0 internal/domain`・`git show v0.21.0:internal/domain/deck/decide.go`。マイルストーンを main にマージすると main からは消えるため）。
+
 カルドセプト風ブラウザゲームのバックエンド（Go API）。
 
 ## 必要なもの

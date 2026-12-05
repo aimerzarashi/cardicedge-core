@@ -7,436 +7,118 @@ package graphql
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/command"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/presentation/graphql/model"
 )
 
 // DrawMatchCard is the resolver for the drawMatchCard field.
 func (r *mutationResolver) DrawMatchCard(ctx context.Context, input model.DrawMatchCardInput) (model.DrawMatchCardResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.Draw(ctx, input.ID, int64(input.Revision))
-	if result, ok := matchError(err).(model.DrawMatchCardResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.DrawMatchCardSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: DrawMatchCard - drawMatchCard"))
 }
 
 // DiscardMatchCard is the resolver for the discardMatchCard field.
 func (r *mutationResolver) DiscardMatchCard(ctx context.Context, input model.DiscardMatchCardInput) (model.DiscardMatchCardResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.Discard(ctx, input.ID, int64(input.Revision), input.HandIndex)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.DiscardMatchCardResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.DiscardMatchCardSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: DiscardMatchCard - discardMatchCard"))
 }
 
 // RollMatchDice is the resolver for the rollMatchDice field.
 func (r *mutationResolver) RollMatchDice(ctx context.Context, input model.RollMatchDiceInput) (model.RollMatchDiceResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.Roll(ctx, input.ID, int64(input.Revision))
-	if result, ok := matchError(err).(model.RollMatchDiceResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.RollMatchDiceSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: RollMatchDice - rollMatchDice"))
 }
 
 // ChooseMatchPath is the resolver for the chooseMatchPath field.
 func (r *mutationResolver) ChooseMatchPath(ctx context.Context, input model.ChooseMatchPathInput) (model.ChooseMatchPathResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	path := make([]command.PathStep, len(input.Path))
-	for i, step := range input.Path {
-		path[i] = command.PathStep{X: step.X, Y: step.Y}
-	}
-	changed, err := r.matches.ChoosePath(ctx, input.ID, int64(input.Revision), path)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.ChooseMatchPathResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.ChooseMatchPathSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: ChooseMatchPath - chooseMatchPath"))
 }
 
 // PlaceMatchCreature is the resolver for the placeMatchCreature field.
 func (r *mutationResolver) PlaceMatchCreature(ctx context.Context, input model.PlaceMatchCreatureInput) (model.PlaceMatchCreatureResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.Place(ctx, input.ID, int64(input.Revision), input.HandIndex)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.PlaceMatchCreatureResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.PlaceMatchCreatureSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: PlaceMatchCreature - placeMatchCreature"))
 }
 
 // RelinquishMatchTerritory is the resolver for the relinquishMatchTerritory field.
 func (r *mutationResolver) RelinquishMatchTerritory(ctx context.Context, input model.RelinquishMatchTerritoryInput) (model.RelinquishMatchTerritoryResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.RelinquishTerritory(ctx, input.ID, int64(input.Revision), input.Position.X, input.Position.Y)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.RelinquishMatchTerritoryResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.RelinquishMatchTerritorySuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: RelinquishMatchTerritory - relinquishMatchTerritory"))
 }
 
 // LevelUpMatchLand is the resolver for the levelUpMatchLand field.
 func (r *mutationResolver) LevelUpMatchLand(ctx context.Context, input model.LevelUpMatchLandInput) (model.LevelUpMatchLandResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.LevelUpLand(ctx, input.ID, int64(input.Revision), input.Position.X, input.Position.Y, input.Level)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.LevelUpMatchLandResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.LevelUpMatchLandSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: LevelUpMatchLand - levelUpMatchLand"))
 }
 
 // ExchangeMatchCreature is the resolver for the exchangeMatchCreature field.
 func (r *mutationResolver) ExchangeMatchCreature(ctx context.Context, input model.ExchangeMatchCreatureInput) (model.ExchangeMatchCreatureResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.ExchangeCreature(ctx, input.ID, int64(input.Revision), input.Position.X, input.Position.Y, input.HandIndex)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.ExchangeMatchCreatureResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.ExchangeMatchCreatureSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: ExchangeMatchCreature - exchangeMatchCreature"))
 }
 
 // MoveMatchCreature is the resolver for the moveMatchCreature field.
 func (r *mutationResolver) MoveMatchCreature(ctx context.Context, input model.MoveMatchCreatureInput) (model.MoveMatchCreatureResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.MoveCreature(ctx, input.ID, int64(input.Revision), input.From.X, input.From.Y, input.To.X, input.To.Y)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.MoveMatchCreatureResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.MoveMatchCreatureSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: MoveMatchCreature - moveMatchCreature"))
 }
 
 // ChangeMatchLandElement is the resolver for the changeMatchLandElement field.
 func (r *mutationResolver) ChangeMatchLandElement(ctx context.Context, input model.ChangeMatchLandElementInput) (model.ChangeMatchLandElementResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.ChangeLandElement(ctx, input.ID, int64(input.Revision), input.Position.X, input.Position.Y, toBoardElementName(input.Element))
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.ChangeMatchLandElementResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.ChangeMatchLandElementSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: ChangeMatchLandElement - changeMatchLandElement"))
 }
 
 // UseMatchSpell is the resolver for the useMatchSpell field.
 func (r *mutationResolver) UseMatchSpell(ctx context.Context, input model.UseMatchSpellInput) (model.UseMatchSpellResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	var targetPosition *command.SpellTargetPosition
-	if input.TargetPosition != nil {
-		targetPosition = &command.SpellTargetPosition{X: input.TargetPosition.X, Y: input.TargetPosition.Y}
-	}
-	changed, err := r.matches.UseSpell(ctx, input.ID, int64(input.Revision), input.HandIndex, input.Target, targetPosition)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.UseMatchSpellResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.UseMatchSpellSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: UseMatchSpell - useMatchSpell"))
 }
 
 // InvadeMatchTerritory is the resolver for the invadeMatchTerritory field.
 func (r *mutationResolver) InvadeMatchTerritory(ctx context.Context, input model.InvadeMatchTerritoryInput) (model.InvadeMatchTerritoryResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.Invade(ctx, input.ID, int64(input.Revision), input.HandIndex)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.InvadeMatchTerritoryResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.InvadeMatchTerritorySuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: InvadeMatchTerritory - invadeMatchTerritory"))
 }
 
 // AttackMatchTerritory is the resolver for the attackMatchTerritory field.
 func (r *mutationResolver) AttackMatchTerritory(ctx context.Context, input model.AttackMatchTerritoryInput) (model.AttackMatchTerritoryResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.Attack(ctx, input.ID, int64(input.Revision), input.ItemHandIndex)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.AttackMatchTerritoryResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.AttackMatchTerritorySuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: AttackMatchTerritory - attackMatchTerritory"))
 }
 
 // PayMatchToll is the resolver for the payMatchToll field.
 func (r *mutationResolver) PayMatchToll(ctx context.Context, input model.PayMatchTollInput) (model.PayMatchTollResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.PayToll(ctx, input.ID, int64(input.Revision))
-	if result, ok := matchError(err).(model.PayMatchTollResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.PayMatchTollSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: PayMatchToll - payMatchToll"))
 }
 
 // DefendMatchTerritory is the resolver for the defendMatchTerritory field.
 func (r *mutationResolver) DefendMatchTerritory(ctx context.Context, input model.DefendMatchTerritoryInput) (model.DefendMatchTerritoryResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.Defend(ctx, input.ID, int64(input.Revision), input.ItemHandIndex)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.DefendMatchTerritoryResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.DefendMatchTerritorySuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: DefendMatchTerritory - defendMatchTerritory"))
 }
 
 // UseMatchCreatureAsItem is the resolver for the useMatchCreatureAsItem field.
 func (r *mutationResolver) UseMatchCreatureAsItem(ctx context.Context, input model.UseMatchCreatureAsItemInput) (model.UseMatchCreatureAsItemResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.UseCreatureAsItem(ctx, input.ID, int64(input.Revision), input.HandIndex)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.UseMatchCreatureAsItemResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.UseMatchCreatureAsItemSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: UseMatchCreatureAsItem - useMatchCreatureAsItem"))
 }
 
 // EndMatchTurn is the resolver for the endMatchTurn field.
 func (r *mutationResolver) EndMatchTurn(ctx context.Context, input model.EndMatchTurnInput) (model.EndMatchTurnResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.EndTurn(ctx, input.ID, int64(input.Revision))
-	if result, ok := matchError(err).(model.EndMatchTurnResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.EndMatchTurnSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: EndMatchTurn - endMatchTurn"))
 }
 
 // ChooseMatchRewardPack is the resolver for the chooseMatchRewardPack field.
 func (r *mutationResolver) ChooseMatchRewardPack(ctx context.Context, input model.ChooseMatchRewardPackInput) (model.ChooseMatchRewardPackResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	changed, err := r.matches.ChooseRewardPack(ctx, input.ID, int64(input.Revision), input.Pack)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result, ok := matchError(err).(model.ChooseMatchRewardPackResult); ok {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.ChooseMatchRewardPackSuccess{ID: changed.ID, Revision: int(changed.Revision)}, nil
+	panic(fmt.Errorf("not implemented: ChooseMatchRewardPack - chooseMatchRewardPack"))
 }
 
 // Match is the resolver for the match field.
 func (r *queryResolver) Match(ctx context.Context, id uuid.UUID) (model.MatchResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	me, err := r.players.Me(ctx)
-	if errors.Is(err, command.ErrPlayerNotRegistered) {
-		return &model.PlayerNotRegisteredError{Message: "player not registered"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	found, err := r.matchQuery.Get(ctx, me.ID, id)
-	if errors.Is(err, query.ErrMatchNotFound) {
-		return &model.MatchNotFoundError{Message: "match not found"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return fromQueryMatch(found)
+	panic(fmt.Errorf("not implemented: Match - match"))
 }
 
 // MatchPathCourse is the resolver for the matchPathCourse field.
 func (r *queryResolver) MatchPathCourse(ctx context.Context, id uuid.UUID, stop model.BoardPositionInput, through []*model.BoardPositionInput) (model.MatchPathCourseResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	me, err := r.players.Me(ctx)
-	if errors.Is(err, command.ErrPlayerNotRegistered) {
-		return &model.PlayerNotRegisteredError{Message: "player not registered"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	tiles := make([]query.BoardPosition, len(through))
-	for i, tile := range through {
-		tiles[i] = query.NewBoardPosition(tile.X, tile.Y)
-	}
-	course, err := r.matchQuery.PathCourse(ctx, me.ID, id, query.NewBoardPosition(stop.X, stop.Y), tiles)
-	if errors.Is(err, query.ErrMatchNotFound) {
-		return &model.MatchNotFoundError{Message: "match not found"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.MatchPathCourse{
-		Revision: int(course.Revision), Tiles: fromQueryPositions(course.Tiles), Count: course.Count, Routes: fromQueryPathRoutes(course.Routes),
-	}, nil
+	panic(fmt.Errorf("not implemented: MatchPathCourse - matchPathCourse"))
 }
 
 // MatchEvents is the resolver for the matchEvents field.
 func (r *queryResolver) MatchEvents(ctx context.Context, id uuid.UUID, after int) (model.MatchEventsResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	me, err := r.players.Me(ctx)
-	if errors.Is(err, command.ErrPlayerNotRegistered) {
-		return &model.PlayerNotRegisteredError{Message: "player not registered"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	found, err := r.matchEvents.ListAfter(ctx, me.ID, id, int64(after))
-	if errors.Is(err, query.ErrMatchNotFound) {
-		return &model.MatchNotFoundError{Message: "match not found"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return fromQueryMatchEvents(found)
+	panic(fmt.Errorf("not implemented: MatchEvents - matchEvents"))
 }
 
 // MatchProgress is the resolver for the matchProgress field.
 func (r *subscriptionResolver) MatchProgress(ctx context.Context, id uuid.UUID) (<-chan model.MatchProgressResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return singleResult[model.MatchProgressResult](notRegistered), nil
-	}
-	me, err := r.players.Me(ctx)
-	if errors.Is(err, command.ErrPlayerNotRegistered) {
-		return singleResult[model.MatchProgressResult](&model.PlayerNotRegisteredError{Message: "player not registered"}), nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	progress, err := r.matchProgress.Subscribe(ctx, me.ID, id)
-	if errors.Is(err, query.ErrMatchNotFound) {
-		return singleResult[model.MatchProgressResult](&model.MatchNotFoundError{Message: "match not found"}), nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	// 型の変換を挟むのは、配り役が application の型で送るため（presentation の型を application に持たせない）
-	results := make(chan model.MatchProgressResult)
-	go func() {
-		defer close(results)
-		for p := range progress {
-			select {
-			case results <- &model.MatchProgress{ID: p.ID, Revision: int(p.Revision), OccurredAt: p.OccurredAt}:
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-	return results, nil
+	panic(fmt.Errorf("not implemented: MatchProgress - matchProgress"))
 }

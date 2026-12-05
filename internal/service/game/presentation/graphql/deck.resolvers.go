@@ -7,48 +7,18 @@ package graphql
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/command"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/game/presentation/graphql/model"
 )
 
 // Decks is the resolver for the decks field.
 func (r *playerResolver) Decks(ctx context.Context, obj *model.Player) ([]*model.Deck, error) {
-	decks, err := r.deckQuery.ListByPlayer(ctx, obj.ID)
-	if err != nil {
-		return nil, err
-	}
-	list := make([]*model.Deck, len(decks))
-	for i, deck := range decks {
-		list[i], err = fromQueryDeck(deck)
-		if err != nil {
-			return nil, err
-		}
-	}
-	return list, nil
+	panic(fmt.Errorf("not implemented: Decks - decks"))
 }
 
 // Deck is the resolver for the deck field.
 func (r *queryResolver) Deck(ctx context.Context, id uuid.UUID) (model.DeckResult, error) {
-	if notRegistered := requirePlayer(ctx); notRegistered != nil {
-		return notRegistered, nil
-	}
-	me, err := r.players.Me(ctx)
-	if errors.Is(err, command.ErrPlayerNotRegistered) {
-		return &model.PlayerNotRegisteredError{Message: "player not registered"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	deck, err := r.deckQuery.Get(ctx, me.ID, id)
-	if errors.Is(err, query.ErrDeckNotFound) {
-		return &model.DeckNotFoundError{Message: "deck not found"}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return fromQueryDeck(deck)
+	panic(fmt.Errorf("not implemented: Deck - deck"))
 }

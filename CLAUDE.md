@@ -1,3 +1,5 @@
+> **DCB での作り直しの途中**（core#220 で作り直すものを消した。消したもの・残っているもの・読み方は README.md の冒頭）。下の決まりは消す前の形のまま、作り直しの仕様として残し、Step ごとに直す。消したコードとテストは、消す前のリリース v0.21.0 のタグ（`git show v0.21.0:<パス>`）で読む。
+
 # コマンド
 
 - `make up` / `make down` / `make clean` / `make migrate` / `make migrate-hash` / `make gen-orm` / `make gen-api` / `make seed-master` / `make publish-master` / `make fmt` / `make lint` / `make test`
