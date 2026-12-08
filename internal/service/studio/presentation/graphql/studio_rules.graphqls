@@ -1,5 +1,5 @@
 # studio でマスタを作るときの決まり（運営が決める値。core#52）。入力の範囲を studio に書き写さず、画面が入力の時点で止めるために読む。
-# ルールは ID を持つリソースで、core は起動時に一度も登録されていなければ、既定の名前（標準）と値で登録する（core#221）
+# ルールは ID を持つリソースで、core は起動時に一度も登録されていなければ、既定の名前（デフォルト）と値で登録する（core#221）
 
 "studio でマスタを作るときの決まり"
 type StudioRules {
@@ -52,7 +52,7 @@ type StudioRulesNameAlreadyInUseError {
 union RegisterStudioRulesResult = RegisterStudioRulesSuccess | ValidationErrors | StudioRulesNameAlreadyInUseError | ForbiddenError
 
 extend type Query {
-  "起動時に登録した既定（名前が「標準」）の、studio でマスタを作るときの決まり（紐づいたオペレーターだけ）"
+  "起動時に登録した既定（名前が「デフォルト」）の、studio でマスタを作るときの決まり（紐づいたオペレーターだけ）"
   studioRules: StudioRulesResult!
 }
 

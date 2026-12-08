@@ -31,7 +31,7 @@ const registerStudioRulesMutation = `mutation ($input: RegisterStudioRulesInput!
 	}
 }`
 
-// 起動した後には、既定の名前「標準」のルールが既定の値で 1 つだけあり、read model に投影されている
+// 起動した後には、既定の名前「デフォルト」のルールが既定の値で 1 つだけあり、read model に投影されている
 func TestStartup_RegistersDefaultStudioRulesOnceAndProjectsReadModel(t *testing.T) {
 	t.Parallel()
 	normalizedName := domain.NormalizeName(studiorules.DefaultName)

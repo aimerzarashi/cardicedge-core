@@ -31,7 +31,7 @@ const registerGameRulesMutation = `mutation ($input: RegisterGameRulesInput!) {
 	}
 }`
 
-// 起動した後には、既定の名前「標準」のルールが既定の値で 1 つだけあり、read model に投影されている
+// 起動した後には、既定の名前「デフォルト」のルールが既定の値で 1 つだけあり、read model に投影されている
 func TestStartup_RegistersDefaultGameRulesOnceAndProjectsReadModel(t *testing.T) {
 	t.Parallel()
 	normalizedName := domain.NormalizeName(gamerules.DefaultName)
@@ -108,7 +108,7 @@ func TestRegisterGameRules_ProjectsRegisteredRules(t *testing.T) {
 	})
 }
 
-// 名前は比べ方をそろえて一意。起動時に登録した「標準」も同じ名簿に入っている
+// 名前は比べ方をそろえて一意。起動時に登録した「デフォルト」も同じ名簿に入っている
 func TestRegisterGameRules_RejectsNameAlreadyInUse(t *testing.T) {
 	t.Parallel()
 

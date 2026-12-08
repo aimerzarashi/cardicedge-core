@@ -31,7 +31,7 @@ func NewID(value int64) (ID, error) {
 const MaxNameLength = 20
 
 // 起動時に登録するルールの名前
-const DefaultName = "標準"
+const DefaultName = "デフォルト"
 
 type Name string
 

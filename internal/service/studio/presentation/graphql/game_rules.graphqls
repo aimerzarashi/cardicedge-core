@@ -1,5 +1,5 @@
 # ゲーム全体のルール（運営が決める値）。ルールは ID を持つリソースで、core は起動時に一度も登録されていなければ、
-# 既定の名前（標準）と値で登録する（core#221）。画面が読む項目は、部屋の条件（人数・手札の上限）が読んで見せるものだけ。
+# 既定の名前（デフォルト）と値で登録する（core#221）。画面が読む項目は、部屋の条件（人数・手札の上限）が読んで見せるものだけ。
 # ほかの項目（デッキなど）は、読む画面ができたときに足す
 
 "ゲーム全体のルール"
@@ -101,7 +101,7 @@ type GameRulesNameAlreadyInUseError {
 union RegisterGameRulesResult = RegisterGameRulesSuccess | ValidationErrors | GameRulesNameAlreadyInUseError | ForbiddenError
 
 extend type Query {
-  "起動時に登録した既定（名前が「標準」）のゲーム全体のルール（紐づいたオペレーターだけ）"
+  "起動時に登録した既定（名前が「デフォルト」）のゲーム全体のルール（紐づいたオペレーターだけ）"
   gameRules: GameRulesResult!
 }
 
