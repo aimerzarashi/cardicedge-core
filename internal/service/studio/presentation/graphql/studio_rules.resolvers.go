@@ -7,12 +7,42 @@ package graphql
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
+// RegisterStudioRules is the resolver for the registerStudioRules field.
+func (r *mutationResolver) RegisterStudioRules(ctx context.Context, input model.RegisterStudioRulesInput) (model.RegisterStudioRulesResult, error) {
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	id, err := r.studioRules.Register(ctx, input.Name, command.StudioRulesValuesInput{
+		BoardMinSize: input.Board.MinSize,
+		BoardMaxSize: input.Board.MaxSize,
+	})
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if errors.Is(err, command.ErrStudioRulesNameAlreadyInUse) {
+		return &model.StudioRulesNameAlreadyInUseError{Message: "studio rules name already in use"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.RegisterStudioRulesSuccess{ID: id}, nil
+}
+
 // StudioRules is the resolver for the studioRules field.
 func (r *queryResolver) StudioRules(ctx context.Context) (model.StudioRulesResult, error) {
-	panic(fmt.Errorf("not implemented: StudioRules - studioRules"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	studioRules, err := r.studioRulesReader.GetDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
+	board := studioRules.Rules.Board
+	return &model.StudioRules{Board: &model.BoardRules{MinSize: board.MinSize, MaxSize: board.MaxSize}}, nil
 }

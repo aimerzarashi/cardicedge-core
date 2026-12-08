@@ -10,7 +10,9 @@ import (
 	"net/http"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerules"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorules"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventdriven"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
@@ -49,6 +51,9 @@ func Start(ctx context.Context, config Config) (*App, error) {
 		return nil, fmt.Errorf("game: %w", err)
 	}
 	if err := studioPrepared.studio.RegisterInitialOperator(rdb.WithDB(ctx, config.StudioDB), config.InitialOperatorEmail); err != nil {
+		return nil, fmt.Errorf("studio: %w", err)
+	}
+	if err := studioPrepared.studio.RegisterInitialRules(rdb.WithDB(ctx, config.StudioDB)); err != nil {
 		return nil, fmt.Errorf("studio: %w", err)
 	}
 	// 取り消されない ctx を渡す（シグナルで取り消される ctx だと HTTP より先に止まり、止める途中のリクエストが確定したイベントを処理できない）
@@ -109,7 +114,7 @@ func newHub(registry *domaindef.Registry, options eventdriven.Options) (*eventdr
 
 // 起動するすべてのモジュールの宣言。種別の照合とイベントストアの読み戻しに使う
 func modules() []domain.ModuleTypes {
-	return []domain.ModuleTypes{operator.Types()}
+	return []domain.ModuleTypes{operator.Types(), gamerules.Types(), studiorules.Types()}
 }
 
 // 一覧（domaindef.Types）を DB に合わせ、ドメインの宣言と DB を両方向に照合する（core#20・core#33）。

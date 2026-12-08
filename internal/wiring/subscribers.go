@@ -9,5 +9,7 @@ import (
 // id は自動で振らない（DB ごと・起動の順番で変わりうるため）。1000 から順に、サービスをまたいで重ならないように振る。
 // 種類（投影かポリシーか）は、サービスが Hub に登録するときに決まる
 var studioSubscribers = studio.Subscribers{
-	Operators: eventdriven.NewSubscriber(1000, "operators"),
+	Operators:   eventdriven.NewSubscriber(1000, "operators"),
+	GameRules:   eventdriven.NewSubscriber(1001, "game_rules"),
+	StudioRules: eventdriven.NewSubscriber(1002, "studio_rules"),
 }

@@ -71,6 +71,24 @@ type FieldNotGreaterThan implements FieldError {
   than: String!
 }
 
+# FieldNotGreaterThan（より大きくなければならない）と違い、等しいのは誤りでない決まり（以上・以下）に使う。
+# 相手の項目の値で決まるので、数ではなく相手の項目の名前を返す
+"入力が、別の入力の項目の値より小さい（その値以上でなければならない。例: 参加人数の上限が下限より小さい）"
+type FieldLessThan implements FieldError {
+  "誤りのある入力の項目"
+  field: String!
+  "それ以上でなければならない相手の入力の項目（例: match.minPlayers）"
+  than: String!
+}
+
+"入力が、別の入力の項目の値より大きい（その値以下でなければならない。例: 配る手札の枚数が手札の上限より多い）"
+type FieldGreaterThan implements FieldError {
+  "誤りのある入力の項目"
+  field: String!
+  "それ以下でなければならない相手の入力の項目（例: match.maxHandCards）"
+  than: String!
+}
+
 "入力の形が正しくない（メールアドレスとして読めない、ページの位置（カーソル）が読めない等）"
 type FieldInvalidFormat implements FieldError {
   "誤りのある入力の項目"
