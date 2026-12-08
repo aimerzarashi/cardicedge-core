@@ -206,6 +206,11 @@ type GrantDecksResult interface {
 	IsGrantDecksResult()
 }
 
+// ログイン中のオペレーターの結果
+type MeResult interface {
+	IsMeResult()
+}
+
 // NPC のアバターの詳細の結果
 type NpcAvatarResult interface {
 	IsNpcAvatarResult()
@@ -234,6 +239,11 @@ type NpcMindsetResult interface {
 // NPC の思考パターンの一覧の結果
 type NpcMindsetsResult interface {
 	IsNpcMindsetsResult()
+}
+
+// オペレーターの一覧の結果
+type OperatorsResult interface {
+	IsOperatorsResult()
 }
 
 // プリセットデッキの詳細の結果
@@ -1851,6 +1861,10 @@ func (ForbiddenError) IsPublishNpcMindsetResult() {}
 
 func (ForbiddenError) IsRetireNpcMindsetResult() {}
 
+func (ForbiddenError) IsMeResult() {}
+
+func (ForbiddenError) IsOperatorsResult() {}
+
 func (ForbiddenError) IsPresetDecksResult() {}
 
 func (ForbiddenError) IsPresetDeckResult() {}
@@ -2501,6 +2515,60 @@ func (NullifyReceivedDamageEffect) IsEffect() {}
 
 // 効果の種類
 func (this NullifyReceivedDamageEffect) GetKind() EffectKind { return this.Kind }
+
+// studio を操作する人
+type Operator struct {
+	// 公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 登録した日時
+	RegisteredAt time.Time `json:"registeredAt"`
+	// 最後に変わった日時（アドレスの登録・ログインの紐づけを含む）
+	UpdatedAt time.Time `json:"updatedAt"`
+	// 登録したメールアドレス（新しい順。先頭が今のアドレス）
+	Emails []*OperatorEmail `json:"emails"`
+	// ログインに紐づけた発行元のアカウント（新しい順）
+	Subjects []*OperatorSubject `json:"subjects"`
+}
+
+func (Operator) IsMeResult() {}
+
+// オペレーターの一覧の 1 ページ（最後に変わった日時の新しい順）
+type OperatorConnection struct {
+	// このページのオペレーター
+	Edges []*OperatorEdge `json:"edges"`
+	// ページの情報
+	PageInfo *PageInfo `json:"pageInfo"`
+}
+
+func (OperatorConnection) IsOperatorsResult() {}
+
+// オペレーターの一覧の 1 件と、その位置
+type OperatorEdge struct {
+	// この 1 件の位置（次のページを取るときに after に渡す）
+	Cursor string `json:"cursor"`
+	// オペレーター
+	Node *Operator `json:"node"`
+}
+
+// オペレーターに登録したメールアドレス
+type OperatorEmail struct {
+	// メールアドレス
+	Email string `json:"email"`
+	// 登録した日時
+	RegisteredAt time.Time `json:"registeredAt"`
+}
+
+// オペレーターに紐づけた発行元のアカウント
+type OperatorSubject struct {
+	// 紐づけたときのメールアドレス
+	Email string `json:"email"`
+	// 発行元（JWT の iss）
+	Issuer string `json:"issuer"`
+	// 発行元の中のアカウント（JWT の sub）
+	Subject string `json:"subject"`
+	// 紐づけた日時
+	LinkedAt time.Time `json:"linkedAt"`
+}
 
 // 相手のクリーチャーの属性の制約
 type OpponentCreatureElementConstraint struct {
@@ -3862,6 +3930,8 @@ func (ValidationErrors) IsRenameNpcMindsetResult() {}
 func (ValidationErrors) IsSetNpcMindsetActionWeightsResult() {}
 
 func (ValidationErrors) IsSetNpcMindsetCriterionWeightsResult() {}
+
+func (ValidationErrors) IsOperatorsResult() {}
 
 func (ValidationErrors) IsPresetDecksResult() {}
 

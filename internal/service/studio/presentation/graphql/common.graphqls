@@ -4,8 +4,7 @@
 # <操作>Success で包み、クエリは問い合わせたもの（1 件なら対象の型、一覧なら 1 ページの XxxConnection）を入れる（core#35）。
 # 認可（オペレーターでない）は ForbiddenError、入力の誤りは ValidationErrors を union に含めて返す
 
-# ログイン中のオペレーターを返す me は、使う場面が出てくるまで作らない（core#7）。core の版は HTTP の /version で返す
-# （GraphQL の version は、Query が 1 つ以上要るために置いていたが、ほかのクエリができたため消した。core#35）
+# core の版は HTTP の /version で返す（GraphQL の version は、Query が 1 つ以上要るために置いていたが、ほかのクエリができたため消した。core#35）
 type Query
 
 type Mutation
