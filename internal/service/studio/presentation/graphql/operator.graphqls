@@ -1,0 +1,71 @@
+"studio を操作する人"
+type Operator {
+  "公開用の ID"
+  id: UUID!
+  "登録した日時"
+  registeredAt: DateTime!
+  "最後に変わった日時（アドレスの登録・ログインの紐づけを含む）"
+  updatedAt: DateTime!
+  "登録したメールアドレス（新しい順。先頭が今のアドレス）"
+  emails: [OperatorEmail!]!
+  "ログインに紐づけた発行元のアカウント（新しい順）"
+  subjects: [OperatorSubject!]!
+}
+
+"オペレーターに登録したメールアドレス"
+type OperatorEmail {
+  "メールアドレス"
+  email: String!
+  "登録した日時"
+  registeredAt: DateTime!
+}
+
+# 発行元（iss）とアカウント（sub）は JWT の値のまま見せる（どのログインで紐づいたかを、運用で追えるようにするため）
+"オペレーターに紐づけた発行元のアカウント"
+type OperatorSubject {
+  "紐づけたときのメールアドレス"
+  email: String!
+  "発行元（JWT の iss）"
+  issuer: String!
+  "発行元の中のアカウント（JWT の sub）"
+  subject: String!
+  "紐づけた日時"
+  linkedAt: DateTime!
+}
+
+"オペレーターの一覧の 1 件と、その位置"
+type OperatorEdge {
+  "この 1 件の位置（次のページを取るときに after に渡す）"
+  cursor: String!
+  "オペレーター"
+  node: Operator!
+}
+
+# 最初のページを読んだ時点までに変わったものだけを並べる（読んでいる間に変わったものが先頭へ移り、次のページで重なったり
+# 飛んだりしないため）。時点はカーソルが持ち、after を付けた続きのページは同じ時点で読む。時点の後に変わったものは、
+# after を付けずに読み直すと先頭に出る。時点を引数で受け取らないのは、指定できても過去の値は再現できないため
+"オペレーターの一覧の 1 ページ（最後に変わった日時の新しい順）"
+type OperatorConnection {
+  "このページのオペレーター"
+  edges: [OperatorEdge!]!
+  "ページの情報"
+  pageInfo: PageInfo!
+}
+
+"ログイン中のオペレーターの結果"
+union MeResult = Operator | ForbiddenError
+
+"オペレーターの一覧の結果"
+union OperatorsResult = OperatorConnection | ValidationErrors | ForbiddenError
+
+extend type Query {
+  "ログイン中のオペレーター（紐づいたオペレーターだけ）"
+  me: MeResult!
+  "オペレーターの一覧（紐づいたオペレーターだけ）"
+  operators(
+    "1 ページの件数（1〜100。指定が無ければ 50）"
+    first: Int
+    "前のページの pageInfo.endCursor（指定が無ければ最初のページ）"
+    after: String
+  ): OperatorsResult!
+}

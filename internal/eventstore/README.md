@@ -1,58 +1,33 @@
 # internal/eventstore
 
-> Dynamic Consistency Boundary（DCB）を入れる基本方針（core#218 で決めた）。マイルストーン「core に Dynamic Consistency Boundary（DCB）を導入する」の Step の順に作り直す。前の実装は core#220 で消した（消す前のリリース v0.21.0 のタグで読める）。前の実装の説明は README.backup.md（Step 1 で実装を作り直したら消す）。議論中の点は、表の「状態」に書いた Step で決める。
+Dynamic Consistency Boundary（DCB）のイベントストア。イベントは 1 つの集約の持ち物ではなく、判断の境界をタグで表す。コマンドは判断に要るタグで読み（`Load`）、読んだ版を添えて書く（`Save`）。書くイベントのタグに、読んだ後でほかが書いていれば衝突にする。
 
-## 決まったこと（2026-12-04・2026-12-05 オーナーと決めた）
+方針は core#218 で決め、マイルストーン「core に Dynamic Consistency Boundary（DCB）を導入する」の Step の順に作り直している（Step 1 の core#219 でオペレーターを載せた）。前の実装（集約ごとの版）は core#220 で消した。読むときは .reference/core-main（v0.21.0）を見る。
 
-DCB の考え方
+## 考え方
 
-1. DCB の中心は「判定ごとに読む範囲を決め、読んだ後に先を越されていないかを確かめる」こと。集約は DCB そのものではない
-2. `domain_events` に entity の ID も版も持たせない（持たせるとイベントが 1 つの集約の持ち物になり、DCB でなくなる）。どの境界のイベントかはタグで表し、イベントはタグ経由で読む
+- DCB の中心は「判定ごとに読む範囲を決め、読んだ後に先を越されていないかを確かめる」こと。集約は DCB そのものではない
+- `domain_events` に entity の ID も版も持たせない（持たせるとイベントが 1 つの集約の持ち物になり、DCB でなくなる）。どの境界のイベントかはタグで表し、イベントはタグで読む
+- タグは「種類＋値」で、判断の境界だけを表す。コマンドが Load で読んで判断に使い、付いたイベントを書くときに衝突を確かめる。投影・ポリシーには使わない（dcb.events の [Tags](https://dcb.events/topics/tags/) も、タグの目的を一貫性に限る）
+- どのタグを付けるかは、イベントの型が中身から決める（`Event.Tags()`。dcb.events も「Tags must be derivable from the event payload」）
+- 衝突の条件は、書くイベントのタグだけ。参照しただけのもの（Load したが、そのタグを付けたイベントを書かない）は条件に入れない
+- 行ロック（UPDATE・FOR UPDATE・FOR SHARE）、全体の位置（追記を 1 本に並べる番号）、SERIALIZABLE は使わない。版の行は足すだけで、衝突は一意の制約の違反で知る（2026-12-04・2026-12-07 オーナー）
+- 要件をそれぞれの DB で実現できればよく、SQL の書き方は DB ごとに違ってよい。PostgreSQL にしか無い仕組みに要件を頼らない。今使っている一意の制約の違反・`ON CONFLICT DO NOTHING`・アドバイザリーロック・`BIGSERIAL`・`JSONB` は、主な DB に同じ働きのものがある（MySQL なら 1062・`INSERT IGNORE`・`GET_LOCK`・`AUTO_INCREMENT`・`JSON`）。違反の見分け方は `rdb.IsUniqueViolation` の 1 か所で読む（2026-12-07 オーナー）
 
-衝突（楽観ロック）
-
-3. 衝突の条件は、副作用の対象（書くタグ）だけ。参照しただけのものは条件に入れない（下の「境界の決め方」）
-4. 版はタグの側に持つ（`domain_event_tags.version`、`UNIQUE (タグ, 版)`）。今の `aggregate_version` を、集約からタグに移したもの。普通の INSERT をして、一意の制約の違反（SQLSTATE 23505）を衝突として扱う
-5. 行ロック（UPDATE・FOR UPDATE・FOR SHARE によるもの）、全体の位置（追記を 1 本に並べる番号）、SERIALIZABLE は使わない。`ON CONFLICT`・`MERGE`・トリガー（plpgsql）も使わない
-
-タグ
-
-6. タグは「種類（`domain_tag_types`）＋値」。値の組み立て方はドメインが種類ごとに決め、ストアは中身を見ない
-7. タグはイベントの型が中身から決める（`Tags()`）。同じ種類のイベントは、いつも同じ付き方になる
-8. タグの粒度は境界付けそのもの。要件ごとに決める（下の「境界の決め方」）
-
-書く流れ
-
-9. `store.Load(ctx, tags...)` → Evolve（状態が、読んだタグの版を持つ）→ `Decide(状態, コマンド, now)`（イベントにタグと版を付ける）→ `store.Save(ctx, events)`
-10. `Decide` はリソースごとに 1 つ。application 層がリソースごとの `Decide` を呼び、出てきたイベントをまとめて 1 回の `Save` に渡す（1 つの取引になる）
-11. 判定の材料は、すべて Load → Evolve の状態にする。application 層で判定の材料を作らない
-12. 新しく作るものは、今と同じく初期状態（`InitialState`）から判定する。初期状態は、自分のタグの版 0 を持つ
-13. 読んだタグと書くタグの対応は `Decide` が守る（書くタグの版は、状態が持つ版からしか付けられない）
-14. やることの表は、イベントストアが追記と同じ取引で入れる。やることの表と進み具合は、タグごとの版で持つ（今の集約の版と同じ意味）
-
-モジュールとリソース
-
-15. `internal/domain/{xxx}` は、集約ではなくモジュール（Evans の modules。関わりの深いリソースをまとめた単位）にする。リソースは、タグ・版・`Decide` を持つ単位で、今の集約と、一意性・上限の表の代わりになる名簿などが仲間。1 つのモジュールに複数のリソースが入る（例: デッキのモジュールに、デッキ自身と、プレイヤーのデッキの名簿）
-16. モジュールの中の名前とファイルには、リソースの名前を必ず含める（`deck.DecideDeck`・`deck.RosterDeckRegisteredEvent`、`deck_decide.go`・`roster_decide.go`）。モジュールと同じ名前のリソースにも付ける（リソースが増えても並びが崩れないように。名前の重なりを避ける Go の慣習より、どのリソースのものかが名前で分かるほうを採る）
-
-## 表（ER 図）
+## 表
 
 ```mermaid
 erDiagram
   domain_entity_types ||--o{ domain_entities : "種別"
   domain_event_types ||--o{ domain_events : "種別"
-  domain_tag_types ||--o{ domain_tags : "種類"
   domain_events ||--|{ domain_event_tags : "付けたタグ"
-  domain_tags ||--o{ domain_event_tags : "タグ"
+  domain_tag_types ||--o{ domain_event_tags : "種類"
+  domain_tag_types ||--o{ domain_tag_versions : "種類"
   event_subscribers ||--|{ event_subscriptions : "購読"
-  domain_tag_types ||--o{ event_subscriptions : "単位にするタグの種類"
   domain_event_types ||--o{ event_subscriptions : "受け取るイベントの種別"
-  event_subscribers ||--o{ event_subscriber_pending : "やること"
-  event_subscribers ||--o{ event_subscriber_checkpoints : "進み具合"
+  event_subscribers ||--o{ event_subscriber_inbox : "受け箱"
+  domain_events ||--o{ event_subscriber_inbox : "届けるイベント"
   event_subscribers ||--o{ event_subscriber_failures : "失敗の記録"
-  domain_tags ||--o{ event_subscriber_pending : "単位のタグ"
-  domain_tags ||--o{ event_subscriber_checkpoints : "単位のタグ"
-  domain_tags ||--o{ event_subscriber_failures : "単位のタグ"
 
   domain_entity_types {
     smallint id PK
@@ -70,15 +45,10 @@ erDiagram
   }
   domain_tag_types {
     smallint id PK
-    text name UK "例: deck / deck_roster / board_name"
-  }
-  domain_tags {
-    bigint id PK
-    smallint tag_type_id FK
-    text value "ドメインが組み立てる。(tag_type_id, value) で一意"
+    text name UK "例: OperatorTag"
   }
   domain_events {
-    bigint id PK "採番の順。順番の判定には使わない"
+    bigint id PK "採番の順。同じタグの中では commit の順と一致する"
     smallint event_type_id FK
     int event_type_version
     jsonb payload
@@ -87,8 +57,14 @@ erDiagram
   }
   domain_event_tags {
     bigint event_id PK, FK
-    bigint tag_id PK, FK
-    bigint version "そのタグの中で何番目か。(tag_id, version) で一意"
+    smallint tag_type_id PK, FK
+    text value PK "ドメインが組み立てる"
+  }
+  domain_tag_versions {
+    bigint id PK
+    smallint tag_type_id FK
+    text value
+    bigint version "(tag_type_id, value, version) で一意"
   }
   event_subscribers {
     smallint id PK
@@ -97,275 +73,156 @@ erDiagram
   }
   event_subscriptions {
     smallint subscriber_id PK, FK
-    smallint tag_type_id PK, FK "単位にするタグの種類"
     smallint event_type_id PK, FK "受け取るイベントの種別"
   }
-  event_subscriber_pending {
+  event_subscriber_inbox {
     smallint subscriber_id PK, FK
-    bigint tag_id PK, FK
-    bigint version "入った、購読するイベントのうち最新の版"
-  }
-  event_subscriber_checkpoints {
-    smallint subscriber_id PK, FK
-    bigint tag_id PK, FK
-    bigint last_version "最後に処理した版"
-    timestamptz updated_at
+    bigint event_id PK, FK
   }
   event_subscriber_failures {
     smallint subscriber_id PK, FK
-    bigint tag_id PK, FK
+    text unit PK "購読者が payload から取り出した単位の鍵"
     int failure_count
     timestamptz last_failed_at
   }
 ```
 
-### DDL（案）
+DDL と、人が調べるための view（`domain_events_view` 等。タグを `種類:値` で添える）は [migrations/0001_eventstore.sql](../../migrations/0001_eventstore.sql)、購読者の表は [migrations/0002_eventdriven.sql](../../migrations/0002_eventdriven.sql)（使い方は [internal/eventdriven](../eventdriven/README.md)）。
 
-マイグレーションにはまだしない。方針が決まったら、後続の Issue でマイグレーションの並びを作り直し（リリース前のため。migrations/BASELINE）、このファイルを migrations に置き換える。
+- `domain_event_tags` は Load に、`domain_tag_versions` は衝突の確かめに使う。表で役目を分け、どちらも追記だけ
+- `domain_event_tags` の主キーは `(event_id, tag_type_id, value)`（1 つのイベントに同じタグは 1 つ）。読むための索引は `(tag_type_id, value, event_id)`
+- タグの辞書の表は置かず、イベントに付けたタグの行に種類と値を直に持つ
+- `domain_tag_versions` は `domain_event_tags` の行を指さない（タグの行はイベントごとにできるので、その id で一意にしても、別のイベントの同じタグどうしが衝突しない）
+- `domain_entities` は、ID の発行と公開 ID の引き直しのために持つ（internal/identifier）。タグとは別のもの（タグの値に内部 ID を入れることはあるが、外部キーではつながない）
+- 種別（entity・タグ・イベント）の id と名前は、コードの一覧（internal/domaindef/catalog.go）から起動時に入れ、モジュールの宣言（`domain.ModuleTypes`）と照合する
 
-[schema.sql](schema.sql)
+## タグ
 
-- タグの持ち方は議論中（点 J）。schema.sql は仮に、タグの辞書の表 `domain_tags` を置き、ほかの表は `tag_id` で指す形で書いた
-- `domain_event_tags` の主キーは `(event_id, tag_id)`（1 つのイベントに同じタグは 1 つ）。`UNIQUE (tag_id, version)` が、タグの中の版を 1 つずつに保つ。版は 1 から隙間なく増える（`Decide` が状態の版＋1 から付けるため）
-- 1 つのイベントが複数のタグを持つと、版はタグごとに違う（例: デッキのタグでは 8 番目、名簿のタグでは 3 番目）。版はイベントではなく「イベントとタグの組」のもの
-- `domain_entities` は、ID の発行と公開 ID の引き直しのために残す。タグとは別のもの（タグの値に内部 ID を入れることはあるが、外部キーではつながない）
-- 図に無い今の表: 一意性・参照・上限の表（domain_unique_keys・domain_references・domain_quotas と種別の表）。置き換えたものから消す。どこまで置き換えるかは議論中の点 H
-- 購読者の表は今の形を元に、単位を「購読者 × 集約」から「購読者 × タグ」に替えた。版の意味は今と同じ
+- 種類の名前は「リソースの名前 ＋ `Tag`」（`OperatorTag`・`OperatorEmailTag`・`OperatorAccountTag`）で、モジュールが `domain.NewTagType` で宣言する。イベントの名前（「リソースの名前 ＋ 起きたこと ＋ `Event`」）とそろえ、タグを作る関数と同じ名前にする（DB・ログ・コードで 1 つの名前で引けるように）。値の中身（ID・アドレス等）は名前に入れない（何で 1 つを指すかはリソースで決まり、値の作り方は関数が持つため。2026-12-08 オーナー）。種類の id と名前は変えない（変えたいときは新しい種類を足す）
+- 値の組み立て方はモジュールが種類ごとの関数に閉じ（`operator.OperatorTag`・`OperatorEmailTag`・`OperatorAccountTag`）、ストアは中身を見ない
+- 中身を索引とログに残したくない値（メールアドレス・JWT の (iss, sub)）は `domain.NewHashedTagValue` でハッシュにする（今は SHA-256。値の頭に方式の名前 `sha256:` を付ける。方式はこの関数だけで決める。2026-12-07 オーナー）。payload は中身をそのまま持つ
+- 複数の値をつなぐときは、区切りのあいまいさを避ける（`OperatorAccountTag` は iss の文字数を頭に付ける）
 
 ## 書く流れ
 
-### リソースごとの Decide と application 層
-
-`Decide` は、今と同じく「判定して、そのまま保存できるイベントを作る」もの。リソース（デッキ、プレイヤーのデッキの名簿 等）ごとに 1 つ置き、自分のリソースのタグだけを付けたイベントを作る。複数のリソースにまたがる操作は、application 層がそれぞれの `Decide` を呼び、出てきたイベントをまとめて 1 回の `Save` に渡す。今の「application 層が一意の枠・上限の確保と集約の保存を 1 つの取引で組み合わせる」と同じ形で、確保の表の代わりに、名簿などのリソースのイベントになる。
-
-例はデッキの作成と名前の変更（名前・型は仮）。デッキの名前の一意性と数の上限は、デッキのモジュールの中の、プレイヤーのデッキの名簿（`Roster`）というリソースの決まりにする。
-
-共通の型（`domain.Tag`・`domain.Versions`・`domain.NewEventMeta`）は internal/domain に、リソースの型と Decide は internal/domain の下のモジュールのパッケージに、組み合わせは application 層のコマンドに置く（今の置き場所と同じ）。
-
-[internal/domain](../domain)（共通の型。今の event.go の `EventMeta` 等と同じ場所）
-
-```go
-package domain
-
-// タグは種類と値の組。値の組み立て方は、モジュールが種類ごとの関数に閉じる
-type Tag struct {
-	Type  TagType
-	Value string
-}
-
-// 読んだタグごとの版。イベントが無いタグは 0
-type Versions map[Tag]int64
-
-// 渡したタグに版 0 を持たせる。新しく作るものの初期状態が使う
-func NewVersions(tags ...Tag) Versions
-
-// 書くタグに、読んだ版＋1 から版を付ける。読んでいないタグ（versions に無いタグ）があれば誤り
-// 同じ判定で同じタグのイベントを複数作るとき（＋1、＋2…）の数え方は、この関数の形と合わせて実装で決める
-func NewEventMeta(tags []Tag, now time.Time, versions Versions) (EventMeta, error)
+```
+store.Load(ctx, tags...) → Evolve（状態が読んだタグの版を持つ）→ Decide（イベントを作る。版は付けない）→ store.Save(ctx, 読んだ版, events)
 ```
 
-[internal/domain/deck](../domain/deck)（デッキのモジュール。リソースはデッキ自身 `Deck` と、プレイヤーのデッキの名簿 `Roster` の 2 つ。議論中の点 N）
+- `Decide` はリソースごとに 1 つ。複数のリソースにまたがる操作は、application 層がそれぞれの `Decide` を呼び、イベントと、それぞれの状態の版をまとめて（`domain.MergeVersions`）1 回の `Save` に渡す（1 つの取引になる）
+- 判定の材料は、すべて Load → Evolve の状態にする。application 層で判定の材料を作らない
+- 新しく作るものは Load せず、初期状態（`<リソース>InitialState`）から判定する。初期状態は自分のタグの版 0 を持つ（ID は識別子の発行で取るので、まだ誰も書いていない）
+- 複数のタグを 1 回で Load したときは、各リソースの Evolve が自分の種類のタグを持つイベントだけを選ぶ（`domain.HasTagOfType`）。版も自分のタグの分だけを持つ
+- Load は取引の外で読み、取引は一緒に確定させたいもの（ID の発行と Save）だけにする（取引の中で読んでも READ COMMITTED では読んだ行をロックせず、守りは変わらない。外で読めば、同じタグに書くほかの取引を待たせるのが、版の行を入れてから確定するまでだけになる。2026-12-07 オーナー）
+
+例はオペレーターの登録（[command/operator.go](../service/studio/application/command/operator.go) の `register`）。オペレーター自身と、メールアドレスの名簿の 2 つのリソースを 1 回で保存する。
 
 ```go
-package deck
+// メールアドレスの名簿を読む（取引の外）
+loaded, err := c.store.Load(ctx, operator.OperatorEmailTag(email))
+emailState, err := operator.EvolveOperatorEmail(loaded)
 
-// deck_event.go
-func (e *DeckCreatedEvent) Tags() []domain.Tag {
-	return []domain.Tag{DeckTag(e.ID)}
-}
-
-// deck_state.go
-type UncreatedDeck struct {
-	Versions domain.Versions
-}
-
-type Deck struct {
-	ID       ID
-	Player   player.ID
-	Versions domain.Versions
-}
-
-// 新しいデッキは、自分のタグの版 0 から始まる
-func DeckInitialState(deckID ID) DeckState {
-	return UncreatedDeck{Versions: domain.NewVersions(DeckTag(deckID))}
-}
-
-// deck_evolve.go。初期状態にイベントを順に当て、読んだ版を持たせる
-func EvolveDeck(initial DeckState, loaded domain.Loaded) DeckState
-
-// deck_decide.go
-func DecideDeck(state DeckState, cmd DeckCommand, now time.Time) ([]DeckEvent, error) {
-	switch c := cmd.(type) {
-	case *DeckCreateCommand:
-		s, ok := state.(UncreatedDeck)
-		if !ok {
-			return nil, ErrDeckAlreadyCreated
-		}
-		ev := &DeckCreatedEvent{…}
-		meta, err := domain.NewEventMeta(ev.Tags(), now, s.Versions) // デッキのタグの版 1
-		…
-	case *DeckRenameCommand:
-		…
-	}
-}
-
-// roster_event.go
-func (e *RosterDeckRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{RosterTag(e.Player)}
-}
-
-// roster_state.go。名簿は空。名簿のタグの版 0
-func RosterInitialState(playerID player.ID) RosterState
-
-// roster_evolve.go
-func EvolveRoster(initial RosterState, loaded domain.Loaded) RosterState
-
-// roster_decide.go
-func DecideRoster(state RosterState, cmd RosterCommand, now time.Time) ([]RosterEvent, error) {
-	switch c := cmd.(type) {
-	case *RosterRegisterCommand: // 名前の重なりと上限を見て、登録のイベントを作る
-	case *RosterRenameCommand: // 自分以外が使っていないかを見て、名前の変更のイベントを作る
-	}
-}
-```
-
-[internal/service/game/application/command](../service/game/application/command)（今の deck.go の `DeckHandler`。`Create` は今の形を書き換えたもの。名前の変更は今は無い操作で、例として足した）
-
-```go
-package command
-
-// デッキを作る
-func (c *DeckHandler) Create(ctx context.Context, …) error {
-	return retryOnConflict(func() error {
-		rosterLoaded, err := c.store.Load(ctx, deck.RosterTag(playerID))
-		if err != nil {
-			return err
-		}
-		r := deck.EvolveRoster(deck.RosterInitialState(playerID), rosterLoaded)
-
-		deckID, err := c.identifier.Issue(ctx)
-		if err != nil {
-			return err
-		}
-		rosterEvents, err := deck.DecideRoster(r, &deck.RosterRegisterCommand{Deck: deckID, Name: name, Limit: limit}, c.now())
-		if err != nil {
-			return err
-		}
-		// 新しいデッキは Load せず、初期状態から（今と同じ）
-		deckEvents, err := deck.DecideDeck(deck.DeckInitialState(deckID), &deck.DeckCreateCommand{ID: deckID, …}, c.now())
-		if err != nil {
-			return err
-		}
-		return c.store.Save(ctx, append(deckEvents, rosterEvents...))
-	})
-}
-
-// 名前を変える（今は無い操作）
-func (c *DeckHandler) Rename(ctx context.Context, …) error {
-	return retryOnConflict(func() error {
-		deckLoaded, err := c.store.Load(ctx, deck.DeckTag(deckID))
-		if err != nil {
-			return err
-		}
-		d := deck.EvolveDeck(deck.DeckInitialState(deckID), deckLoaded)
-
-		rosterLoaded, err := c.store.Load(ctx, deck.RosterTag(playerID))
-		if err != nil {
-			return err
-		}
-		r := deck.EvolveRoster(deck.RosterInitialState(playerID), rosterLoaded)
-
-		deckEvents, err := deck.DecideDeck(d, &deck.DeckRenameCommand{…}, c.now())
-		if err != nil {
-			return err
-		}
-		rosterEvents, err := deck.DecideRoster(r, &deck.RosterRenameCommand{Deck: deckID, Name: newName}, c.now())
-		if err != nil {
-			return err
-		}
-		return c.store.Save(ctx, append(deckEvents, rosterEvents...))
-	})
-}
-```
-
-[internal/eventstore](.)（ストア。ドメインの interface を実装する）
-
-```go
-package eventstore
-
-// タグの付いたイベントを読み、タグごとの版（イベントが無ければ 0）と一緒に返す
-func (s *Store) Load(ctx context.Context, tags ...domain.Tag) (domain.Loaded, error)
-
-// 1 つの取引で、イベント・タグ（初めてのタグは辞書に足す）・版・やることの表を入れる。
-// 一意の制約の違反は、衝突（domain.ErrConflict）として返す
-func (s *Store) Save(ctx context.Context, events []domain.Event) error
+_, err = rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
+	operatorID, publicID, err := c.identifier.Issue(ctx)
+	// 新しいオペレーターは Load せず、初期状態から
+	operatorState := operator.OperatorInitialState(operatorID)
+	registered, err := operator.DecideOperatorRegister(operatorState, operator.OperatorRegisterCommand{PublicID: publicID}, now)
+	emailRegistered, err := operator.DecideOperatorEmailRegister(emailState, operator.OperatorEmailRegisterCommand{OperatorID: operatorID, Email: email}, now)
+	versions, err := domain.MergeVersions(operatorState, emailState)
+	return struct{}{}, c.store.Save(ctx, versions, append(registered, emailRegistered...))
+})
 ```
 
 ### 部品ごとの役目
 
-| 部品 | パッケージ | 役目 |
+| 部品 | 置き場所 | 役目 |
 |---|---|---|
-| `Store.Load(ctx, tags...)` | eventstore | タグの付いたイベントを読み、タグごとの版（そのタグの最大の版。イベントが無ければ 0）と一緒に返す |
-| `Evolve(初期状態, 読んだもの)` | モジュール（リソースごとに `EvolveDeck`・`EvolveRoster` 等） | 初期状態にイベントを順に当て、読んだ版を状態に持たせる。イベントが無ければ初期状態の版 0 のまま |
-| `InitialState(id)` | モジュール（`DeckInitialState` 等） | 自分のタグの版 0 を持つ。新しく作るものは、Load せずにこれから判定する（ID は識別子の発行で取るので、まだ誰も書いていない） |
-| `Decide(状態, コマンド, now)` | モジュール（`DecideDeck` 等）。版を付けるのは domain の `NewEventMeta` | 自分のリソースの決まりで判定し、イベントを作る。書くタグの版は、状態の版＋1 から順に付ける（同じ判定で同じタグのイベントが続けば＋1、＋2…）。状態に版の無いタグには付けられない |
-| 組み合わせ | service/game/application/command 等 | リソースごとに Load・Evolve・Decide を呼び、イベントをまとめて Save に渡す。衝突したら、読むところからやり直す |
-| `Store.Save(ctx, events)` | eventstore | 1 つの取引で、イベント・タグ（初めてのタグは辞書に足す）・版・やることの表を入れる。一意の制約の違反は、衝突（`ErrConflict`）として返す |
+| `Store.Load(ctx, tags...)` | eventstore | タグの付いたイベントを id の順に読み、タグごとの版（`domain_tag_versions` の最大の版。無ければ 0）と一緒に返す（`domain.Loaded`） |
+| `Evolve<リソース>` | モジュール | 読んだイベントを順に当て、読んだ版を状態に持たせる |
+| `<リソース>InitialState(id)` | モジュール | 自分のタグの版 0 を持つ初期状態 |
+| `Decide<リソース><操作>` | モジュール | 自分のリソースの決まりで判定し、イベントを作る。版は付けない |
+| イベントの型 | モジュール | `Tags()` で付けるタグを決める |
+| 組み合わせ | service/*/application/command | リソースごとに Load・Evolve・Decide を呼び、版をまとめて Save に渡す |
+| `Store.Save(ctx, versions, events)` | eventstore | 書くイベントのタグがすべて読んだ版にあるかを確かめ、1 つの取引で、タグごとの版の行・イベント・タグ・受け箱を入れる |
+| `Store.HasTagType(ctx, 種類)` | eventstore | その種類の版の行が 1 つでもあるか。起動時の 1 回だけの判断に限る（下の「境界の決め方」） |
+| `Store.LoadByIDs(ctx, ids)` | eventstore（loader.go） | 受け箱の行が指すイベントを id の順に読む。読む側（eventdriven）が使い、保存したときのトレース（`SpanContext`）を添える |
 
-ドメインの側で変わること:
+### ログとトレース
 
-- `EventMeta` の `AggregateVersion` は、タグごとの版に替わる。付ける手順は、今と同じく `Decide` の中（状態の版＋1）
-- `EntityID` は、自分のタグとして `Tags()` に並べる
-- 状態は、自分の ID と版の代わりに、読んだタグの版（`domain.Versions`）を持つ
-- `OccurredAt` は今のまま、`Decide` に渡した `now` を入れる
+- 保存したイベントは、取引が確定した後に INFO のログ `eventstore: event saved`（`event_id`・`event_type`・`tags`（`種類:値`）・`occurred_at`）を 1 イベント 1 行で出す（`rdb.AfterCommit`。取り消された保存は残さない）
+- 保存したときの ctx のスパンを `domain_events.traceparent`（W3C の traceparent）に残し、`LoadByIDs` が `StoredEvent.SpanContext` で返す。payload には入れない
 
 ## 版と衝突
 
-### 書く側
+版はタグの側に、追記だけで持つ。版は「そのタグを付けたイベントを書いた保存の回数」で、1 回の保存で 1 タグ 1 行（同じ保存で同じタグのイベントが複数あっても 1 行）。
 
-1. Load が、タグごとの最大の版を返す（`UNIQUE (tag_id, version)` の索引の端を引く）
-2. `Decide` が、書くタグに「読んだ版＋1」を付ける
-3. Save が、イベントを 1 つずつ `domain_events` に入れ、続けてタグの行を普通の INSERT で入れる
-4. ほかの追記が先に同じタグの同じ版を入れていたら、一意の制約の違反（23505）になる。取引ごと戻して衝突を返し、application 層が読むところからやり直す
+1. Load が、タグごとの最大の版を `domain_tag_versions` から読み、その後にそのタグの付いたイベントを読む（版を先に読むので、間に入った書き込みは Save で古い版として衝突する。安全側に倒れる）
+2. Save が、書くイベントのタグを集め（同じタグは 1 つに）、すべてが渡した版にあるかを確かめる。無ければ `domain.ErrUnreadTag`（コードの誤り）
+3. 1 つの取引で、タグごとに `domain_tag_versions` へ「読んだ版＋1」を普通の INSERT で入れ、続けてイベント・タグ・受け箱を入れる。版の行はタグの種類の id → 値の順に入れる（2 つの取引が同じ 2 つのタグを逆の順に入れると、互いに待ってデッドロックになるため。下の「測ったこと」）
+4. ほかの保存が先に同じタグの同じ版を入れていたら、一意の制約の違反になる。取引ごと戻して `domain.ErrConflict` を返し、application 層が読むところからやり直すか、利用者に返す
 
-同じタグに同時に入れようとする取引は、一意の索引で、先の取引の確定まで待たされる（DB の普通の挙動。明示のロックは取らない）。初めてのタグを同時に辞書へ入れたときも、同じく一意の制約の違反になり、衝突として扱う。
+同じタグに同時に入れようとする取引は、一意の索引で先の取引の確定まで待たされる（DB の普通の挙動。明示のロックは取らない）。版の行をイベントより先に入れるので、やり直しのイベントは先の取引の確定の後に id を取る。そのため、同じタグの中では id の順と commit の順が一致する。
 
-例: 同じプレイヤーが同時に 2 つのデッキを作る。どちらも名簿の版 4 を読み、版 5 の登録のイベントを作る。後から入れたほうが `UNIQUE (tag_id, version)` に当たって衝突し、やり直す。やり直しでは版 5 を読むので、名前の重なりと上限を、先に作ったデッキを含めて判定し直す。
-
-### 守る分担
+例: 同じメールアドレスで 2 人のオペレーターを同時に登録する。どちらも `{OperatorEmailTag:<アドレス>: 0, OperatorTag:<自分>: 0}` を渡し、`(OperatorEmailTag, <アドレス>, 1)` を入れようとする。後の取引は先の commit を待ち、一意の制約に当たって衝突する。
 
 | 守ること | どこで |
 |---|---|
-| 同じタグの同じ版は 1 つ | DB の `UNIQUE (tag_id, version)` |
+| 同じタグの同じ版は 1 つ | DB の `UNIQUE (tag_type_id, value, version)` |
 | 版は 1 以上 | DB の `CHECK (version >= 1)` |
-| 版は読んだ版＋1 から隙間なく | `Decide`（版を付ける手伝いの関数を 1 つ置き、状態の版からしか付けられないようにする） |
-| 書くタグを読んでいる | `Decide`。状態に版の無いタグには版を付けられない |
-| リソースごとの Decide を呼び忘れない | application 層（今の一意の枠の確保と同じ）。テストで押さえる |
+| 版は読んだ版＋1 | `Save`（渡した版から振る） |
+| 書くイベントのタグを読んでいる | `Save`。渡した版に無いタグがあれば `ErrUnreadTag` |
+| 1 回の保存に、別々の時点で読んだ同じタグの版を混ぜない | `domain.MergeVersions`。違えば `ErrVersionsMismatch` |
+| リソースごとの Decide を呼び忘れない | application 層。テストで押さえる |
 
-### 読む側（投影・ポリシー）
+衝突したときの扱いは操作ごとに決める。今あるもの:
 
-同じタグの中では、版の順と commit の順が一致する。次の版は、前の版が commit された後に読んだ版＋1 でしか入らないため。読む側は、タグごとに「版の順に、最後に処理した版より後」を読めば取りこぼさない（今の「集約の版の順に、last_version より後」と同じ）。タグをまたいだ順は使わない。
+- オペレーターの登録: `ErrConflict` をそのまま返す。初期オペレーターの登録（起動時）は、先を越されたら登録しなかったとして成功にする（同じ設定の複数台が同時に起動しても 1 人になる）
+- 初めてのログインでの紐づけ: ① から読み直す（上限 3 回。`maxLinkAttempts`）。同じアカウントの紐づけに先を越されたのなら、読み直せば ① で見える
 
-| 今 | DCB |
-|---|---|
-| 購読は「購読者 × 集約の種別」 | 「購読者 × 単位にするタグの種類 × 受け取るイベントの種別」（`event_subscriptions`）。例: 投影 `decks` は、デッキのタグの付いた、デッキのイベントの種別だけを受け取る |
-| やることの表は「購読者 × 集約」と、入ったイベントの最新の版。トリガーが入れる | 「購読者 × タグ」と、入った購読するイベントの最新の版（`event_subscriber_pending`）。イベントストアが追記と同じ取引で入れる |
-| 進み具合は `last_version` | `last_version`（タグごと）。今より大きいときだけ書く |
-| 失敗の記録・複数台のアドバイザリーロックは「購読者 × 集約」 | 「購読者 × タグ」 |
+## 読む側
 
-- 購読をイベントの種別で絞るので、ほかの境界のイベントに同じタグが付いても届かない
-- 1 つのイベントに複数のタグがあれば、購読する種類のタグごとの単位に届く
-- 版は隙間なく増えるので、読んだ並びに抜けがあれば（版が 1 つ飛ぶ）、コードの誤りとして処理を止められる
+読む側（投影・ポリシー）は、購読者 × イベントの種別で購読する（dcb.events の [Projections](https://dcb.events/topics/projections/) も「The Event Type is the main criteria for filtering Events」）。仕組みは [internal/eventdriven](../eventdriven/README.md)。
+
+- **届け方:** Save が追記と同じ取引で、その種別を購読する購読者ごとに受け箱 `event_subscriber_inbox` へ行を入れる（購読者の一覧は手元に持たず、`event_subscriptions` から 1 つの文で入れる）。後から位置（済んだ id より後）や時刻で拾う形は、遅れて commit された小さい id を取りこぼす（下の「測ったこと」）
+- **単位:** 処理の単位（read model のどの行か等）は、購読者が種別ごとに payload から取り出す鍵で決める（投影 operators なら `OperatorID`。dcb.events も read model は「can be partitioned by any suitable criteria」）。イベントは読み手を知らない。後から足す購読者も、過去のイベントを種別で引いて受け取れる（2026-12-07 オーナー）
+- **投影:** 受け箱の行を消すのと同じ取引で、read model の今の行にイベントを 1 つずつ当てる（1 回だけ反映され、進み具合の表は要らない）
+- **ポリシー:** イベントを 1 つずつ処理し、成功したら行を消す（少なくとも 1 回。2 回目が来ても害が無いことはコマンドの側で守る）
+- **順:** 単位の中は id の順に処理する。同じタグを書く取引どうしは id の順が commit の順と一致するので、単位の鍵は、その単位のイベントを書く取引どうしが同じタグを書く値にする（eventdriven の README の「単位の中の順」）。タグを共有しないイベントどうしの順は保証しない（互いを見ずに書いたイベントなので、並びに意味は無い）
+- **複数台:** 単位ごとにアドバイザリーロックで 1 台だけが処理する（下の「測ったこと」）
 
 ## 境界の決め方
 
-- **衝突の条件は、副作用の対象だけ。** 別々のプレイヤーが、それぞれのデッキに同じカードを入れる操作は、カードを参照しただけで、副作用の対象（それぞれのデッキ）は重ならない。そもそも競合させるべきではない。同じデッキへの操作どうしは競合させる
+- **衝突の条件は、副作用の対象だけ。** 別々のプレイヤーが、それぞれのデッキに同じカードを入れる操作は、カードを参照しただけで、副作用の対象（それぞれのデッキ）は重ならない。同じデッキへの操作どうしは競合させる
 - **参照しているものが同時に変わったら失敗させたい要件**（例: 使用不可にした瞬間のカードをデッキに入れるのを止める）があれば、参照ではなく副作用として表す。今のマスタは公開したら変わらず、参照で実際に止めた例は無いので、今は無い見込み
-- **タグの粒度は、範囲が小さく同時に使われにくいなら範囲で 1 つ、範囲が大きいなら値ごと。**
-  - デッキの名前（プレイヤーごとに一意）と、デッキの数の上限（プレイヤーごと）は、プレイヤーのデッキの名簿のタグ 1 つにまとめる。同じプレイヤーが別々の名前を同時に付けても衝突するが、まず起きず、数の上限で読む量も小さい
-  - マスタの名前（全体で一意）は、名前ごとのタグにする（範囲で 1 つにすると、すべてのオペレーターの名前の操作が衝突し、すべての名前を読むことになる）。値の組み立て方（正規化、区切りのあいまいさを避ける）は、今の `deck.NameKey` 等と同じくドメインの関数に閉じる
+- **タグは、そのタグで Load して判断するコマンドが、そのイベントを使うかで決める。** 判断に使わないイベントにタグを付けると、関係ない操作どうしが衝突する。読む側の都合では付けない
+- **決まりの持ち主の境界で判断する。** 同じ値（オペレーターの ID）を持つイベントでも、その決まりがどの境界のものかでタグを選ぶ。オペレーターの認証（core#219）では、初めてのログインで、確認済みのメールアドレスから名簿に載ったオペレーターを引き、(iss, sub) に紐づける。「1 つの (iss, sub) は 1 人に」は (iss, sub) の名簿、「名簿のアドレスは 1 回だけ紐づけられる」（前のアカウントで紐づけ済みのアドレスに、DB の作り直し・iss の変更で別の (iss, sub) が来たら断る）はメールアドレスの名簿の決まりで、オペレーターの判断には入らない
 
-## 測ったこと（2026-12-04。手元の WSL、postgres:18.6）
+  | イベント | タグ | 投影 operators の単位（payload） |
+  |---|---|---|
+  | `OperatorRegisteredEvent` | `OperatorTag` | `OperatorID` |
+  | `OperatorEmailRegisteredEvent` | `OperatorEmailTag` | `OperatorID` |
+  | `OperatorAccountLinkedEvent` | `OperatorEmailTag`・`OperatorAccountTag` | `OperatorID` |
+
+  | 認証の順 | Load するタグ | いつ |
+  |---|---|---|
+  | ① | `OperatorAccountTag`（JWT の (iss, sub)） | 毎回。紐づいていれば終わり |
+  | ② | `OperatorEmailTag`（確認済みのアドレス） | ① で見つからないとき。名簿に無ければオペレーターでない。紐づけ済みなら断る |
+  | 書く | ① と ② の版をまとめて Save | ② でまだ紐づいていないとき。衝突したら ① から |
+
+- **値を決めずに種類だけで読むのは、起動時の 1 回だけの判断に限る。** 初期オペレーターは「`OperatorTag` が 1 つも無ければ登録する」で判断する（`HasTagType`）。衝突の確かめの外の読み出しなので、ふだんの判断には使わない。同じ設定の複数台が同時に起動しても、同じメールアドレスのタグを取り合って 1 人になる。版の行は消えないので「一度でも登録されたか」の判断で、オペレーターの削除を作るときに見直す
+- **タグの粒度は、範囲が小さく同時に使われにくいなら範囲で 1 つ、範囲が大きいなら値ごと。**
+  - デッキの名前（プレイヤーごとに一意）と、デッキの数の上限（プレイヤーごと）は、プレイヤーのデッキの名簿のタグ 1 つにまとめる見込み。同じプレイヤーが別々の名前を同時に付けても衝突するが、まず起きず、数の上限で読む量も小さい
+  - マスタの名前（全体で一意）は、名前ごとのタグにする見込み（範囲で 1 つにすると、すべてのオペレーターの名前の操作が衝突し、すべての名前を読むことになる）。値の組み立て方（正規化、区切りのあいまいさを避ける）はドメインの関数に閉じる
+
+## モジュールとリソース
+
+- `internal/domain/<モジュール>` は、集約ではなくモジュール（Evans の modules。関わりの深いリソースをまとめた単位）。リソースは、タグ・版・`Decide` を持つ単位で、今までの集約と、一意性・上限の表の代わりになる名簿などが仲間。1 つのモジュールに複数のリソースが入る（`operator` には、オペレーター自身 `Operator` と、メールアドレスごとの `OperatorEmail`・外のアカウント（JWT の (iss, sub)）ごとの `OperatorAccount`）
+- モジュールの中の名前とファイルには、リソースの名前を必ず含める（`operator.DecideOperatorRegister`・`OperatorEmailRegisteredEvent`、`operator_decide.go`・`email_decide.go`）。モジュールと同じ名前のリソースにも付ける（リソースが増えても並びが崩れないように。名前の重なりを避ける Go の慣習より、どのリソースのものかが名前で分かるほうを採る）。ファイルのリソースの名前には、モジュールの名前を重ねない（`email_decide.go`。`operator_email_decide.go` にすると、モジュールと同じ名前のリソースのファイルの間に入り込み、リソースごとにまとまらない）。どのリソースのものでもないモジュール共通のファイル（`module.go`・`error.go`・`tag.go`・`vo.go`）には接頭辞を付けない（2026-12-07 オーナー）
+- モジュールは種別（entity・タグ・イベントと読み戻し方）を `Types()` で宣言し、`eventstore.New` と起動時の照合に渡す。イベントの種別名は全体で一意にする（名前にリソース名を含める）
+
+## 測ったこと
+
+### 追記と読みの量（2026-12-04。手元の WSL、postgres:18.6）
 
 | 測ったこと | 結果 |
 |---|---|
@@ -374,37 +231,76 @@ func (s *Store) Save(ctx context.Context, events []domain.Event) error
 | 集約 1 つ（約 20 件）を読む | タグ経由 0.45 ms、`domain_events` に entity の ID を持つ形なら 0.15 ms |
 | 対戦（約 1,500 件。開発の対戦は平均 882・最大 1,342 件）を読む | タグ経由で温まった状態 6.7 ms、初めて読むとき 210 ms（1 件ずつイベントを引くため） |
 
-タグ経由の読みは、`EXISTS`（タグごとの条件を中に書く）で書く。INNER JOIN だと、複数のタグで読むときに同じイベントが重なる。PostgreSQL は `EXISTS` をタグの索引から引く計画にし、タグが 1 つなら INNER JOIN と同じ速さだった。
+### Load の読み方（2026-12-05。core#219。手元の WSL、postgres:18.6）
 
-## 退けた案
+タグの辞書（`domain_tags`）と版つきの `domain_event_tags` の形で測った。2026-12-07 に表の形を今の形（`domain_event_tags` に種類と値を直に持ち、版は `domain_tag_versions`）に変えたが、読み方の段の数と使う索引は同じなので、測り直していない。
 
-| 案 | 退けた理由 |
+周りに 5 万件のイベントを入れ、`VACUUM ANALYZE` の後の温まった状態で、Go から `Load` を丸ごと測った（3 回。往復と読み戻しを含む）。
+
+| 読み方 | A: 1 つの文 | B: 3 段（採った形） | C: 2 段 |
+|---|---|---|---|
+| タグ 1 つ・20 件 | 1.15〜1.54 ms | 1.13〜1.15 ms | 1.51〜1.66 ms |
+| タグ 1 つ・1,500 件 | 20.4〜22.7 ms | 10.2〜10.9 ms | 13.7〜14.5 ms |
+| タグ 2 つ・100 件 | 1.79〜1.93 ms | 2.00〜2.05 ms | 2.24〜2.85 ms |
+
+- A: `EXISTS`（読むタグを `unnest` で結合）と、イベントごとにそのイベントのタグを集める副問い合わせ（`json_agg`）。副問い合わせがイベントの数だけ動き、1,500 件で 13,520 ページを読む
+- B: タグごとの版 → `domain_event_tags` の event_id → その event_id の `domain_events` を主キーで。往復が 3 回になるが、件数が少ないときの差は 0.2 ms ほど
+- C: イベントを `EXISTS`（タグの id を `ANY` で渡す）で読み、版は B と同じく別に読む。PostgreSQL は `domain_events` を全件読む計画を選び、全体の件数に比例して遅くなる
+
+B を採った。対戦の件数で差が大きく、全体の件数が増えても、読む件数だけに比例するため。INNER JOIN でイベントとタグを結ぶ形は、複数のタグで読むときに同じイベントが重なるので採らない。
+
+### 配達と衝突（2026-12-07。スクラッチの DB、postgres:18.6）
+
+| 測ったこと | 結果 |
+|---|---|
+| AFTER INSERT のトリガー・遅延のトリガー（DEFERRABLE INITIALLY DEFERRED）で入れた時刻 | どちらも commit の前に決まる（遅延のトリガーも COMMIT の中の同じ取引で動く）。時刻の順は commit の順にならない |
+| 位置（済んだ id より後）で拾う | 遅れて commit された小さい id を取りこぼした |
+| 追記と同じ取引で、購読者 × イベントの受け箱に入れる | 取りこぼさない |
+| 投影の進み具合を id の最大値で持つ | 遅れて commit された小さい id を取りこぼした |
+| 2 台が同じ単位をロックなしで処理する | 同じイベントを重ねて処理した |
+| 2 台が単位ごとのアドバイザリーロックで処理する | 1 回ずつ、順どおり |
+| 2 台が受け箱の行を `FOR UPDATE SKIP LOCKED` で分け合う | 単位の中の順が崩れた（plpgsql の FOR は 10 行ずつ先に読むので、12 行で現れた） |
+| `domain_tag_versions` の形で、同じタグの版 1 に同時に入れる（先の取引は 3 秒 commit しない） | 後の取引は約 1.9 秒待ち、先の commit の直後に一意の制約の違反になった。やり直しは版 1 を読んで版 2 を入れ、イベントの id は先の取引の 1 の次の 2 になった |
+| 2 つの取引が、タグ X・Y の版の行を逆の順に入れる | デッドロックになり、片方が `deadlock detected` で戻った（一意の制約の違反ではなく、約 1 秒の deadlock_timeout の後） |
+| 同じく、両方が X → Y の順に入れる | 後の取引は X で待ち、一意の制約の違反になった。デッドロックは起きない |
+| 重ならないタグ（X・Y と P・Q）に同時に入れる | 待たずに両方が commit した |
+
+## 採らなかった案
+
+| 案 | 採らなかった理由 |
 |---|---|
 | 全体の位置を 1 本に並べ、「読んだ位置より後に、条件に合うイベントが無い」で判定する（dcb.events の仕様どおり） | 位置の順と commit の順を一致させるには、追記を全体で直列にする必要がある。並列に弱い |
-| 種別 × タグ、またはタグごとの版の行を UPDATE してロックする | UPDATE をロックの代わりに使う（2026-12-04 オーナー） |
+| タグごとに今の版を 1 行で持ち、条件つきの UPDATE で進める | UPDATE をロックの代わりに使う（2026-12-04 オーナー）。版を上書きで持つ（2026-12-07 オーナー） |
 | FOR UPDATE・FOR SHARE でタグの行をロックする | 明示のロックを使う（2026-12-04 オーナー） |
-| SERIALIZABLE に任せる | DB ごとに動きが違い、関係ない失敗も出る。衝突の条件を書くタグだけにしたので要らない |
-| タグごとの鎖（`previous_event_id`。直前のイベントの id につなぐ） | 版で足りる。版なら Decide が付けられ、ストアが同じ取引の中で直前の id を数える処理が要らず、購読の側も今の版と同じ意味で持てる |
-| 読んだタグも衝突の条件に入れる（読むだけのタグを書かせる、または目印のタグに分ける） | 参照しただけの操作どうしが競合する。衝突の条件は副作用の対象だけ、で不要になった |
+| SERIALIZABLE に任せる | DB ごとに動きが違い、関係ない失敗も出る。衝突の条件を書くイベントのタグだけにしたので要らない |
+| タグごとの鎖（`previous_event_id`。直前のイベントの id につなぐ） | 版で足りる。ストアが同じ取引の中で直前の id を数える処理が要らない |
+| 読んだタグも衝突の条件に入れる | 参照しただけの操作どうしが競合する。衝突の条件は副作用の対象だけ、で要らなくなった |
 | 1 つの判定に部品（名簿の確かめ等）を組み合わせ、1 つの Decide で全部を判定する | 名簿の確かめが「判定だけ」になり、名簿がイベントを作らない。リソースごとに Decide を置き、application 層で組み合わせる |
 | `domain_events` に entity の ID を持たせて読みを速くする | イベントが 1 つの集約の持ち物になり、DCB でなくなる |
-| 読んだ版を、引数（read token）や session の中に持たせて Save に渡す | Save は ctx とイベントだけを受け取る。版は状態が持ち、Decide がイベントに付ける（今の `AggregateVersion` と同じ流れ） |
+| 版をイベント × タグに持たせ、`Decide` が付ける（2026-12-04 に一度決めた形） | 付けたタグがすべて版を持ち、衝突を確かめるタグと読む側のために付けるタグを分けられなかった。版を保存 × タグに移し、Save が振る形にした（2026-12-07） |
+| タグの辞書の表（`domain_tags (id, tag_type_id, value)`）を置き、ほかの表は `tag_id` で指す | 得るのは行の短さと 1 つの数で指せることだけで、初めてのタグを先に入れて同時の一意の制約の違反をやり直す手間と、種類と値を id に引き直す手間の方が大きい（2026-12-07 オーナー） |
+| 版の表が、イベントに付けたタグの行（`domain_event_tags`）を指す | タグの行はイベントごとにできるので、別のイベントの同じタグどうしが一意の制約に当たらない。読んだだけのタグ・まだイベントの無いタグの行も無い |
+| 読む側に届けるためのタグ（購読タグ）を、判断のタグとは別の種類でイベントに付ける（2026-12-07 に一度決めた形） | イベントが読み手を知ることになり、後から読む側を足すと、イベントの型を変えなければならず、過去のイベントにはタグが無い。読む側は種別で購読し、単位は payload から決める（2026-12-07 オーナー） |
+| 紐づけのイベントに `OperatorTag` を付け、「1 人は 1 つの (iss, sub) にだけ」をオペレーターで判断する | 同じメールアドレスのアカウントは同時に 2 つ無い（better-auth の user.email は一意で、変更・削除も無効）。別の (iss, sub) が来るのは DB の作り直し・iss の変更の後だけで、メールアドレスの名簿で判断できる（2026-12-07 オーナー） |
+| 初期オペレーターの印のイベントとタグを足す | `OperatorTag` が 1 つも無いかで足りる（2026-12-07 オーナー） |
+| 配達を、イベントの id・時刻の位置で拾う（時刻をトリガーで入れる形を含む） | id も時刻も commit の前に決まり、遅れて commit された小さい id・早い時刻を取りこぼす（実測） |
+| 複数台で受け箱の行を `FOR UPDATE SKIP LOCKED` で分け合う | 単位の中の順が崩れる（実測）。明示のロックでもある |
+| 投影の受け箱を単位に 1 行（変わった印と数）で持つ | 保存のたびに単位の行を足すか更新することになり、同じ単位の別々の保存が、同じ行を待つか一意の制約の違反でつながる（タグが重ならない保存どうしを衝突させない、に反する）。書き方（upsert 等）によらない（2026-12-07 オーナー） |
+| 投影が単位のイベントをすべて読み直して作り直す | 購読者 × 鍵 → イベントの索引が別に要る。イベントを 1 つずつ当て、受け箱の行を同じ取引で消せば、進み具合の表も要らない（2026-12-07） |
 
 ## 議論中の点
 
+要件ごとに、その要件を作り直す Step で決める。
+
 | # | 論点 | 状態 |
 |---|---|---|
-| A | entity でないものの決まり（名前の一意性・全体で 1 つ） | 決まり 6・8 で、値のタグ（名前ごと・範囲ごと）で表す方向。全体で 1 つのもの（公開中のスターターセットは 1 つ 等）を、どのタグで表すかは要件ごとに決める |
-| B | 画面の revision | 未定。案は「その境界の自分のタグの版」。今の集約の版と同じ意味になる。Step 1（core#219）で決める |
-| C | どのイベントにどのタグを付けるか | 決まり 3・7・8 で方針は決まった。要件ごとの具体のタグは、置き換えるときに決める |
-| D | 衝突のときのやり直し | 未定。上の例は `retryOnConflict` で読み直す形。画面の操作は、やり直しても Load の直後の revision の確かめで「先に変えられた」を返すので、後の変更が黙って勝つことはない見込み。ポリシーは今の失敗の記録と流し直しに乗せる。Step 1（core#219）で決める |
+| A | entity でないものの決まり（名前の一意性・全体で 1 つ） | 値のタグ（名前ごと・範囲ごと）で表す方向。全体で 1 つのもの（公開中のスターターセットは 1 つ 等）を、どのタグで表すかは要件ごとに決める |
+| B | 画面の revision | 未定。案は「その境界の自分のタグの版」（そのタグを書いた保存の回数）。Step 1 のオペレーターには画面から変える操作が無く、決めなかった。変える操作を作る Step で決める |
+| D | 衝突のときのやり直し | 今あるものは「版と衝突」の最後。画面の操作は、やり直しても Load の直後の revision の確かめで「先に変えられた」を返すので、後の変更が黙って勝つことはない見込み。ポリシーは失敗の記録と流し直しに乗せる。変える操作・ポリシーを作る Step で決める |
 | E | 表が大きくなったとき | 今は分けない |
 | F | イベントの形の進化・投影の作り直し | 1.0 まではリリース前として、版を上げず今の形と golden を書き直す |
-| G | DB への依存の度合い | 決まり 4・5 で決着。普通の INSERT と一意の制約の違反だけを使う |
-| H | どこまで DCB に置き換えるか | 未定。デッキの名前と数の上限は、名簿のリソースで置き換えられる見込み。参照・状態の確かめは、決まり 3 で多くが要らなくなる見込み。要件ごとに、その要件の Step で決める |
-| I | 読むだけのタグ | 決まり 3 で閉じた |
-| J | タグの持ち方 | 未定。ア: タグの辞書の表（`domain_tags`。schema.sql は仮にこれ）。イ: `domain_event_tags` に種類と値を直に持つ（辞書が要らず、初めてのタグの INSERT も無い。代わりに、購読の表の鍵が種類と値の 2 列になる）。Step 1（core#219）で決める |
-| K | リソースの名前 | 未定。名簿（`Roster`）は仮の名前。置き場所は決まり 15・16（デッキのモジュールの中の、デッキとは別のリソース）で決まった。Step 8 で決める |
-| L | 操作する人が持ち主かの確かめ | 未定。名前の変更で、デッキの状態に持ち主を持たせて Decide で見るか、操作した人（context のプレイヤー）で名簿を引くか。Step 8 で決める |
+| H | どこまで DCB に置き換えるか | 一意性（前の `domain_unique_keys`）は値ごとのタグ、数の上限（前の `domain_quotas`）は範囲のタグで置き換えられる見込み。参照されている間は消せない（前の `domain_references`）は、参照する側のイベントに参照先のタグを付ければ、消す側の Load に参照が入り、同時の割り当てと削除も衝突する（「境界の決め方」の副作用として表す形）。オペレーターの一意性（メールアドレス・(iss, sub)）は名簿のタグで置き換えた（core#219） |
+| K | リソースの名前 | 名簿（`Roster`）は仮の名前。デッキを作り直す Step で決める |
+| L | 操作する人が持ち主かの確かめ | 名前の変更等で、リソースの状態に持ち主を持たせて Decide で見るか、操作した人（context のプレイヤー）で名簿を引くか。デッキを作り直す Step で決める |
 | M | 件数の多いタグを初めて読むときの遅さ | 困ったら考える（判定の状態のスナップショット等） |
-| N | モジュールへの組み替え | 呼び名（モジュール）とファイルの分け方（`<リソース>_<種類>.go`）は決まった（決まり 15・16）。③ の進め方は、外から見た約束を残して中を作り直すと決めた（2026-12-05 オーナー。順はマイルストーンの説明の Step）。未定は ①・② の 2 つ。① は各 Step の着手のとき、② は Step 1（core#219）で決める。① 今の集約をどのモジュールにまとめるか（例: `creature`・`item`・`spell` をカードに、`npcavatar`・`npcdeck`・`npcmindset` を NPC に）。internal/domain/README.md の段も描き直す。② 種別の名前（catalog.go）。イベント・タグの種類の名前にリソースを含め、名前の型（`domain.EntityType`・`EventName` 等）と、その一覧の置き場所をタグの考え方に合わせて見直す。③ 進め方。既存のコードを組み替えるか、作り直すか |
+| N | モジュールへの組み替え | ① 今までの集約をどのモジュールにまとめるか（例: `creature`・`item`・`spell` をカードに、`npcavatar`・`npcdeck`・`npcmindset` を NPC に）は、各 Step の着手のとき。internal/domain/README.md の段も描き直す。② 種別の名前の型（`domain.EntityType`・`EventName` 等）と、その一覧（catalog.go）の置き場所をタグの考え方に合わせて見直すか |

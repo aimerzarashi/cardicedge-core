@@ -3,6 +3,8 @@ output = "models"
 pkgname = "models"
 wipe = true
 no-tests = true
+# created_at・updated_at の列を、書くときに今の時刻で上書きさせない。read model の日時はイベントの発生時刻で書くため
+no-auto-timestamps = true
 
 [psql]
   dbname = "core_studio"
@@ -12,6 +14,13 @@ no-tests = true
   user = "core_user"
   pass = "core_password"
   sslmode = "disable"
+  # 開発の core-db だけが作る拡張のビュー（local/core-db/extensions.sql）。アプリは読まない
+  # イベントストアと読む側の表を人が調べるためのビュー（migrations/0001・0002）も、アプリは読まない
+  blacklist = [
+    "pg_stat_statements", "pg_stat_statements_info",
+    "domain_entities_view", "domain_events_view", "domain_tag_versions_view",
+    "event_subscriptions_view", "event_subscriber_inbox_view", "event_subscriber_failures_view",
+  ]
 
 # 既定の変換では quotas の単数形が quotas のままで、型名（DomainQuotas）が行の型と一覧の型で重なるため
 [inflections.singular]
