@@ -25,6 +25,30 @@ var Types = Catalog{
 				{ID: 1003, Name: "OperatorAccountLinkedEvent"},
 			},
 		},
+		{
+			Name:        "gamerules",
+			EntityTypes: []NamedTypeDef{{ID: 1100, Name: "GameRules"}},
+			TagTypes: []NamedTypeDef{
+				{ID: 1100, Name: "GameRulesTag"},
+				{ID: 1101, Name: "GameRulesNameTag"},
+			},
+			EventTypes: []NamedTypeDef{
+				{ID: 1101, Name: "GameRulesRegisteredEvent"},
+				{ID: 1102, Name: "GameRulesNameRegisteredEvent"},
+			},
+		},
+		{
+			Name:        "studiorules",
+			EntityTypes: []NamedTypeDef{{ID: 1200, Name: "StudioRules"}},
+			TagTypes: []NamedTypeDef{
+				{ID: 1200, Name: "StudioRulesTag"},
+				{ID: 1201, Name: "StudioRulesNameTag"},
+			},
+			EventTypes: []NamedTypeDef{
+				{ID: 1201, Name: "StudioRulesRegisteredEvent"},
+				{ID: 1202, Name: "StudioRulesNameRegisteredEvent"},
+			},
+		},
 	},
 }
 

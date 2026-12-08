@@ -17,6 +17,16 @@ func validationErrors(err error) *model.ValidationErrors {
 	fieldErrors := make([]model.FieldError, len(invalid))
 	for i, e := range invalid {
 		switch e := e.(type) {
+		case *input.Required:
+			fieldErrors[i] = &model.FieldRequired{Field: e.Field}
+		case *input.TooLong:
+			fieldErrors[i] = &model.FieldTooLong{Field: e.Field, Max: e.Max}
+		case *input.TooSmall:
+			fieldErrors[i] = &model.FieldTooSmall{Field: e.Field, Min: e.Min}
+		case *input.LessThan:
+			fieldErrors[i] = &model.FieldLessThan{Field: e.Field, Than: e.Than}
+		case *input.GreaterThan:
+			fieldErrors[i] = &model.FieldGreaterThan{Field: e.Field, Than: e.Than}
 		case *input.OutOfRange:
 			fieldErrors[i] = &model.FieldOutOfRange{Field: e.Field, Min: e.Min, Max: e.Max}
 		case *input.InvalidFormat:
