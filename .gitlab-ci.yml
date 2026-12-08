@@ -95,9 +95,12 @@ check:
     - curl -sSfL -o /usr/local/bin/atlas "https://release.ariga.io/atlas/atlas-community-linux-amd64-v${ATLAS_VERSION}"
     - chmod +x /usr/local/bin/atlas
     - atlas migrate apply --dir file://migrations --url "postgres://core_user:core_password@core-db:5432/core_test?sslmode=disable"
+    # 種別の行はマイグレーションで入れず、コードの一覧から入れる（core は起動時に入れるが、テストの DB は core を起動しないため。core#33）
+    - go run ./tools/synctypes -env TEST_DB_DSN
     # ユニットテストが複製するテンプレート（make test の migrate-template と同じ）
     - go run ./tools/createdb -env TEST_DB_DSN -name core_template
     - atlas migrate apply --dir file://migrations --url "postgres://core_user:core_password@core-db:5432/core_template?sslmode=disable"
+    - go run ./tools/synctypes -env TEST_DB_DSN -dbname core_template
     - go test ./... -race
 
 # MR の確認用イメージ（手動）。アプリとマイグレーション用イメージを GitLab Container Registry に mr-<MR番号> で push する
