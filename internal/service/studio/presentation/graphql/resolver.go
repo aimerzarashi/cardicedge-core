@@ -3,7 +3,10 @@ package graphql
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/pagination"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
 )
 
@@ -13,11 +16,45 @@ type OperatorReader interface {
 	List(ctx context.Context, first *int, after *string) (pagination.Connection[query.Operator], error)
 }
 
-// DCB での作り直しの途中（core#220）。操作は Step ごとに足し、まだの resolver は gqlgen の雛形（panic）のまま
-type Resolver struct {
-	operators OperatorReader
+// 実装は command.GameRulesHandler
+type GameRulesRegisterer interface {
+	Register(ctx context.Context, name string, values command.GameRulesValuesInput) (uuid.UUID, error)
 }
 
-func NewResolver(operators OperatorReader) *Resolver {
-	return &Resolver{operators: operators}
+// 実装は query.GameRulesHandler
+type GameRulesReader interface {
+	GetDefault(ctx context.Context) (query.GameRules, error)
+}
+
+// 実装は command.StudioRulesHandler
+type StudioRulesRegisterer interface {
+	Register(ctx context.Context, name string, values command.StudioRulesValuesInput) (uuid.UUID, error)
+}
+
+// 実装は query.StudioRulesHandler
+type StudioRulesReader interface {
+	GetDefault(ctx context.Context) (query.StudioRules, error)
+}
+
+// DCB での作り直しの途中（core#220）。操作は Step ごとに足し、まだの resolver は gqlgen の雛形（panic）のまま
+type Resolver struct {
+	operators         OperatorReader
+	gameRules         GameRulesRegisterer
+	gameRulesReader   GameRulesReader
+	studioRules       StudioRulesRegisterer
+	studioRulesReader StudioRulesReader
+}
+
+func NewResolver(
+	operators OperatorReader,
+	gameRules GameRulesRegisterer, gameRulesReader GameRulesReader,
+	studioRules StudioRulesRegisterer, studioRulesReader StudioRulesReader,
+) *Resolver {
+	return &Resolver{
+		operators:         operators,
+		gameRules:         gameRules,
+		gameRulesReader:   gameRulesReader,
+		studioRules:       studioRules,
+		studioRulesReader: studioRulesReader,
+	}
 }

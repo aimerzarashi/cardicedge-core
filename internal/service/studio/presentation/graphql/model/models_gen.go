@@ -306,6 +306,11 @@ type RegisterCreatureResult interface {
 	IsRegisterCreatureResult()
 }
 
+// ゲーム全体のルールの登録の結果
+type RegisterGameRulesResult interface {
+	IsRegisterGameRulesResult()
+}
+
 // プリセットデッキから写した配布デッキの登録の結果
 type RegisterGrantDeckFromPresetDeckResult interface {
 	IsRegisterGrantDeckFromPresetDeckResult()
@@ -354,6 +359,11 @@ type RegisterSpellResult interface {
 // スターターセットの登録の結果
 type RegisterStarterSetResult interface {
 	IsRegisterStarterSetResult()
+}
+
+// studio でマスタを作るときの決まりの登録の結果
+type RegisterStudioRulesResult interface {
+	IsRegisterStudioRulesResult()
 }
 
 // ボードの名前の変更の結果（準備中のものだけ変えられる）
@@ -1523,6 +1533,19 @@ func (FieldDuplicated) IsFieldError() {}
 // 誤りのある入力の項目（GraphQL の引数・入力の項目名と同じ。入れ子の入力は filter.nameContains、一覧の中は cards.0.cardId のように . でつなぐ）
 func (this FieldDuplicated) GetField() string { return this.Field }
 
+// 入力が、別の入力の項目の値より大きい（その値以下でなければならない。例: 配る手札の枚数が手札の上限より多い）
+type FieldGreaterThan struct {
+	// 誤りのある入力の項目
+	Field string `json:"field"`
+	// それ以下でなければならない相手の入力の項目（例: match.maxHandCards）
+	Than string `json:"than"`
+}
+
+func (FieldGreaterThan) IsFieldError() {}
+
+// 誤りのある入力の項目（GraphQL の引数・入力の項目名と同じ。入れ子の入力は filter.nameContains、一覧の中は cards.0.cardId のように . でつなぐ）
+func (this FieldGreaterThan) GetField() string { return this.Field }
+
 // 入力の形が正しくない（メールアドレスとして読めない、ページの位置（カーソル）が読めない等）
 type FieldInvalidFormat struct {
 	// 誤りのある入力の項目
@@ -1533,6 +1556,19 @@ func (FieldInvalidFormat) IsFieldError() {}
 
 // 誤りのある入力の項目（GraphQL の引数・入力の項目名と同じ。入れ子の入力は filter.nameContains、一覧の中は cards.0.cardId のように . でつなぐ）
 func (this FieldInvalidFormat) GetField() string { return this.Field }
+
+// 入力が、別の入力の項目の値より小さい（その値以上でなければならない。例: 参加人数の上限が下限より小さい）
+type FieldLessThan struct {
+	// 誤りのある入力の項目
+	Field string `json:"field"`
+	// それ以上でなければならない相手の入力の項目（例: match.minPlayers）
+	Than string `json:"than"`
+}
+
+func (FieldLessThan) IsFieldError() {}
+
+// 誤りのある入力の項目（GraphQL の引数・入力の項目名と同じ。入れ子の入力は filter.nameContains、一覧の中は cards.0.cardId のように . でつなぐ）
+func (this FieldLessThan) GetField() string { return this.Field }
 
 // つながりの両端が隣どうし（上下左右に 1 マス）でない（同じ座標を指すものを含む）
 type FieldNotAdjacent struct {
@@ -1783,6 +1819,8 @@ func (ForbiddenError) IsChangeCreaturePlacementRestrictionsResult() {}
 
 func (ForbiddenError) IsGameRulesResult() {}
 
+func (ForbiddenError) IsRegisterGameRulesResult() {}
+
 func (ForbiddenError) IsGrantDecksResult() {}
 
 func (ForbiddenError) IsGrantDeckResult() {}
@@ -1903,6 +1941,8 @@ func (ForbiddenError) IsRetireStarterSetResult() {}
 
 func (ForbiddenError) IsStudioRulesResult() {}
 
+func (ForbiddenError) IsRegisterStudioRulesResult() {}
+
 // 破壊されたら魔力を得る
 type GainMagicOnDestructionEffect struct {
 	// 効果の種類
@@ -1939,6 +1979,62 @@ type GameRules struct {
 }
 
 func (GameRules) IsGameRulesResult() {}
+
+// デッキに共通の決まりの入力（どれも 1 以上）
+type GameRulesDeckInput struct {
+	// デッキのカードの合計の枚数（デッキはちょうどこの枚数にする）
+	TotalCardCount int `json:"totalCardCount"`
+	// 同じカードを入れられる枚数の上限
+	MaxCardDuplicates int `json:"maxCardDuplicates"`
+}
+
+// 対戦の決まりの入力（どの値も 1 以上。一覧は 1 つ以上で、どの要素も 1 以上）
+type GameRulesMatchInput struct {
+	// 対戦に参加できる人数の下限（この値を含む）
+	MinPlayers int `json:"minPlayers"`
+	// 対戦に参加できる人数の上限（この値を含む。下限以上）
+	MaxPlayers int `json:"maxPlayers"`
+	// 手札の上限の枚数
+	MaxHandCards int `json:"maxHandCards"`
+	// 対戦の始めに配る手札の枚数（手札の上限以下、デッキのカードの合計の枚数以下）
+	StartingHandCards int `json:"startingHandCards"`
+	// 順位（1 位から）ごとの戦利品のカードの枚数。順位より少なければ、下の順位は最後の値を使う
+	RewardCardsByRank []int `json:"rewardCardsByRank"`
+	// 土地のレベルごとの倍率（レベル 1 から）
+	LandLevelMultipliers []int `json:"landLevelMultipliers"`
+	// 連鎖の数ごとの倍率（百分率。1 つから）。数が一覧より多ければ最後の値を使う
+	ChainMultipliers []int `json:"chainMultipliers"`
+	// 土地の価値のうち、止まった人が払う割合（百分率）
+	TollPercentage int `json:"tollPercentage"`
+	// 土地の価値のうち、手放したときに受け取る割合（百分率）
+	RelinquishPercentage int `json:"relinquishPercentage"`
+	// 地形効果で、土地のレベル 1 あたりに守る側の HP へ足す値
+	TerrainBonusPerLevel int `json:"terrainBonusPerLevel"`
+	// 支援効果で、侵略先の隣の領地 1 つあたりに攻める側の AT へ足す値
+	AdjacentTerritoryBonus int `json:"adjacentTerritoryBonus"`
+	// 周回回復の量（周回を終えたときに、その人の領地のクリーチャーの HP が回復する量）
+	LapHitPointsRecovery int `json:"lapHitPointsRecovery"`
+	// 土地の属性を変える費用の、基本の値に掛ける倍率
+	LandElementChangeMultiplier int `json:"landElementChangeMultiplier"`
+	// 複属性の土地から変えるときの倍率
+	MultiLandElementChangeMultiplier int `json:"multiLandElementChangeMultiplier"`
+}
+
+// 名前が、ほかのゲーム全体のルールですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
+type GameRulesNameAlreadyInUseError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (GameRulesNameAlreadyInUseError) IsRegisterGameRulesResult() {}
+
+// プレイヤーの決まりの入力（どれも 1 以上）
+type GameRulesPlayerInput struct {
+	// プレイヤー 1 人が持てるデッキの数
+	MaxDecks int `json:"maxDecks"`
+	// プレイヤー 1 人が持てるアバターの数
+	MaxAvatars int `json:"maxAvatars"`
+}
 
 // 配布デッキの一覧の 1 ページ（名前の順）
 type GrantDeckConnection struct {
@@ -2822,6 +2918,26 @@ type RegisterCreatureSuccess struct {
 
 func (RegisterCreatureSuccess) IsRegisterCreatureResult() {}
 
+// ゲーム全体のルールを登録する入力
+type RegisterGameRulesInput struct {
+	// 名前（1〜20 文字。前後の空白は除いて保存する）
+	Name string `json:"name"`
+	// プレイヤーの決まり
+	Player *GameRulesPlayerInput `json:"player"`
+	// デッキに共通の決まり
+	Deck *GameRulesDeckInput `json:"deck"`
+	// 対戦の決まり
+	Match *GameRulesMatchInput `json:"match"`
+}
+
+// ゲーム全体のルールを登録した
+type RegisterGameRulesSuccess struct {
+	// 登録したルールの公開用の ID
+	ID uuid.UUID `json:"id"`
+}
+
+func (RegisterGameRulesSuccess) IsRegisterGameRulesResult() {}
+
 // 配布デッキをプリセットデッキから写して登録する入力
 type RegisterGrantDeckFromPresetDeckInput struct {
 	// 写す元のプリセットデッキの公開用の ID（カードと枚数を写す。合計が 40 枚でなくてもよい）
@@ -2981,6 +3097,22 @@ type RegisterStarterSetSuccess struct {
 }
 
 func (RegisterStarterSetSuccess) IsRegisterStarterSetResult() {}
+
+// studio でマスタを作るときの決まりを登録する入力
+type RegisterStudioRulesInput struct {
+	// 名前（1〜20 文字。前後の空白は除いて保存する）
+	Name string `json:"name"`
+	// ボードの決まり
+	Board *StudioRulesBoardInput `json:"board"`
+}
+
+// studio でマスタを作るときの決まりを登録した
+type RegisterStudioRulesSuccess struct {
+	// 登録したルールの公開用の ID
+	ID uuid.UUID `json:"id"`
+}
+
+func (RegisterStudioRulesSuccess) IsRegisterStudioRulesResult() {}
 
 // ボードの名前を変える入力
 type RenameBoardInput struct {
@@ -3785,6 +3917,22 @@ type StudioRules struct {
 
 func (StudioRules) IsStudioRulesResult() {}
 
+// ボードの決まりの入力（どれも 1 以上）
+type StudioRulesBoardInput struct {
+	// 幅・高さの下限（この値を含む。幅・高さに共通）
+	MinSize int `json:"minSize"`
+	// 幅・高さの上限（この値を含む。幅・高さに共通。下限以上）
+	MaxSize int `json:"maxSize"`
+}
+
+// 名前が、ほかの studio の決まりですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
+type StudioRulesNameAlreadyInUseError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (StudioRulesNameAlreadyInUseError) IsRegisterStudioRulesResult() {}
+
 // 置く拠点・チェックポイント・転送円・橋・施設の座標の入力
 type TilePositionInput struct {
 	// 列（0 以上、幅 − 1 以下）
@@ -3879,6 +4027,8 @@ func (ValidationErrors) IsChangeCreatureItemRestrictionsResult() {}
 
 func (ValidationErrors) IsChangeCreaturePlacementRestrictionsResult() {}
 
+func (ValidationErrors) IsRegisterGameRulesResult() {}
+
 func (ValidationErrors) IsGrantDecksResult() {}
 
 func (ValidationErrors) IsRegisterGrantDeckResult() {}
@@ -3958,6 +4108,8 @@ func (ValidationErrors) IsSetStarterSetUnlockBoardsResult() {}
 func (ValidationErrors) IsSetStarterSetUnlockNpcAvatarsResult() {}
 
 func (ValidationErrors) IsPublishStarterSetResult() {}
+
+func (ValidationErrors) IsRegisterStudioRulesResult() {}
 
 // 転送円（ぴったり止まると、対の相手の転送円へ移る。通り過ぎるだけなら移らない）。属性は持たない。
 // 対は Board.pairs で持つ（相手のいない転送円は保存できるが、公開できない）

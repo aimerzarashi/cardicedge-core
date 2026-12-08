@@ -15,7 +15,9 @@ var TableNames = struct {
 	EventSubscriberInbox    string
 	EventSubscribers        string
 	EventSubscriptions      string
+	GameRules               string
 	Operators               string
+	StudioRules             string
 }{
 	DomainEntities:          "domain_entities",
 	DomainEntityTypes:       "domain_entity_types",
@@ -28,5 +30,7 @@ var TableNames = struct {
 	EventSubscriberInbox:    "event_subscriber_inbox",
 	EventSubscribers:        "event_subscribers",
 	EventSubscriptions:      "event_subscriptions",
+	GameRules:               "game_rules",
 	Operators:               "operators",
+	StudioRules:             "studio_rules",
 }

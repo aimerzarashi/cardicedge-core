@@ -4,6 +4,7 @@ package studio
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -13,7 +14,9 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerules"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorules"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventdriven"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
@@ -34,20 +37,28 @@ type Config struct {
 }
 
 type Studio struct {
-	config       Config
-	operators    *command.OperatorHandler
-	operatorList *query.OperatorHandler
-	operatorIDs  domain.Identifier[operator.ID]
+	config           Config
+	operators        *command.OperatorHandler
+	operatorList     *query.OperatorHandler
+	operatorIDs      domain.Identifier[operator.ID]
+	gameRules        *command.GameRulesHandler
+	gameRulesQuery   *query.GameRulesHandler
+	gameRulesIDs     domain.Identifier[gamerules.ID]
+	studioRules      *command.StudioRulesHandler
+	studioRulesQuery *query.StudioRulesHandler
+	studioRulesIDs   domain.Identifier[studiorules.ID]
 }
 
 // 購読者の id と名前。全サービスの購読者を 1 か所で見渡せるよう、一覧は internal/wiring が持って渡す
 type Subscribers struct {
-	Operators eventdriven.Subscriber
+	Operators   eventdriven.Subscriber
+	GameRules   eventdriven.Subscriber
+	StudioRules eventdriven.Subscriber
 }
 
 // registry は studio の DB で種別を合わせて照合したもの
 func New(config Config, registry *domaindef.Registry) (*Studio, error) {
-	store, err := eventstore.New(registry, operator.Types())
+	store, err := eventstore.New(registry, operator.Types(), gamerules.Types(), studiorules.Types())
 	if err != nil {
 		return nil, err
 	}
@@ -55,23 +66,62 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 	operators := command.NewOperatorHandler(store, operatorIDs, time.Now)
 	operatorReader := repository.NewOperatorReader()
 	operatorList := query.NewOperatorHandler(operatorReader.List, operatorReader.Get, operatorIDs.PublicID, time.Now)
-	return &Studio{config: config, operators: operators, operatorList: operatorList, operatorIDs: operatorIDs}, nil
+	gameRulesIDs := identifier.New(registry, gamerules.NewID)
+	studioRulesIDs := identifier.New(registry, studiorules.NewID)
+	return &Studio{
+		config:           config,
+		operators:        operators,
+		operatorList:     operatorList,
+		operatorIDs:      operatorIDs,
+		gameRules:        command.NewGameRulesHandler(store, gameRulesIDs, time.Now),
+		gameRulesQuery:   query.NewGameRulesHandler(repository.NewGameRulesReader().GetByName),
+		gameRulesIDs:     gameRulesIDs,
+		studioRules:      command.NewStudioRulesHandler(store, studioRulesIDs, time.Now),
+		studioRulesQuery: query.NewStudioRulesHandler(repository.NewStudioRulesReader().GetByName),
+		studioRulesIDs:   studioRulesIDs,
+	}, nil
 }
 
 func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribers) error {
 	operators := repository.NewOperatorWriter(c.operatorIDs)
-	return hub.RegisterProjection(eventdriven.Projection{
-		Subscriber: subscribers.Operators,
-		// 単位はオペレーター。登録とアドレスの登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
-		Subscriptions: []eventdriven.Subscription{
-			eventdriven.On(func(e *operator.OperatorRegisteredEvent) eventdriven.Unit { return operatorUnit(e.OperatorID) }),
-			eventdriven.On(func(e *operator.OperatorEmailRegisteredEvent) eventdriven.Unit { return operatorUnit(e.OperatorID) }),
-			eventdriven.On(func(e *operator.OperatorAccountLinkedEvent) eventdriven.Unit { return operatorUnit(e.OperatorID) }),
-		},
-		Apply: func(ctx context.Context, event domain.Event) error {
-			return applyOperator(ctx, operators, event)
-		},
-	})
+	gameRules := repository.NewGameRulesWriter(c.gameRulesIDs)
+	studioRules := repository.NewStudioRulesWriter(c.studioRulesIDs)
+	return errors.Join(
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.Operators,
+			// 単位はオペレーター。登録とアドレスの登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *operator.OperatorRegisteredEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
+				eventdriven.On(func(e *operator.OperatorEmailRegisteredEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
+				eventdriven.On(func(e *operator.OperatorAccountLinkedEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
+			},
+			Apply: func(ctx context.Context, event domain.Event) error {
+				return applyOperator(ctx, operators, event)
+			},
+		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.GameRules,
+			// 単位はルール。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *gamerules.GameRulesRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRulesID) }),
+				eventdriven.On(func(e *gamerules.GameRulesNameRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRulesID) }),
+			},
+			Apply: func(ctx context.Context, event domain.Event) error {
+				return applyGameRules(ctx, gameRules, event)
+			},
+		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.StudioRules,
+			// 単位の決め方は game_rules と同じ
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *studiorules.StudioRulesRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRulesID) }),
+				eventdriven.On(func(e *studiorules.StudioRulesNameRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRulesID) }),
+			},
+			Apply: func(ctx context.Context, event domain.Event) error {
+				return applyStudioRules(ctx, studioRules, event)
+			},
+		}),
+	)
 }
 
 // 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrOperatorNotProjected で止まり、受け箱に残る）
@@ -96,8 +146,40 @@ func evolveOperator(ctx context.Context, operators *repository.OperatorWriter, o
 	return operators.Upsert(ctx, state.Evolve(event))
 }
 
-func operatorUnit(operatorID operator.ID) eventdriven.Unit {
-	return eventdriven.NewUnit(strconv.FormatInt(operatorID.Int64(), 10))
+// 当て方はオペレーターと同じ（行が無ければ repository.ErrGameRulesNotProjected）
+func applyGameRules(ctx context.Context, gameRules *repository.GameRulesWriter, event domain.Event) error {
+	switch e := event.(type) {
+	case *gamerules.GameRulesRegisteredEvent:
+		return gameRules.Upsert(ctx, readmodel.GameRules{}.Evolve(e))
+	case *gamerules.GameRulesNameRegisteredEvent:
+		state, err := gameRules.Get(ctx, e.GameRulesID)
+		if err != nil {
+			return err
+		}
+		return gameRules.Upsert(ctx, state.Evolve(e))
+	default:
+		return fmt.Errorf("studio: game_rules does not apply %s", event.EventType())
+	}
+}
+
+// 当て方はオペレーターと同じ（行が無ければ repository.ErrStudioRulesNotProjected）
+func applyStudioRules(ctx context.Context, studioRules *repository.StudioRulesWriter, event domain.Event) error {
+	switch e := event.(type) {
+	case *studiorules.StudioRulesRegisteredEvent:
+		return studioRules.Upsert(ctx, readmodel.StudioRules{}.Evolve(e))
+	case *studiorules.StudioRulesNameRegisteredEvent:
+		state, err := studioRules.Get(ctx, e.StudioRulesID)
+		if err != nil {
+			return err
+		}
+		return studioRules.Upsert(ctx, state.Evolve(e))
+	default:
+		return fmt.Errorf("studio: studio_rules does not apply %s", event.EventType())
+	}
+}
+
+func idUnit[I domain.ID](id I) eventdriven.Unit {
+	return eventdriven.NewUnit(strconv.FormatInt(id.Int64(), 10))
 }
 
 // ctx は studio の DB を載せたもの
@@ -112,8 +194,28 @@ func (c *Studio) RegisterInitialOperator(ctx context.Context, email string) erro
 	return nil
 }
 
+// ctx は studio の DB を載せたもの。どちらも、一度も登録していなければ既定の名前と値で登録する
+func (c *Studio) RegisterInitialRules(ctx context.Context) error {
+	registered, err := c.gameRules.RegisterInitial(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to register initial game rules: %w", err)
+	}
+	if registered {
+		slog.InfoContext(ctx, "registered initial game rules")
+	}
+	registered, err = c.studioRules.RegisterInitial(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to register initial studio rules: %w", err)
+	}
+	if registered {
+		slog.InfoContext(ctx, "registered initial studio rules")
+	}
+	return nil
+}
+
 func (c *Studio) Mount(mux chi.Router, db *sql.DB) {
-	graphql.NewHandler(mux, graphql.NewResolver(c.operatorList), db, c.config.Verifier, c.config.Issuer, c.operators)
+	resolver := graphql.NewResolver(c.operatorList, c.gameRules, c.gameRulesQuery, c.studioRules, c.studioRulesQuery)
+	graphql.NewHandler(mux, resolver, db, c.config.Verifier, c.config.Issuer, c.operators)
 }
 
 // `app schema studio` が書く（入口の presentation の graphql パッケージは game と名前が重なり、cmd/app で並べて import できないため、

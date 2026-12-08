@@ -7,12 +7,38 @@ package graphql
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
+// RegisterGameRules is the resolver for the registerGameRules field.
+func (r *mutationResolver) RegisterGameRules(ctx context.Context, input model.RegisterGameRulesInput) (model.RegisterGameRulesResult, error) {
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	id, err := r.gameRules.Register(ctx, input.Name, toGameRulesValuesInput(input))
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if errors.Is(err, command.ErrGameRulesNameAlreadyInUse) {
+		return &model.GameRulesNameAlreadyInUseError{Message: "game rules name already in use"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.RegisterGameRulesSuccess{ID: id}, nil
+}
+
 // GameRules is the resolver for the gameRules field.
 func (r *queryResolver) GameRules(ctx context.Context) (model.GameRulesResult, error) {
-	panic(fmt.Errorf("not implemented: GameRules - gameRules"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	gameRules, err := r.gameRulesReader.GetDefault(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return fromQueryGameRules(gameRules), nil
 }

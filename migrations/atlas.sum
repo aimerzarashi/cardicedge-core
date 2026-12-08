@@ -1,4 +1,5 @@
-h1:i5JwilqtC3jbM9stsutFuBkXXFSrHmgsNvJ1oNqG+xY=
+h1:7Jz7zwZqnlLCRWGXT3FP7rVIrXvjBAgryY1I1k/OglE=
 0001_eventstore.sql h1:1aSzc2KQKXHqek70jPKlBdbotmsH5aXgNkDG8tz9VoU=
 0002_eventdriven.sql h1:/GJZDKaGkiCH8h3cjIoHstVs8bZD5qMxUow06xG/mWQ=
 0003_operators.sql h1:Z1dJpwfdIYl8Kfz9ppHC9ihYS5JnE/G9WdfUtV65YJ8=
+0004_rules.sql h1:9TFv7qcoSNzP/UFzxK8sOzfzwvVllVT1bvuV6unnMdk=

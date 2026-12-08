@@ -13,6 +13,73 @@ type Error interface {
 	InputField() string
 }
 
+type Required struct{ Field string }
+
+func (e *Required) Error() string {
+	return fmt.Sprintf("%s is required", e.Field)
+}
+
+func (e *Required) InputField() string {
+	return e.Field
+}
+
+type TooLong struct {
+	Field string
+	Max   int
+}
+
+func (e *TooLong) Error() string {
+	return fmt.Sprintf("%s is longer than %d", e.Field, e.Max)
+}
+
+func (e *TooLong) InputField() string {
+	return e.Field
+}
+
+// 上限の無い値が下限より小さい。範囲の上限が決まっている値は OutOfRange
+type TooSmall struct {
+	Field string
+	Min   int
+}
+
+func (e *TooSmall) Error() string {
+	return fmt.Sprintf("%s is smaller than %d", e.Field, e.Min)
+}
+
+func (e *TooSmall) InputField() string {
+	return e.Field
+}
+
+// 別の入力の項目の値以上でなければならない値が、それより小さい（等しいのは誤りでない）。Than はその項目の名前。
+// 下限の値は、相手の項目の値によって変わるので持たない
+type LessThan struct {
+	Field string
+	Than  string
+}
+
+func (e *LessThan) Error() string {
+	return fmt.Sprintf("%s is less than %s", e.Field, e.Than)
+}
+
+func (e *LessThan) InputField() string {
+	return e.Field
+}
+
+// 別の入力の項目の値以下でなければならない値が、それより大きい（等しいのは誤りでない）。Than はその項目の名前。
+// 上限の値は、相手の項目の値によって変わるので持たない
+type GreaterThan struct {
+	Field string
+	Than  string
+}
+
+func (e *GreaterThan) Error() string {
+	return fmt.Sprintf("%s is greater than %s", e.Field, e.Than)
+}
+
+func (e *GreaterThan) InputField() string {
+	return e.Field
+}
+
 type InvalidFormat struct{ Field string }
 
 func (e *InvalidFormat) Error() string {
