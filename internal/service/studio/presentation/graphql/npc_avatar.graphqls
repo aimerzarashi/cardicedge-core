@@ -15,7 +15,7 @@ type NpcAvatar {
   "使う NPC の思考パターン（割り当てた順。0 件でもよく、アバターの公開に条件は無い。使用不可にした思考パターンも、外すまで含まれる）。部屋の NPC の席で、デッキと一緒にこの中から 1 つ選ぶ"
   mindsets: [NpcMindset!]!
   "更新の番号（画面が見ていた版。変える・消す操作の入力にそのまま渡す。利用者には見せない）"
-  revision: Int!
+  revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
   "最後に変更した日時（変更していなければ登録した日時）"
@@ -120,7 +120,7 @@ type RegisterNpcAvatarSuccess {
   "登録した NPC のアバターの公開用の ID"
   id: UUID!
   "登録した NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC のアバターの登録の結果"
@@ -131,7 +131,7 @@ input RenameNpcAvatarInput {
   "NPC のアバターの公開用の ID"
   id: UUID!
   "画面が見ていた NPC のアバターの revision"
-  revision: Int!
+  revision: BigInt!
   "新しい名前（1〜20 文字。前後の空白は除いて保存する）"
   name: String!
 }
@@ -141,7 +141,7 @@ type RenameNpcAvatarSuccess {
   "変えた NPC のアバターの公開用の ID"
   id: UUID!
   "変えた NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC のアバターの名前の変更の結果（準備中のものだけ変えられる）"
@@ -159,7 +159,7 @@ input SetNpcAvatarDecksInput {
   "NPC のアバターの公開用の ID"
   id: UUID!
   "画面が見ていた NPC のアバターの revision"
-  revision: Int!
+  revision: BigInt!
   "使う NPC のデッキの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは公開中のものだけ）"
   deckIds: [UUID!]!
 }
@@ -169,7 +169,7 @@ type SetNpcAvatarDecksSuccess {
   "変えた NPC のアバターの公開用の ID"
   id: UUID!
   "変えた NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 """
@@ -190,7 +190,7 @@ input SetNpcAvatarMindsetsInput {
   "NPC のアバターの公開用の ID"
   id: UUID!
   "画面が見ていた NPC のアバターの revision"
-  revision: Int!
+  revision: BigInt!
   "使う NPC の思考パターンの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じ思考パターンは 2 回入れられない。新しく入れる思考パターンは公開中のものだけ）"
   mindsetIds: [UUID!]!
 }
@@ -200,7 +200,7 @@ type SetNpcAvatarMindsetsSuccess {
   "変えた NPC のアバターの公開用の ID"
   id: UUID!
   "変えた NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 """
@@ -221,7 +221,7 @@ input DeleteNpcAvatarInput {
   "NPC のアバターの公開用の ID"
   id: UUID!
   "画面が見ていた NPC のアバターの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC のアバターを削除した（名前はほかの NPC のアバターが使えるようになる）"
@@ -243,7 +243,7 @@ input PublishNpcAvatarInput {
   "NPC のアバターの公開用の ID"
   id: UUID!
   "画面が見ていた NPC のアバターの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC のアバターを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
@@ -251,7 +251,7 @@ type PublishNpcAvatarSuccess {
   "公開した NPC のアバターの公開用の ID"
   id: UUID!
   "公開した NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 """
@@ -271,7 +271,7 @@ input RetireNpcAvatarInput {
   "NPC のアバターの公開用の ID"
   id: UUID!
   "画面が見ていた NPC のアバターの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC のアバターを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）"
@@ -279,7 +279,7 @@ type RetireNpcAvatarSuccess {
   "使用不可にした NPC のアバターの公開用の ID"
   id: UUID!
   "使用不可にした NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC のアバターの使用不可の結果"

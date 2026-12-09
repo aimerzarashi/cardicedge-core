@@ -3,8 +3,6 @@ package eventstore
 import (
 	"cmp"
 	"context"
-	"database/sql"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -38,11 +36,12 @@ func New(registry *domaindef.Registry, modules ...domain.ModuleTypes) (*Store, e
 	return &Store{registry: registry, decoders: decoders}, nil
 }
 
-// 保存するタグの版の行
-type tagVersion struct {
-	tag       domain.Tag
-	tagTypeID domaindef.TagTypeID
-	version   int64
+// 保存するタグの行。何番目のイベントのものかを持ち、イベントを入れて id が決まってから入れる
+type tagRow struct {
+	eventIndex int
+	tag        domain.Tag
+	tagTypeID  domaindef.TagTypeID
+	version    int64
 }
 
 // イベントを保存したログ（1 イベント 1 行）。確定のあとに出す（取り消された保存を記録に残さないため）。
@@ -66,76 +65,82 @@ func tagStrings(tags []domain.Tag) []string {
 }
 
 // 呼ぶ側の取引があればそれに入る。版を振る決まりは domain.EventStore.Save
-func (s *Store) Save(ctx context.Context, versions domain.Versions, events []domain.Event) error {
-	next, err := s.nextTagVersions(versions, events)
+func (s *Store) Save(ctx context.Context, versions domain.Versions, events []domain.Event) ([]domain.RecordedEvent, error) {
+	recordedTags, rows, err := s.assignTagVersions(versions, events)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	_, err = rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
+	return rdb.Transact(ctx, func(ctx context.Context) ([]domain.RecordedEvent, error) {
 		exec, err := rdb.GetExecutor(ctx)
 		if err != nil {
-			return struct{}{}, err
-		}
-		// 版の行をイベントより先に入れる。同じタグに同時に書く後の取引は、ここで先の取引の確定まで待ち、
-		// 一意の制約の違反で戻る。やり直しのイベントの id は先の取引の確定の後に振られるので、同じタグの中で id の順と commit の順がそろう
-		for _, tv := range next {
-			row := &models.DomainTagVersion{TagTypeID: tv.tagTypeID.Int16(), Value: tv.tag.Value.String(), Version: tv.version}
-			err := row.Insert(ctx, exec, boil.Infer())
-			if rdb.IsUniqueViolation(err) {
-				return struct{}{}, domain.ErrConflict
-			}
-			if err != nil {
-				return struct{}{}, err
-			}
+			return nil, err
 		}
 		traceparent := traceparentOf(ctx)
-		for _, event := range events {
-			if err := s.saveEvent(ctx, exec, event, traceparent); err != nil {
-				return struct{}{}, err
-			}
-		}
-		return struct{}{}, nil
-	})
-	return err
-}
-
-// 書くイベントのタグを集め（同じ保存で同じタグは 1 行）、読んだ版＋1 を振る。
-// 種類の id → 値の順に並べるのは、同じ 2 つのタグを 2 つの取引が逆の順に入れると、互いに待ってデッドロックになるため（README の「測ったこと」）
-func (s *Store) nextTagVersions(versions domain.Versions, events []domain.Event) ([]tagVersion, error) {
-	seen := map[domain.Tag]bool{}
-	var next []tagVersion
-	for _, event := range events {
-		for _, tag := range event.Tags() {
-			if seen[tag] {
-				continue
-			}
-			seen[tag] = true
-			version, ok := versions[tag]
-			if !ok {
-				return nil, fmt.Errorf("%w: %s %s", domain.ErrUnreadTag, tag.Type, tag.Value)
-			}
-			tagTypeID, err := s.registry.TagTypeID(tag.Type)
+		recorded := make([]domain.RecordedEvent, len(events))
+		for i, event := range events {
+			eventID, err := s.saveEvent(ctx, exec, event, traceparent)
 			if err != nil {
 				return nil, err
 			}
-			next = append(next, tagVersion{tag: tag, tagTypeID: tagTypeID, version: version + 1})
+			recorded[i] = domain.RecordedEvent{Position: eventID, Event: event, Tags: recordedTags[i]}
 		}
-	}
-	slices.SortFunc(next, func(a, b tagVersion) int {
-		return cmp.Or(cmp.Compare(a.tagTypeID, b.tagTypeID), cmp.Compare(a.tag.Value, b.tag.Value))
+		// 同じタグに同時に書く後の取引は、ここで先の取引の確定まで待ち、一意の制約の違反で戻る。
+		// 成功する保存は、前の版を書いた保存の確定を読んでから id を取るので、同じタグの中で id の順と commit の順がそろう
+		for _, row := range rows {
+			inserted := &models.DomainEventTag{
+				EventID: recorded[row.eventIndex].Position, TagTypeID: row.tagTypeID.Int16(), Value: row.tag.Value.String(), Version: row.version,
+			}
+			if err := inserted.Insert(ctx, exec, boil.Infer()); err != nil {
+				if rdb.IsUniqueViolation(err) {
+					return nil, domain.ErrConflict
+				}
+				return nil, err
+			}
+		}
+		return recorded, nil
 	})
-	return next, nil
 }
 
-func (s *Store) saveEvent(ctx context.Context, exec rdb.Executor, event domain.Event, traceparent string) error {
+// 書くイベントのタグに、読んだ最後の版から 1 つずつ版を振る（同じ保存で同じタグのイベントが 2 つあれば、続けて 2 つ進む）。
+// 行は種類の id → 値 → 版の順に並べる。同じ 2 つのタグを 2 つの取引が逆の順に入れると、互いに待ってデッドロックになるため（README の「測ったこと」）
+func (s *Store) assignTagVersions(versions domain.Versions, events []domain.Event) ([][]domain.RecordedTag, []tagRow, error) {
+	last := map[domain.Tag]int64{}
+	recordedTags := make([][]domain.RecordedTag, len(events))
+	var rows []tagRow
+	for i, event := range events {
+		for _, tag := range event.Tags() {
+			version, ok := last[tag]
+			if !ok {
+				version, ok = versions[tag]
+				if !ok {
+					return nil, nil, fmt.Errorf("%w: %s %s", domain.ErrUnreadTag, tag.Type, tag.Value)
+				}
+			}
+			version++
+			last[tag] = version
+			tagTypeID, err := s.registry.TagTypeID(tag.Type)
+			if err != nil {
+				return nil, nil, err
+			}
+			recordedTags[i] = append(recordedTags[i], domain.RecordedTag{Tag: tag, Version: version})
+			rows = append(rows, tagRow{eventIndex: i, tag: tag, tagTypeID: tagTypeID, version: version})
+		}
+	}
+	slices.SortFunc(rows, func(a, b tagRow) int {
+		return cmp.Or(cmp.Compare(a.tagTypeID, b.tagTypeID), cmp.Compare(a.tag.Value, b.tag.Value), cmp.Compare(a.version, b.version))
+	})
+	return recordedTags, rows, nil
+}
+
+func (s *Store) saveEvent(ctx context.Context, exec rdb.Executor, event domain.Event, traceparent string) (int64, error) {
 	meta := event.GetMeta()
 	eventTypeID, err := s.registry.EventTypeID(event.EventType())
 	if err != nil {
-		return err
+		return 0, err
 	}
 	payload, err := domain.MarshalPayload(event)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	row := &models.DomainEvent{
 		EventTypeID:      eventTypeID.Int16(),
@@ -147,18 +152,13 @@ func (s *Store) saveEvent(ctx context.Context, exec rdb.Executor, event domain.E
 		Traceparent: null.NewString(traceparent, traceparent != ""),
 	}
 	if err := row.Insert(ctx, exec, boil.Infer()); err != nil {
-		return err
-	}
-	for _, tag := range event.Tags() {
-		if err := s.saveEventTag(ctx, exec, row.ID, tag); err != nil {
-			return err
-		}
+		return 0, err
 	}
 	if _, err := exec.ExecContext(ctx, deliverQuery, row.ID, eventTypeID.Int16()); err != nil {
-		return fmt.Errorf("eventstore: deliver event %d: %w", row.ID, err)
+		return 0, fmt.Errorf("eventstore: deliver event %d: %w", row.ID, err)
 	}
 	logSaved(ctx, row.ID, event)
-	return nil
+	return row.ID, nil
 }
 
 // 購読者の一覧を手元に持たず、DB の購読から引いて 1 つの文で入れる（購読を足した core と足す前の core が同時に動いても、どちらも同じ購読に届ける）。
@@ -166,17 +166,8 @@ func (s *Store) saveEvent(ctx context.Context, exec rdb.Executor, event domain.E
 const deliverQuery = `INSERT INTO event_subscriber_inbox (subscriber_id, event_id)
 SELECT subscriber_id, $1 FROM event_subscriptions WHERE event_type_id = $2`
 
-func (s *Store) saveEventTag(ctx context.Context, exec rdb.Executor, eventID int64, tag domain.Tag) error {
-	tagTypeID, err := s.registry.TagTypeID(tag.Type)
-	if err != nil {
-		return err
-	}
-	row := &models.DomainEventTag{EventID: eventID, TagTypeID: tagTypeID.Int16(), Value: tag.Value.String()}
-	return row.Insert(ctx, exec, boil.Infer())
-}
-
-// 種類の版の行が 1 つでもあれば、その種類のタグを持つイベントを一度は保存している。
-// 版の行は消さないので、一度でも書いたかを答える（値を問わない読みは起動時の 1 回だけに使う決まり。README の「境界の決め方」）
+// 種類のタグの行が 1 つでもあれば、その種類のタグを持つイベントを一度は保存している。
+// タグの行は消さないので、一度でも書いたかを答える（値を問わない読みは起動時の 1 回だけに使う決まり。README の「境界の決め方」）
 func (s *Store) HasTagType(ctx context.Context, tagType domain.TagType) (bool, error) {
 	exec, err := rdb.GetExecutor(ctx)
 	if err != nil {
@@ -186,85 +177,66 @@ func (s *Store) HasTagType(ctx context.Context, tagType domain.TagType) (bool, e
 	if err != nil {
 		return false, err
 	}
-	return models.DomainTagVersions(
-		models.DomainTagVersionWhere.TagTypeID.EQ(tagTypeID.Int16()),
+	return models.DomainEventTags(
+		models.DomainEventTagWhere.TagTypeID.EQ(tagTypeID.Int16()),
 		qm.Limit(1),
 	).Exists(ctx, exec)
 }
 
 // 渡したタグを持つイベントを、id の順に返す。
-// 版を先に読むのは、イベントを読むまでの間にほかが書いても、Save で古い版として衝突させ、安全側に倒すため。
-// 3 段（タグごとの版 → タグの行の event_id → その event_id のイベント）に分けて、どれも索引と主キーだけで読む。
-// 1 つの文でイベントとタグを読む形は、イベントの数だけ副問い合わせが動くか、イベントを全件読む計画になり、対戦の 1,500 件で遅かった（README の「測ったこと」）
-func (s *Store) Load(ctx context.Context, tags ...domain.Tag) (domain.Loaded, error) {
+// 3 段（タグの行の event_id → その event_id のイベント → そのイベントのタグの行）に分けて、どれも索引と主キーだけで読む。
+// 1 つの文でイベントとタグを読む形は、イベントの数だけ副問い合わせが動くか、イベントを全件読む計画になり、対戦の 1,500 件で遅かった（README の「測ったこと」）。
+// 段の間にほかが書いても、読んだイベントの最後の版は古いままなので、Save で衝突して安全側に倒れる
+func (s *Store) Load(ctx context.Context, tags ...domain.Tag) ([]domain.RecordedEvent, error) {
 	exec, err := rdb.GetExecutor(ctx)
 	if err != nil {
-		return domain.Loaded{}, err
+		return nil, err
 	}
-	versions := domain.NewVersions()
-	tagTypeIDs := make([]domaindef.TagTypeID, len(tags))
-	for i, tag := range tags {
-		tagTypeID, err := s.registry.TagTypeID(tag.Type)
-		if err != nil {
-			return domain.Loaded{}, err
-		}
-		tagTypeIDs[i] = tagTypeID
-		version, err := latestVersion(ctx, exec, tagTypeID, tag)
-		if err != nil {
-			return domain.Loaded{}, err
-		}
-		versions[tag] = version
-	}
-	eventIDs, err := taggedEventIDs(ctx, exec, tagTypeIDs, tags)
+	eventIDs, err := s.taggedEventIDs(ctx, exec, tags)
 	if err != nil {
-		return domain.Loaded{}, err
+		return nil, err
 	}
 	if len(eventIDs) == 0 {
-		return domain.Loaded{Versions: versions}, nil
+		return nil, nil
 	}
 	rows, err := models.DomainEvents(
 		models.DomainEventWhere.ID.IN(eventIDs),
 		qm.OrderBy(models.DomainEventColumns.ID),
 	).All(ctx, exec)
 	if err != nil {
-		return domain.Loaded{}, err
+		return nil, err
 	}
-	events := make([]domain.Event, 0, len(rows))
+	versions, err := tagVersionsOf(ctx, exec, eventIDs)
+	if err != nil {
+		return nil, err
+	}
+	recorded := make([]domain.RecordedEvent, 0, len(rows))
 	for _, row := range rows {
 		event, err := s.decode(row, domain.EventMeta{OccurredAt: row.OccurredAt})
 		if err != nil {
-			return domain.Loaded{}, err
+			return nil, err
 		}
-		events = append(events, event)
+		recordedTags, err := s.recordedTagsOf(row.ID, event, versions)
+		if err != nil {
+			return nil, err
+		}
+		recorded = append(recorded, domain.RecordedEvent{Position: row.ID, Event: event, Tags: recordedTags})
 	}
-	return domain.Loaded{Events: events, Versions: versions}, nil
+	return recorded, nil
 }
 
-// 一意の制約の索引 (tag_type_id, value, version) の端を引く。まだ誰も書いていなければ 0
-func latestVersion(ctx context.Context, exec rdb.Executor, tagTypeID domaindef.TagTypeID, tag domain.Tag) (int64, error) {
-	row, err := models.DomainTagVersions(
-		models.DomainTagVersionWhere.TagTypeID.EQ(tagTypeID.Int16()),
-		models.DomainTagVersionWhere.Value.EQ(tag.Value.String()),
-		qm.OrderBy(models.DomainTagVersionColumns.Version+" DESC"),
-		qm.Limit(1),
-	).One(ctx, exec)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	return row.Version, nil
-}
-
-// 索引 (tag_type_id, value, event_id) だけで読む。複数のタグに付いたイベントは 1 つにまとめる
-func taggedEventIDs(ctx context.Context, exec rdb.Executor, tagTypeIDs []domaindef.TagTypeID, tags []domain.Tag) ([]int64, error) {
+// 一意の制約の索引 (tag_type_id, value, version) の先頭の 2 列で読む。複数のタグに付いたイベントは 1 つにまとめる
+func (s *Store) taggedEventIDs(ctx context.Context, exec rdb.Executor, tags []domain.Tag) ([]int64, error) {
 	seen := map[int64]bool{}
 	var eventIDs []int64
-	for i, tag := range tags {
+	for _, tag := range tags {
+		tagTypeID, err := s.registry.TagTypeID(tag.Type)
+		if err != nil {
+			return nil, err
+		}
 		rows, err := models.DomainEventTags(
 			qm.Select(models.DomainEventTagColumns.EventID),
-			models.DomainEventTagWhere.TagTypeID.EQ(tagTypeIDs[i].Int16()),
+			models.DomainEventTagWhere.TagTypeID.EQ(tagTypeID.Int16()),
 			models.DomainEventTagWhere.Value.EQ(tag.Value.String()),
 		).All(ctx, exec)
 		if err != nil {
@@ -279,6 +251,43 @@ func taggedEventIDs(ctx context.Context, exec rdb.Executor, tagTypeIDs []domaind
 	}
 	slices.Sort(eventIDs)
 	return eventIDs, nil
+}
+
+type eventTagKey struct {
+	eventID   int64
+	tagTypeID int16
+	value     string
+}
+
+// 読んだイベントに付いたタグの行を、読んだタグ以外のものも含めて主キーで読む
+func tagVersionsOf(ctx context.Context, exec rdb.Executor, eventIDs []int64) (map[eventTagKey]int64, error) {
+	rows, err := models.DomainEventTags(models.DomainEventTagWhere.EventID.IN(eventIDs)).All(ctx, exec)
+	if err != nil {
+		return nil, err
+	}
+	versions := make(map[eventTagKey]int64, len(rows))
+	for _, row := range rows {
+		versions[eventTagKey{eventID: row.EventID, tagTypeID: row.TagTypeID, value: row.Value}] = row.Version
+	}
+	return versions, nil
+}
+
+// タグはイベントの型が中身から決めるので、イベントの Tags() と保存したタグの行は一致する。行が無いのは壊れた記録
+func (s *Store) recordedTagsOf(eventID int64, event domain.Event, versions map[eventTagKey]int64) ([]domain.RecordedTag, error) {
+	tags := event.Tags()
+	recorded := make([]domain.RecordedTag, 0, len(tags))
+	for _, tag := range tags {
+		tagTypeID, err := s.registry.TagTypeID(tag.Type)
+		if err != nil {
+			return nil, err
+		}
+		version, ok := versions[eventTagKey{eventID: eventID, tagTypeID: tagTypeID.Int16(), value: tag.Value.String()}]
+		if !ok {
+			return nil, fmt.Errorf("eventstore: event %d has no tag row for %s", eventID, tag)
+		}
+		recorded = append(recorded, domain.RecordedTag{Tag: tag, Version: version})
+	}
+	return recorded, nil
 }
 
 func (s *Store) decode(row *models.DomainEvent, meta domain.EventMeta) (domain.Event, error) {

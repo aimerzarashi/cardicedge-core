@@ -4,13 +4,13 @@
 package models
 
 var TableNames = struct {
+	Cards                   string
 	DomainEntities          string
 	DomainEntityTypes       string
 	DomainEventTags         string
 	DomainEventTypes        string
 	DomainEvents            string
 	DomainTagTypes          string
-	DomainTagVersions       string
 	EventSubscriberFailures string
 	EventSubscriberInbox    string
 	EventSubscribers        string
@@ -19,13 +19,13 @@ var TableNames = struct {
 	Operators               string
 	StudioRules             string
 }{
+	Cards:                   "cards",
 	DomainEntities:          "domain_entities",
 	DomainEntityTypes:       "domain_entity_types",
 	DomainEventTags:         "domain_event_tags",
 	DomainEventTypes:        "domain_event_types",
 	DomainEvents:            "domain_events",
 	DomainTagTypes:          "domain_tag_types",
-	DomainTagVersions:       "domain_tag_versions",
 	EventSubscriberFailures: "event_subscriber_failures",
 	EventSubscriberInbox:    "event_subscriber_inbox",
 	EventSubscribers:        "event_subscribers",

@@ -22,7 +22,7 @@ func (h *Hub) project(ctx context.Context, key workKey, registered *registered, 
 				return false, err
 			}
 			return true, callSafely(ctx, func(ctx context.Context) error {
-				return registered.apply(ctx, event.Event)
+				return registered.apply(ctx, event.ID, event.Event)
 			})
 		})
 		// 確定（commit）の結果までスパンに含める

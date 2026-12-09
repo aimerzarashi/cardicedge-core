@@ -13,7 +13,7 @@ type Spell implements Card {
   "効果（効果が無ければ null。効果の無いスペルは、対戦で使えない）"
   effect: SpellEffect
   "更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）"
-  revision: Int!
+  revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
   "最後に変更した日時（変更していなければ登録した日時）"
@@ -128,7 +128,7 @@ input ChangeSpellEffectInput {
   "スペルの公開用の ID"
   id: UUID!
   "画面が見ていたスペルの revision"
-  revision: Int!
+  revision: BigInt!
   "変えた後の効果（null なら効果なし）"
   effect: SpellEffectInput
 }
@@ -138,7 +138,7 @@ type ChangeSpellEffectSuccess {
   "変えたスペルの公開用の ID"
   id: UUID!
   "変えたスペルの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "スペルの効果を変える操作の結果（カードでない ID・スペル以外のカードの ID は CardNotFoundError）"

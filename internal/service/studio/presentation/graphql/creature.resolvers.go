@@ -7,37 +7,161 @@ package graphql
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // ChangeCreatureElements is the resolver for the changeCreatureElements field.
 func (r *mutationResolver) ChangeCreatureElements(ctx context.Context, input model.ChangeCreatureElementsInput) (model.ChangeCreatureElementsResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeCreatureElements - changeCreatureElements"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	elements, err := toElements(input.Elements)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.cardCommands.ChangeCreatureElements(ctx, input.ID, input.Revision, elements)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if result := cardChangeError(err); result != nil {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.ChangeCreatureElementsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // ChangeCreatureStats is the resolver for the changeCreatureStats field.
 func (r *mutationResolver) ChangeCreatureStats(ctx context.Context, input model.ChangeCreatureStatsInput) (model.ChangeCreatureStatsResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeCreatureStats - changeCreatureStats"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.cardCommands.ChangeCreatureStats(ctx, input.ID, input.Revision, input.Attack, input.HitPoints)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if result := cardChangeError(err); result != nil {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.ChangeCreatureStatsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // ChangeCreatureEffects is the resolver for the changeCreatureEffects field.
 func (r *mutationResolver) ChangeCreatureEffects(ctx context.Context, input model.ChangeCreatureEffectsInput) (model.ChangeCreatureEffectsResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeCreatureEffects - changeCreatureEffects"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	effects, err := toEffects(input.Effects)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.cardCommands.ChangeCreatureEffects(ctx, input.ID, input.Revision, effects)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if result := cardChangeError(err); result != nil {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.ChangeCreatureEffectsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // ChangeCreatureItemRestrictions is the resolver for the changeCreatureItemRestrictions field.
 func (r *mutationResolver) ChangeCreatureItemRestrictions(ctx context.Context, input model.ChangeCreatureItemRestrictionsInput) (model.ChangeCreatureItemRestrictionsResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeCreatureItemRestrictions - changeCreatureItemRestrictions"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	itemRestrictions, err := toItemCategories(input.ItemRestrictions)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.cardCommands.ChangeCreatureItemRestrictions(ctx, input.ID, input.Revision, itemRestrictions)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if result := cardChangeError(err); result != nil {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.ChangeCreatureItemRestrictionsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // ChangeCreaturePlacementRestrictions is the resolver for the changeCreaturePlacementRestrictions field.
 func (r *mutationResolver) ChangeCreaturePlacementRestrictions(ctx context.Context, input model.ChangeCreaturePlacementRestrictionsInput) (model.ChangeCreaturePlacementRestrictionsResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeCreaturePlacementRestrictions - changeCreaturePlacementRestrictions"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	placementRestrictions, err := toLandElements(input.PlacementRestrictions)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.cardCommands.ChangeCreaturePlacementRestrictions(ctx, input.ID, input.Revision, placementRestrictions)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if result := cardChangeError(err); result != nil {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.ChangeCreaturePlacementRestrictionsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // RegisterCreature is the resolver for the registerCreature field.
 func (r *mutationResolver) RegisterCreature(ctx context.Context, input model.RegisterCreatureInput) (model.RegisterCreatureResult, error) {
-	panic(fmt.Errorf("not implemented: RegisterCreature - registerCreature"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	registered, err := r.cardCommands.RegisterCreature(ctx, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if errors.Is(err, command.ErrCardNameAlreadyInUse) {
+		return &model.CardNameAlreadyInUseError{Message: "card name already in use"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	rarity, err := fromCardRarity(registered.Rarity)
+	if err != nil {
+		return nil, err
+	}
+	elements, err := fromElements(registered.Elements)
+	if err != nil {
+		return nil, err
+	}
+	itemRestrictions, err := fromItemCategories(registered.ItemRestrictions)
+	if err != nil {
+		return nil, err
+	}
+	placementRestrictions, err := fromLandElements(registered.PlacementRestrictions)
+	if err != nil {
+		return nil, err
+	}
+	effects, err := fromEffects(registered.Effects)
+	if err != nil {
+		return nil, err
+	}
+	allowed, err := allowedCreatureEffectKinds()
+	if err != nil {
+		return nil, err
+	}
+	return &model.RegisterCreatureSuccess{Creature: &model.Creature{
+		ID: registered.ID, Name: registered.Name, Status: model.CardStatusDraft, Cost: registered.Cost, Rarity: rarity,
+		Elements: elements, Attack: registered.Attack, HitPoints: registered.HitPoints, ItemRestrictions: itemRestrictions, PlacementRestrictions: placementRestrictions, Effects: effects, AllowedEffectKinds: allowed,
+		Revision:     registered.Revision,
+		RegisteredAt: registered.RegisteredAt, UpdatedAt: registered.UpdatedAt,
+	}}, nil
 }

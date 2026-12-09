@@ -4,19 +4,14 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態を受け取らないのは、メールアドレスの名簿と同じ理由
-func EvolveOperatorAccount(loaded domain.Loaded) (OperatorAccountState, error) {
-	state := OperatorAccountState{Operators: map[Account]ID{}, Versions: domain.NewVersions()}
-	for tag, version := range loaded.Versions {
-		if tag.Type == operatorAccountTagType {
-			state.Versions[tag] = version
-		}
-	}
-	for _, event := range loaded.Events {
-		if !domain.HasTagOfType(event, operatorAccountTagType) {
+// 初期状態を受け取らない理由と、読んだ値を受け取る理由は、メールアドレスの名簿と同じ
+func EvolveOperatorAccount(account Account, events []domain.RecordedEvent) (OperatorAccountState, error) {
+	state := OperatorAccountState{Operators: map[Account]ID{}, Versions: domain.NewVersions(OperatorAccountTag(account))}
+	for _, recorded := range events {
+		if !domain.HasTagOfType(recorded.Event, operatorAccountTagType) {
 			continue
 		}
-		switch e := event.(type) {
+		switch e := recorded.Event.(type) {
 		case *OperatorAccountLinkedEvent:
 			// 名簿の判定を通らずに同じアカウントが 2 人目に紐づくのは、壊れた記録
 			if _, linked := state.Operators[e.Account()]; linked {
@@ -26,6 +21,7 @@ func EvolveOperatorAccount(loaded domain.Loaded) (OperatorAccountState, error) {
 		default:
 			return OperatorAccountState{}, ErrInvalidOperatorAccountState
 		}
+		state.Versions = state.Versions.Refresh(recorded.Tags)
 	}
 	return state, nil
 }

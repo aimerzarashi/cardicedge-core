@@ -57,19 +57,27 @@ func UnmarshalPayload(payload []byte, event Event) error {
 	return json.Unmarshal(payload, event, json.RejectUnknownMembers(true))
 }
 
-// 読んだタグを持つイベント（id の順）と、タグごとの版
-type Loaded struct {
-	Events   []Event
-	Versions Versions
+// 記録したイベント 1 つ。表の関係（イベント・そのタグ・タグでの版）をそのまま持ち、最後の版や位置は使う側が当てながら取る
+type RecordedEvent struct {
+	// domain_events.id。同じタグの中では id の順と commit の順が一致する（画面の revision に使う）
+	Position int64
+	Event    Event
+	Tags     []RecordedTag
+}
+
+// イベントに付けたタグと、そのタグでの版（そのタグが付いたイベントの通し番号）
+type RecordedTag struct {
+	Tag     Tag
+	Version int64
 }
 
 type EventStore interface {
-	// 渡したタグを持つイベントを読み、タグごとの版（まだ誰も書いていなければ 0）と一緒に返す
-	Load(ctx context.Context, tags ...Tag) (Loaded, error)
-	// 1 つの取引で入れる。versions は判定に使った状態を Load で読んだときの版で、書くイベントのタグの版は
-	// そこから振る（保存の時点の最新から振ると、読んだ後にほかが書いていても空いた版に入り、古い状態での判定が通るため）。
+	// 渡したタグを持つイベントを id の順に読む
+	Load(ctx context.Context, tags ...Tag) ([]RecordedEvent, error)
+	// 1 つの取引で入れ、書いたイベントを読んだときと同じ形で返す。versions は判定に使った状態を Load で読んだときのタグごとの最後の版で、
+	// 書くイベントのタグの版はそこから 1 つずつ振る（保存の時点の最新から振ると、読んだ後にほかが書いていても空いた版に入り、古い状態での判定が通るため）。
 	// タグが versions に無ければ ErrUnreadTag、同じタグの同じ版がもうあれば ErrConflict
-	Save(ctx context.Context, versions Versions, events []Event) error
+	Save(ctx context.Context, versions Versions, events []Event) ([]RecordedEvent, error)
 	// その種類のタグが一度でも書かれたか。値を決めずに種類だけで読み、衝突の確かめの外にあるので、
 	// 起動時の 1 回だけの判断（初期オペレーター）に限って使う
 	HasTagType(ctx context.Context, tagType TagType) (bool, error)

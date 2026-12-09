@@ -48,6 +48,23 @@ func TestHub_ProjectionAppliesEachEventOnceInOrderOfUnit(t *testing.T) {
 	}
 }
 
+// 画面の revision をコマンドが Load で読む位置と同じ値にするため、投影はイベントの位置（domain_events.id）を受け取る
+func TestHub_ProjectionReceivesPositionOfEachEvent(t *testing.T) {
+	f := newFixture(t)
+	hub := f.newHub(t, testOptions())
+	require.NoError(t, hub.RegisterProjection(recordingProjection(1, "operators", operatorSubscriptions(), nil)))
+	f.start(t, hub)
+
+	f.registerOperator(t)
+
+	require.Eventually(t, func() bool {
+		return f.inboxCount(t, 1) == 0
+	}, waitFor, tick)
+	require.Equal(t,
+		queryStrings(t, f.ctx, `SELECT id::text FROM domain_events ORDER BY id`),
+		queryStrings(t, f.ctx, `SELECT position::text FROM applied ORDER BY position`))
+}
+
 func TestHub_ProjectionKeepsLaterEventsOfUnitAfterFailure(t *testing.T) {
 	logs := logtest.Capture(t)
 	f := newFixture(t)
@@ -129,11 +146,11 @@ func TestHub_KeepsWorkingAfterProjectionPanics(t *testing.T) {
 	var panicked atomic.Bool
 	projection := recordingProjection(1, "operators", operatorSubscriptions(), nil)
 	apply := projection.Apply
-	projection.Apply = func(ctx context.Context, event domain.Event) error {
+	projection.Apply = func(ctx context.Context, position int64, event domain.Event) error {
 		if panicked.CompareAndSwap(false, true) {
 			panic("panicked on purpose")
 		}
-		return apply(ctx, event)
+		return apply(ctx, position, event)
 	}
 	require.NoError(t, hub.RegisterProjection(projection))
 	f.start(t, hub)
@@ -251,15 +268,15 @@ func TestHub_RebuildProcedureReappliesAllEvents(t *testing.T) {
 
 	tx, err := f.db.BeginTx(f.ctx, nil)
 	require.NoError(t, err)
-	_, err = tx.ExecContext(f.ctx, `DELETE FROM applied`)
-	require.NoError(t, err)
-	_, err = tx.ExecContext(f.ctx, `
+	_, deleteErr := tx.ExecContext(f.ctx, `DELETE FROM applied`)
+	require.NoError(t, deleteErr)
+	_, insertErr := tx.ExecContext(f.ctx, `
 		INSERT INTO event_subscriber_inbox (subscriber_id, event_id)
 		SELECT $1, e.id
 		FROM domain_events e
 		JOIN event_subscriptions s ON s.subscriber_id = $1 AND s.event_type_id = e.event_type_id
 		WHERE NOT EXISTS (SELECT 1 FROM event_subscriber_inbox i WHERE i.subscriber_id = $1 AND i.event_id = e.id)`, 1)
-	require.NoError(t, err)
+	require.NoError(t, insertErr)
 	require.NoError(t, tx.Commit())
 
 	require.Eventually(t, func() bool {

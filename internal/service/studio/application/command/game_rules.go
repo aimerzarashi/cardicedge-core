@@ -82,12 +82,14 @@ func (c *GameRulesHandler) RegisterInitial(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, err = c.register(ctx, name, gamerules.Defaults())
-	// 同じ設定の複数台が同時に起動して先を越された。同じ名前のタグを取り合うので、後の台は衝突するか、名簿に載った名前を見る
-	if errors.Is(err, gamerules.ErrGameRulesNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
-		return false, nil
+	if _, err := c.register(ctx, name, gamerules.Defaults()); err != nil {
+		// 同じ設定の複数台が同時に起動して先を越された。同じ名前のタグを取り合うので、後の台は衝突するか、名簿に載った名前を見る
+		if errors.Is(err, gamerules.ErrGameRulesNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
+			return false, nil
+		}
+		return false, err
 	}
-	return err == nil, err
+	return true, nil
 }
 
 func (c *GameRulesHandler) register(ctx context.Context, name gamerules.Name, rules gamerules.Rules) (uuid.UUID, error) {
@@ -96,7 +98,7 @@ func (c *GameRulesHandler) register(ctx context.Context, name gamerules.Name, ru
 	if err != nil {
 		return uuid.Nil, err
 	}
-	nameState, err := gamerules.EvolveGameRulesName(loaded)
+	nameState, err := gamerules.EvolveGameRulesName(name, loaded)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -121,7 +123,7 @@ func (c *GameRulesHandler) register(ctx context.Context, name gamerules.Name, ru
 		if err != nil {
 			return uuid.Nil, err
 		}
-		if err := c.store.Save(ctx, versions, append(registered, nameRegistered...)); err != nil {
+		if _, err := c.store.Save(ctx, versions, append(registered, nameRegistered...)); err != nil {
 			return uuid.Nil, err
 		}
 		return publicID, nil

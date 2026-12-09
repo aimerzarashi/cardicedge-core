@@ -182,10 +182,12 @@ core を複数台で動かすと、どの台の Poller も同じ受け箱を読�
 ## 投影を足す手順
 
 1. read model の表を作るマイグレーションを足す（表の作りだけ。購読者・購読の行は入れない）
-2. `eventdriven.Projection` を作る。`Subscriber` に id（自動で振らない）と名前、`Subscriptions` に購読するイベントを `eventdriven.On` で並べ（イベントの型と、そのイベントから単位の鍵を出す関数。単位の決め方は「単位の中の順」）、`Apply` に read model の今の行へイベントを 1 つ当てる関数を書く
+2. `eventdriven.Projection` を作る。`Subscriber` に id（自動で振らない）と名前、`Subscriptions` に購読するイベントを `eventdriven.On` で並べ（イベントの型と、そのイベントから単位の鍵を出す関数。単位の決め方は「単位の中の順」）、`Apply` に read model の今の行へイベントを 1 つ当てる関数（イベントの位置も受け取る）を書く
 3. 組み立てで `Hub.RegisterProjection` に渡す
 
 `Apply` の ctx には取引が載る。受け箱の行を消すのと同じ取引で確定するので、1 つのイベントは 1 回だけ当たる。
+
+`Apply` はイベントと一緒に、その位置（`domain_events.id`）を受け取る。画面が変える操作に渡す revision は、対象のタグが付いた最後のイベントの位置で、コマンドもこの位置と比べる（eventstore の README の「版と衝突」）。read model の revision は、対象のタグが付いたイベントを当てたときだけこの位置にする（名前の名簿のイベント等、対象のタグを持たないイベントでは進めない。core#222）。位置だけを渡し、タグの版つきの保存済みのイベントの型を渡さないのは、投影が使うのは位置だけで、read model の層に eventstore の型を持ち込まないため。
 
 起動時に `Hub.Sync` が、登録した投影・ポリシーを正として DB を合わせる。
 

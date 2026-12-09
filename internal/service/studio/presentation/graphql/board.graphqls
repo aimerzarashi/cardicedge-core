@@ -26,7 +26,7 @@ type Board {
   "転送円どうし・橋どうしの対（向きは無い。a の座標が小さい側になり、a → b の順に並べる）。相手のいない転送円・橋は含まれない（公開できない理由 UnpairedTilesProblem になる）"
   pairs: [BoardTilePair!]!
   "更新の番号（画面が見ていた版。変える・消す操作の入力にそのまま渡す。利用者には見せない）"
-  revision: Int!
+  revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
   "最後に変更した日時（変更していなければ登録した日時）"
@@ -408,7 +408,7 @@ type RegisterBoardSuccess {
   "登録したボードの公開用の ID"
   id: UUID!
   "登録したボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "ボードの登録の結果"
@@ -419,7 +419,7 @@ input RenameBoardInput {
   "ボードの公開用の ID"
   id: UUID!
   "画面が見ていたボードの revision"
-  revision: Int!
+  revision: BigInt!
   "新しい名前（1〜50 文字。前後の空白は除いて保存する）"
   name: String!
 }
@@ -429,7 +429,7 @@ type RenameBoardSuccess {
   "変えたボードの公開用の ID"
   id: UUID!
   "変えたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "ボードの名前の変更の結果（準備中のものだけ変えられる）"
@@ -514,7 +514,7 @@ input ChangeBoardLayoutInput {
   "ボードの公開用の ID"
   id: UUID!
   "画面が見ていたボードの revision"
-  revision: Int!
+  revision: BigInt!
   "幅（studioRules.board の範囲の中。外なら入力の誤り）"
   width: Int!
   "高さ（studioRules.board の範囲の中。外なら入力の誤り）"
@@ -532,7 +532,7 @@ type ChangeBoardLayoutSuccess {
   "変えたボードの公開用の ID"
   id: UUID!
   "変えたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 # 入力の誤りの項目: width・height（FieldOutOfRange。範囲外なら、マス・つながりは調べない）、tiles.N.land.x・tiles.N.land.y・
@@ -555,7 +555,7 @@ input ChangeBoardDefaultRulesInput {
   "ボードの公開用の ID"
   id: UUID!
   "画面が見ていたボードの revision"
-  revision: Int!
+  revision: BigInt!
   "目標の魔力（1 以上。開始時の魔力より大きくなければ入力の誤り）"
   targetMagic: Int!
   "開始時の魔力（0 以上）"
@@ -581,7 +581,7 @@ type ChangeBoardDefaultRulesSuccess {
   "変えたボードの公開用の ID"
   id: UUID!
   "変えたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 # 入力の誤りの項目: targetMagic（FieldTooSmall。開始時の魔力以下なら FieldNotGreaterThan で相手は startingMagic）、
@@ -601,7 +601,7 @@ input DeleteBoardInput {
   "ボードの公開用の ID"
   id: UUID!
   "画面が見ていたボードの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "ボードを削除した（名前はほかのボードが使えるようになる）"
@@ -623,7 +623,7 @@ input PublishBoardInput {
   "ボードの公開用の ID"
   id: UUID!
   "画面が見ていたボードの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "ボードを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
@@ -631,7 +631,7 @@ type PublishBoardSuccess {
   "公開したボードの公開用の ID"
   id: UUID!
   "公開したボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "ボードの公開の結果（準備中・使用不可から公開中にできる。公開の条件を満たさなければ公開できない）"
@@ -647,7 +647,7 @@ input RetireBoardInput {
   "ボードの公開用の ID"
   id: UUID!
   "画面が見ていたボードの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "ボードを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）"
@@ -655,7 +655,7 @@ type RetireBoardSuccess {
   "使用不可にしたボードの公開用の ID"
   id: UUID!
   "使用不可にしたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "ボードの使用不可の結果"

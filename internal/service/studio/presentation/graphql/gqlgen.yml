@@ -26,6 +26,9 @@ models:
   DateTime:
     model:
       - github.com/99designs/gqlgen/graphql.Time
+  BigInt:
+    model:
+      - gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model.BigInt
   # cards は resolver で返す（カード名をデータローダーで引いてから並べるため。core#24）
   PresetDeck:
     model:

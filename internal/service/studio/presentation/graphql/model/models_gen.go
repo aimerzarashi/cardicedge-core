@@ -53,7 +53,7 @@ type Card interface {
 	// 希少度
 	GetRarity() CardRarity
 	// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
-	GetRevision() int
+	GetRevision() int64
 	// 登録した日時
 	GetRegisteredAt() time.Time
 	// 最後に変更した日時（変更していなければ登録した日時）
@@ -615,7 +615,7 @@ type Board struct {
 	// 転送円どうし・橋どうしの対（向きは無い。a の座標が小さい側になり、a → b の順に並べる）。相手のいない転送円・橋は含まれない（公開できない理由 UnpairedTilesProblem になる）
 	Pairs []*BoardTilePair `json:"pairs"`
 	// 更新の番号（画面が見ていた版。変える・消す操作の入力にそのまま渡す。利用者には見せない）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 登録した日時
 	RegisteredAt time.Time `json:"registeredAt"`
 	// 最後に変更した日時（変更していなければ登録した日時）
@@ -975,7 +975,7 @@ type ChangeBoardDefaultRulesInput struct {
 	// ボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたボードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 目標の魔力（1 以上。開始時の魔力より大きくなければ入力の誤り）
 	TargetMagic int `json:"targetMagic"`
 	// 開始時の魔力（0 以上）
@@ -1001,7 +1001,7 @@ type ChangeBoardDefaultRulesSuccess struct {
 	// 変えたボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeBoardDefaultRulesSuccess) IsChangeBoardDefaultRulesResult() {}
@@ -1011,7 +1011,7 @@ type ChangeBoardLayoutInput struct {
 	// ボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたボードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 幅（studioRules.board の範囲の中。外なら入力の誤り）
 	Width int `json:"width"`
 	// 高さ（studioRules.board の範囲の中。外なら入力の誤り）
@@ -1029,7 +1029,7 @@ type ChangeBoardLayoutSuccess struct {
 	// 変えたボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeBoardLayoutSuccess) IsChangeBoardLayoutResult() {}
@@ -1039,7 +1039,7 @@ type ChangeCardCostInput struct {
 	// カード（Creature・Item・Spell）の公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたカードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後のコスト（0 以上。上限は無い）
 	Cost int `json:"cost"`
 }
@@ -1049,7 +1049,7 @@ type ChangeCardCostSuccess struct {
 	// 変えたカードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeCardCostSuccess) IsChangeCardCostResult() {}
@@ -1059,7 +1059,7 @@ type ChangeCardRarityInput struct {
 	// カード（Creature・Item・Spell）の公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたカードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後の希少度
 	Rarity CardRarity `json:"rarity"`
 }
@@ -1069,7 +1069,7 @@ type ChangeCardRaritySuccess struct {
 	// 変えたカードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeCardRaritySuccess) IsChangeCardRarityResult() {}
@@ -1079,7 +1079,7 @@ type ChangeCreatureEffectsInput struct {
 	// クリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたクリーチャーの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後の効果の並び（全体。並びの順に当てる。同じ種類を重ねてよい。クリーチャーが持てない種類は FieldInvalidFormat（effects.N）、先に攻撃すると後に攻撃するを一緒に持つのは FieldInvalidFormat（effects）。無しは空）
 	Effects []*EffectInput `json:"effects"`
 }
@@ -1089,7 +1089,7 @@ type ChangeCreatureEffectsSuccess struct {
 	// 変えたクリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeCreatureEffectsSuccess) IsChangeCreatureEffectsResult() {}
@@ -1099,7 +1099,7 @@ type ChangeCreatureElementsInput struct {
 	// クリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたクリーチャーの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後の属性（1〜4 つ。重複は入力の誤り。無は単独。並びは問わず、保存は火・地・水・風の順にそろえる）
 	Elements []CreatureElement `json:"elements"`
 }
@@ -1109,7 +1109,7 @@ type ChangeCreatureElementsSuccess struct {
 	// 変えたクリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeCreatureElementsSuccess) IsChangeCreatureElementsResult() {}
@@ -1119,7 +1119,7 @@ type ChangeCreatureItemRestrictionsInput struct {
 	// クリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたクリーチャーの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後のアイテム制限（持てないアイテムの分類。重複なし。無しは空）
 	ItemRestrictions []ItemCategory `json:"itemRestrictions"`
 }
@@ -1129,7 +1129,7 @@ type ChangeCreatureItemRestrictionsSuccess struct {
 	// 変えたクリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeCreatureItemRestrictionsSuccess) IsChangeCreatureItemRestrictionsResult() {}
@@ -1139,7 +1139,7 @@ type ChangeCreaturePlacementRestrictionsInput struct {
 	// クリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたクリーチャーの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後の配置制限（置けない土地の属性。火・地・水・風で重複なし。無しは空）
 	PlacementRestrictions []BoardTileElement `json:"placementRestrictions"`
 }
@@ -1149,7 +1149,7 @@ type ChangeCreaturePlacementRestrictionsSuccess struct {
 	// 変えたクリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeCreaturePlacementRestrictionsSuccess) IsChangeCreaturePlacementRestrictionsResult() {}
@@ -1159,7 +1159,7 @@ type ChangeCreatureStatsInput struct {
 	// クリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたクリーチャーの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後の攻撃力（AT。0 以上。上限は無い）
 	Attack int `json:"attack"`
 	// 変えた後の体力（HP。1 以上。上限は無い）
@@ -1171,7 +1171,7 @@ type ChangeCreatureStatsSuccess struct {
 	// 変えたクリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeCreatureStatsSuccess) IsChangeCreatureStatsResult() {}
@@ -1181,7 +1181,7 @@ type ChangeItemCategoryInput struct {
 	// 変えるアイテムの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたカードの更新の番号
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後の分類
 	Category ItemCategory `json:"category"`
 }
@@ -1191,7 +1191,7 @@ type ChangeItemCategorySuccess struct {
 	// 変えたアイテムの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 操作した後の更新の番号
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeItemCategorySuccess) IsChangeItemCategoryResult() {}
@@ -1201,7 +1201,7 @@ type ChangeItemEffectsInput struct {
 	// 変えるアイテムの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたカードの更新の番号
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後の効果の並び（全体。並びの順に当てる）
 	Effects []*EffectInput `json:"effects"`
 }
@@ -1211,7 +1211,7 @@ type ChangeItemEffectsSuccess struct {
 	// 変えたアイテムの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 操作した後の更新の番号
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeItemEffectsSuccess) IsChangeItemEffectsResult() {}
@@ -1221,7 +1221,7 @@ type ChangeSpellEffectInput struct {
 	// スペルの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスペルの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えた後の効果（null なら効果なし）
 	Effect *SpellEffectInput `json:"effect,omitempty"`
 }
@@ -1231,7 +1231,7 @@ type ChangeSpellEffectSuccess struct {
 	// 変えたスペルの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたスペルの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (ChangeSpellEffectSuccess) IsChangeSpellEffectResult() {}
@@ -1301,7 +1301,7 @@ type Creature struct {
 	// クリーチャーが持てる効果の種類（画面が選べるものだけを出すため。決まりは core が持つ）
 	AllowedEffectKinds []EffectKind `json:"allowedEffectKinds"`
 	// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 登録した日時
 	RegisteredAt time.Time `json:"registeredAt"`
 	// 最後に変更した日時（変更していなければ登録した日時）
@@ -1328,7 +1328,7 @@ func (this Creature) GetCost() int { return this.Cost }
 func (this Creature) GetRarity() CardRarity { return this.Rarity }
 
 // 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
-func (this Creature) GetRevision() int { return this.Revision }
+func (this Creature) GetRevision() int64 { return this.Revision }
 
 // 登録した日時
 func (this Creature) GetRegisteredAt() time.Time { return this.RegisteredAt }
@@ -1371,7 +1371,7 @@ type DeleteBoardInput struct {
 	// ボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたボードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // ボードを削除した（名前はほかのボードが使えるようになる）
@@ -1387,7 +1387,7 @@ type DeleteGrantDeckInput struct {
 	// 配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた配布デッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // 配布デッキを削除した（名前はほかの配布デッキが使えるようになる）
@@ -1403,7 +1403,7 @@ type DeleteNpcAvatarInput struct {
 	// NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のアバターの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // NPC のアバターを削除した（名前はほかの NPC のアバターが使えるようになる）
@@ -1419,7 +1419,7 @@ type DeleteNpcDeckInput struct {
 	// NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のデッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // NPC のデッキを削除した（名前はほかの NPC のデッキが使えるようになる）
@@ -1435,7 +1435,7 @@ type DeleteNpcMindsetInput struct {
 	// NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC の思考パターンの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // NPC の思考パターンを削除した（名前はほかの NPC の思考パターンが使えるようになる）
@@ -1451,7 +1451,7 @@ type DeletePresetDeckInput struct {
 	// プリセットデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたプリセットデッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // プリセットデッキを削除した（名前はほかのプリセットデッキが使えるようになる）
@@ -1467,7 +1467,7 @@ type DeleteStarterSetInput struct {
 	// スターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // スターターセットを削除した（名前はほかのスターターセットが使えるようになる）
@@ -2209,7 +2209,7 @@ type Item struct {
 	// 今の分類で持てる効果の種類（画面が選べるものだけを出すため。分類ごとの決まりは core が持つ）
 	AllowedEffectKinds []EffectKind `json:"allowedEffectKinds"`
 	// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 登録した日時
 	RegisteredAt time.Time `json:"registeredAt"`
 	// 最後に変更した日時（変更していなければ登録した日時）
@@ -2236,7 +2236,7 @@ func (this Item) GetCost() int { return this.Cost }
 func (this Item) GetRarity() CardRarity { return this.Rarity }
 
 // 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
-func (this Item) GetRevision() int { return this.Revision }
+func (this Item) GetRevision() int64 { return this.Revision }
 
 // 登録した日時
 func (this Item) GetRegisteredAt() time.Time { return this.RegisteredAt }
@@ -2477,7 +2477,7 @@ type NpcMindset struct {
 	// 採点基準ごとの重み（基準のすべてを持つ）。重みは 0〜100 の整数で、0 はその基準を見ない。点の付く段階（配置・侵略・攻める・守る・手放す・領地コマンド・ターンを終える）で効く
 	CriterionWeights []*NpcMindsetCriterionWeight `json:"criterionWeights"`
 	// 更新の番号（画面が見ていた版。変える・消す操作の入力にそのまま渡す。利用者には見せない）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 登録した日時
 	RegisteredAt time.Time `json:"registeredAt"`
 	// 最後に変更した日時（変更していなければ登録した日時）
@@ -2764,7 +2764,7 @@ type PublishBoardInput struct {
 	// ボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたボードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // ボードを公開中にした（すでに公開中なら何も変えず、revision も進まない）
@@ -2772,7 +2772,7 @@ type PublishBoardSuccess struct {
 	// 公開したボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 公開したボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (PublishBoardSuccess) IsPublishBoardResult() {}
@@ -2782,7 +2782,7 @@ type PublishCardInput struct {
 	// カード（Creature・Item・Spell）の公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたカードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // カードを公開中にした（すでに公開中なら何も変えず、revision も進まない）
@@ -2790,7 +2790,7 @@ type PublishCardSuccess struct {
 	// 公開したカードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 公開したカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (PublishCardSuccess) IsPublishCardResult() {}
@@ -2800,7 +2800,7 @@ type PublishGrantDeckInput struct {
 	// 配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた配布デッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // 配布デッキを公開中にした（すでに公開中なら何も変えず、revision も進まない）
@@ -2808,7 +2808,7 @@ type PublishGrantDeckSuccess struct {
 	// 公開した配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 公開した配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (PublishGrantDeckSuccess) IsPublishGrantDeckResult() {}
@@ -2818,7 +2818,7 @@ type PublishNpcAvatarInput struct {
 	// NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のアバターの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // NPC のアバターを公開中にした（すでに公開中なら何も変えず、revision も進まない）
@@ -2826,7 +2826,7 @@ type PublishNpcAvatarSuccess struct {
 	// 公開した NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 公開した NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (PublishNpcAvatarSuccess) IsPublishNpcAvatarResult() {}
@@ -2836,7 +2836,7 @@ type PublishNpcDeckInput struct {
 	// NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のデッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // NPC のデッキを公開中にした（すでに公開中なら何も変えず、revision も進まない）
@@ -2844,7 +2844,7 @@ type PublishNpcDeckSuccess struct {
 	// 公開した NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 公開した NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (PublishNpcDeckSuccess) IsPublishNpcDeckResult() {}
@@ -2854,7 +2854,7 @@ type PublishNpcMindsetInput struct {
 	// NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC の思考パターンの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // NPC の思考パターンを公開中にした（すでに公開中なら何も変えず、revision も進まない）
@@ -2862,7 +2862,7 @@ type PublishNpcMindsetSuccess struct {
 	// 公開した NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 公開した NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (PublishNpcMindsetSuccess) IsPublishNpcMindsetResult() {}
@@ -2872,7 +2872,7 @@ type PublishStarterSetInput struct {
 	// スターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // スターターセットを公開中にした（すでに公開中なら何も変えず、revision も進まない）
@@ -2880,7 +2880,7 @@ type PublishStarterSetSuccess struct {
 	// 公開したスターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 公開したスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (PublishStarterSetSuccess) IsPublishStarterSetResult() {}
@@ -2899,7 +2899,7 @@ type RegisterBoardSuccess struct {
 	// 登録したボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 登録したボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RegisterBoardSuccess) IsRegisterBoardResult() {}
@@ -2951,7 +2951,7 @@ type RegisterGrantDeckFromPresetDeckSuccess struct {
 	// 登録した配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 登録した配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RegisterGrantDeckFromPresetDeckSuccess) IsRegisterGrantDeckFromPresetDeckResult() {}
@@ -2967,7 +2967,7 @@ type RegisterGrantDeckSuccess struct {
 	// 登録した配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 登録した配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RegisterGrantDeckSuccess) IsRegisterGrantDeckResult() {}
@@ -2997,7 +2997,7 @@ type RegisterNpcAvatarSuccess struct {
 	// 登録した NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 登録した NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RegisterNpcAvatarSuccess) IsRegisterNpcAvatarResult() {}
@@ -3015,7 +3015,7 @@ type RegisterNpcDeckFromPresetDeckSuccess struct {
 	// 登録した NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 登録した NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RegisterNpcDeckFromPresetDeckSuccess) IsRegisterNpcDeckFromPresetDeckResult() {}
@@ -3031,7 +3031,7 @@ type RegisterNpcDeckSuccess struct {
 	// 登録した NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 登録した NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RegisterNpcDeckSuccess) IsRegisterNpcDeckResult() {}
@@ -3047,7 +3047,7 @@ type RegisterNpcMindsetSuccess struct {
 	// 登録した NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 登録した NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RegisterNpcMindsetSuccess) IsRegisterNpcMindsetResult() {}
@@ -3063,7 +3063,7 @@ type RegisterPresetDeckSuccess struct {
 	// 登録したプリセットデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 登録したプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RegisterPresetDeckSuccess) IsRegisterPresetDeckResult() {}
@@ -3093,7 +3093,7 @@ type RegisterStarterSetSuccess struct {
 	// 登録したスターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 登録したスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RegisterStarterSetSuccess) IsRegisterStarterSetResult() {}
@@ -3119,7 +3119,7 @@ type RenameBoardInput struct {
 	// ボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたボードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 新しい名前（1〜50 文字。前後の空白は除いて保存する）
 	Name string `json:"name"`
 }
@@ -3129,7 +3129,7 @@ type RenameBoardSuccess struct {
 	// 変えたボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RenameBoardSuccess) IsRenameBoardResult() {}
@@ -3139,7 +3139,7 @@ type RenameGrantDeckInput struct {
 	// 配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた配布デッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 新しい名前（1〜50 文字。前後の空白は除いて保存する）
 	Name string `json:"name"`
 }
@@ -3149,7 +3149,7 @@ type RenameGrantDeckSuccess struct {
 	// 変えた配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RenameGrantDeckSuccess) IsRenameGrantDeckResult() {}
@@ -3159,7 +3159,7 @@ type RenameNpcAvatarInput struct {
 	// NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のアバターの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 新しい名前（1〜20 文字。前後の空白は除いて保存する）
 	Name string `json:"name"`
 }
@@ -3169,7 +3169,7 @@ type RenameNpcAvatarSuccess struct {
 	// 変えた NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RenameNpcAvatarSuccess) IsRenameNpcAvatarResult() {}
@@ -3179,7 +3179,7 @@ type RenameNpcDeckInput struct {
 	// NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のデッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 新しい名前（1〜50 文字。前後の空白は除いて保存する）
 	Name string `json:"name"`
 }
@@ -3189,7 +3189,7 @@ type RenameNpcDeckSuccess struct {
 	// 変えた NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RenameNpcDeckSuccess) IsRenameNpcDeckResult() {}
@@ -3199,7 +3199,7 @@ type RenameNpcMindsetInput struct {
 	// NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC の思考パターンの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 新しい名前（1〜20 文字。前後の空白は除いて保存する）
 	Name string `json:"name"`
 }
@@ -3209,7 +3209,7 @@ type RenameNpcMindsetSuccess struct {
 	// 変えた NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RenameNpcMindsetSuccess) IsRenameNpcMindsetResult() {}
@@ -3219,7 +3219,7 @@ type RenamePresetDeckInput struct {
 	// プリセットデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたプリセットデッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 新しい名前（1〜50 文字。前後の空白は除いて保存する）
 	Name string `json:"name"`
 }
@@ -3229,7 +3229,7 @@ type RenamePresetDeckSuccess struct {
 	// 変えたプリセットデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RenamePresetDeckSuccess) IsRenamePresetDeckResult() {}
@@ -3239,7 +3239,7 @@ type RenameStarterSetInput struct {
 	// スターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 新しい名前（1〜20 文字。前後の空白は除いて保存する）
 	Name string `json:"name"`
 }
@@ -3249,7 +3249,7 @@ type RenameStarterSetSuccess struct {
 	// 変えたスターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RenameStarterSetSuccess) IsRenameStarterSetResult() {}
@@ -3259,7 +3259,7 @@ type RetireBoardInput struct {
 	// ボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたボードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // ボードを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
@@ -3267,7 +3267,7 @@ type RetireBoardSuccess struct {
 	// 使用不可にしたボードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 使用不可にしたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RetireBoardSuccess) IsRetireBoardResult() {}
@@ -3277,7 +3277,7 @@ type RetireCardInput struct {
 	// カード（Creature・Item・Spell）の公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたカードの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // カードを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
@@ -3285,7 +3285,7 @@ type RetireCardSuccess struct {
 	// 使用不可にしたカードの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 使用不可にしたカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RetireCardSuccess) IsRetireCardResult() {}
@@ -3295,7 +3295,7 @@ type RetireGrantDeckInput struct {
 	// 配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた配布デッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // 配布デッキを使用不可にした（すでに使用不可なら何も変えず、revision も進まない。新しいプレイヤーには配らない）
@@ -3303,7 +3303,7 @@ type RetireGrantDeckSuccess struct {
 	// 使用不可にした配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 使用不可にした配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RetireGrantDeckSuccess) IsRetireGrantDeckResult() {}
@@ -3313,7 +3313,7 @@ type RetireNpcAvatarInput struct {
 	// NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のアバターの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // NPC のアバターを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
@@ -3321,7 +3321,7 @@ type RetireNpcAvatarSuccess struct {
 	// 使用不可にした NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 使用不可にした NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RetireNpcAvatarSuccess) IsRetireNpcAvatarResult() {}
@@ -3331,7 +3331,7 @@ type RetireNpcDeckInput struct {
 	// NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のデッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // NPC のデッキを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
@@ -3339,7 +3339,7 @@ type RetireNpcDeckSuccess struct {
 	// 使用不可にした NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 使用不可にした NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RetireNpcDeckSuccess) IsRetireNpcDeckResult() {}
@@ -3349,7 +3349,7 @@ type RetireNpcMindsetInput struct {
 	// NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC の思考パターンの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // NPC の思考パターンを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
@@ -3357,7 +3357,7 @@ type RetireNpcMindsetSuccess struct {
 	// 使用不可にした NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 使用不可にした NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RetireNpcMindsetSuccess) IsRetireNpcMindsetResult() {}
@@ -3367,7 +3367,7 @@ type RetireStarterSetInput struct {
 	// スターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 // スターターセットを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
@@ -3375,7 +3375,7 @@ type RetireStarterSetSuccess struct {
 	// 使用不可にしたスターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 使用不可にしたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (RetireStarterSetSuccess) IsRetireStarterSetResult() {}
@@ -3520,7 +3520,7 @@ type SetGrantDeckCardCountsInput struct {
 	// 配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた配布デッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れる・増やすカードは公開中だけ）
 	Cards []*DeckCardCountInput `json:"cards"`
 }
@@ -3530,7 +3530,7 @@ type SetGrantDeckCardCountsSuccess struct {
 	// 変えた配布デッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetGrantDeckCardCountsSuccess) IsSetGrantDeckCardCountsResult() {}
@@ -3540,7 +3540,7 @@ type SetNpcAvatarDecksInput struct {
 	// NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のアバターの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 使う NPC のデッキの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは公開中のものだけ）
 	DeckIds []uuid.UUID `json:"deckIds"`
 }
@@ -3550,7 +3550,7 @@ type SetNpcAvatarDecksSuccess struct {
 	// 変えた NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetNpcAvatarDecksSuccess) IsSetNpcAvatarDecksResult() {}
@@ -3560,7 +3560,7 @@ type SetNpcAvatarMindsetsInput struct {
 	// NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のアバターの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 使う NPC の思考パターンの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じ思考パターンは 2 回入れられない。新しく入れる思考パターンは公開中のものだけ）
 	MindsetIds []uuid.UUID `json:"mindsetIds"`
 }
@@ -3570,7 +3570,7 @@ type SetNpcAvatarMindsetsSuccess struct {
 	// 変えた NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetNpcAvatarMindsetsSuccess) IsSetNpcAvatarMindsetsResult() {}
@@ -3580,7 +3580,7 @@ type SetNpcDeckCardCountsInput struct {
 	// NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のデッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れる・増やすカードは公開中だけ）
 	Cards []*DeckCardCountInput `json:"cards"`
 }
@@ -3590,7 +3590,7 @@ type SetNpcDeckCardCountsSuccess struct {
 	// 変えた NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetNpcDeckCardCountsSuccess) IsSetNpcDeckCardCountsResult() {}
@@ -3600,7 +3600,7 @@ type SetNpcMindsetActionWeightsInput struct {
 	// NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC の思考パターンの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 行動の種類ごとの重み（今の重みをこの一覧に置き換える。種類のすべてを 1 回ずつ入れる）
 	Weights []*NpcMindsetActionWeightInput `json:"weights"`
 }
@@ -3610,7 +3610,7 @@ type SetNpcMindsetActionWeightsSuccess struct {
 	// 変えた NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetNpcMindsetActionWeightsSuccess) IsSetNpcMindsetActionWeightsResult() {}
@@ -3620,7 +3620,7 @@ type SetNpcMindsetCriterionWeightsInput struct {
 	// NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC の思考パターンの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 採点基準ごとの重み（今の重みをこの一覧に置き換える。基準のすべてを 1 回ずつ入れる）
 	Weights []*NpcMindsetCriterionWeightInput `json:"weights"`
 }
@@ -3630,7 +3630,7 @@ type SetNpcMindsetCriterionWeightsSuccess struct {
 	// 変えた NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えた NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetNpcMindsetCriterionWeightsSuccess) IsSetNpcMindsetCriterionWeightsResult() {}
@@ -3640,7 +3640,7 @@ type SetPresetDeckCardCountsInput struct {
 	// プリセットデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたプリセットデッキの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り）
 	Cards []*DeckCardCountInput `json:"cards"`
 }
@@ -3650,7 +3650,7 @@ type SetPresetDeckCardCountsSuccess struct {
 	// 変えたプリセットデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetPresetDeckCardCountsSuccess) IsSetPresetDeckCardCountsResult() {}
@@ -3660,7 +3660,7 @@ type SetStarterSetGrantDecksInput struct {
 	// スターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 配るデッキ（配布デッキ）の公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは公開中のものだけ）
 	GrantDeckIds []uuid.UUID `json:"grantDeckIds"`
 }
@@ -3670,7 +3670,7 @@ type SetStarterSetGrantDecksSuccess struct {
 	// 変えたスターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetStarterSetGrantDecksSuccess) IsSetStarterSetGrantDecksResult() {}
@@ -3680,7 +3680,7 @@ type SetStarterSetUnlockBoardsInput struct {
 	// スターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 解放するボードの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じボードは 2 回入れられない。新しく入れるボードは公開中のものだけ）
 	UnlockBoardIds []uuid.UUID `json:"unlockBoardIds"`
 }
@@ -3690,7 +3690,7 @@ type SetStarterSetUnlockBoardsSuccess struct {
 	// 変えたスターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetStarterSetUnlockBoardsSuccess) IsSetStarterSetUnlockBoardsResult() {}
@@ -3700,7 +3700,7 @@ type SetStarterSetUnlockNpcAvatarsInput struct {
 	// スターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 解放する NPC のアバターの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じアバターは 2 回入れられない。新しく入れるアバターは公開中のものだけ）
 	UnlockNpcAvatarIds []uuid.UUID `json:"unlockNpcAvatarIds"`
 }
@@ -3710,7 +3710,7 @@ type SetStarterSetUnlockNpcAvatarsSuccess struct {
 	// 変えたスターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 }
 
 func (SetStarterSetUnlockNpcAvatarsSuccess) IsSetStarterSetUnlockNpcAvatarsResult() {}
@@ -3746,7 +3746,7 @@ type Spell struct {
 	// 効果（効果が無ければ null。効果の無いスペルは、対戦で使えない）
 	Effect SpellEffect `json:"effect,omitempty"`
 	// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
-	Revision int `json:"revision"`
+	Revision int64 `json:"revision"`
 	// 登録した日時
 	RegisteredAt time.Time `json:"registeredAt"`
 	// 最後に変更した日時（変更していなければ登録した日時）
@@ -3773,7 +3773,7 @@ func (this Spell) GetCost() int { return this.Cost }
 func (this Spell) GetRarity() CardRarity { return this.Rarity }
 
 // 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
-func (this Spell) GetRevision() int { return this.Revision }
+func (this Spell) GetRevision() int64 { return this.Revision }
 
 // 登録した日時
 func (this Spell) GetRegisteredAt() time.Time { return this.RegisteredAt }

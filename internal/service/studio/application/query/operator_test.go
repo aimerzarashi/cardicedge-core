@@ -41,9 +41,9 @@ func TestOperatorHandler_ListReadsNextPageAsOfCursor(t *testing.T) {
 	fake := &fakeOperatorReader{}
 	handler := fake.handler(asOf.Add(24 * time.Hour))
 
-	_, err = handler.List(t.Context(), nil, &encoded)
+	_, listErr := handler.List(t.Context(), nil, &encoded)
 
-	require.NoError(t, err)
+	require.NoError(t, listErr)
 	require.Equal(t, asOf, fake.condition.AsOf)
 	require.Equal(t, &after, fake.condition.After)
 }

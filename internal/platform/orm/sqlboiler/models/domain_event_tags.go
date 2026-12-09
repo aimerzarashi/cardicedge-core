@@ -27,6 +27,8 @@ type DomainEventTag struct {
 	TagTypeID int16 `boil:"tag_type_id" json:"tag_type_id" toml:"tag_type_id" yaml:"tag_type_id"`
 	// タグの値。組み立て方はドメインが種類ごとに決め、ストアは中身を見ない
 	Value string `boil:"value" json:"value" toml:"value" yaml:"value"`
+	// そのタグが付いたイベントの通し番号。1 から隙間なく増え、同じタグの中では commit の順と一致する
+	Version int64 `boil:"version" json:"version" toml:"version" yaml:"version"`
 
 	R *domainEventTagR `boil:"-" json:"-" toml:"-" yaml:"-"`
 	L domainEventTagL  `boil:"-" json:"-" toml:"-" yaml:"-"`
@@ -36,20 +38,24 @@ var DomainEventTagColumns = struct {
 	EventID   string
 	TagTypeID string
 	Value     string
+	Version   string
 }{
 	EventID:   "event_id",
 	TagTypeID: "tag_type_id",
 	Value:     "value",
+	Version:   "version",
 }
 
 var DomainEventTagTableColumns = struct {
 	EventID   string
 	TagTypeID string
 	Value     string
+	Version   string
 }{
 	EventID:   "domain_event_tags.event_id",
 	TagTypeID: "domain_event_tags.tag_type_id",
 	Value:     "domain_event_tags.value",
+	Version:   "domain_event_tags.version",
 }
 
 // Generated where
@@ -58,10 +64,12 @@ var DomainEventTagWhere = struct {
 	EventID   whereHelperint64
 	TagTypeID whereHelperint16
 	Value     whereHelperstring
+	Version   whereHelperint64
 }{
 	EventID:   whereHelperint64{field: "\"domain_event_tags\".\"event_id\""},
 	TagTypeID: whereHelperint16{field: "\"domain_event_tags\".\"tag_type_id\""},
 	Value:     whereHelperstring{field: "\"domain_event_tags\".\"value\""},
+	Version:   whereHelperint64{field: "\"domain_event_tags\".\"version\""},
 }
 
 // DomainEventTagRels is where relationship names are stored.
@@ -120,8 +128,8 @@ func (r *domainEventTagR) GetTagType() *DomainTagType {
 type domainEventTagL struct{}
 
 var (
-	domainEventTagAllColumns            = []string{"event_id", "tag_type_id", "value"}
-	domainEventTagColumnsWithoutDefault = []string{"event_id", "tag_type_id", "value"}
+	domainEventTagAllColumns            = []string{"event_id", "tag_type_id", "value", "version"}
+	domainEventTagColumnsWithoutDefault = []string{"event_id", "tag_type_id", "value", "version"}
 	domainEventTagColumnsWithDefault    = []string{}
 	domainEventTagPrimaryKeyColumns     = []string{"event_id", "tag_type_id", "value"}
 	domainEventTagGeneratedColumns      = []string{}
