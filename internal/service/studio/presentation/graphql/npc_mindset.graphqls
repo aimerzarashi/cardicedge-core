@@ -15,7 +15,7 @@ type NpcMindset {
   "採点基準ごとの重み（基準のすべてを持つ）。重みは 0〜100 の整数で、0 はその基準を見ない。点の付く段階（配置・侵略・攻める・守る・手放す・領地コマンド・ターンを終える）で効く"
   criterionWeights: [NpcMindsetCriterionWeight!]!
   "更新の番号（画面が見ていた版。変える・消す操作の入力にそのまま渡す。利用者には見せない）"
-  revision: Int!
+  revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
   "最後に変更した日時（変更していなければ登録した日時）"
@@ -190,7 +190,7 @@ type RegisterNpcMindsetSuccess {
   "登録した NPC の思考パターンの公開用の ID"
   id: UUID!
   "登録した NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC の思考パターンの登録の結果"
@@ -201,7 +201,7 @@ input RenameNpcMindsetInput {
   "NPC の思考パターンの公開用の ID"
   id: UUID!
   "画面が見ていた NPC の思考パターンの revision"
-  revision: Int!
+  revision: BigInt!
   "新しい名前（1〜20 文字。前後の空白は除いて保存する）"
   name: String!
 }
@@ -211,7 +211,7 @@ type RenameNpcMindsetSuccess {
   "変えた NPC の思考パターンの公開用の ID"
   id: UUID!
   "変えた NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC の思考パターンの名前の変更の結果（準備中のものだけ変えられる）"
@@ -237,7 +237,7 @@ input SetNpcMindsetActionWeightsInput {
   "NPC の思考パターンの公開用の ID"
   id: UUID!
   "画面が見ていた NPC の思考パターンの revision"
-  revision: Int!
+  revision: BigInt!
   "行動の種類ごとの重み（今の重みをこの一覧に置き換える。種類のすべてを 1 回ずつ入れる）"
   weights: [NpcMindsetActionWeightInput!]!
 }
@@ -247,7 +247,7 @@ type SetNpcMindsetActionWeightsSuccess {
   "変えた NPC の思考パターンの公開用の ID"
   id: UUID!
   "変えた NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 """
@@ -276,7 +276,7 @@ input SetNpcMindsetCriterionWeightsInput {
   "NPC の思考パターンの公開用の ID"
   id: UUID!
   "画面が見ていた NPC の思考パターンの revision"
-  revision: Int!
+  revision: BigInt!
   "採点基準ごとの重み（今の重みをこの一覧に置き換える。基準のすべてを 1 回ずつ入れる）"
   weights: [NpcMindsetCriterionWeightInput!]!
 }
@@ -286,7 +286,7 @@ type SetNpcMindsetCriterionWeightsSuccess {
   "変えた NPC の思考パターンの公開用の ID"
   id: UUID!
   "変えた NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC の思考パターンの採点基準ごとの重みの変更の結果（準備中のものだけ変えられる）。入力の誤りの項目名は行動の種類の重みと同じ"
@@ -303,7 +303,7 @@ input DeleteNpcMindsetInput {
   "NPC の思考パターンの公開用の ID"
   id: UUID!
   "画面が見ていた NPC の思考パターンの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC の思考パターンを削除した（名前はほかの NPC の思考パターンが使えるようになる）"
@@ -325,7 +325,7 @@ input PublishNpcMindsetInput {
   "NPC の思考パターンの公開用の ID"
   id: UUID!
   "画面が見ていた NPC の思考パターンの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC の思考パターンを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
@@ -333,7 +333,7 @@ type PublishNpcMindsetSuccess {
   "公開した NPC の思考パターンの公開用の ID"
   id: UUID!
   "公開した NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC の思考パターンの公開の結果（準備中・使用不可から公開中にできる。満たす条件は無い）"
@@ -348,7 +348,7 @@ input RetireNpcMindsetInput {
   "NPC の思考パターンの公開用の ID"
   id: UUID!
   "画面が見ていた NPC の思考パターンの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC の思考パターンを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）"
@@ -356,7 +356,7 @@ type RetireNpcMindsetSuccess {
   "使用不可にした NPC の思考パターンの公開用の ID"
   id: UUID!
   "使用不可にした NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "NPC の思考パターンの使用不可の結果"

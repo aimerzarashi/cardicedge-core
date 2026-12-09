@@ -67,3 +67,149 @@ func edgeNodes(connection map[string]any) []map[string]any {
 	}
 	return nodes
 }
+
+const registerCreatureMutation = `mutation ($input: RegisterCreatureInput!) {
+	registerCreature(input: $input) {
+		__typename
+		... on RegisterCreatureSuccess { creature { id name status revision registeredAt updatedAt } }
+		... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } } }
+	}
+}`
+
+const registerItemMutation = `mutation ($input: RegisterItemInput!) {
+	registerItem(input: $input) {
+		__typename
+		... on RegisterItemSuccess { item { id name status category effects { __typename kind } allowedEffectKinds revision registeredAt updatedAt } }
+		... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } } }
+	}
+}`
+
+const registerSpellMutation = `mutation ($input: RegisterSpellInput!) {
+	registerSpell(input: $input) {
+		__typename
+		... on RegisterSpellSuccess { spell { id name status revision registeredAt updatedAt } }
+		... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } } }
+	}
+}`
+
+func registerCreature(t *testing.T, token, name string) map[string]any {
+	t.Helper()
+	return client.Data(t, token, registerCreatureMutation, map[string]any{"input": map[string]any{"name": name}}, "registerCreature")
+}
+
+func registerItem(t *testing.T, token, name string) map[string]any {
+	t.Helper()
+	return client.Data(t, token, registerItemMutation, map[string]any{"input": map[string]any{"name": name}}, "registerItem")
+}
+
+func registerSpell(t *testing.T, token, name string) map[string]any {
+	t.Helper()
+	return client.Data(t, token, registerSpellMutation, map[string]any{"input": map[string]any{"name": name}}, "registerSpell")
+}
+
+const publishCardMutation = `mutation ($input: PublishCardInput!) {
+	publishCard(input: $input) {
+		__typename
+		... on PublishCardSuccess { id revision }
+	}
+}`
+
+const retireCardMutation = `mutation ($input: RetireCardInput!) {
+	retireCard(input: $input) {
+		__typename
+		... on RetireCardSuccess { id revision }
+	}
+}`
+
+const changeCardCostMutation = `mutation ($input: ChangeCardCostInput!) {
+	changeCardCost(input: $input) {
+		__typename
+		... on ChangeCardCostSuccess { id revision }
+		... on ValidationErrors { errors { __typename field ... on FieldTooSmall { min } } }
+	}
+}`
+
+const changeSpellEffectMutation = `mutation ($input: ChangeSpellEffectInput!) {
+	changeSpellEffect(input: $input) {
+		__typename
+		... on ChangeSpellEffectSuccess { id revision }
+		... on ValidationErrors { errors { __typename field ... on FieldTooSmall { min } } }
+	}
+}`
+
+func publishCard(t *testing.T, token string, id, revision any) map[string]any {
+	t.Helper()
+	return client.Data(t, token, publishCardMutation, map[string]any{"input": map[string]any{"id": id, "revision": revision}}, "publishCard")
+}
+
+func retireCard(t *testing.T, token string, id, revision any) map[string]any {
+	t.Helper()
+	return client.Data(t, token, retireCardMutation, map[string]any{"input": map[string]any{"id": id, "revision": revision}}, "retireCard")
+}
+
+func changeCardCost(t *testing.T, token string, id, revision any, cost int) map[string]any {
+	t.Helper()
+	return client.Data(t, token, changeCardCostMutation, map[string]any{"input": map[string]any{"id": id, "revision": revision, "cost": cost}}, "changeCardCost")
+}
+
+func changeSpellEffect(t *testing.T, token string, id, revision, effect any) map[string]any {
+	t.Helper()
+	return client.Data(t, token, changeSpellEffectMutation, map[string]any{"input": map[string]any{"id": id, "revision": revision, "effect": effect}}, "changeSpellEffect")
+}
+
+// カードでない entity の公開用の ID。プリセットデッキ等の操作がまだ無いため、registerGameRules で作ったルールの ID で代える
+func registerNonCardID(t *testing.T, token string) any {
+	t.Helper()
+	result := client.Data(t, token, registerGameRulesMutation, map[string]any{"input": gameRulesInput("Rules " + testhelper.UniqueID(t)[:8])}, "registerGameRules")
+	require.Equal(t, "RegisterGameRulesSuccess", result["__typename"])
+	return result["id"]
+}
+
+// 登録した直後のカードの id と revision。種類によらず同じ操作で状態を変えられることを、3 種類で確かめる
+func registerEachKind(t *testing.T, token, id string) map[string]map[string]any {
+	t.Helper()
+	return map[string]map[string]any{
+		"creature": registerCreature(t, token, "ドラゴン-"+id)["creature"].(map[string]any),
+		"item":     registerItem(t, token, "ポーション-"+id)["item"].(map[string]any),
+		"spell":    registerSpell(t, token, "ファイアボール-"+id)["spell"].(map[string]any),
+	}
+}
+
+const cardsQuery = `query ($filter: CardFilter, $first: Int, $after: String) {
+	cards(filter: $filter, first: $first, after: $after) {
+		__typename
+		... on CardConnection {
+			edges { cursor node { __typename id name status cost rarity revision registeredAt updatedAt } }
+			pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
+		}
+		... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } ... on FieldOutOfRange { min max } } }
+	}
+}`
+
+func listCards(t *testing.T, token string, variables map[string]any) map[string]any {
+	t.Helper()
+	return client.Data(t, token, cardsQuery, variables, "cards")
+}
+
+// 投影されるまで待ち、名前に id を含むカードが want 件そろった一覧を返す
+func waitCards(t *testing.T, token, id string, want int) map[string]any {
+	t.Helper()
+	var connection map[string]any
+	testhelper.Eventually(t, func(c *assert.CollectT) {
+		var err error
+		connection, err = client.TryData(t.Context(), token, cardsQuery, map[string]any{"filter": map[string]any{"nameContains": id}}, "cards")
+		if assert.NoError(c, err) {
+			assert.Len(c, connection["edges"], want)
+		}
+	})
+	return connection
+}
+
+// edges の node の名前を並べる
+func cardNames(connection map[string]any) []string {
+	names := []string{}
+	for _, edge := range connection["edges"].([]any) {
+		names = append(names, edge.(map[string]any)["node"].(map[string]any)["name"].(string))
+	}
+	return names
+}

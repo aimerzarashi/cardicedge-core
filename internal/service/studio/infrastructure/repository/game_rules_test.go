@@ -44,9 +44,9 @@ func TestGameRulesWriter_GetRejectsRulesNotProjected(t *testing.T) {
 	gameRulesID, _, err := ids.Issue(ctx)
 	require.NoError(t, err)
 
-	_, err = writer.Get(ctx, gameRulesID)
+	_, getErr := writer.Get(ctx, gameRulesID)
 
-	require.ErrorIs(t, err, repository.ErrGameRulesNotProjected)
+	require.ErrorIs(t, getErr, repository.ErrGameRulesNotProjected)
 }
 
 func TestGameRulesReader_GetByNameReadsRulesWithTheNormalizedName(t *testing.T) {

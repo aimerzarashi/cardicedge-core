@@ -271,8 +271,10 @@ func TestPolicy_ResumesAfterRestartWithoutDuplicatesOrGaps(t *testing.T) {
 	require.NoError(t, first.RegisterPolicy(recorder.policy(2, "recorder", operatorSubscriptions())))
 	f.start(t, first)
 	before := f.registerOperator(t)
+	// 受け箱の行が消えるまで待つ。Handle の後、行を消す前に止めると、もう 1 回動くのが決まり（少なくとも 1 回）で、
+	// このテストが確かめる「処理し終えた後に止めて動かし直す」場面ではなくなるため
 	require.Eventually(t, func() bool {
-		return len(recorder.eventTypesOf(before)) == 2
+		return len(recorder.eventTypesOf(before)) == 2 && f.inboxCount(t, 2) == 0
 	}, waitFor, tick)
 	first.Stop()
 

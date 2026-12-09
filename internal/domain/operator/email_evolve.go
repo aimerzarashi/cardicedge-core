@@ -5,20 +5,15 @@ import (
 )
 
 // 初期状態を受け取らないのは、名簿には始まりが無く、最初のイベントが誰のものかも決まっていないため。
-// loaded のうち、メールアドレスのタグと、それを持つイベントだけを集める
-// （複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
-func EvolveOperatorEmail(loaded domain.Loaded) (OperatorEmailState, error) {
-	state := OperatorEmailState{Users: map[Email]ID{}, Linked: map[Email]bool{}, Versions: domain.NewVersions()}
-	for tag, version := range loaded.Versions {
-		if tag.Type == operatorEmailTagType {
-			state.Versions[tag] = version
-		}
-	}
-	for _, event := range loaded.Events {
-		if !domain.HasTagOfType(event, operatorEmailTagType) {
+// email は Load で読んだアドレス（イベントが無くても、そのタグを版 0 で Save に渡すため）。
+// 読んだイベントのうち、メールアドレスのタグを持つものだけを集める（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
+func EvolveOperatorEmail(email Email, events []domain.RecordedEvent) (OperatorEmailState, error) {
+	state := OperatorEmailState{Users: map[Email]ID{}, Linked: map[Email]bool{}, Versions: domain.NewVersions(OperatorEmailTag(email))}
+	for _, recorded := range events {
+		if !domain.HasTagOfType(recorded.Event, operatorEmailTagType) {
 			continue
 		}
-		switch e := event.(type) {
+		switch e := recorded.Event.(type) {
 		case *OperatorEmailRegisteredEvent:
 			// 名簿の判定を通らずに同じアドレスで 2 人目が入るのは、壊れた記録
 			if _, used := state.Users[e.Email]; used {
@@ -34,6 +29,7 @@ func EvolveOperatorEmail(loaded domain.Loaded) (OperatorEmailState, error) {
 		default:
 			return OperatorEmailState{}, ErrInvalidOperatorEmailState
 		}
+		state.Versions = state.Versions.Refresh(recorded.Tags)
 	}
 	return state, nil
 }

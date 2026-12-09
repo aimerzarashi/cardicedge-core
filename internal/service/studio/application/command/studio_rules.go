@@ -63,11 +63,13 @@ func (c *StudioRulesHandler) RegisterInitial(ctx context.Context) (bool, error) 
 	if err != nil {
 		return false, err
 	}
-	_, err = c.register(ctx, name, studiorules.Defaults())
-	if errors.Is(err, studiorules.ErrStudioRulesNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
-		return false, nil
+	if _, err := c.register(ctx, name, studiorules.Defaults()); err != nil {
+		if errors.Is(err, studiorules.ErrStudioRulesNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
+			return false, nil
+		}
+		return false, err
 	}
-	return err == nil, err
+	return true, nil
 }
 
 func (c *StudioRulesHandler) register(ctx context.Context, name studiorules.Name, rules studiorules.Rules) (uuid.UUID, error) {
@@ -76,7 +78,7 @@ func (c *StudioRulesHandler) register(ctx context.Context, name studiorules.Name
 	if err != nil {
 		return uuid.Nil, err
 	}
-	nameState, err := studiorules.EvolveStudioRulesName(loaded)
+	nameState, err := studiorules.EvolveStudioRulesName(name, loaded)
 	if err != nil {
 		return uuid.Nil, err
 	}
@@ -100,7 +102,7 @@ func (c *StudioRulesHandler) register(ctx context.Context, name studiorules.Name
 		if err != nil {
 			return uuid.Nil, err
 		}
-		if err := c.store.Save(ctx, versions, append(registered, nameRegistered...)); err != nil {
+		if _, err := c.store.Save(ctx, versions, append(registered, nameRegistered...)); err != nil {
 			return uuid.Nil, err
 		}
 		return publicID, nil

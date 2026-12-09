@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerules"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorules"
@@ -47,6 +48,9 @@ type Studio struct {
 	studioRules      *command.StudioRulesHandler
 	studioRulesQuery *query.StudioRulesHandler
 	studioRulesIDs   domain.Identifier[studiorules.ID]
+	cards            *command.CardHandler
+	cardQuery        *query.CardHandler
+	cardIDs          domain.Identifier[card.ID]
 }
 
 // 購読者の id と名前。全サービスの購読者を 1 か所で見渡せるよう、一覧は internal/wiring が持って渡す
@@ -54,31 +58,42 @@ type Subscribers struct {
 	Operators   eventdriven.Subscriber
 	GameRules   eventdriven.Subscriber
 	StudioRules eventdriven.Subscriber
+	Cards       eventdriven.Subscriber
 }
 
 // registry は studio の DB で種別を合わせて照合したもの
 func New(config Config, registry *domaindef.Registry) (*Studio, error) {
-	store, err := eventstore.New(registry, operator.Types(), gamerules.Types(), studiorules.Types())
+	store, err := eventstore.New(registry, operator.Types(), gamerules.Types(), studiorules.Types(), card.Types())
 	if err != nil {
 		return nil, err
 	}
+	// DB（timestamptz）はマイクロ秒までしか持たないため、そろえておく（そろえないと、コマンドが返す日時と、
+	// 保存したイベントから作る一覧の日時が食い違う）
+	now := func() time.Time {
+		return time.Now().UTC().Truncate(time.Microsecond)
+	}
 	operatorIDs := identifier.New(registry, operator.NewID)
-	operators := command.NewOperatorHandler(store, operatorIDs, time.Now)
+	operators := command.NewOperatorHandler(store, operatorIDs, now)
 	operatorReader := repository.NewOperatorReader()
 	operatorList := query.NewOperatorHandler(operatorReader.List, operatorReader.Get, operatorIDs.PublicID, time.Now)
 	gameRulesIDs := identifier.New(registry, gamerules.NewID)
 	studioRulesIDs := identifier.New(registry, studiorules.NewID)
+	cardIDs := identifier.New(registry, card.NewID)
+	cardReader := repository.NewCardReader()
 	return &Studio{
 		config:           config,
 		operators:        operators,
 		operatorList:     operatorList,
 		operatorIDs:      operatorIDs,
-		gameRules:        command.NewGameRulesHandler(store, gameRulesIDs, time.Now),
+		gameRules:        command.NewGameRulesHandler(store, gameRulesIDs, now),
 		gameRulesQuery:   query.NewGameRulesHandler(repository.NewGameRulesReader().GetByName),
 		gameRulesIDs:     gameRulesIDs,
-		studioRules:      command.NewStudioRulesHandler(store, studioRulesIDs, time.Now),
+		studioRules:      command.NewStudioRulesHandler(store, studioRulesIDs, now),
 		studioRulesQuery: query.NewStudioRulesHandler(repository.NewStudioRulesReader().GetByName),
 		studioRulesIDs:   studioRulesIDs,
+		cards:            command.NewCardHandler(store, cardIDs, now),
+		cardQuery:        query.NewCardHandler(cardReader.List, cardReader.Get),
+		cardIDs:          cardIDs,
 	}, nil
 }
 
@@ -86,6 +101,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 	operators := repository.NewOperatorWriter(c.operatorIDs)
 	gameRules := repository.NewGameRulesWriter(c.gameRulesIDs)
 	studioRules := repository.NewStudioRulesWriter(c.studioRulesIDs)
+	cards := repository.NewCardWriter(c.cardIDs, c.operatorIDs)
 	return errors.Join(
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Operators,
@@ -95,7 +111,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				eventdriven.On(func(e *operator.OperatorEmailRegisteredEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
 				eventdriven.On(func(e *operator.OperatorAccountLinkedEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
 			},
-			Apply: func(ctx context.Context, event domain.Event) error {
+			Apply: func(ctx context.Context, _ int64, event domain.Event) error {
 				return applyOperator(ctx, operators, event)
 			},
 		}),
@@ -106,7 +122,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				eventdriven.On(func(e *gamerules.GameRulesRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRulesID) }),
 				eventdriven.On(func(e *gamerules.GameRulesNameRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRulesID) }),
 			},
-			Apply: func(ctx context.Context, event domain.Event) error {
+			Apply: func(ctx context.Context, _ int64, event domain.Event) error {
 				return applyGameRules(ctx, gameRules, event)
 			},
 		}),
@@ -117,11 +133,90 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				eventdriven.On(func(e *studiorules.StudioRulesRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRulesID) }),
 				eventdriven.On(func(e *studiorules.StudioRulesNameRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRulesID) }),
 			},
-			Apply: func(ctx context.Context, event domain.Event) error {
+			Apply: func(ctx context.Context, _ int64, event domain.Event) error {
 				return applyStudioRules(ctx, studioRules, event)
 			},
 		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.Cards,
+			// 単位はカード。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			Subscriptions: cardSubscriptions(),
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyCard(ctx, cards, position, event)
+			},
+		}),
 	)
+}
+
+func cardSubscriptions() []eventdriven.Subscription {
+	return []eventdriven.Subscription{
+		eventdriven.On(func(e *card.CardCreatureRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardItemRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardSpellRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardNameRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardPublishedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardRetiredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardCostChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardRarityChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardCreatureElementsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardCreatureStatsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardCreatureItemRestrictionsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardCreaturePlacementRestrictionsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardCreatureEffectsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardItemCategoryChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardItemEffectsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardSpellEffectChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+	}
+}
+
+// 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrCardNotProjected で止まり、受け箱に残る）
+func applyCard(ctx context.Context, cards *repository.CardWriter, position int64, event domain.Event) error {
+	switch event.(type) {
+	case *card.CardCreatureRegisteredEvent, *card.CardItemRegisteredEvent, *card.CardSpellRegisteredEvent:
+		return cards.Upsert(ctx, readmodel.Card{}.Evolve(position, event))
+	}
+	cardID, ok := cardIDOf(event)
+	if !ok {
+		return fmt.Errorf("studio: cards does not apply %s", event.EventType())
+	}
+	state, err := cards.Get(ctx, cardID)
+	if err != nil {
+		return err
+	}
+	return cards.Upsert(ctx, state.Evolve(position, event))
+}
+
+// 登録より後のカードのイベントが指すカード。イベントに共通の口を持たせないのは、payload の型をイベントごとの素の構造体に保つため
+func cardIDOf(event domain.Event) (card.ID, bool) {
+	switch e := event.(type) {
+	case *card.CardNameRegisteredEvent:
+		return e.CardID, true
+	case *card.CardPublishedEvent:
+		return e.CardID, true
+	case *card.CardRetiredEvent:
+		return e.CardID, true
+	case *card.CardCostChangedEvent:
+		return e.CardID, true
+	case *card.CardRarityChangedEvent:
+		return e.CardID, true
+	case *card.CardCreatureElementsChangedEvent:
+		return e.CardID, true
+	case *card.CardCreatureStatsChangedEvent:
+		return e.CardID, true
+	case *card.CardCreatureItemRestrictionsChangedEvent:
+		return e.CardID, true
+	case *card.CardCreaturePlacementRestrictionsChangedEvent:
+		return e.CardID, true
+	case *card.CardCreatureEffectsChangedEvent:
+		return e.CardID, true
+	case *card.CardItemCategoryChangedEvent:
+		return e.CardID, true
+	case *card.CardItemEffectsChangedEvent:
+		return e.CardID, true
+	case *card.CardSpellEffectChangedEvent:
+		return e.CardID, true
+	}
+	return 0, false
 }
 
 // 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrOperatorNotProjected で止まり、受け箱に残る）
@@ -196,25 +291,25 @@ func (c *Studio) RegisterInitialOperator(ctx context.Context, email string) erro
 
 // ctx は studio の DB を載せたもの。どちらも、一度も登録していなければ既定の名前と値で登録する
 func (c *Studio) RegisterInitialRules(ctx context.Context) error {
-	registered, err := c.gameRules.RegisterInitial(ctx)
+	gameRulesRegistered, err := c.gameRules.RegisterInitial(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to register initial game rules: %w", err)
 	}
-	if registered {
+	if gameRulesRegistered {
 		slog.InfoContext(ctx, "registered initial game rules")
 	}
-	registered, err = c.studioRules.RegisterInitial(ctx)
+	studioRulesRegistered, err := c.studioRules.RegisterInitial(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to register initial studio rules: %w", err)
 	}
-	if registered {
+	if studioRulesRegistered {
 		slog.InfoContext(ctx, "registered initial studio rules")
 	}
 	return nil
 }
 
 func (c *Studio) Mount(mux chi.Router, db *sql.DB) {
-	resolver := graphql.NewResolver(c.operatorList, c.gameRules, c.gameRulesQuery, c.studioRules, c.studioRulesQuery)
+	resolver := graphql.NewResolver(c.operatorList, c.gameRules, c.gameRulesQuery, c.studioRules, c.studioRulesQuery, c.cards, c.cardQuery)
 	graphql.NewHandler(mux, resolver, db, c.config.Verifier, c.config.Issuer, c.operators)
 }
 

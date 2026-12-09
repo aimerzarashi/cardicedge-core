@@ -18,7 +18,7 @@ no-auto-timestamps = true
   # イベントストアと読む側の表を人が調べるためのビュー（migrations/0001・0002）も、アプリは読まない
   blacklist = [
     "pg_stat_statements", "pg_stat_statements_info",
-    "domain_entities_view", "domain_events_view", "domain_tag_versions_view",
+    "domain_entities_view", "domain_events_view", "domain_event_tags_view",
     "event_subscriptions_view", "event_subscriber_inbox_view", "event_subscriber_failures_view",
   ]
 

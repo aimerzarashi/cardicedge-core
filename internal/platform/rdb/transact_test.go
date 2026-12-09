@@ -26,8 +26,10 @@ func insert(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	_, err = exec.ExecContext(ctx, `INSERT INTO rdb_transact_test (name) VALUES ($1)`, name)
-	return err
+	if _, err := exec.ExecContext(ctx, `INSERT INTO rdb_transact_test (name) VALUES ($1)`, name); err != nil {
+		return err
+	}
+	return nil
 }
 
 func count(t *testing.T, db *sql.DB) int {

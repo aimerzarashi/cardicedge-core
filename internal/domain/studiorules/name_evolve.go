@@ -5,20 +5,15 @@ import (
 )
 
 // 初期状態を受け取らないのは、名簿には始まりが無く、最初のイベントがどのルールのものかも決まっていないため。
-// loaded のうち、名前のタグと、それを持つイベントだけを集める
-// （複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
-func EvolveStudioRulesName(loaded domain.Loaded) (StudioRulesNameState, error) {
-	state := StudioRulesNameState{Users: map[string]ID{}, Versions: domain.NewVersions()}
-	for tag, version := range loaded.Versions {
-		if tag.Type == studioRulesNameTagType {
-			state.Versions[tag] = version
-		}
-	}
-	for _, event := range loaded.Events {
-		if !domain.HasTagOfType(event, studioRulesNameTagType) {
+// name は Load で読んだ名前（イベントが無くても、そのタグを版 0 で Save に渡すため）。
+// 読んだイベントのうち、名前のタグを持つものだけを集める（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
+func EvolveStudioRulesName(name Name, events []domain.RecordedEvent) (StudioRulesNameState, error) {
+	state := StudioRulesNameState{Users: map[string]ID{}, Versions: domain.NewVersions(StudioRulesNameTag(name))}
+	for _, recorded := range events {
+		if !domain.HasTagOfType(recorded.Event, studioRulesNameTagType) {
 			continue
 		}
-		switch e := event.(type) {
+		switch e := recorded.Event.(type) {
 		case *StudioRulesNameRegisteredEvent:
 			key := domain.NormalizeName(e.Name.String())
 			// 名簿の判定を通らずに同じ名前で 2 つ目が入るのは、壊れた記録
@@ -29,6 +24,7 @@ func EvolveStudioRulesName(loaded domain.Loaded) (StudioRulesNameState, error) {
 		default:
 			return StudioRulesNameState{}, ErrInvalidStudioRulesNameState
 		}
+		state.Versions = state.Versions.Refresh(recorded.Tags)
 	}
 	return state, nil
 }

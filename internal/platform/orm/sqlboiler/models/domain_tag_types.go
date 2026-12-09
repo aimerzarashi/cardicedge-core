@@ -59,17 +59,14 @@ var DomainTagTypeWhere = struct {
 
 // DomainTagTypeRels is where relationship names are stored.
 var DomainTagTypeRels = struct {
-	TagTypeDomainEventTags   string
-	TagTypeDomainTagVersions string
+	TagTypeDomainEventTags string
 }{
-	TagTypeDomainEventTags:   "TagTypeDomainEventTags",
-	TagTypeDomainTagVersions: "TagTypeDomainTagVersions",
+	TagTypeDomainEventTags: "TagTypeDomainEventTags",
 }
 
 // domainTagTypeR is where relationships are stored.
 type domainTagTypeR struct {
-	TagTypeDomainEventTags   DomainEventTagSlice   `boil:"TagTypeDomainEventTags" json:"TagTypeDomainEventTags" toml:"TagTypeDomainEventTags" yaml:"TagTypeDomainEventTags"`
-	TagTypeDomainTagVersions DomainTagVersionSlice `boil:"TagTypeDomainTagVersions" json:"TagTypeDomainTagVersions" toml:"TagTypeDomainTagVersions" yaml:"TagTypeDomainTagVersions"`
+	TagTypeDomainEventTags DomainEventTagSlice `boil:"TagTypeDomainEventTags" json:"TagTypeDomainEventTags" toml:"TagTypeDomainEventTags" yaml:"TagTypeDomainEventTags"`
 }
 
 // NewStruct creates a new relationship struct
@@ -91,22 +88,6 @@ func (r *domainTagTypeR) GetTagTypeDomainEventTags() DomainEventTagSlice {
 	}
 
 	return r.TagTypeDomainEventTags
-}
-
-func (o *DomainTagType) GetTagTypeDomainTagVersions() DomainTagVersionSlice {
-	if o == nil {
-		return nil
-	}
-
-	return o.R.GetTagTypeDomainTagVersions()
-}
-
-func (r *domainTagTypeR) GetTagTypeDomainTagVersions() DomainTagVersionSlice {
-	if r == nil {
-		return nil
-	}
-
-	return r.TagTypeDomainTagVersions
 }
 
 // domainTagTypeL is where Load methods for each relationship are stored.
@@ -439,20 +420,6 @@ func (o *DomainTagType) TagTypeDomainEventTags(mods ...qm.QueryMod) domainEventT
 	return DomainEventTags(queryMods...)
 }
 
-// TagTypeDomainTagVersions retrieves all the domain_tag_version's DomainTagVersions with an executor via tag_type_id column.
-func (o *DomainTagType) TagTypeDomainTagVersions(mods ...qm.QueryMod) domainTagVersionQuery {
-	var queryMods []qm.QueryMod
-	if len(mods) != 0 {
-		queryMods = append(queryMods, mods...)
-	}
-
-	queryMods = append(queryMods,
-		qm.Where("\"domain_tag_versions\".\"tag_type_id\"=?", o.ID),
-	)
-
-	return DomainTagVersions(queryMods...)
-}
-
 // LoadTagTypeDomainEventTags allows an eager lookup of values, cached into the
 // loaded structs of the objects. This is for a 1-M or N-M relationship.
 func (domainTagTypeL) LoadTagTypeDomainEventTags(ctx context.Context, e boil.ContextExecutor, singular bool, maybeDomainTagType any, mods queries.Applicator) error {
@@ -566,119 +533,6 @@ func (domainTagTypeL) LoadTagTypeDomainEventTags(ctx context.Context, e boil.Con
 	return nil
 }
 
-// LoadTagTypeDomainTagVersions allows an eager lookup of values, cached into the
-// loaded structs of the objects. This is for a 1-M or N-M relationship.
-func (domainTagTypeL) LoadTagTypeDomainTagVersions(ctx context.Context, e boil.ContextExecutor, singular bool, maybeDomainTagType any, mods queries.Applicator) error {
-	var slice []*DomainTagType
-	var object *DomainTagType
-
-	if singular {
-		var ok bool
-		object, ok = maybeDomainTagType.(*DomainTagType)
-		if !ok {
-			object = new(DomainTagType)
-			ok = queries.SetFromEmbeddedStruct(&object, &maybeDomainTagType)
-			if !ok {
-				return errors.New(fmt.Sprintf("failed to set %T from embedded struct %T", object, maybeDomainTagType))
-			}
-		}
-	} else {
-		s, ok := maybeDomainTagType.(*[]*DomainTagType)
-		if ok {
-			slice = *s
-		} else {
-			ok = queries.SetFromEmbeddedStruct(&slice, maybeDomainTagType)
-			if !ok {
-				return errors.New(fmt.Sprintf("failed to set %T from embedded struct %T", slice, maybeDomainTagType))
-			}
-		}
-	}
-
-	args := make(map[any]struct{})
-	if singular {
-		if object.R == nil {
-			object.R = &domainTagTypeR{}
-		}
-		args[object.ID] = struct{}{}
-	} else {
-		for _, obj := range slice {
-			if obj.R == nil {
-				obj.R = &domainTagTypeR{}
-			}
-			args[obj.ID] = struct{}{}
-		}
-	}
-
-	if len(args) == 0 {
-		return nil
-	}
-
-	argsSlice := make([]any, len(args))
-	i := 0
-	for arg := range args {
-		argsSlice[i] = arg
-		i++
-	}
-
-	query := NewQuery(
-		qm.From(`domain_tag_versions`),
-		qm.WhereIn(`domain_tag_versions.tag_type_id in ?`, argsSlice...),
-	)
-	if mods != nil {
-		mods.Apply(query)
-	}
-
-	results, err := query.QueryContext(ctx, e)
-	if err != nil {
-		return errors.Wrap(err, "failed to eager load domain_tag_versions")
-	}
-
-	var resultSlice []*DomainTagVersion
-	if err = queries.Bind(results, &resultSlice); err != nil {
-		return errors.Wrap(err, "failed to bind eager loaded slice domain_tag_versions")
-	}
-
-	if err = results.Close(); err != nil {
-		return errors.Wrap(err, "failed to close results in eager load on domain_tag_versions")
-	}
-	if err = results.Err(); err != nil {
-		return errors.Wrap(err, "error occurred during iteration of eager loaded relations for domain_tag_versions")
-	}
-
-	if len(domainTagVersionAfterSelectHooks) != 0 {
-		for _, obj := range resultSlice {
-			if err := obj.doAfterSelectHooks(ctx, e); err != nil {
-				return err
-			}
-		}
-	}
-	if singular {
-		object.R.TagTypeDomainTagVersions = resultSlice
-		for _, foreign := range resultSlice {
-			if foreign.R == nil {
-				foreign.R = &domainTagVersionR{}
-			}
-			foreign.R.TagType = object
-		}
-		return nil
-	}
-
-	for _, foreign := range resultSlice {
-		for _, local := range slice {
-			if local.ID == foreign.TagTypeID {
-				local.R.TagTypeDomainTagVersions = append(local.R.TagTypeDomainTagVersions, foreign)
-				if foreign.R == nil {
-					foreign.R = &domainTagVersionR{}
-				}
-				foreign.R.TagType = local
-				break
-			}
-		}
-	}
-
-	return nil
-}
-
 // AddTagTypeDomainEventTags adds the given related objects to the existing relationships
 // of the domain_tag_type, optionally inserting them as new records.
 // Appends related to o.R.TagTypeDomainEventTags.
@@ -723,59 +577,6 @@ func (o *DomainTagType) AddTagTypeDomainEventTags(ctx context.Context, exec boil
 	for _, rel := range related {
 		if rel.R == nil {
 			rel.R = &domainEventTagR{
-				TagType: o,
-			}
-		} else {
-			rel.R.TagType = o
-		}
-	}
-	return nil
-}
-
-// AddTagTypeDomainTagVersions adds the given related objects to the existing relationships
-// of the domain_tag_type, optionally inserting them as new records.
-// Appends related to o.R.TagTypeDomainTagVersions.
-// Sets related.R.TagType appropriately.
-func (o *DomainTagType) AddTagTypeDomainTagVersions(ctx context.Context, exec boil.ContextExecutor, insert bool, related ...*DomainTagVersion) error {
-	var err error
-	for _, rel := range related {
-		if insert {
-			rel.TagTypeID = o.ID
-			if err = rel.Insert(ctx, exec, boil.Infer()); err != nil {
-				return errors.Wrap(err, "failed to insert into foreign table")
-			}
-		} else {
-			updateQuery := fmt.Sprintf(
-				"UPDATE \"domain_tag_versions\" SET %s WHERE %s",
-				strmangle.SetParamNames("\"", "\"", 1, []string{"tag_type_id"}),
-				strmangle.WhereClause("\"", "\"", 2, domainTagVersionPrimaryKeyColumns),
-			)
-			values := []any{o.ID, rel.ID}
-
-			if boil.IsDebug(ctx) {
-				writer := boil.DebugWriterFrom(ctx)
-				fmt.Fprintln(writer, updateQuery)
-				fmt.Fprintln(writer, values)
-			}
-			if _, err = exec.ExecContext(ctx, updateQuery, values...); err != nil {
-				return errors.Wrap(err, "failed to update foreign table")
-			}
-
-			rel.TagTypeID = o.ID
-		}
-	}
-
-	if o.R == nil {
-		o.R = &domainTagTypeR{
-			TagTypeDomainTagVersions: related,
-		}
-	} else {
-		o.R.TagTypeDomainTagVersions = append(o.R.TagTypeDomainTagVersions, related...)
-	}
-
-	for _, rel := range related {
-		if rel.R == nil {
-			rel.R = &domainTagVersionR{
 				TagType: o,
 			}
 		} else {

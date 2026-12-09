@@ -187,12 +187,11 @@ func (h *Hub) process(ctx context.Context, key workKey, events []eventstore.Stor
 				"subscriber_kind", registered.subscriber.Kind, "subscriber_name", registered.subscriber.Name, "unit", key.unit.String(), "error", err)
 		}
 	}()
+	run := h.project
 	if registered.subscriber.Kind == KindPolicy {
-		err = h.runPolicy(ctx, key, registered, events)
-	} else {
-		err = h.project(ctx, key, registered, events)
+		run = h.runPolicy
 	}
-	if err != nil && ctx.Err() == nil {
+	if err := run(ctx, key, registered, events); err != nil && ctx.Err() == nil {
 		slog.ErrorContext(ctx, "eventdriven: subscriber failed",
 			"subscriber_kind", registered.subscriber.Kind, "subscriber_name", registered.subscriber.Name, "unit", key.unit.String(), "error", err)
 	}

@@ -15,7 +15,7 @@ type GrantDeck {
   "カードの枚数の合計"
   totalCount: Int!
   "更新の番号（画面が見ていた版。変える・消す操作の入力にそのまま渡す。利用者には見せない）"
-  revision: Int!
+  revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
   "最後に変更した日時（変更していなければ登録した日時）"
@@ -120,7 +120,7 @@ type RegisterGrantDeckSuccess {
   "登録した配布デッキの公開用の ID"
   id: UUID!
   "登録した配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "配布デッキの登録の結果"
@@ -139,7 +139,7 @@ type RegisterGrantDeckFromPresetDeckSuccess {
   "登録した配布デッキの公開用の ID"
   id: UUID!
   "登録した配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "プリセットデッキから写した配布デッキの登録の結果"
@@ -155,7 +155,7 @@ input RenameGrantDeckInput {
   "配布デッキの公開用の ID"
   id: UUID!
   "画面が見ていた配布デッキの revision"
-  revision: Int!
+  revision: BigInt!
   "新しい名前（1〜50 文字。前後の空白は除いて保存する）"
   name: String!
 }
@@ -165,7 +165,7 @@ type RenameGrantDeckSuccess {
   "変えた配布デッキの公開用の ID"
   id: UUID!
   "変えた配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "配布デッキの名前の変更の結果（準備中のものだけ変えられる）"
@@ -183,7 +183,7 @@ input SetGrantDeckCardCountsInput {
   "配布デッキの公開用の ID"
   id: UUID!
   "画面が見ていた配布デッキの revision"
-  revision: Int!
+  revision: BigInt!
   "変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れる・増やすカードは公開中だけ）"
   cards: [DeckCardCountInput!]!
 }
@@ -193,7 +193,7 @@ type SetGrantDeckCardCountsSuccess {
   "変えた配布デッキの公開用の ID"
   id: UUID!
   "変えた配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "配布デッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。準備中のものだけ変えられる）"
@@ -210,7 +210,7 @@ input DeleteGrantDeckInput {
   "配布デッキの公開用の ID"
   id: UUID!
   "画面が見ていた配布デッキの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "配布デッキを削除した（名前はほかの配布デッキが使えるようになる）"
@@ -232,7 +232,7 @@ input PublishGrantDeckInput {
   "配布デッキの公開用の ID"
   id: UUID!
   "画面が見ていた配布デッキの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "配布デッキを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
@@ -240,7 +240,7 @@ type PublishGrantDeckSuccess {
   "公開した配布デッキの公開用の ID"
   id: UUID!
   "公開した配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 # 公開するときの誤りは ValidationErrors の項目 cards に付ける: 合計がちょうど 40 枚でない（FieldTotalMismatch）、
@@ -258,7 +258,7 @@ input RetireGrantDeckInput {
   "配布デッキの公開用の ID"
   id: UUID!
   "画面が見ていた配布デッキの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "配布デッキを使用不可にした（すでに使用不可なら何も変えず、revision も進まない。新しいプレイヤーには配らない）"
@@ -266,7 +266,7 @@ type RetireGrantDeckSuccess {
   "使用不可にした配布デッキの公開用の ID"
   id: UUID!
   "使用不可にした配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "配布デッキの使用不可の結果"

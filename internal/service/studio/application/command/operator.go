@@ -32,11 +32,13 @@ func (c *OperatorHandler) Register(ctx context.Context, emailValue string) error
 	if err != nil {
 		return err
 	}
-	err = c.register(ctx, email)
-	if errors.Is(err, operator.ErrOperatorEmailAlreadyRegistered) {
-		return ErrOperatorEmailAlreadyRegistered
+	if err := c.register(ctx, email); err != nil {
+		if errors.Is(err, operator.ErrOperatorEmailAlreadyRegistered) {
+			return ErrOperatorEmailAlreadyRegistered
+		}
+		return err
 	}
-	return err
+	return nil
 }
 
 // 起動時に呼ぶ。オペレーターを一度も登録していないときだけ登録し、登録したかを返す（2 回目以降の起動で、環境変数を変えても増やさない）。
@@ -50,12 +52,14 @@ func (c *OperatorHandler) RegisterInitial(ctx context.Context, emailValue string
 	if err != nil || registered {
 		return false, err
 	}
-	err = c.register(ctx, email)
-	// 同じ設定の複数台が同時に起動して先を越された。同じアドレスのタグを取り合うので、後の台は衝突するか、名簿に載ったアドレスを見る
-	if errors.Is(err, operator.ErrOperatorEmailAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
-		return false, nil
+	if err := c.register(ctx, email); err != nil {
+		// 同じ設定の複数台が同時に起動して先を越された。同じアドレスのタグを取り合うので、後の台は衝突するか、名簿に載ったアドレスを見る
+		if errors.Is(err, operator.ErrOperatorEmailAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
+			return false, nil
+		}
+		return false, err
 	}
-	return err == nil, err
+	return true, nil
 }
 
 func (c *OperatorHandler) register(ctx context.Context, email operator.Email) error {
@@ -65,12 +69,12 @@ func (c *OperatorHandler) register(ctx context.Context, email operator.Email) er
 	if err != nil {
 		return err
 	}
-	emailState, err := operator.EvolveOperatorEmail(loaded)
+	emailState, err := operator.EvolveOperatorEmail(email, loaded)
 	if err != nil {
 		return err
 	}
 	// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
-	_, err = rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
+	if _, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
 		operatorID, publicID, err := c.identifier.Issue(ctx)
 		if err != nil {
 			return struct{}{}, err
@@ -98,9 +102,14 @@ func (c *OperatorHandler) register(ctx context.Context, email operator.Email) er
 		if err != nil {
 			return struct{}{}, err
 		}
-		return struct{}{}, c.store.Save(ctx, versions, append(registered, emailRegistered...))
-	})
-	return err
+		if _, err := c.store.Save(ctx, versions, append(registered, emailRegistered...)); err != nil {
+			return struct{}{}, err
+		}
+		return struct{}{}, nil
+	}); err != nil {
+		return err
+	}
+	return nil
 }
 
 // 認証ミドルウェアが、検証済みの JWT の値で呼ぶ。(iss, sub) に紐づいたオペレーターを context に載せて返す。
@@ -126,7 +135,7 @@ func (c *OperatorHandler) Authenticate(ctx context.Context, issuerValue, subject
 		if err != nil {
 			return ctx, err
 		}
-		accountState, err := operator.EvolveOperatorAccount(accountLoaded)
+		accountState, err := operator.EvolveOperatorAccount(account, accountLoaded)
 		if err != nil {
 			return ctx, err
 		}
@@ -141,7 +150,7 @@ func (c *OperatorHandler) Authenticate(ctx context.Context, issuerValue, subject
 		if err != nil {
 			return ctx, err
 		}
-		emailState, err := operator.EvolveOperatorEmail(emailLoaded)
+		emailState, err := operator.EvolveOperatorEmail(email, emailLoaded)
 		if err != nil {
 			return ctx, err
 		}
@@ -168,12 +177,11 @@ func (c *OperatorHandler) Authenticate(ctx context.Context, issuerValue, subject
 		if err != nil {
 			return ctx, err
 		}
-		err = c.store.Save(ctx, versions, events)
-		// 同じアカウント・同じアドレスの紐づけが同時に来て先を越された。読み直せば ① で見える
-		if errors.Is(err, domain.ErrConflict) && attempt < maxLinkAttempts {
-			continue
-		}
-		if err != nil {
+		if _, err := c.store.Save(ctx, versions, events); err != nil {
+			// 同じアカウント・同じアドレスの紐づけが同時に来て先を越された。読み直せば ① で見える
+			if errors.Is(err, domain.ErrConflict) && attempt < maxLinkAttempts {
+				continue
+			}
 			return ctx, err
 		}
 		return authentication.WithOperator(ctx, emailState.Users[email]), nil

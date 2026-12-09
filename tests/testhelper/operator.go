@@ -52,7 +52,7 @@ func (o *Operators) Register(t *testing.T, emailValue string) operator.ID {
 	require.NoError(t, err)
 	loaded, err := o.store.Load(ctx, operator.OperatorEmailTag(email))
 	require.NoError(t, err)
-	emailState, err := operator.EvolveOperatorEmail(loaded)
+	emailState, err := operator.EvolveOperatorEmail(email, loaded)
 	require.NoError(t, err)
 	operatorID, found := emailState.Users[email]
 	require.True(t, found)
@@ -78,7 +78,7 @@ func (o *Operators) Linked(t *testing.T, subjectValue string) (operator.ID, bool
 	account := operator.Account{Issuer: issuer, Subject: subject}
 	loaded, err := o.store.Load(rdb.WithDB(t.Context(), o.db), operator.OperatorAccountTag(account))
 	require.NoError(t, err)
-	accountState, err := operator.EvolveOperatorAccount(loaded)
+	accountState, err := operator.EvolveOperatorAccount(account, loaded)
 	require.NoError(t, err)
 	return accountState.LinkedOperator(account)
 }

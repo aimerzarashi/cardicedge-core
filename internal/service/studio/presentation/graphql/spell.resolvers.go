@@ -7,17 +7,57 @@ package graphql
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // ChangeSpellEffect is the resolver for the changeSpellEffect field.
 func (r *mutationResolver) ChangeSpellEffect(ctx context.Context, input model.ChangeSpellEffectInput) (model.ChangeSpellEffectResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeSpellEffect - changeSpellEffect"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	effect, ok := toSpellEffect(input.Effect)
+	if !ok {
+		return invalidSpellEffect(), nil
+	}
+	changed, err := r.cardCommands.ChangeSpellEffect(ctx, input.ID, input.Revision, effect)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if result := cardChangeError(err); result != nil {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.ChangeSpellEffectSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // RegisterSpell is the resolver for the registerSpell field.
 func (r *mutationResolver) RegisterSpell(ctx context.Context, input model.RegisterSpellInput) (model.RegisterSpellResult, error) {
-	panic(fmt.Errorf("not implemented: RegisterSpell - registerSpell"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	registered, err := r.cardCommands.RegisterSpell(ctx, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if errors.Is(err, command.ErrCardNameAlreadyInUse) {
+		return &model.CardNameAlreadyInUseError{Message: "card name already in use"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	rarity, err := fromCardRarity(registered.Rarity)
+	if err != nil {
+		return nil, err
+	}
+	return &model.RegisterSpellSuccess{Spell: &model.Spell{
+		ID: registered.ID, Name: registered.Name, Status: model.CardStatusDraft, Cost: registered.Cost, Rarity: rarity,
+		Effect:       fromSpellEffect(registered.Effect),
+		Revision:     registered.Revision,
+		RegisteredAt: registered.RegisteredAt, UpdatedAt: registered.UpdatedAt,
+	}}, nil
 }

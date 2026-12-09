@@ -7921,15 +7921,15 @@ func (ec *executionContext) _Board_revision(ctx context.Context, field graphql.C
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_Board_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Board", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("Board", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _Board_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.Board) (ret graphql.Marshaler) {
@@ -9308,15 +9308,15 @@ func (ec *executionContext) _ChangeBoardDefaultRulesSuccess_revision(ctx context
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeBoardDefaultRulesSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeBoardDefaultRulesSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeBoardDefaultRulesSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeBoardLayoutSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeBoardLayoutSuccess) (ret graphql.Marshaler) {
@@ -9354,15 +9354,15 @@ func (ec *executionContext) _ChangeBoardLayoutSuccess_revision(ctx context.Conte
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeBoardLayoutSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeBoardLayoutSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeBoardLayoutSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeCardCostSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCardCostSuccess) (ret graphql.Marshaler) {
@@ -9400,15 +9400,15 @@ func (ec *executionContext) _ChangeCardCostSuccess_revision(ctx context.Context,
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeCardCostSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCardCostSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeCardCostSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeCardRaritySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCardRaritySuccess) (ret graphql.Marshaler) {
@@ -9446,15 +9446,15 @@ func (ec *executionContext) _ChangeCardRaritySuccess_revision(ctx context.Contex
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeCardRaritySuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCardRaritySuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeCardRaritySuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeCreatureEffectsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreatureEffectsSuccess) (ret graphql.Marshaler) {
@@ -9492,15 +9492,15 @@ func (ec *executionContext) _ChangeCreatureEffectsSuccess_revision(ctx context.C
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeCreatureEffectsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCreatureEffectsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeCreatureEffectsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeCreatureElementsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreatureElementsSuccess) (ret graphql.Marshaler) {
@@ -9538,15 +9538,15 @@ func (ec *executionContext) _ChangeCreatureElementsSuccess_revision(ctx context.
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeCreatureElementsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCreatureElementsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeCreatureElementsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeCreatureItemRestrictionsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreatureItemRestrictionsSuccess) (ret graphql.Marshaler) {
@@ -9584,15 +9584,15 @@ func (ec *executionContext) _ChangeCreatureItemRestrictionsSuccess_revision(ctx 
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeCreatureItemRestrictionsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCreatureItemRestrictionsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeCreatureItemRestrictionsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeCreaturePlacementRestrictionsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreaturePlacementRestrictionsSuccess) (ret graphql.Marshaler) {
@@ -9630,15 +9630,15 @@ func (ec *executionContext) _ChangeCreaturePlacementRestrictionsSuccess_revision
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeCreaturePlacementRestrictionsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCreaturePlacementRestrictionsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeCreaturePlacementRestrictionsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeCreatureStatsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreatureStatsSuccess) (ret graphql.Marshaler) {
@@ -9676,15 +9676,15 @@ func (ec *executionContext) _ChangeCreatureStatsSuccess_revision(ctx context.Con
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeCreatureStatsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCreatureStatsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeCreatureStatsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeItemCategorySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeItemCategorySuccess) (ret graphql.Marshaler) {
@@ -9722,15 +9722,15 @@ func (ec *executionContext) _ChangeItemCategorySuccess_revision(ctx context.Cont
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeItemCategorySuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeItemCategorySuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeItemCategorySuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeItemEffectsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeItemEffectsSuccess) (ret graphql.Marshaler) {
@@ -9768,15 +9768,15 @@ func (ec *executionContext) _ChangeItemEffectsSuccess_revision(ctx context.Conte
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeItemEffectsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeItemEffectsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeItemEffectsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeSpellEffectSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeSpellEffectSuccess) (ret graphql.Marshaler) {
@@ -9814,15 +9814,15 @@ func (ec *executionContext) _ChangeSpellEffectSuccess_revision(ctx context.Conte
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_ChangeSpellEffectSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeSpellEffectSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("ChangeSpellEffectSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _CheckBoardLayoutSuccess_publishProblems(ctx context.Context, field graphql.CollectedField, obj *model.CheckBoardLayoutSuccess) (ret graphql.Marshaler) {
@@ -10200,15 +10200,15 @@ func (ec *executionContext) _Creature_revision(ctx context.Context, field graphq
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_Creature_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Creature", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("Creature", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _Creature_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.Creature) (ret graphql.Marshaler) {
@@ -11515,15 +11515,15 @@ func (ec *executionContext) _GrantDeck_revision(ctx context.Context, field graph
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_GrantDeck_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("GrantDeck", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("GrantDeck", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _GrantDeck_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.GrantDeck) (ret graphql.Marshaler) {
@@ -12241,15 +12241,15 @@ func (ec *executionContext) _Item_revision(ctx context.Context, field graphql.Co
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_Item_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Item", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("Item", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _Item_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.Item) (ret graphql.Marshaler) {
@@ -15512,15 +15512,15 @@ func (ec *executionContext) _NpcAvatar_revision(ctx context.Context, field graph
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_NpcAvatar_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("NpcAvatar", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("NpcAvatar", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _NpcAvatar_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatar) (ret graphql.Marshaler) {
@@ -15893,15 +15893,15 @@ func (ec *executionContext) _NpcDeck_revision(ctx context.Context, field graphql
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_NpcDeck_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("NpcDeck", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("NpcDeck", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _NpcDeck_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeck) (ret graphql.Marshaler) {
@@ -16283,15 +16283,15 @@ func (ec *executionContext) _NpcMindset_revision(ctx context.Context, field grap
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_NpcMindset_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("NpcMindset", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("NpcMindset", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _NpcMindset_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindset) (ret graphql.Marshaler) {
@@ -17339,15 +17339,15 @@ func (ec *executionContext) _PresetDeck_revision(ctx context.Context, field grap
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_PresetDeck_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PresetDeck", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("PresetDeck", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _PresetDeck_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.PresetDeck) (ret graphql.Marshaler) {
@@ -17642,15 +17642,15 @@ func (ec *executionContext) _PublishBoardSuccess_revision(ctx context.Context, f
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_PublishBoardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishBoardSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("PublishBoardSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _PublishCardSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishCardSuccess) (ret graphql.Marshaler) {
@@ -17688,15 +17688,15 @@ func (ec *executionContext) _PublishCardSuccess_revision(ctx context.Context, fi
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_PublishCardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishCardSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("PublishCardSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _PublishGrantDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishGrantDeckSuccess) (ret graphql.Marshaler) {
@@ -17734,15 +17734,15 @@ func (ec *executionContext) _PublishGrantDeckSuccess_revision(ctx context.Contex
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_PublishGrantDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishGrantDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("PublishGrantDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _PublishNpcAvatarSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishNpcAvatarSuccess) (ret graphql.Marshaler) {
@@ -17780,15 +17780,15 @@ func (ec *executionContext) _PublishNpcAvatarSuccess_revision(ctx context.Contex
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_PublishNpcAvatarSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishNpcAvatarSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("PublishNpcAvatarSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _PublishNpcDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishNpcDeckSuccess) (ret graphql.Marshaler) {
@@ -17826,15 +17826,15 @@ func (ec *executionContext) _PublishNpcDeckSuccess_revision(ctx context.Context,
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_PublishNpcDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishNpcDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("PublishNpcDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _PublishNpcMindsetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishNpcMindsetSuccess) (ret graphql.Marshaler) {
@@ -17872,15 +17872,15 @@ func (ec *executionContext) _PublishNpcMindsetSuccess_revision(ctx context.Conte
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_PublishNpcMindsetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishNpcMindsetSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("PublishNpcMindsetSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _PublishStarterSetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishStarterSetSuccess) (ret graphql.Marshaler) {
@@ -17918,15 +17918,15 @@ func (ec *executionContext) _PublishStarterSetSuccess_revision(ctx context.Conte
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_PublishStarterSetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishStarterSetSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("PublishStarterSetSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _Query_boards(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -18901,15 +18901,15 @@ func (ec *executionContext) _RegisterBoardSuccess_revision(ctx context.Context, 
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RegisterBoardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RegisterBoardSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RegisterBoardSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RegisterCreatureSuccess_creature(ctx context.Context, field graphql.CollectedField, obj *model.RegisterCreatureSuccess) (ret graphql.Marshaler) {
@@ -19002,15 +19002,15 @@ func (ec *executionContext) _RegisterGrantDeckFromPresetDeckSuccess_revision(ctx
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RegisterGrantDeckFromPresetDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RegisterGrantDeckFromPresetDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RegisterGrantDeckFromPresetDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RegisterGrantDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RegisterGrantDeckSuccess) (ret graphql.Marshaler) {
@@ -19048,15 +19048,15 @@ func (ec *executionContext) _RegisterGrantDeckSuccess_revision(ctx context.Conte
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RegisterGrantDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RegisterGrantDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RegisterGrantDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RegisterItemSuccess_item(ctx context.Context, field graphql.CollectedField, obj *model.RegisterItemSuccess) (ret graphql.Marshaler) {
@@ -19126,15 +19126,15 @@ func (ec *executionContext) _RegisterNpcAvatarSuccess_revision(ctx context.Conte
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RegisterNpcAvatarSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RegisterNpcAvatarSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RegisterNpcAvatarSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RegisterNpcDeckFromPresetDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RegisterNpcDeckFromPresetDeckSuccess) (ret graphql.Marshaler) {
@@ -19172,15 +19172,15 @@ func (ec *executionContext) _RegisterNpcDeckFromPresetDeckSuccess_revision(ctx c
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RegisterNpcDeckFromPresetDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RegisterNpcDeckFromPresetDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RegisterNpcDeckFromPresetDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RegisterNpcDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RegisterNpcDeckSuccess) (ret graphql.Marshaler) {
@@ -19218,15 +19218,15 @@ func (ec *executionContext) _RegisterNpcDeckSuccess_revision(ctx context.Context
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RegisterNpcDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RegisterNpcDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RegisterNpcDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RegisterNpcMindsetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RegisterNpcMindsetSuccess) (ret graphql.Marshaler) {
@@ -19264,15 +19264,15 @@ func (ec *executionContext) _RegisterNpcMindsetSuccess_revision(ctx context.Cont
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RegisterNpcMindsetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RegisterNpcMindsetSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RegisterNpcMindsetSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RegisterPresetDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RegisterPresetDeckSuccess) (ret graphql.Marshaler) {
@@ -19310,15 +19310,15 @@ func (ec *executionContext) _RegisterPresetDeckSuccess_revision(ctx context.Cont
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RegisterPresetDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RegisterPresetDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RegisterPresetDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RegisterSpellSuccess_spell(ctx context.Context, field graphql.CollectedField, obj *model.RegisterSpellSuccess) (ret graphql.Marshaler) {
@@ -19388,15 +19388,15 @@ func (ec *executionContext) _RegisterStarterSetSuccess_revision(ctx context.Cont
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RegisterStarterSetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RegisterStarterSetSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RegisterStarterSetSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RegisterStudioRulesSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RegisterStudioRulesSuccess) (ret graphql.Marshaler) {
@@ -19457,15 +19457,15 @@ func (ec *executionContext) _RenameBoardSuccess_revision(ctx context.Context, fi
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RenameBoardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RenameBoardSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RenameBoardSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RenameGrantDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RenameGrantDeckSuccess) (ret graphql.Marshaler) {
@@ -19503,15 +19503,15 @@ func (ec *executionContext) _RenameGrantDeckSuccess_revision(ctx context.Context
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RenameGrantDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RenameGrantDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RenameGrantDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RenameNpcAvatarSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RenameNpcAvatarSuccess) (ret graphql.Marshaler) {
@@ -19549,15 +19549,15 @@ func (ec *executionContext) _RenameNpcAvatarSuccess_revision(ctx context.Context
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RenameNpcAvatarSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RenameNpcAvatarSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RenameNpcAvatarSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RenameNpcDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RenameNpcDeckSuccess) (ret graphql.Marshaler) {
@@ -19595,15 +19595,15 @@ func (ec *executionContext) _RenameNpcDeckSuccess_revision(ctx context.Context, 
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RenameNpcDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RenameNpcDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RenameNpcDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RenameNpcMindsetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RenameNpcMindsetSuccess) (ret graphql.Marshaler) {
@@ -19641,15 +19641,15 @@ func (ec *executionContext) _RenameNpcMindsetSuccess_revision(ctx context.Contex
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RenameNpcMindsetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RenameNpcMindsetSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RenameNpcMindsetSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RenamePresetDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RenamePresetDeckSuccess) (ret graphql.Marshaler) {
@@ -19687,15 +19687,15 @@ func (ec *executionContext) _RenamePresetDeckSuccess_revision(ctx context.Contex
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RenamePresetDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RenamePresetDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RenamePresetDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RenameStarterSetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RenameStarterSetSuccess) (ret graphql.Marshaler) {
@@ -19733,15 +19733,15 @@ func (ec *executionContext) _RenameStarterSetSuccess_revision(ctx context.Contex
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RenameStarterSetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RenameStarterSetSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RenameStarterSetSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RetireBoardSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireBoardSuccess) (ret graphql.Marshaler) {
@@ -19779,15 +19779,15 @@ func (ec *executionContext) _RetireBoardSuccess_revision(ctx context.Context, fi
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RetireBoardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireBoardSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RetireBoardSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RetireCardSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireCardSuccess) (ret graphql.Marshaler) {
@@ -19825,15 +19825,15 @@ func (ec *executionContext) _RetireCardSuccess_revision(ctx context.Context, fie
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RetireCardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireCardSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RetireCardSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RetireGrantDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireGrantDeckSuccess) (ret graphql.Marshaler) {
@@ -19871,15 +19871,15 @@ func (ec *executionContext) _RetireGrantDeckSuccess_revision(ctx context.Context
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RetireGrantDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireGrantDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RetireGrantDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RetireNpcAvatarSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireNpcAvatarSuccess) (ret graphql.Marshaler) {
@@ -19917,15 +19917,15 @@ func (ec *executionContext) _RetireNpcAvatarSuccess_revision(ctx context.Context
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RetireNpcAvatarSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireNpcAvatarSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RetireNpcAvatarSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RetireNpcDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireNpcDeckSuccess) (ret graphql.Marshaler) {
@@ -19963,15 +19963,15 @@ func (ec *executionContext) _RetireNpcDeckSuccess_revision(ctx context.Context, 
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RetireNpcDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireNpcDeckSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RetireNpcDeckSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RetireNpcMindsetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireNpcMindsetSuccess) (ret graphql.Marshaler) {
@@ -20009,15 +20009,15 @@ func (ec *executionContext) _RetireNpcMindsetSuccess_revision(ctx context.Contex
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RetireNpcMindsetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireNpcMindsetSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RetireNpcMindsetSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _RetireStarterSetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireStarterSetSuccess) (ret graphql.Marshaler) {
@@ -20055,15 +20055,15 @@ func (ec *executionContext) _RetireStarterSetSuccess_revision(ctx context.Contex
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_RetireStarterSetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireStarterSetSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("RetireStarterSetSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ReturnToHandOnDestructionEffect_kind(ctx context.Context, field graphql.CollectedField, obj *model.ReturnToHandOnDestructionEffect) (ret graphql.Marshaler) {
@@ -20216,15 +20216,15 @@ func (ec *executionContext) _SetGrantDeckCardCountsSuccess_revision(ctx context.
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetGrantDeckCardCountsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetGrantDeckCardCountsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetGrantDeckCardCountsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _SetNpcAvatarDecksSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.SetNpcAvatarDecksSuccess) (ret graphql.Marshaler) {
@@ -20262,15 +20262,15 @@ func (ec *executionContext) _SetNpcAvatarDecksSuccess_revision(ctx context.Conte
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetNpcAvatarDecksSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetNpcAvatarDecksSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetNpcAvatarDecksSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _SetNpcAvatarMindsetsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.SetNpcAvatarMindsetsSuccess) (ret graphql.Marshaler) {
@@ -20308,15 +20308,15 @@ func (ec *executionContext) _SetNpcAvatarMindsetsSuccess_revision(ctx context.Co
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetNpcAvatarMindsetsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetNpcAvatarMindsetsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetNpcAvatarMindsetsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _SetNpcDeckCardCountsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.SetNpcDeckCardCountsSuccess) (ret graphql.Marshaler) {
@@ -20354,15 +20354,15 @@ func (ec *executionContext) _SetNpcDeckCardCountsSuccess_revision(ctx context.Co
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetNpcDeckCardCountsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetNpcDeckCardCountsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetNpcDeckCardCountsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _SetNpcMindsetActionWeightsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.SetNpcMindsetActionWeightsSuccess) (ret graphql.Marshaler) {
@@ -20400,15 +20400,15 @@ func (ec *executionContext) _SetNpcMindsetActionWeightsSuccess_revision(ctx cont
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetNpcMindsetActionWeightsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetNpcMindsetActionWeightsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetNpcMindsetActionWeightsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _SetNpcMindsetCriterionWeightsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.SetNpcMindsetCriterionWeightsSuccess) (ret graphql.Marshaler) {
@@ -20446,15 +20446,15 @@ func (ec *executionContext) _SetNpcMindsetCriterionWeightsSuccess_revision(ctx c
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetNpcMindsetCriterionWeightsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetNpcMindsetCriterionWeightsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetNpcMindsetCriterionWeightsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _SetPresetDeckCardCountsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.SetPresetDeckCardCountsSuccess) (ret graphql.Marshaler) {
@@ -20492,15 +20492,15 @@ func (ec *executionContext) _SetPresetDeckCardCountsSuccess_revision(ctx context
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetPresetDeckCardCountsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetPresetDeckCardCountsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetPresetDeckCardCountsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _SetStarterSetGrantDecksSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.SetStarterSetGrantDecksSuccess) (ret graphql.Marshaler) {
@@ -20538,15 +20538,15 @@ func (ec *executionContext) _SetStarterSetGrantDecksSuccess_revision(ctx context
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetStarterSetGrantDecksSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetStarterSetGrantDecksSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetStarterSetGrantDecksSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _SetStarterSetUnlockBoardsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.SetStarterSetUnlockBoardsSuccess) (ret graphql.Marshaler) {
@@ -20584,15 +20584,15 @@ func (ec *executionContext) _SetStarterSetUnlockBoardsSuccess_revision(ctx conte
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetStarterSetUnlockBoardsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetStarterSetUnlockBoardsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetStarterSetUnlockBoardsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _SetStarterSetUnlockNpcAvatarsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.SetStarterSetUnlockNpcAvatarsSuccess) (ret graphql.Marshaler) {
@@ -20630,15 +20630,15 @@ func (ec *executionContext) _SetStarterSetUnlockNpcAvatarsSuccess_revision(ctx c
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_SetStarterSetUnlockNpcAvatarsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("SetStarterSetUnlockNpcAvatarsSuccess", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("SetStarterSetUnlockNpcAvatarsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ShrineTile_x(ctx context.Context, field graphql.CollectedField, obj *model.ShrineTile) (ret graphql.Marshaler) {
@@ -20837,15 +20837,15 @@ func (ec *executionContext) _Spell_revision(ctx context.Context, field graphql.C
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_Spell_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Spell", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("Spell", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _Spell_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.Spell) (ret graphql.Marshaler) {
@@ -21094,15 +21094,15 @@ func (ec *executionContext) _StarterSet_revision(ctx context.Context, field grap
 			return obj.Revision, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_StarterSet_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("StarterSet", field, false, false, "Int")
+	return graphql.NewScalarFieldContext("StarterSet", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _StarterSet_registeredAt(ctx context.Context, field graphql.CollectedField, obj *model.StarterSet) (ret graphql.Marshaler) {
@@ -23216,7 +23216,7 @@ func (ec *executionContext) unmarshalInputChangeBoardDefaultRulesInput(ctx conte
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23328,7 +23328,7 @@ func (ec *executionContext) unmarshalInputChangeBoardLayoutInput(ctx context.Con
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23412,7 +23412,7 @@ func (ec *executionContext) unmarshalInputChangeCardCostInput(ctx context.Contex
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23468,7 +23468,7 @@ func (ec *executionContext) unmarshalInputChangeCardRarityInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23524,7 +23524,7 @@ func (ec *executionContext) unmarshalInputChangeCreatureEffectsInput(ctx context
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23580,7 +23580,7 @@ func (ec *executionContext) unmarshalInputChangeCreatureElementsInput(ctx contex
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23636,7 +23636,7 @@ func (ec *executionContext) unmarshalInputChangeCreatureItemRestrictionsInput(ct
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23692,7 +23692,7 @@ func (ec *executionContext) unmarshalInputChangeCreaturePlacementRestrictionsInp
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23748,7 +23748,7 @@ func (ec *executionContext) unmarshalInputChangeCreatureStatsInput(ctx context.C
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23811,7 +23811,7 @@ func (ec *executionContext) unmarshalInputChangeItemCategoryInput(ctx context.Co
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23867,7 +23867,7 @@ func (ec *executionContext) unmarshalInputChangeItemEffectsInput(ctx context.Con
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -23923,7 +23923,7 @@ func (ec *executionContext) unmarshalInputChangeSpellEffectInput(ctx context.Con
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -24140,7 +24140,7 @@ func (ec *executionContext) unmarshalInputDeleteBoardInput(ctx context.Context, 
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -24189,7 +24189,7 @@ func (ec *executionContext) unmarshalInputDeleteGrantDeckInput(ctx context.Conte
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -24238,7 +24238,7 @@ func (ec *executionContext) unmarshalInputDeleteNpcAvatarInput(ctx context.Conte
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -24287,7 +24287,7 @@ func (ec *executionContext) unmarshalInputDeleteNpcDeckInput(ctx context.Context
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -24336,7 +24336,7 @@ func (ec *executionContext) unmarshalInputDeleteNpcMindsetInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -24385,7 +24385,7 @@ func (ec *executionContext) unmarshalInputDeletePresetDeckInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -24434,7 +24434,7 @@ func (ec *executionContext) unmarshalInputDeleteStarterSetInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -25435,7 +25435,7 @@ func (ec *executionContext) unmarshalInputPublishBoardInput(ctx context.Context,
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -25484,7 +25484,7 @@ func (ec *executionContext) unmarshalInputPublishCardInput(ctx context.Context, 
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -25533,7 +25533,7 @@ func (ec *executionContext) unmarshalInputPublishGrantDeckInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -25582,7 +25582,7 @@ func (ec *executionContext) unmarshalInputPublishNpcAvatarInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -25631,7 +25631,7 @@ func (ec *executionContext) unmarshalInputPublishNpcDeckInput(ctx context.Contex
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -25680,7 +25680,7 @@ func (ec *executionContext) unmarshalInputPublishNpcMindsetInput(ctx context.Con
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -25729,7 +25729,7 @@ func (ec *executionContext) unmarshalInputPublishStarterSetInput(ctx context.Con
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26408,7 +26408,7 @@ func (ec *executionContext) unmarshalInputRenameBoardInput(ctx context.Context, 
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26464,7 +26464,7 @@ func (ec *executionContext) unmarshalInputRenameGrantDeckInput(ctx context.Conte
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26520,7 +26520,7 @@ func (ec *executionContext) unmarshalInputRenameNpcAvatarInput(ctx context.Conte
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26576,7 +26576,7 @@ func (ec *executionContext) unmarshalInputRenameNpcDeckInput(ctx context.Context
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26632,7 +26632,7 @@ func (ec *executionContext) unmarshalInputRenameNpcMindsetInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26688,7 +26688,7 @@ func (ec *executionContext) unmarshalInputRenamePresetDeckInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26744,7 +26744,7 @@ func (ec *executionContext) unmarshalInputRenameStarterSetInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26800,7 +26800,7 @@ func (ec *executionContext) unmarshalInputRetireBoardInput(ctx context.Context, 
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26849,7 +26849,7 @@ func (ec *executionContext) unmarshalInputRetireCardInput(ctx context.Context, o
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26898,7 +26898,7 @@ func (ec *executionContext) unmarshalInputRetireGrantDeckInput(ctx context.Conte
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26947,7 +26947,7 @@ func (ec *executionContext) unmarshalInputRetireNpcAvatarInput(ctx context.Conte
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -26996,7 +26996,7 @@ func (ec *executionContext) unmarshalInputRetireNpcDeckInput(ctx context.Context
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27045,7 +27045,7 @@ func (ec *executionContext) unmarshalInputRetireNpcMindsetInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27094,7 +27094,7 @@ func (ec *executionContext) unmarshalInputRetireStarterSetInput(ctx context.Cont
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27143,7 +27143,7 @@ func (ec *executionContext) unmarshalInputSetGrantDeckCardCountsInput(ctx contex
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27199,7 +27199,7 @@ func (ec *executionContext) unmarshalInputSetNpcAvatarDecksInput(ctx context.Con
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27255,7 +27255,7 @@ func (ec *executionContext) unmarshalInputSetNpcAvatarMindsetsInput(ctx context.
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27311,7 +27311,7 @@ func (ec *executionContext) unmarshalInputSetNpcDeckCardCountsInput(ctx context.
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27367,7 +27367,7 @@ func (ec *executionContext) unmarshalInputSetNpcMindsetActionWeightsInput(ctx co
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27423,7 +27423,7 @@ func (ec *executionContext) unmarshalInputSetNpcMindsetCriterionWeightsInput(ctx
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27479,7 +27479,7 @@ func (ec *executionContext) unmarshalInputSetPresetDeckCardCountsInput(ctx conte
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27535,7 +27535,7 @@ func (ec *executionContext) unmarshalInputSetStarterSetGrantDecksInput(ctx conte
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27591,7 +27591,7 @@ func (ec *executionContext) unmarshalInputSetStarterSetUnlockBoardsInput(ctx con
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -27647,7 +27647,7 @@ func (ec *executionContext) unmarshalInputSetStarterSetUnlockNpcAvatarsInput(ctx
 			it.ID = data
 		case "revision":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNInt2int(ctx, v)
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -41111,6 +41111,20 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 // endregion **************************** object.gotpl ****************************
 
 // region    ***************************** type.gotpl *****************************
+
+func (ec *executionContext) unmarshalNBigInt2int64(ctx context.Context, v any) (int64, error) {
+	res, err := model.UnmarshalBigInt(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNBigInt2int64(ctx context.Context, sel ast.SelectionSet, v int64) graphql.Marshaler {
+	_ = sel
+	res := model.MarshalBigInt(v)
+	if res == graphql.Null {
+		graphql.AddInvalidNullFromMarshaler(ctx, "BigInt!")
+	}
+	return res
+}
 
 func (ec *executionContext) marshalNBoard2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Board) graphql.Marshaler {
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {

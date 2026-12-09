@@ -49,6 +49,32 @@ var Types = Catalog{
 				{ID: 1202, Name: "StudioRulesNameRegisteredEvent"},
 			},
 		},
+		{
+			Name:        "card",
+			EntityTypes: []NamedTypeDef{{ID: 1300, Name: "Card"}},
+			TagTypes: []NamedTypeDef{
+				{ID: 1300, Name: "CardTag"},
+				{ID: 1301, Name: "CardNameTag"},
+			},
+			EventTypes: []NamedTypeDef{
+				{ID: 1301, Name: "CardCreatureRegisteredEvent"},
+				{ID: 1302, Name: "CardItemRegisteredEvent"},
+				{ID: 1303, Name: "CardSpellRegisteredEvent"},
+				{ID: 1304, Name: "CardPublishedEvent"},
+				{ID: 1305, Name: "CardRetiredEvent"},
+				{ID: 1306, Name: "CardCostChangedEvent"},
+				{ID: 1307, Name: "CardRarityChangedEvent"},
+				{ID: 1308, Name: "CardCreatureElementsChangedEvent"},
+				{ID: 1309, Name: "CardCreatureStatsChangedEvent"},
+				{ID: 1310, Name: "CardCreatureItemRestrictionsChangedEvent"},
+				{ID: 1311, Name: "CardCreaturePlacementRestrictionsChangedEvent"},
+				{ID: 1312, Name: "CardCreatureEffectsChangedEvent"},
+				{ID: 1313, Name: "CardItemCategoryChangedEvent"},
+				{ID: 1314, Name: "CardItemEffectsChangedEvent"},
+				{ID: 1315, Name: "CardSpellEffectChangedEvent"},
+				{ID: 1316, Name: "CardNameRegisteredEvent"},
+			},
+		},
 	},
 }
 

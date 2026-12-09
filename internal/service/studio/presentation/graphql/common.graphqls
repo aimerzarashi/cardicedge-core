@@ -15,6 +15,11 @@ scalar UUID
 "日時（RFC 3339 の文字列。例: 2026-10-17T09:00:00Z）"
 scalar DateTime
 
+# revision はイベントの位置（domain_events.id。BIGINT）で、Int（32 ビット）に収まらないため。JavaScript の number は 2^53 を超えると
+# 値が丸まるので、数ではなく文字列で送る（core#222）
+"64 ビットの整数（10 進の文字列。例: \"9007199254740993\"）。入力も文字列で受け取る"
+scalar BigInt
+
 "操作する権限が無い（JWT は正しいが、core のオペレーターとして登録されていない等）"
 type ForbiddenError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"

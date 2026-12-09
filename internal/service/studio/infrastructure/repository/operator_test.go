@@ -56,9 +56,9 @@ func TestOperatorWriter_GetRejectsOperatorNotProjected(t *testing.T) {
 	operatorID, _, err := ids.Issue(ctx)
 	require.NoError(t, err)
 
-	_, err = writer.Get(ctx, operatorID)
+	_, getErr := writer.Get(ctx, operatorID)
 
-	require.ErrorIs(t, err, repository.ErrOperatorNotProjected)
+	require.ErrorIs(t, getErr, repository.ErrOperatorNotProjected)
 }
 
 func newOperatorIdentifier(t *testing.T, ctx context.Context) domain.Identifier[operator.ID] {

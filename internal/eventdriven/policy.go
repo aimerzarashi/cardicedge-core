@@ -27,19 +27,14 @@ func (h *Hub) runPolicy(ctx context.Context, key workKey, registered *registered
 	if failure.found && (failure.count >= h.options.MaxFailures || failure.elapsed < h.options.RetryInterval) {
 		return nil
 	}
-	events, err = remainingInInbox(ctx, key.subscriberID, events)
+	remaining, err := remainingInInbox(ctx, key.subscriberID, events)
 	if err != nil {
 		return err
 	}
-	for _, event := range events {
+	for _, event := range remaining {
 		start := time.Now()
 		eventCtx, span := h.startEventSpan(ctx, key, registered, event)
-		err := callSafely(eventCtx, func(ctx context.Context) error {
-			return registered.handle(ctx, event.Event)
-		})
-		if err == nil {
-			_, err = removeInbox(eventCtx, key.subscriberID, event.ID)
-		}
+		err := handlePolicyEvent(eventCtx, key, registered, event)
 		if ctx.Err() != nil {
 			endSpan(span)
 			return nil
@@ -50,15 +45,28 @@ func (h *Hub) runPolicy(ctx context.Context, key workKey, registered *registered
 				span.SetStatus(codes.Error, err.Error())
 			}
 			h.logProcessed(ctx, key, registered, event, start, err)
-			err = h.recordFailure(eventCtx, key, registered, event, err)
+			recordErr := h.recordFailure(eventCtx, key, registered, event, err)
 			endSpan(span)
-			return err
+			return recordErr
 		}
 		endSpan(span)
 		h.logProcessed(ctx, key, registered, event, start, nil)
 	}
 	if failure.found {
 		return removeFailure(ctx, key)
+	}
+	return nil
+}
+
+// 行を消せなかった失敗も Handle の失敗と同じく記録する（行が残り、もう 1 回動くため）
+func handlePolicyEvent(ctx context.Context, key workKey, registered *registered, event eventstore.StoredEvent) error {
+	if err := callSafely(ctx, func(ctx context.Context) error {
+		return registered.handle(ctx, event.Event)
+	}); err != nil {
+		return err
+	}
+	if _, err := removeInbox(ctx, key.subscriberID, event.ID); err != nil {
+		return err
 	}
 	return nil
 }
@@ -135,11 +143,10 @@ func readFailure(ctx context.Context, key workKey) (failure, error) {
 	}
 	var count int
 	var seconds float64
-	err = exec.QueryRowContext(ctx, readFailureQuery, key.subscriberID, key.unit.String()).Scan(&count, &seconds)
-	if errors.Is(err, sql.ErrNoRows) {
-		return failure{}, nil
-	}
-	if err != nil {
+	if err := exec.QueryRowContext(ctx, readFailureQuery, key.subscriberID, key.unit.String()).Scan(&count, &seconds); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return failure{}, nil
+		}
 		return failure{}, err
 	}
 	return failure{found: true, count: count, elapsed: time.Duration(seconds * float64(time.Second))}, nil
@@ -159,8 +166,10 @@ func incrementFailure(ctx context.Context, key workKey) (int, error) {
 		return 0, err
 	}
 	var count int
-	err = exec.QueryRowContext(ctx, incrementFailureQuery, key.subscriberID, key.unit.String()).Scan(&count)
-	return count, err
+	if err := exec.QueryRowContext(ctx, incrementFailureQuery, key.subscriberID, key.unit.String()).Scan(&count); err != nil {
+		return 0, err
+	}
+	return count, nil
 }
 
 func removeFailure(ctx context.Context, key workKey) error {
@@ -168,9 +177,11 @@ func removeFailure(ctx context.Context, key workKey) error {
 	if err != nil {
 		return err
 	}
-	_, err = exec.ExecContext(ctx,
-		`DELETE FROM event_subscriber_failures WHERE subscriber_id = $1 AND unit = $2`, key.subscriberID, key.unit.String())
-	return err
+	if _, err := exec.ExecContext(ctx,
+		`DELETE FROM event_subscriber_failures WHERE subscriber_id = $1 AND unit = $2`, key.subscriberID, key.unit.String()); err != nil {
+		return err
+	}
+	return nil
 }
 
 func endSpan(span trace.Span) {

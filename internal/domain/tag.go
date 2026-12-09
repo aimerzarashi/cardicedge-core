@@ -56,7 +56,7 @@ func (t Tag) String() string {
 	return fmt.Sprintf("%s:%s", t.Type, t.Value)
 }
 
-// 読んだタグごとの版。イベントが無いタグは 0
+// 読んだタグごとの最後の版。イベントが無いタグは 0
 type Versions map[Tag]int64
 
 // 新しく作るものの初期状態が、自分のタグに版 0 を持つために使う
@@ -77,11 +77,11 @@ type State interface {
 func MergeVersions(states ...State) (Versions, error) {
 	merged := NewVersions()
 	for _, state := range states {
-		var err error
-		merged, err = merged.Merge(state.GetVersions())
+		next, err := merged.Merge(state.GetVersions())
 		if err != nil {
 			return nil, err
 		}
+		merged = next
 	}
 	return merged, nil
 }
@@ -102,15 +102,17 @@ func (v Versions) Merge(other Versions) (Versions, error) {
 	return merged, nil
 }
 
-// 自分のタグの版だけを、読んだ版に置き換えた写しを返す。Load は渡したタグのすべての版を返すので、
-// ほかのリソースのタグの版を状態に混ぜないため
-func (v Versions) Refresh(read Versions) Versions {
+// 当てたイベントのタグのうち、自分が持つタグの版だけを置き換えた写しを返す。
+// イベントはほかのリソースのタグも持つので、それを状態に混ぜないため
+func (v Versions) Refresh(tags []RecordedTag) Versions {
 	refreshed := make(Versions, len(v))
 	for tag, version := range v {
-		if r, ok := read[tag]; ok {
-			version = r
-		}
 		refreshed[tag] = version
+	}
+	for _, recorded := range tags {
+		if _, ok := refreshed[recorded.Tag]; ok {
+			refreshed[recorded.Tag] = recorded.Version
+		}
 	}
 	return refreshed
 }

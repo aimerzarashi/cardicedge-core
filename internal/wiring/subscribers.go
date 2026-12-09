@@ -12,4 +12,5 @@ var studioSubscribers = studio.Subscribers{
 	Operators:   eventdriven.NewSubscriber(1000, "operators"),
 	GameRules:   eventdriven.NewSubscriber(1001, "game_rules"),
 	StudioRules: eventdriven.NewSubscriber(1002, "studio_rules"),
+	Cards:       eventdriven.NewSubscriber(1003, "cards"),
 }

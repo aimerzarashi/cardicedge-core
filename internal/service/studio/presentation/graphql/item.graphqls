@@ -27,7 +27,7 @@ type Item implements Card {
   "今の分類で持てる効果の種類（画面が選べるものだけを出すため。分類ごとの決まりは core が持つ）"
   allowedEffectKinds: [EffectKind!]!
   "更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）"
-  revision: Int!
+  revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
   "最後に変更した日時（変更していなければ登録した日時）"
@@ -54,7 +54,7 @@ input ChangeItemCategoryInput {
   "変えるアイテムの公開用の ID"
   id: UUID!
   "画面が見ていたカードの更新の番号"
-  revision: Int!
+  revision: BigInt!
   "変えた後の分類"
   category: ItemCategory!
 }
@@ -64,7 +64,7 @@ type ChangeItemCategorySuccess {
   "変えたアイテムの公開用の ID"
   id: UUID!
   "操作した後の更新の番号"
-  revision: Int!
+  revision: BigInt!
 }
 
 "アイテムの分類を変える操作の結果（カードでない ID・アイテム以外のカードの ID は CardNotFoundError）"
@@ -75,7 +75,7 @@ input ChangeItemEffectsInput {
   "変えるアイテムの公開用の ID"
   id: UUID!
   "画面が見ていたカードの更新の番号"
-  revision: Int!
+  revision: BigInt!
   "変えた後の効果の並び（全体。並びの順に当てる）"
   effects: [EffectInput!]!
 }
@@ -85,7 +85,7 @@ type ChangeItemEffectsSuccess {
   "変えたアイテムの公開用の ID"
   id: UUID!
   "操作した後の更新の番号"
-  revision: Int!
+  revision: BigInt!
 }
 
 "アイテムの分類で持てない効果がある（効果を変えるとき・分類を変えるとき。持てる効果は分類ごとに決まっている）"
