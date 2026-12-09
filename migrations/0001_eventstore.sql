@@ -53,34 +53,23 @@ COMMENT ON COLUMN domain_events.payload IS 'イベントの本体。メタ情報
 COMMENT ON COLUMN domain_events.occurred_at IS 'イベントの発生時刻。アプリが決めた時刻で、行を作った時刻ではない';
 COMMENT ON COLUMN domain_events.traceparent IS '保存したときの W3C の traceparent。無ければ NULL';
 
--- Load に使う。衝突の確かめには使わない。
+-- Load と衝突の確かめに使う。
 -- 辞書の表を置かず、種類と値を直に持つ。
+-- 版はタグごとにイベントを数える。保存ごとに数えると同じ保存のイベントが同じ版になり、一意の制約を張れないため。
+-- 同じタグの同じ版がもうあれば一意の制約に当たり、先を越されたことをここで知る。
+-- 最大の版は、一意の制約の索引の端で引く。
 CREATE TABLE domain_event_tags (
   event_id BIGINT NOT NULL REFERENCES domain_events(id),
   tag_type_id SMALLINT NOT NULL REFERENCES domain_tag_types(id),
   value TEXT NOT NULL,
-  PRIMARY KEY (event_id, tag_type_id, value)
-);
-
-COMMENT ON TABLE domain_event_tags IS 'イベントに付けたタグ。追記専用';
-COMMENT ON COLUMN domain_event_tags.value IS 'タグの値。組み立て方はドメインが種類ごとに決め、ストアは中身を見ない';
-
-CREATE INDEX idx_domain_event_tags_tag_event ON domain_event_tags (tag_type_id, value, event_id);
-
--- 衝突の確かめに使う。保存ごとに、書くイベントのタグにつき 1 行足す。
--- 同じタグの同じ版がもうあれば一意の制約に当たり、先を越されたことをここで知る。
--- domain_event_tags の行を指さないのは、行がイベントごとにでき、別のイベントの同じタグどうしが一意の制約に当たらないため。
--- 最大の版は、一意の制約の索引の端で引く。
-CREATE TABLE domain_tag_versions (
-  id BIGSERIAL PRIMARY KEY,
-  tag_type_id SMALLINT NOT NULL REFERENCES domain_tag_types(id),
-  value TEXT NOT NULL,
   version BIGINT NOT NULL CHECK (version >= 1),
+  PRIMARY KEY (event_id, tag_type_id, value),
   UNIQUE (tag_type_id, value, version)
 );
 
-COMMENT ON TABLE domain_tag_versions IS 'タグの版。追記専用';
-COMMENT ON COLUMN domain_tag_versions.version IS 'そのタグを付けたイベントを書いた保存の回数。1 から隙間なく増える';
+COMMENT ON TABLE domain_event_tags IS 'イベントに付けたタグと、そのタグでの版。追記専用';
+COMMENT ON COLUMN domain_event_tags.value IS 'タグの値。組み立て方はドメインが種類ごとに決め、ストアは中身を見ない';
+COMMENT ON COLUMN domain_event_tags.version IS 'そのタグが付いたイベントの通し番号。1 から隙間なく増え、同じタグの中では commit の順と一致する';
 
 -- 種別の id を名前に引き直して読むためのビュー。人が DB を調べるときに使う。
 -- アプリは読まない。sqlboiler の生成からも外す。
@@ -117,13 +106,13 @@ JOIN domain_event_types et ON et.id = e.event_type_id;
 
 COMMENT ON VIEW domain_events_view IS 'domain_events に種別の名前と付けたタグを添えたもの';
 
-CREATE VIEW domain_tag_versions_view AS
+CREATE VIEW domain_event_tags_view AS
 SELECT
-  v.id,
+  t.event_id,
   tt.name AS tag_type,
-  v.value,
-  v.version
-FROM domain_tag_versions v
-JOIN domain_tag_types tt ON tt.id = v.tag_type_id;
+  t.value,
+  t.version
+FROM domain_event_tags t
+JOIN domain_tag_types tt ON tt.id = t.tag_type_id;
 
-COMMENT ON VIEW domain_tag_versions_view IS 'domain_tag_versions に種類の名前を添えたもの';
+COMMENT ON VIEW domain_event_tags_view IS 'domain_event_tags に種類の名前を添えたもの';

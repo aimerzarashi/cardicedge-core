@@ -62,11 +62,12 @@ func On[E domain.Event](unit func(E) Unit) Subscription {
 	}
 }
 
-// 投影。Apply は read model の今の行にイベントを 1 つ当てる。ctx には取引が載り、受け箱の行を消すのと同じ取引で確定する（1 回だけ反映される）
+// 投影。Apply は read model の今の行にイベントを 1 つ当てる。ctx には取引が載り、受け箱の行を消すのと同じ取引で確定する（1 回だけ反映される）。
+// position はイベントの位置（domain_events.id）。画面の revision はコマンドが Load で読む位置と同じ値にするため、read model が書けるように渡す
 type Projection struct {
 	Subscriber    Subscriber
 	Subscriptions []Subscription
-	Apply         func(ctx context.Context, event domain.Event) error
+	Apply         func(ctx context.Context, position int64, event domain.Event) error
 }
 
 // ポリシー。Handle の ctx には DB が載るが取引は無く、コマンドが自分で rdb.Transact する。
@@ -83,7 +84,7 @@ type registered struct {
 	units      map[domain.EventName]func(domain.Event) (Unit, error)
 	// 購読するイベントの種別の id（Sync が event_subscriptions に合わせる）
 	eventTypeIDs []domaindef.EventTypeID
-	apply        func(ctx context.Context, event domain.Event) error
+	apply        func(ctx context.Context, position int64, event domain.Event) error
 	handle       func(ctx context.Context, event domain.Event) error
 }
 

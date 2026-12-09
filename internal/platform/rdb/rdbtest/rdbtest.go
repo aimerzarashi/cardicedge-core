@@ -78,8 +78,7 @@ func CloneDatabase(ctx context.Context) (db *sql.DB, dsn string, drop func(), er
 		return nil, "", nil, err
 	}
 	name := "test_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	_, err = admin.ExecContext(ctx, "CREATE DATABASE "+pq.QuoteIdentifier(name)+" TEMPLATE "+templateName)
-	if err != nil {
+	if _, err := admin.ExecContext(ctx, "CREATE DATABASE "+pq.QuoteIdentifier(name)+" TEMPLATE "+templateName); err != nil {
 		admin.Close()
 		var pqErr *pq.Error
 		if errors.As(err, &pqErr) && pqErr.Code == "3D000" {
@@ -92,14 +91,14 @@ func CloneDatabase(ctx context.Context) (db *sql.DB, dsn string, drop func(), er
 		admin.Close()
 	}
 
-	dsn = dbNamePattern.ReplaceAllString(adminDSN, "dbname="+name)
-	db, err = rdb.Open(ctx, dsn)
+	clonedDSN := dbNamePattern.ReplaceAllString(adminDSN, "dbname="+name)
+	cloned, err := rdb.Open(ctx, clonedDSN)
 	if err != nil {
 		dropDatabase()
 		return nil, "", nil, err
 	}
-	return db, dsn, func() {
-		db.Close()
+	return cloned, clonedDSN, func() {
+		cloned.Close()
 		dropDatabase()
 	}, nil
 }

@@ -12,7 +12,7 @@ type NpcAvatar struct {
 	ID           uuid.UUID
 	Name         string
 	Status       NpcAvatarStatus
-	Revision     int
+	Revision     int64
 	RegisteredAt time.Time
 	UpdatedAt    time.Time
 	DeckIDs      []uuid.UUID

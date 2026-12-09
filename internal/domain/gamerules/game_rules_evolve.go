@@ -4,15 +4,16 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態にイベントを順に当て、読んだ版を持たせる。渡した状態は書き換えない。
+// 初期状態にイベントを順に当て、当てたイベントのタグの版を持たせる。渡した状態は書き換えない。
 // ルールのタグを持つイベントだけを当てる（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
-func EvolveGameRules(initial GameRulesState, loaded domain.Loaded) (GameRulesState, error) {
+func EvolveGameRules(initial GameRulesState, events []domain.RecordedEvent) (GameRulesState, error) {
 	state := initial
-	for _, event := range loaded.Events {
-		if !domain.HasTagOfType(event, gameRulesTagType) {
+	versions := initial.GetVersions()
+	for _, recorded := range events {
+		if !domain.HasTagOfType(recorded.Event, gameRulesTagType) {
 			continue
 		}
-		switch e := event.(type) {
+		switch e := recorded.Event.(type) {
 		case *GameRulesRegisteredEvent:
 			s, ok := state.(UnregisteredGameRules)
 			if !ok {
@@ -22,13 +23,14 @@ func EvolveGameRules(initial GameRulesState, loaded domain.Loaded) (GameRulesSta
 		default:
 			return nil, ErrInvalidGameRulesState
 		}
+		versions = versions.Refresh(recorded.Tags)
 	}
 	switch s := state.(type) {
 	case UnregisteredGameRules:
-		s.Versions = s.Versions.Refresh(loaded.Versions)
+		s.Versions = versions
 		return s, nil
 	case GameRules:
-		s.Versions = s.Versions.Refresh(loaded.Versions)
+		s.Versions = versions
 		return s, nil
 	default:
 		return nil, ErrInvalidGameRulesState

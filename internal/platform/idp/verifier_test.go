@@ -95,10 +95,10 @@ func TestVerify_RejectsAlgorithmsOtherThanEdDSA(t *testing.T) {
 	noneToken, err := none.SignedString(jwt.UnsafeAllowNoneSignatureType)
 	require.NoError(t, err)
 
-	_, err = verifier.Verify(hsToken)
-	require.ErrorIs(t, err, idp.ErrInvalidToken)
-	_, err = verifier.Verify(noneToken)
-	require.ErrorIs(t, err, idp.ErrInvalidToken)
+	_, hsErr := verifier.Verify(hsToken)
+	require.ErrorIs(t, hsErr, idp.ErrInvalidToken)
+	_, noneErr := verifier.Verify(noneToken)
+	require.ErrorIs(t, noneErr, idp.ErrInvalidToken)
 }
 
 // studio が鍵を作り直した（secret の漏洩時の手順等）とき、新しい kid の JWT を取り直した JWKS で受け付ける

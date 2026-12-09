@@ -7,38 +7,130 @@ package graphql
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // ChangeCardCost is the resolver for the changeCardCost field.
 func (r *mutationResolver) ChangeCardCost(ctx context.Context, input model.ChangeCardCostInput) (model.ChangeCardCostResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeCardCost - changeCardCost"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.cardCommands.ChangeCost(ctx, input.ID, input.Revision, input.Cost)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if result := cardChangeError(err); result != nil {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.ChangeCardCostSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // ChangeCardRarity is the resolver for the changeCardRarity field.
 func (r *mutationResolver) ChangeCardRarity(ctx context.Context, input model.ChangeCardRarityInput) (model.ChangeCardRarityResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeCardRarity - changeCardRarity"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	rarity, err := toCardRarity(input.Rarity)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.cardCommands.ChangeRarity(ctx, input.ID, input.Revision, rarity)
+	if result := cardChangeError(err); result != nil {
+		return result, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &model.ChangeCardRaritySuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // PublishCard is the resolver for the publishCard field.
 func (r *mutationResolver) PublishCard(ctx context.Context, input model.PublishCardInput) (model.PublishCardResult, error) {
-	panic(fmt.Errorf("not implemented: PublishCard - publishCard"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.cardCommands.Publish(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrCardNotFound):
+		return &model.CardNotFoundError{Message: "card not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case errors.Is(err, command.ErrInvalidCardStatusTransition):
+		return &model.InvalidCardStatusTransitionError{Message: "invalid card status transition"}, nil
+	case errors.Is(err, command.ErrSpellEffectRequired):
+		return &model.SpellEffectRequiredError{Message: "spell effect required"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.PublishCardSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // RetireCard is the resolver for the retireCard field.
 func (r *mutationResolver) RetireCard(ctx context.Context, input model.RetireCardInput) (model.RetireCardResult, error) {
-	panic(fmt.Errorf("not implemented: RetireCard - retireCard"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.cardCommands.Retire(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrCardNotFound):
+		return &model.CardNotFoundError{Message: "card not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case errors.Is(err, command.ErrInvalidCardStatusTransition):
+		return &model.InvalidCardStatusTransitionError{Message: "invalid card status transition"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RetireCardSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // Card is the resolver for the card field.
 func (r *queryResolver) Card(ctx context.Context, id uuid.UUID) (model.CardResult, error) {
-	panic(fmt.Errorf("not implemented: Card - card"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	cards, err := r.cards.Get(ctx, []uuid.UUID{id})
+	if err != nil {
+		return nil, err
+	}
+	found, ok := cards[id]
+	if !ok {
+		return &model.CardNotFoundError{Message: "card not found"}, nil
+	}
+	card, err := toCard(found)
+	if err != nil {
+		return nil, err
+	}
+	result, ok := card.(model.CardResult)
+	if !ok {
+		return nil, fmt.Errorf("graphql: card type %T is not a card result", card)
+	}
+	return result, nil
 }
 
 // Cards is the resolver for the cards field.
 func (r *queryResolver) Cards(ctx context.Context, filter *model.CardFilter, first *int, after *string) (model.CardsResult, error) {
-	panic(fmt.Errorf("not implemented: Cards - cards"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	cardFilter, err := toCardFilter(filter)
+	if err != nil {
+		return nil, err
+	}
+	connection, err := r.cards.List(ctx, cardFilter, first, after)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return toCardConnection(connection)
 }

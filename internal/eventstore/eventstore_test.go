@@ -21,7 +21,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb/rdbtest"
 )
 
-func TestStore_LoadReturnsSavedEventsWithVersions(t *testing.T) {
+func TestStore_LoadReturnsSavedEventsWithPositionsAndTagVersions(t *testing.T) {
 	ctx := rdbtest.Tx(t)
 	store := newStore(t, ctx)
 	r := newRegistration(t)
@@ -32,17 +32,21 @@ func TestStore_LoadReturnsSavedEventsWithVersions(t *testing.T) {
 	loaded, err := store.Load(ctx, idTag, emailTag)
 
 	require.NoError(t, err)
-	// 版は保存 × タグのもので、1 回の保存でそれぞれ 1 つ進む
-	require.Equal(t, domain.Versions{idTag: 1, emailTag: 1}, loaded.Versions)
-	require.Len(t, loaded.Events, 2)
+	ids := savedEventIDs(t, ctx)
+	require.Len(t, ids, 2)
+	require.Len(t, loaded, 2)
 
-	registered, ok := loaded.Events[0].(*operator.OperatorRegisteredEvent)
+	require.Equal(t, ids[0], loaded[0].Position)
+	require.Equal(t, []domain.RecordedTag{{Tag: idTag, Version: 1}}, loaded[0].Tags)
+	registered, ok := loaded[0].Event.(*operator.OperatorRegisteredEvent)
 	require.True(t, ok)
 	require.Equal(t, r.operatorID, registered.OperatorID)
 	require.Equal(t, r.publicID, registered.PublicID)
 	require.True(t, r.now.Equal(registered.OccurredAt))
 
-	emailRegistered, ok := loaded.Events[1].(*operator.OperatorEmailRegisteredEvent)
+	require.Equal(t, ids[1], loaded[1].Position)
+	require.Equal(t, []domain.RecordedTag{{Tag: emailTag, Version: 1}}, loaded[1].Tags)
+	emailRegistered, ok := loaded[1].Event.(*operator.OperatorEmailRegisteredEvent)
 	require.True(t, ok)
 	require.Equal(t, r.email, emailRegistered.Email)
 	require.Equal(t, r.operatorID, emailRegistered.OperatorID)
@@ -59,21 +63,55 @@ func TestStore_LoadReturnsOnlyEventsCarryingTheTag(t *testing.T) {
 	loaded, err := store.Load(ctx, operator.OperatorTag(r.operatorID))
 
 	require.NoError(t, err)
-	require.Len(t, loaded.Events, 1)
-	require.IsType(t, &operator.OperatorRegisteredEvent{}, loaded.Events[0])
+	require.Len(t, loaded, 1)
+	require.IsType(t, &operator.OperatorRegisteredEvent{}, loaded[0].Event)
 }
 
-func TestStore_LoadReturnsVersionZeroForUnwrittenTag(t *testing.T) {
+func TestStore_LoadReturnsNothingForUnwrittenTag(t *testing.T) {
+	ctx := rdbtest.Tx(t)
+	store := newStore(t, ctx)
+
+	loaded, err := store.Load(ctx, operator.OperatorEmailTag(newRegistration(t).email))
+
+	require.NoError(t, err)
+	require.Empty(t, loaded)
+}
+
+// 版はタグごとにイベントを数える。読んだタグで引いたイベントも、読んでいないタグの版まで持つ
+func TestStore_LoadReturnsVersionsOfAllTagsOfEachEvent(t *testing.T) {
 	ctx := rdbtest.Tx(t)
 	store := newStore(t, ctx)
 	r := newRegistration(t)
-	emailTag := operator.OperatorEmailTag(r.email)
+	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
+	account := newAccount(t)
+	require.NoError(t, saveAccountLink(t, ctx, store, r.email, account))
 
+	emailTag := operator.OperatorEmailTag(r.email)
 	loaded, err := store.Load(ctx, emailTag)
 
 	require.NoError(t, err)
-	require.Equal(t, domain.Versions{emailTag: 0}, loaded.Versions)
-	require.Empty(t, loaded.Events)
+	require.Len(t, loaded, 2)
+	require.Equal(t, []domain.RecordedTag{{Tag: emailTag, Version: 1}}, loaded[0].Tags)
+	require.Equal(t, []domain.RecordedTag{{Tag: emailTag, Version: 2}, {Tag: operator.OperatorAccountTag(account), Version: 1}}, loaded[1].Tags)
+}
+
+func TestStore_SaveReturnsTheSavedEventsAsLoadReturnsThem(t *testing.T) {
+	ctx := rdbtest.Tx(t)
+	store := newStore(t, ctx)
+	r := newRegistration(t)
+	versions, events := decideRegistration(t, loadEmailState(t, ctx, store, r.email), r)
+
+	saved, err := store.Save(ctx, versions, events)
+
+	require.NoError(t, err)
+	loaded, err := store.Load(ctx, operator.OperatorTag(r.operatorID), operator.OperatorEmailTag(r.email))
+	require.NoError(t, err)
+	require.Len(t, saved, 2)
+	for i := range saved {
+		require.Equal(t, loaded[i].Position, saved[i].Position)
+		require.Equal(t, loaded[i].Tags, saved[i].Tags)
+		require.Same(t, events[i], saved[i].Event)
+	}
 }
 
 func TestStore_HasTagTypeAnswersWhetherAnyEventWasSaved(t *testing.T) {
@@ -101,7 +139,7 @@ func TestStore_SaveRejectsUnreadTag(t *testing.T) {
 	_, events := decideRegistration(t, emailState, r)
 
 	// オペレーターの登録のタグ（OperatorTag）を読んだ版を渡さない
-	err := store.Save(ctx, emailState.GetVersions(), events)
+	_, err := store.Save(ctx, emailState.GetVersions(), events)
 
 	require.ErrorIs(t, err, domain.ErrUnreadTag)
 }
@@ -127,13 +165,13 @@ func TestStore_LoadRejectsPayloadWithUnknownMember(t *testing.T) {
 	// 項目名を Operator から OperatorID に変えた後に、変える前の名前で保存した payload を読む場面を、payload の側を変えて作る
 	exec, err := rdb.GetExecutor(ctx)
 	require.NoError(t, err)
-	_, err = exec.ExecContext(ctx,
+	_, updateErr := exec.ExecContext(ctx,
 		`UPDATE domain_events SET payload = jsonb_build_object('Email', payload->'Email', 'Operator', payload->'OperatorID') WHERE payload ? 'OperatorID'`)
-	require.NoError(t, err)
+	require.NoError(t, updateErr)
 
-	_, err = store.Load(ctx, operator.OperatorEmailTag(r.email))
+	_, loadErr := store.Load(ctx, operator.OperatorEmailTag(r.email))
 
-	require.ErrorIs(t, err, json.ErrUnknownName)
+	require.ErrorIs(t, loadErr, json.ErrUnknownName)
 }
 
 func TestStore_SaveRejectsSameTagVersion(t *testing.T) {
@@ -224,9 +262,35 @@ func loadEmailState(t *testing.T, ctx context.Context, store *eventstore.Store, 
 	t.Helper()
 	loaded, err := store.Load(ctx, operator.OperatorEmailTag(email))
 	require.NoError(t, err)
-	state, err := operator.EvolveOperatorEmail(loaded)
+	state, err := operator.EvolveOperatorEmail(email, loaded)
 	require.NoError(t, err)
 	return state
+}
+
+// 共有の core_test で同時に動くほかのテストとタグが重ならないよう、毎回変える
+func newAccount(t *testing.T) operator.Account {
+	t.Helper()
+	issuer, err := operator.NewIssuer("https://issuer.example.com")
+	require.NoError(t, err)
+	subject, err := operator.NewSubject(uuid.NewString())
+	require.NoError(t, err)
+	return operator.Account{Issuer: issuer, Subject: subject}
+}
+
+// 紐づけのコマンドと同じく、メールアドレスの名簿と (iss, sub) の名簿を読んで 1 つのイベントを保存する
+func saveAccountLink(t *testing.T, ctx context.Context, store *eventstore.Store, email operator.Email, account operator.Account) error {
+	t.Helper()
+	emailState := loadEmailState(t, ctx, store, email)
+	loaded, err := store.Load(ctx, operator.OperatorAccountTag(account))
+	require.NoError(t, err)
+	accountState, err := operator.EvolveOperatorAccount(account, loaded)
+	require.NoError(t, err)
+	events, err := operator.DecideOperatorAccountLink(accountState, operator.OperatorAccountLinkCommand{Account: account, Email: email, EmailState: emailState}, time.Now())
+	require.NoError(t, err)
+	versions, err := domain.MergeVersions(emailState, accountState)
+	require.NoError(t, err)
+	_, saveErr := store.Save(ctx, versions, events)
+	return saveErr
 }
 
 // 登録のコマンドと同じく、2 つの Decide のイベントを 1 回の保存に並べ、2 つの状態の版をまとめて返す
@@ -245,7 +309,8 @@ func decideRegistration(t *testing.T, emailState operator.OperatorEmailState, r 
 func saveRegistration(t *testing.T, ctx context.Context, store *eventstore.Store, emailState operator.OperatorEmailState, r registration) error {
 	t.Helper()
 	versions, events := decideRegistration(t, emailState, r)
-	return store.Save(ctx, versions, events)
+	_, err := store.Save(ctx, versions, events)
+	return err
 }
 
 // rdbtest.Tx の取引の中なので、見えるのはこのテストが保存した行だけ
@@ -260,4 +325,18 @@ func savedPayloads(t *testing.T, ctx context.Context) []string {
 		payloads[i] = string(row.Payload)
 	}
 	return payloads
+}
+
+// rdbtest.Tx の取引の中なので、見えるのはこのテストが保存した行だけ
+func savedEventIDs(t *testing.T, ctx context.Context) []int64 {
+	t.Helper()
+	exec, err := rdb.GetExecutor(ctx)
+	require.NoError(t, err)
+	rows, err := models.DomainEvents(qm.OrderBy(models.DomainEventColumns.ID)).All(ctx, exec)
+	require.NoError(t, err)
+	ids := make([]int64, len(rows))
+	for i, row := range rows {
+		ids[i] = row.ID
+	}
+	return ids
 }

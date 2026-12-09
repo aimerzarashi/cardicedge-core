@@ -18,7 +18,7 @@ type StarterSet {
   "解放する NPC のアバター（割り当てた順。0 件でもよい。使用不可にしたアバターも、外すまで含まれる）"
   unlockNpcAvatars: [NpcAvatar!]!
   "更新の番号（画面が見ていた版。変える・消す操作の入力にそのまま渡す。利用者には見せない）"
-  revision: Int!
+  revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
   "最後に変更した日時（変更していなければ登録した日時）"
@@ -131,7 +131,7 @@ type RegisterStarterSetSuccess {
   "登録したスターターセットの公開用の ID"
   id: UUID!
   "登録したスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "スターターセットの登録の結果"
@@ -142,7 +142,7 @@ input RenameStarterSetInput {
   "スターターセットの公開用の ID"
   id: UUID!
   "画面が見ていたスターターセットの revision"
-  revision: Int!
+  revision: BigInt!
   "新しい名前（1〜20 文字。前後の空白は除いて保存する）"
   name: String!
 }
@@ -152,7 +152,7 @@ type RenameStarterSetSuccess {
   "変えたスターターセットの公開用の ID"
   id: UUID!
   "変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "スターターセットの名前の変更の結果（準備中のものだけ変えられる）"
@@ -170,7 +170,7 @@ input SetStarterSetGrantDecksInput {
   "スターターセットの公開用の ID"
   id: UUID!
   "画面が見ていたスターターセットの revision"
-  revision: Int!
+  revision: BigInt!
   "配るデッキ（配布デッキ）の公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは公開中のものだけ）"
   grantDeckIds: [UUID!]!
 }
@@ -180,7 +180,7 @@ type SetStarterSetGrantDecksSuccess {
   "変えたスターターセットの公開用の ID"
   id: UUID!
   "変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 """
@@ -201,7 +201,7 @@ input SetStarterSetUnlockBoardsInput {
   "スターターセットの公開用の ID"
   id: UUID!
   "画面が見ていたスターターセットの revision"
-  revision: Int!
+  revision: BigInt!
   "解放するボードの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じボードは 2 回入れられない。新しく入れるボードは公開中のものだけ）"
   unlockBoardIds: [UUID!]!
 }
@@ -211,7 +211,7 @@ type SetStarterSetUnlockBoardsSuccess {
   "変えたスターターセットの公開用の ID"
   id: UUID!
   "変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 """
@@ -232,7 +232,7 @@ input SetStarterSetUnlockNpcAvatarsInput {
   "スターターセットの公開用の ID"
   id: UUID!
   "画面が見ていたスターターセットの revision"
-  revision: Int!
+  revision: BigInt!
   "解放する NPC のアバターの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じアバターは 2 回入れられない。新しく入れるアバターは公開中のものだけ）"
   unlockNpcAvatarIds: [UUID!]!
 }
@@ -242,7 +242,7 @@ type SetStarterSetUnlockNpcAvatarsSuccess {
   "変えたスターターセットの公開用の ID"
   id: UUID!
   "変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 """
@@ -263,7 +263,7 @@ input DeleteStarterSetInput {
   "スターターセットの公開用の ID"
   id: UUID!
   "画面が見ていたスターターセットの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "スターターセットを削除した（名前はほかのスターターセットが使えるようになる）"
@@ -285,7 +285,7 @@ input PublishStarterSetInput {
   "スターターセットの公開用の ID"
   id: UUID!
   "画面が見ていたスターターセットの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "スターターセットを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
@@ -293,7 +293,7 @@ type PublishStarterSetSuccess {
   "公開したスターターセットの公開用の ID"
   id: UUID!
   "公開したスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 """
@@ -315,7 +315,7 @@ input RetireStarterSetInput {
   "スターターセットの公開用の ID"
   id: UUID!
   "画面が見ていたスターターセットの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "スターターセットを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）"
@@ -323,7 +323,7 @@ type RetireStarterSetSuccess {
   "使用不可にしたスターターセットの公開用の ID"
   id: UUID!
   "使用不可にしたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "スターターセットの使用不可の結果"

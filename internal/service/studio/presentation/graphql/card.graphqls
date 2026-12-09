@@ -37,7 +37,7 @@ interface Card {
   "希少度"
   rarity: CardRarity!
   "更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）"
-  revision: Int!
+  revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
   "最後に変更した日時（変更していなければ登録した日時）"
@@ -158,7 +158,7 @@ input PublishCardInput {
   "カード（Creature・Item・Spell）の公開用の ID"
   id: UUID!
   "画面が見ていたカードの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 # 変える操作の結果は、公開 ID と新しい revision だけにする（core#24）
@@ -167,7 +167,7 @@ type PublishCardSuccess {
   "公開したカードの公開用の ID"
   id: UUID!
   "公開したカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "カードを公開中にする操作の結果"
@@ -178,7 +178,7 @@ input RetireCardInput {
   "カード（Creature・Item・Spell）の公開用の ID"
   id: UUID!
   "画面が見ていたカードの revision"
-  revision: Int!
+  revision: BigInt!
 }
 
 "カードを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）"
@@ -186,7 +186,7 @@ type RetireCardSuccess {
   "使用不可にしたカードの公開用の ID"
   id: UUID!
   "使用不可にしたカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "カードを使用不可にする操作の結果"
@@ -197,7 +197,7 @@ input ChangeCardCostInput {
   "カード（Creature・Item・Spell）の公開用の ID"
   id: UUID!
   "画面が見ていたカードの revision"
-  revision: Int!
+  revision: BigInt!
   "変えた後のコスト（0 以上。上限は無い）"
   cost: Int!
 }
@@ -207,7 +207,7 @@ type ChangeCardCostSuccess {
   "変えたカードの公開用の ID"
   id: UUID!
   "変えたカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "カードのコストを変える操作の結果"
@@ -218,7 +218,7 @@ input ChangeCardRarityInput {
   "カード（Creature・Item・Spell）の公開用の ID"
   id: UUID!
   "画面が見ていたカードの revision"
-  revision: Int!
+  revision: BigInt!
   "変えた後の希少度"
   rarity: CardRarity!
 }
@@ -228,7 +228,7 @@ type ChangeCardRaritySuccess {
   "変えたカードの公開用の ID"
   id: UUID!
   "変えたカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "カードの希少度を変える操作の結果"

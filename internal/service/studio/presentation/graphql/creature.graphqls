@@ -25,7 +25,7 @@ type Creature implements Card {
   "クリーチャーが持てる効果の種類（画面が選べるものだけを出すため。決まりは core が持つ）"
   allowedEffectKinds: [EffectKind!]!
   "更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）"
-  revision: Int!
+  revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
   "最後に変更した日時（変更していなければ登録した日時）"
@@ -66,7 +66,7 @@ input ChangeCreatureElementsInput {
   "クリーチャーの公開用の ID"
   id: UUID!
   "画面が見ていたクリーチャーの revision"
-  revision: Int!
+  revision: BigInt!
   "変えた後の属性（1〜4 つ。重複は入力の誤り。無は単独。並びは問わず、保存は火・地・水・風の順にそろえる）"
   elements: [CreatureElement!]!
 }
@@ -76,7 +76,7 @@ type ChangeCreatureElementsSuccess {
   "変えたクリーチャーの公開用の ID"
   id: UUID!
   "変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "クリーチャーの属性を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"
@@ -87,7 +87,7 @@ input ChangeCreatureStatsInput {
   "クリーチャーの公開用の ID"
   id: UUID!
   "画面が見ていたクリーチャーの revision"
-  revision: Int!
+  revision: BigInt!
   "変えた後の攻撃力（AT。0 以上。上限は無い）"
   attack: Int!
   "変えた後の体力（HP。1 以上。上限は無い）"
@@ -99,7 +99,7 @@ type ChangeCreatureStatsSuccess {
   "変えたクリーチャーの公開用の ID"
   id: UUID!
   "変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "クリーチャーの攻撃力と体力を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"
@@ -110,7 +110,7 @@ input ChangeCreatureEffectsInput {
   "クリーチャーの公開用の ID"
   id: UUID!
   "画面が見ていたクリーチャーの revision"
-  revision: Int!
+  revision: BigInt!
   "変えた後の効果の並び（全体。並びの順に当てる。同じ種類を重ねてよい。クリーチャーが持てない種類は FieldInvalidFormat（effects.N）、先に攻撃すると後に攻撃するを一緒に持つのは FieldInvalidFormat（effects）。無しは空）"
   effects: [EffectInput!]!
 }
@@ -120,7 +120,7 @@ type ChangeCreatureEffectsSuccess {
   "変えたクリーチャーの公開用の ID"
   id: UUID!
   "変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "クリーチャーの効果の並びを変える操作の結果（入力の誤りの項目は changeItemEffects と同じ。カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"
@@ -131,7 +131,7 @@ input ChangeCreatureItemRestrictionsInput {
   "クリーチャーの公開用の ID"
   id: UUID!
   "画面が見ていたクリーチャーの revision"
-  revision: Int!
+  revision: BigInt!
   "変えた後のアイテム制限（持てないアイテムの分類。重複なし。無しは空）"
   itemRestrictions: [ItemCategory!]!
 }
@@ -141,7 +141,7 @@ type ChangeCreatureItemRestrictionsSuccess {
   "変えたクリーチャーの公開用の ID"
   id: UUID!
   "変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "クリーチャーのアイテム制限を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"
@@ -152,7 +152,7 @@ input ChangeCreaturePlacementRestrictionsInput {
   "クリーチャーの公開用の ID"
   id: UUID!
   "画面が見ていたクリーチャーの revision"
-  revision: Int!
+  revision: BigInt!
   "変えた後の配置制限（置けない土地の属性。火・地・水・風で重複なし。無しは空）"
   placementRestrictions: [BoardTileElement!]!
 }
@@ -162,7 +162,7 @@ type ChangeCreaturePlacementRestrictionsSuccess {
   "変えたクリーチャーの公開用の ID"
   id: UUID!
   "変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
-  revision: Int!
+  revision: BigInt!
 }
 
 "クリーチャーの配置制限を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"

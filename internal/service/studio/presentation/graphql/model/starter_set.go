@@ -13,7 +13,7 @@ type StarterSet struct {
 	ID                 uuid.UUID
 	Name               string
 	Status             StarterSetStatus
-	Revision           int
+	Revision           int64
 	RegisteredAt       time.Time
 	UpdatedAt          time.Time
 	GrantDeckIDs       []uuid.UUID

@@ -42,9 +42,9 @@ func TestGameRulesHandler_RegisterRejectsNameAlreadyInUse(t *testing.T) {
 	_, err := handler.Register(ctx, name, defaultGameRulesValues())
 	require.NoError(t, err)
 
-	_, err = handler.Register(ctx, strings.ToUpper(name), defaultGameRulesValues())
+	_, registerErr := handler.Register(ctx, strings.ToUpper(name), defaultGameRulesValues())
 
-	require.ErrorIs(t, err, command.ErrGameRulesNameAlreadyInUse)
+	require.ErrorIs(t, registerErr, command.ErrGameRulesNameAlreadyInUse)
 }
 
 func TestGameRulesHandler_RegisterRejectsInvalidInput(t *testing.T) {
@@ -236,15 +236,15 @@ func loadGameRulesByName(t *testing.T, ctx context.Context, store domain.EventSt
 	t.Helper()
 	name, err := gamerules.NewName(nameValue)
 	require.NoError(t, err)
-	loaded, err := store.Load(ctx, gamerules.GameRulesNameTag(name))
+	namesLoaded, err := store.Load(ctx, gamerules.GameRulesNameTag(name))
 	require.NoError(t, err)
-	names, err := gamerules.EvolveGameRulesName(loaded)
+	names, err := gamerules.EvolveGameRulesName(name, namesLoaded)
 	require.NoError(t, err)
 	gameRulesID, ok := names.Users[domain.NormalizeName(nameValue)]
 	require.True(t, ok)
-	loaded, err = store.Load(ctx, gamerules.GameRulesTag(gameRulesID))
+	rulesLoaded, err := store.Load(ctx, gamerules.GameRulesTag(gameRulesID))
 	require.NoError(t, err)
-	state, err := gamerules.EvolveGameRules(gamerules.GameRulesInitialState(gameRulesID), loaded)
+	state, err := gamerules.EvolveGameRules(gamerules.GameRulesInitialState(gameRulesID), rulesLoaded)
 	require.NoError(t, err)
 	registered, ok := state.(gamerules.GameRules)
 	require.True(t, ok)

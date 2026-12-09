@@ -41,9 +41,9 @@ func TestStudioRulesHandler_RegisterRejectsNameAlreadyInUse(t *testing.T) {
 	_, err := handler.Register(ctx, name, values)
 	require.NoError(t, err)
 
-	_, err = handler.Register(ctx, strings.ToUpper(name), values)
+	_, registerErr := handler.Register(ctx, strings.ToUpper(name), values)
 
-	require.ErrorIs(t, err, command.ErrStudioRulesNameAlreadyInUse)
+	require.ErrorIs(t, registerErr, command.ErrStudioRulesNameAlreadyInUse)
 }
 
 func TestStudioRulesHandler_RegisterRejectsInvalidInput(t *testing.T) {
@@ -181,15 +181,15 @@ func loadStudioRulesByName(t *testing.T, ctx context.Context, store domain.Event
 	t.Helper()
 	name, err := studiorules.NewName(nameValue)
 	require.NoError(t, err)
-	loaded, err := store.Load(ctx, studiorules.StudioRulesNameTag(name))
+	namesLoaded, err := store.Load(ctx, studiorules.StudioRulesNameTag(name))
 	require.NoError(t, err)
-	names, err := studiorules.EvolveStudioRulesName(loaded)
+	names, err := studiorules.EvolveStudioRulesName(name, namesLoaded)
 	require.NoError(t, err)
 	studioRulesID, ok := names.Users[domain.NormalizeName(nameValue)]
 	require.True(t, ok)
-	loaded, err = store.Load(ctx, studiorules.StudioRulesTag(studioRulesID))
+	rulesLoaded, err := store.Load(ctx, studiorules.StudioRulesTag(studioRulesID))
 	require.NoError(t, err)
-	state, err := studiorules.EvolveStudioRules(studiorules.StudioRulesInitialState(studioRulesID), loaded)
+	state, err := studiorules.EvolveStudioRules(studiorules.StudioRulesInitialState(studioRulesID), rulesLoaded)
 	require.NoError(t, err)
 	registered, ok := state.(studiorules.StudioRules)
 	require.True(t, ok)

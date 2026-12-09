@@ -13,7 +13,7 @@ type GrantDeck struct {
 	Name         string
 	Status       GrantDeckStatus
 	TotalCount   int
-	Revision     int
+	Revision     int64
 	RegisteredAt time.Time
 	UpdatedAt    time.Time
 	CardCounts   []DeckCardCount

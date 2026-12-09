@@ -44,7 +44,7 @@ func newFixture(t *testing.T) fixture {
 	store, err := eventstore.New(registry, operator.Types())
 	require.NoError(t, err)
 	// 投影が当てたものを、当てた取引の中で書いて残す表（当てた取引が戻れば消える）
-	exec(t, ctx, `CREATE TABLE applied (seq BIGSERIAL PRIMARY KEY, subscriber_name TEXT NOT NULL, unit TEXT NOT NULL, event_type TEXT NOT NULL)`)
+	exec(t, ctx, `CREATE TABLE applied (seq BIGSERIAL PRIMARY KEY, subscriber_name TEXT NOT NULL, unit TEXT NOT NULL, event_type TEXT NOT NULL, position BIGINT NOT NULL)`)
 	return fixture{ctx: ctx, db: db, dsn: dsn, registry: registry, store: store}
 }
 
@@ -52,8 +52,8 @@ func exec(t *testing.T, ctx context.Context, query string, args ...any) {
 	t.Helper()
 	executor, err := rdb.GetExecutor(ctx)
 	require.NoError(t, err)
-	_, err = executor.ExecContext(ctx, query, args...)
-	require.NoError(t, err)
+	_, execErr := executor.ExecContext(ctx, query, args...)
+	require.NoError(t, execErr)
 }
 
 func queryStrings(t *testing.T, ctx context.Context, query string, args ...any) []string {
@@ -89,7 +89,7 @@ func (f fixture) registerOperatorIn(t *testing.T, ctx context.Context) operator.
 	now := time.Now()
 	loaded, err := f.store.Load(ctx, operator.OperatorEmailTag(email))
 	require.NoError(t, err)
-	emailState, err := operator.EvolveOperatorEmail(loaded)
+	emailState, err := operator.EvolveOperatorEmail(email, loaded)
 	require.NoError(t, err)
 	operatorState := operator.OperatorInitialState(operatorID)
 	registered, err := operator.DecideOperatorRegister(operatorState, operator.OperatorRegisterCommand{PublicID: uuid.New()}, now)
@@ -98,7 +98,8 @@ func (f fixture) registerOperatorIn(t *testing.T, ctx context.Context) operator.
 	require.NoError(t, err)
 	versions, err := domain.MergeVersions(operatorState, emailState)
 	require.NoError(t, err)
-	require.NoError(t, f.store.Save(ctx, versions, append(registered, emailRegistered...)))
+	_, saveErr := f.store.Save(ctx, versions, append(registered, emailRegistered...))
+	require.NoError(t, saveErr)
 	return operatorID
 }
 
@@ -142,7 +143,7 @@ func recordingProjection(id int16, name string, subscriptions []eventdriven.Subs
 	return eventdriven.Projection{
 		Subscriber:    eventdriven.NewSubscriber(id, name),
 		Subscriptions: subscriptions,
-		Apply: func(ctx context.Context, event domain.Event) error {
+		Apply: func(ctx context.Context, position int64, event domain.Event) error {
 			if fail != nil && fail(event) {
 				return errFailed
 			}
@@ -150,9 +151,11 @@ func recordingProjection(id int16, name string, subscriptions []eventdriven.Subs
 			if err != nil {
 				return err
 			}
-			_, err = executor.ExecContext(ctx, `INSERT INTO applied (subscriber_name, unit, event_type) VALUES ($1, $2, $3)`,
-				name, operatorIDOf(event), event.EventType().String())
-			return err
+			if _, err := executor.ExecContext(ctx, `INSERT INTO applied (subscriber_name, unit, event_type, position) VALUES ($1, $2, $3, $4)`,
+				name, operatorIDOf(event), event.EventType().String(), position); err != nil {
+				return err
+			}
+			return nil
 		},
 	}
 }

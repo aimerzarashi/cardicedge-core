@@ -43,9 +43,9 @@ func TestStudioRulesWriter_GetRejectsRulesNotProjected(t *testing.T) {
 	studioRulesID, _, err := ids.Issue(ctx)
 	require.NoError(t, err)
 
-	_, err = writer.Get(ctx, studioRulesID)
+	_, getErr := writer.Get(ctx, studioRulesID)
 
-	require.ErrorIs(t, err, repository.ErrStudioRulesNotProjected)
+	require.ErrorIs(t, getErr, repository.ErrStudioRulesNotProjected)
 }
 
 func TestStudioRulesReader_GetByNameReadsRulesWithTheNormalizedName(t *testing.T) {
