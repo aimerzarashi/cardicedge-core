@@ -1,0 +1,130 @@
+# studio でマスタを作るときの決まり（運営が決める値。core#52）。入力の範囲を studio に書き写さず、画面が入力の時点で止めるために読む。
+# 登録・spec の分け方は game_rules と同じ（core#221・core#223）
+
+"studio でマスタを作るときの決まり"
+type StudioRule {
+  "公開用の ID"
+  id: UUID!
+  "名前（登録したときの表記。前後の空白は除く。ルールどうしで一意）"
+  name: String!
+  "更新の番号（画面が見ていた版。変える操作の入力にそのまま渡す。利用者には見せない）"
+  revision: BigInt!
+  "ボードの spec"
+  boardSpec: StudioRuleBoardSpec!
+}
+
+"ボードの spec"
+type StudioRuleBoardSpec {
+  "幅・高さの下限（この値を含む。幅・高さに共通）"
+  minSize: Int!
+  "幅・高さの上限（この値を含む。幅・高さに共通）"
+  maxSize: Int!
+}
+
+"studio の決まりが無い"
+type StudioRuleNotFoundError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"名前が、ほかの studio の決まりですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
+type StudioRuleNameAlreadyInUseError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"studio の決まりの一覧の 1 件と、その位置"
+type StudioRuleEdge {
+  "この 1 件の位置（次のページを取るときに after に渡す）"
+  cursor: String!
+  "studio の決まり"
+  node: StudioRule!
+}
+
+"studio の決まりの一覧の 1 ページ（名前の順）"
+type StudioRuleConnection {
+  "このページの決まり"
+  edges: [StudioRuleEdge!]!
+  "ページの情報"
+  pageInfo: PageInfo!
+}
+
+"studio の決まりの一覧の結果"
+union StudioRulesResult = StudioRuleConnection | ValidationErrors | ForbiddenError
+
+"studio の決まりの詳細の結果"
+union StudioRuleResult = StudioRule | StudioRuleNotFoundError | ForbiddenError
+
+"studio でマスタを作るときの決まりを登録する入力"
+input RegisterStudioRuleInput {
+  "名前（1〜20 文字。前後の空白は除いて保存する）"
+  name: String!
+}
+
+"studio でマスタを作るときの決まりを登録した（値は既定の値）"
+type RegisterStudioRuleSuccess {
+  "登録したルールの公開用の ID"
+  id: UUID!
+  "登録したルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  revision: BigInt!
+}
+
+"studio でマスタを作るときの決まりの登録の結果"
+union RegisterStudioRuleResult = RegisterStudioRuleSuccess | ValidationErrors | StudioRuleNameAlreadyInUseError | ForbiddenError
+
+# 入力の誤りは、1 段目に minSize・maxSize の FieldTooSmall{min: 1}、満たしたときだけ 2 段目に maxSize が minSize より小さい FieldLessThan
+"studio の決まりのボードの spec を変える入力（変えた後の全体）"
+input ChangeStudioRuleBoardSpecInput {
+  "ルールの公開用の ID"
+  id: UUID!
+  "画面が見ていたルールの revision"
+  revision: BigInt!
+  "幅・高さの下限（1 以上）"
+  minSize: Int!
+  "幅・高さの上限（1 以上。下限以上）"
+  maxSize: Int!
+}
+
+"studio の決まりのボードの spec を変えた（同じ値なら何も変えず、revision も進まない）"
+type ChangeStudioRuleBoardSpecSuccess {
+  "変えたルールの公開用の ID"
+  id: UUID!
+  "変えたルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  revision: BigInt!
+}
+
+"studio の決まりのボードの spec の変更の結果"
+union ChangeStudioRuleBoardSpecResult =
+    ChangeStudioRuleBoardSpecSuccess
+  | ValidationErrors
+  | StudioRuleNotFoundError
+  | RevisionConflictError
+  | ForbiddenError
+
+extend type Query {
+  "studio でマスタを作るときの決まりの一覧（紐づいたオペレーターだけ）"
+  studioRules(
+    "1 ページの件数（1〜100。指定が無ければ 50）"
+    first: Int
+    "前のページの pageInfo.endCursor（指定が無ければ最初のページ）"
+    after: String
+  ): StudioRulesResult!
+  "studio でマスタを作るときの決まりの詳細（紐づいたオペレーターだけ）"
+  studioRule(
+    "ルールの公開用の ID"
+    id: UUID!
+  ): StudioRuleResult!
+}
+
+extend type Mutation {
+  "studio でマスタを作るときの決まりを登録する（紐づいたオペレーターだけ）"
+  registerStudioRule(
+    "登録するルール"
+    input: RegisterStudioRuleInput!
+  ): RegisterStudioRuleResult!
+  "studio の決まりのボードの spec を変える（紐づいたオペレーターだけ）"
+  changeStudioRuleBoardSpec(
+    "変える内容"
+    input: ChangeStudioRuleBoardSpecInput!
+  ): ChangeStudioRuleBoardSpecResult!
+}

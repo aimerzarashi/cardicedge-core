@@ -33,6 +33,28 @@ func (r *mutationResolver) ChangeCardCost(ctx context.Context, input model.Chang
 	return &model.ChangeCardCostSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
+// RenameCard is the resolver for the renameCard field.
+func (r *mutationResolver) RenameCard(ctx context.Context, input model.RenameCardInput) (model.RenameCardResult, error) {
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.cardCommands.Rename(ctx, input.ID, input.Revision, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrCardNameAlreadyInUse):
+		return &model.CardNameAlreadyInUseError{Message: "card name already in use"}, nil
+	case errors.Is(err, command.ErrCardNotFound):
+		return &model.CardNotFoundError{Message: "card not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RenameCardSuccess{ID: changed.ID, Revision: changed.Revision}, nil
+}
+
 // ChangeCardRarity is the resolver for the changeCardRarity field.
 func (r *mutationResolver) ChangeCardRarity(ctx context.Context, input model.ChangeCardRarityInput) (model.ChangeCardRarityResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
@@ -65,8 +87,6 @@ func (r *mutationResolver) PublishCard(ctx context.Context, input model.PublishC
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case errors.Is(err, command.ErrInvalidCardStatusTransition):
 		return &model.InvalidCardStatusTransitionError{Message: "invalid card status transition"}, nil
-	case errors.Is(err, command.ErrSpellEffectRequired):
-		return &model.SpellEffectRequiredError{Message: "spell effect required"}, nil
 	case err != nil:
 		return nil, err
 	}

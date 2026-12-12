@@ -92,6 +92,7 @@ SELECT
   et.name AS event_type,
   e.event_type_version,
   e.occurred_at,
+  e.payload,
   ARRAY(
     SELECT tt.name || ':' || t.value
     FROM domain_event_tags t
@@ -99,7 +100,6 @@ SELECT
     WHERE t.event_id = e.id
     ORDER BY tt.name, t.value
   ) AS tags,
-  e.payload,
   e.traceparent
 FROM domain_events e
 JOIN domain_event_types et ON et.id = e.event_type_id;

@@ -8,7 +8,8 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// カードのイベントはどれもカードのタグだけを付ける。名前は名簿の事実（CardNameRegisteredEvent）なので持たない。
+// カードのイベントは、変える面のタグを付ける。登録は性能とライフサイクルの状態の両方（CardSpecTag・CardLifecycleTag）、
+// 公開・使用不可はライフサイクルの状態だけ、性能の変更は性能だけ。名前は名簿の事実（CardNameRegisteredEvent）なので持たない。
 // カードの ID を payload に持つのは、タグを中身から決めるため（domain_events は entity の ID を持たない）。
 // 登録は種類ごとに分け（初めの性能の形が違うため）、状態・コスト・希少度は種類を問わない 1 つにする（決まりが 3 種類で同じため）
 type CardEvent interface {
@@ -37,7 +38,7 @@ var cardCreatureRegisteredEventName = domain.NewEventName("CardCreatureRegistere
 func (*CardCreatureRegisteredEvent) isCardEvent() {}
 
 func (e *CardCreatureRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID), CardLifecycleTag(e.CardID)}
 }
 
 func (*CardCreatureRegisteredEvent) EventType() domain.EventName {
@@ -73,7 +74,7 @@ var cardItemRegisteredEventName = domain.NewEventName("CardItemRegisteredEvent")
 func (*CardItemRegisteredEvent) isCardEvent() {}
 
 func (e *CardItemRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID), CardLifecycleTag(e.CardID)}
 }
 
 func (*CardItemRegisteredEvent) EventType() domain.EventName {
@@ -107,7 +108,7 @@ var cardSpellRegisteredEventName = domain.NewEventName("CardSpellRegisteredEvent
 func (*CardSpellRegisteredEvent) isCardEvent() {}
 
 func (e *CardSpellRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID), CardLifecycleTag(e.CardID)}
 }
 
 func (*CardSpellRegisteredEvent) EventType() domain.EventName {
@@ -138,7 +139,7 @@ var cardPublishedEventName = domain.NewEventName("CardPublishedEvent")
 func (*CardPublishedEvent) isCardEvent() {}
 
 func (e *CardPublishedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardLifecycleTag(e.CardID)}
 }
 
 func (*CardPublishedEvent) EventType() domain.EventName {
@@ -169,7 +170,7 @@ var cardRetiredEventName = domain.NewEventName("CardRetiredEvent")
 func (*CardRetiredEvent) isCardEvent() {}
 
 func (e *CardRetiredEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardLifecycleTag(e.CardID)}
 }
 
 func (*CardRetiredEvent) EventType() domain.EventName {
@@ -201,7 +202,7 @@ var cardCostChangedEventName = domain.NewEventName("CardCostChangedEvent")
 func (*CardCostChangedEvent) isCardEvent() {}
 
 func (e *CardCostChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardCostChangedEvent) EventType() domain.EventName {
@@ -232,7 +233,7 @@ var cardRarityChangedEventName = domain.NewEventName("CardRarityChangedEvent")
 func (*CardRarityChangedEvent) isCardEvent() {}
 
 func (e *CardRarityChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardRarityChangedEvent) EventType() domain.EventName {
@@ -263,7 +264,7 @@ var cardCreatureElementsChangedEventName = domain.NewEventName("CardCreatureElem
 func (*CardCreatureElementsChangedEvent) isCardEvent() {}
 
 func (e *CardCreatureElementsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardCreatureElementsChangedEvent) EventType() domain.EventName {
@@ -296,7 +297,7 @@ var cardCreatureStatsChangedEventName = domain.NewEventName("CardCreatureStatsCh
 func (*CardCreatureStatsChangedEvent) isCardEvent() {}
 
 func (e *CardCreatureStatsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardCreatureStatsChangedEvent) EventType() domain.EventName {
@@ -327,7 +328,7 @@ var cardCreatureItemRestrictionsChangedEventName = domain.NewEventName("CardCrea
 func (*CardCreatureItemRestrictionsChangedEvent) isCardEvent() {}
 
 func (e *CardCreatureItemRestrictionsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardCreatureItemRestrictionsChangedEvent) EventType() domain.EventName {
@@ -358,7 +359,7 @@ var cardCreaturePlacementRestrictionsChangedEventName = domain.NewEventName("Car
 func (*CardCreaturePlacementRestrictionsChangedEvent) isCardEvent() {}
 
 func (e *CardCreaturePlacementRestrictionsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardCreaturePlacementRestrictionsChangedEvent) EventType() domain.EventName {
@@ -389,7 +390,7 @@ var cardCreatureEffectsChangedEventName = domain.NewEventName("CardCreatureEffec
 func (*CardCreatureEffectsChangedEvent) isCardEvent() {}
 
 func (e *CardCreatureEffectsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardCreatureEffectsChangedEvent) EventType() domain.EventName {
@@ -420,7 +421,7 @@ var cardItemCategoryChangedEventName = domain.NewEventName("CardItemCategoryChan
 func (*CardItemCategoryChangedEvent) isCardEvent() {}
 
 func (e *CardItemCategoryChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardItemCategoryChangedEvent) EventType() domain.EventName {
@@ -451,7 +452,7 @@ var cardItemEffectsChangedEventName = domain.NewEventName("CardItemEffectsChange
 func (*CardItemEffectsChangedEvent) isCardEvent() {}
 
 func (e *CardItemEffectsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardItemEffectsChangedEvent) EventType() domain.EventName {
@@ -482,7 +483,7 @@ var cardSpellEffectChangedEventName = domain.NewEventName("CardSpellEffectChange
 func (*CardSpellEffectChangedEvent) isCardEvent() {}
 
 func (e *CardSpellEffectChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardTag(e.CardID)}
+	return []domain.Tag{CardSpecTag(e.CardID)}
 }
 
 func (*CardSpellEffectChangedEvent) EventType() domain.EventName {

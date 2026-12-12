@@ -1,6 +1,7 @@
-h1:7kg4nSMBLkPM/8lRChvBVzj+J3s8+5AIY7amSKk8Rv0=
-0001_eventstore.sql h1:pyC3+pT6WNME1u2Tlp0XeicLRiUxY6LEaR5o+PSIE04=
-0002_eventdriven.sql h1:KMdRFPg/+jZivZIPgnOX5y38bwdSomF9WAJG4LXbYOQ=
-0003_operators.sql h1:CYl/b/j1E3OeUgRQ8rcDcY957unc6rn4P3v18sb4sho=
-0004_rules.sql h1:T1f6DY0jsQMVRs10uZ/wR3q0GXMwvw0PVy/wjd5RPg0=
-0005_cards.sql h1:U8SgXUt6nU6VbP3dr21VYAQvoVd9u/clxjxz9WjuFSQ=
+h1:JgPpHXWDa4qI3DKEW9tte4AgC9ZtQci/qKVoEEYxB2o=
+0001_eventstore.sql h1:WrUS/PXMwcfQ41LtfEmcXN2YBHWLXr1LXlFLdMNnw/s=
+0002_eventdriven.sql h1:pOCFnFJRCdqk6c/S4mnhjc/rchqvWSniY/Kz0ZznfOI=
+0003_operators.sql h1:I2FHtNXodoDJrp/nKEt4komOswhJfOyCZp1tBbDMptM=
+0004_rules.sql h1:MK1yVQVlRXMrkr4dTvTtE7J7ItTYKy4KQu1P9aF8MDc=
+0005_cards.sql h1:4jfkA6ghB22lsgAd3mpgl9j2JFryXlNiCLw8l9lph2c=
+0006_decks.sql h1:KVatz8D13IG8Xx52F+VM7VzxpOHziDe2f6qtjhFf4Yo=

@@ -6,6 +6,8 @@ var (
 	ErrInvalidCardState          = errors.New("card: invalid state")
 	ErrInvalidCardNameState      = errors.New("card: invalid name state")
 	ErrCardNameAlreadyRegistered = errors.New("card: name already registered")
+	// 名簿に載っていないカードの名前を変えようとした
+	ErrCardNotFound = errors.New("card: not found")
 	// 種類だけの操作を、違う種類のカードにした
 	ErrNotCreature = errors.New("card: not a creature")
 	ErrNotItem     = errors.New("card: not an item")
@@ -16,11 +18,9 @@ var (
 	ErrStatusUnknown = errors.New("card: unknown status")
 	// 準備中のカードを使用不可にしようとした
 	ErrInvalidStatusTransition = errors.New("card: invalid status transition")
-	// 準備中でないカードの性能を変えようとした
-	ErrNotDraft            = errors.New("card: not draft")
-	ErrCostNegative        = errors.New("card: cost is negative")
-	ErrRarityUnknown       = errors.New("card: unknown rarity")
-	ErrItemCategoryUnknown = errors.New("card: unknown item category")
+	ErrCostNegative            = errors.New("card: cost is negative")
+	ErrRarityUnknown           = errors.New("card: unknown rarity")
+	ErrItemCategoryUnknown     = errors.New("card: unknown item category")
 
 	ErrCreatureElementsEmpty        = errors.New("card: creature elements are empty")
 	ErrCreatureElementUnknown       = errors.New("card: unknown creature element")
@@ -39,9 +39,8 @@ var (
 	ErrCreatureEffectsConflicted = errors.New("card: strike first and strike last cannot be combined")
 	// 分類で持てない効果の種類（効果を変えるとき・分類を変えるとき）
 	ErrItemEffectNotAllowed = errors.New("card: effect not allowed in the item category")
-	// 効果の無いスペルは公開できない
-	ErrSpellEffectRequired = errors.New("card: spell has no effect")
 
 	ErrQuantityNotPositive       = errors.New("card: quantity must be positive")
+	ErrDeckQuantityOverMax       = errors.New("card: deck quantity exceeds the max")
 	ErrDeckTotalCountNotPositive = errors.New("card: deck total count must be positive")
 )

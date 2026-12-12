@@ -1,6 +1,7 @@
 package query
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -63,6 +64,16 @@ func ItemAllowedEffectKinds(category string) ([]string, error) {
 		values[i] = kind.String()
 	}
 	return values, nil
+}
+
+// カードの一覧と同じ並び（種類 → 正規化した名前 → 公開 ID）で比べる。read model を読まずに並べる場面
+// （デッキのカード）でも、一覧と同じ順にするため（並べ方の決まりを presentation 層・studio に書き写さない）
+func CompareCards(a, b Card) int {
+	return cmp.Or(
+		cmp.Compare(a.Type, b.Type),
+		strings.Compare(domain.NormalizeName(a.Name), domain.NormalizeName(b.Name)),
+		strings.Compare(a.ID.String(), b.ID.String()),
+	)
 }
 
 // Types・Statuses が nil なら絞り込まない。空のリストは入力の誤り（何も選ばないのは、0 件を返すより選び忘れと考える）
@@ -163,7 +174,7 @@ func (q *CardHandler) condition(filter CardFilter, first *int, after *string) (c
 	if err != nil && len(invalid) == 0 {
 		return cardListCondition{}, err
 	}
-	nameContains, nameErr := normalizeNameContains(filter.NameContains)
+	nameContains, nameErr := normalizeNameContains(filter.NameContains, card.MaxNameLength)
 	if nameErr != nil {
 		invalid = append(invalid, nameErr)
 	}
@@ -180,9 +191,9 @@ func (q *CardHandler) condition(filter CardFilter, first *int, after *string) (c
 	return cardListCondition{page: page, list: list}, nil
 }
 
-// カード名と同じく、長さは正規化する前の値で数え、比べるのは重複の判定と同じ正規化をした値（domain.NormalizeName）。
-// 上限を超える値で探しても必ず 0 件になるため、入力の誤りにする
-func normalizeNameContains(value *string) (string, input.Error) {
+// 名前と同じく、長さは正規化する前の値で数え、比べるのは重複の判定と同じ正規化をした値（domain.NormalizeName）。
+// 上限（探す対象の名前の長さの上限）を超える値で探しても必ず 0 件になるため、入力の誤りにする
+func normalizeNameContains(value *string, maxLength int) (string, input.Error) {
 	if value == nil {
 		return "", nil
 	}
@@ -190,8 +201,8 @@ func normalizeNameContains(value *string) (string, input.Error) {
 	if trimmed == "" {
 		return "", &input.Required{Field: "filter.nameContains"}
 	}
-	if utf8.RuneCountInString(trimmed) > card.MaxNameLength {
-		return "", &input.TooLong{Field: "filter.nameContains", Max: card.MaxNameLength}
+	if utf8.RuneCountInString(trimmed) > maxLength {
+		return "", &input.TooLong{Field: "filter.nameContains", Max: maxLength}
 	}
 	return domain.NormalizeName(trimmed), nil
 }

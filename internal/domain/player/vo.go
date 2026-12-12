@@ -1,7 +1,7 @@
 package player
 
 // プレイヤー 1 人が持てるデッキの数の上限（game_rules の Player.MaxDecks）。1 以上。
-// 「プレイヤーが持てる数」なので、持ち主の player に置く（deck に置くと、deck の下の層が gamerules を読み、gamerules が deck を読んで循環するため）
+// 「プレイヤーが持てる数」なので、持ち主の player に置く（deck に置くと、deck の下の層が gamerule を読み、gamerule が deck を読んで循環するため）
 type MaxDecks int
 
 func NewMaxDecks(value int) (MaxDecks, error) {

@@ -68,7 +68,7 @@ type ChangeItemCategorySuccess {
 }
 
 "アイテムの分類を変える操作の結果（カードでない ID・アイテム以外のカードの ID は CardNotFoundError）"
-union ChangeItemCategoryResult = ChangeItemCategorySuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | CardNotDraftError | ItemEffectNotAllowedError | ForbiddenError
+union ChangeItemCategoryResult = ChangeItemCategorySuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ItemEffectNotAllowedError | ForbiddenError
 
 "アイテムの効果の並びを変える入力"
 input ChangeItemEffectsInput {
@@ -95,15 +95,15 @@ type ItemEffectNotAllowedError {
 }
 
 "アイテムの効果の並びを変える操作の結果（入力の誤りの項目は effects.N・effects.N.value・effects.N.minimum・effects.N.maximum・effects.N.percent・effects.N.constraints.M・effects.N.constraints.M.elements。カードでない ID・アイテム以外のカードの ID は CardNotFoundError）"
-union ChangeItemEffectsResult = ChangeItemEffectsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | CardNotDraftError | ItemEffectNotAllowedError | ForbiddenError
+union ChangeItemEffectsResult = ChangeItemEffectsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ItemEffectNotAllowedError | ForbiddenError
 
 extend type Mutation {
-  "アイテムの分類を変える（紐づいたオペレーターだけ。準備中だけ）"
+  "アイテムの分類を変える（紐づいたオペレーターだけ）"
   changeItemCategory(
     "変えるアイテムと分類"
     input: ChangeItemCategoryInput!
   ): ChangeItemCategoryResult!
-  "アイテムの効果の並びを変える（紐づいたオペレーターだけ。準備中だけ。分類で持てる効果だけ）"
+  "アイテムの効果の並びを変える（紐づいたオペレーターだけ。分類で持てる効果だけ）"
   changeItemEffects(
     "変えるアイテムと効果の並び"
     input: ChangeItemEffectsInput!

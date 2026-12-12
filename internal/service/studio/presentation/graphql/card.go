@@ -205,8 +205,6 @@ func cardChangeError(err error) cardChangeResult {
 		return &model.CardNotFoundError{Message: "card not found"}
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}
-	case errors.Is(err, command.ErrCardNotDraft):
-		return &model.CardNotDraftError{Message: "card is not draft"}
 	default:
 		return nil
 	}

@@ -25,7 +25,7 @@ import (
 // StudioRule is an object representing the database table.
 type StudioRule struct {
 	// ルールの公開用の ID。domain_entities への外部キーは張らない
-	StudioRulesID string `boil:"studio_rules_id" json:"studio_rules_id" toml:"studio_rules_id" yaml:"studio_rules_id"`
+	StudioRuleID string `boil:"studio_rule_id" json:"studio_rule_id" toml:"studio_rule_id" yaml:"studio_rule_id"`
 	// 比べ方をそろえた名前。名前でルールを引くのに使う。名前の登録を当てる前は空
 	NormalizedName string `boil:"normalized_name" json:"normalized_name" toml:"normalized_name" yaml:"normalized_name"`
 	// 登録した日時。イベントの発生時刻
@@ -40,13 +40,13 @@ type StudioRule struct {
 }
 
 var StudioRuleColumns = struct {
-	StudioRulesID  string
+	StudioRuleID   string
 	NormalizedName string
 	RegisteredAt   string
 	UpdatedAt      string
 	Metadata       string
 }{
-	StudioRulesID:  "studio_rules_id",
+	StudioRuleID:   "studio_rule_id",
 	NormalizedName: "normalized_name",
 	RegisteredAt:   "registered_at",
 	UpdatedAt:      "updated_at",
@@ -54,13 +54,13 @@ var StudioRuleColumns = struct {
 }
 
 var StudioRuleTableColumns = struct {
-	StudioRulesID  string
+	StudioRuleID   string
 	NormalizedName string
 	RegisteredAt   string
 	UpdatedAt      string
 	Metadata       string
 }{
-	StudioRulesID:  "studio_rules.studio_rules_id",
+	StudioRuleID:   "studio_rules.studio_rule_id",
 	NormalizedName: "studio_rules.normalized_name",
 	RegisteredAt:   "studio_rules.registered_at",
 	UpdatedAt:      "studio_rules.updated_at",
@@ -70,13 +70,13 @@ var StudioRuleTableColumns = struct {
 // Generated where
 
 var StudioRuleWhere = struct {
-	StudioRulesID  whereHelperstring
+	StudioRuleID   whereHelperstring
 	NormalizedName whereHelperstring
 	RegisteredAt   whereHelpertime_Time
 	UpdatedAt      whereHelpertime_Time
 	Metadata       whereHelpertypes_JSON
 }{
-	StudioRulesID:  whereHelperstring{field: "\"studio_rules\".\"studio_rules_id\""},
+	StudioRuleID:   whereHelperstring{field: "\"studio_rules\".\"studio_rule_id\""},
 	NormalizedName: whereHelperstring{field: "\"studio_rules\".\"normalized_name\""},
 	RegisteredAt:   whereHelpertime_Time{field: "\"studio_rules\".\"registered_at\""},
 	UpdatedAt:      whereHelpertime_Time{field: "\"studio_rules\".\"updated_at\""},
@@ -100,10 +100,10 @@ func (*studioRuleR) NewStruct() *studioRuleR {
 type studioRuleL struct{}
 
 var (
-	studioRuleAllColumns            = []string{"studio_rules_id", "normalized_name", "registered_at", "updated_at", "metadata"}
-	studioRuleColumnsWithoutDefault = []string{"studio_rules_id", "normalized_name", "registered_at", "updated_at", "metadata"}
+	studioRuleAllColumns            = []string{"studio_rule_id", "normalized_name", "registered_at", "updated_at", "metadata"}
+	studioRuleColumnsWithoutDefault = []string{"studio_rule_id", "normalized_name", "registered_at", "updated_at", "metadata"}
 	studioRuleColumnsWithDefault    = []string{}
-	studioRulePrimaryKeyColumns     = []string{"studio_rules_id"}
+	studioRulePrimaryKeyColumns     = []string{"studio_rule_id"}
 	studioRuleGeneratedColumns      = []string{}
 )
 
@@ -425,7 +425,7 @@ func StudioRules(mods ...qm.QueryMod) studioRuleQuery {
 
 // FindStudioRule retrieves a single record by ID with an executor.
 // If selectCols is empty Find will return all columns.
-func FindStudioRule(ctx context.Context, exec boil.ContextExecutor, studioRulesID string, selectCols ...string) (*StudioRule, error) {
+func FindStudioRule(ctx context.Context, exec boil.ContextExecutor, studioRuleID string, selectCols ...string) (*StudioRule, error) {
 	studioRuleObj := &StudioRule{}
 
 	sel := "*"
@@ -433,10 +433,10 @@ func FindStudioRule(ctx context.Context, exec boil.ContextExecutor, studioRulesI
 		sel = strings.Join(strmangle.IdentQuoteSlice(dialect.LQ, dialect.RQ, selectCols), ",")
 	}
 	query := fmt.Sprintf(
-		"select %s from \"studio_rules\" where \"studio_rules_id\"=$1", sel,
+		"select %s from \"studio_rules\" where \"studio_rule_id\"=$1", sel,
 	)
 
-	q := queries.Raw(query, studioRulesID)
+	q := queries.Raw(query, studioRuleID)
 
 	err := q.Bind(ctx, exec, studioRuleObj)
 	if err != nil {
@@ -790,7 +790,7 @@ func (o *StudioRule) Delete(ctx context.Context, exec boil.ContextExecutor) (int
 	}
 
 	args := queries.ValuesFromMapping(reflect.Indirect(reflect.ValueOf(o)), studioRulePrimaryKeyMapping)
-	sql := "DELETE FROM \"studio_rules\" WHERE \"studio_rules_id\"=$1"
+	sql := "DELETE FROM \"studio_rules\" WHERE \"studio_rule_id\"=$1"
 
 	if boil.IsDebug(ctx) {
 		writer := boil.DebugWriterFrom(ctx)
@@ -887,7 +887,7 @@ func (o StudioRuleSlice) DeleteAll(ctx context.Context, exec boil.ContextExecuto
 // Reload refetches the object from the database
 // using the primary keys with an executor.
 func (o *StudioRule) Reload(ctx context.Context, exec boil.ContextExecutor) error {
-	ret, err := FindStudioRule(ctx, exec, o.StudioRulesID)
+	ret, err := FindStudioRule(ctx, exec, o.StudioRuleID)
 	if err != nil {
 		return err
 	}
@@ -926,16 +926,16 @@ func (o *StudioRuleSlice) ReloadAll(ctx context.Context, exec boil.ContextExecut
 }
 
 // StudioRuleExists checks if the StudioRule row exists.
-func StudioRuleExists(ctx context.Context, exec boil.ContextExecutor, studioRulesID string) (bool, error) {
+func StudioRuleExists(ctx context.Context, exec boil.ContextExecutor, studioRuleID string) (bool, error) {
 	var exists bool
-	sql := "select exists(select 1 from \"studio_rules\" where \"studio_rules_id\"=$1 limit 1)"
+	sql := "select exists(select 1 from \"studio_rules\" where \"studio_rule_id\"=$1 limit 1)"
 
 	if boil.IsDebug(ctx) {
 		writer := boil.DebugWriterFrom(ctx)
 		fmt.Fprintln(writer, sql)
-		fmt.Fprintln(writer, studioRulesID)
+		fmt.Fprintln(writer, studioRuleID)
 	}
-	row := exec.QueryRowContext(ctx, sql, studioRulesID)
+	row := exec.QueryRowContext(ctx, sql, studioRuleID)
 
 	err := row.Scan(&exists)
 	if err != nil {
@@ -947,5 +947,5 @@ func StudioRuleExists(ctx context.Context, exec boil.ContextExecutor, studioRule
 
 // Exists checks if the StudioRule row exists.
 func (o *StudioRule) Exists(ctx context.Context, exec boil.ContextExecutor) (bool, error) {
-	return StudioRuleExists(ctx, exec, o.StudioRulesID)
+	return StudioRuleExists(ctx, exec, o.StudioRuleID)
 }

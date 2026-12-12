@@ -125,7 +125,7 @@ input RegisterStarterSetInput {
   name: String!
 }
 
-# 変える操作の結果は、公開 ID と新しい revision だけにする（PresetDeck と同じ）
+# 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
 "スターターセットを登録した（準備中。配るデッキと解放するボードは登録の後に指定する）"
 type RegisterStarterSetSuccess {
   "登録したスターターセットの公開用の ID"

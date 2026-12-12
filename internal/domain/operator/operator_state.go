@@ -38,5 +38,5 @@ func (s Operator) GetVersions() domain.Versions {
 
 // 新しいオペレーターは、自分のタグの版 0 から始まる
 func OperatorInitialState(operatorID ID) OperatorState {
-	return UnregisteredOperator{ID: operatorID, Versions: domain.NewVersions(OperatorTag(operatorID))}
+	return UnregisteredOperator{ID: operatorID, Versions: domain.NewVersions(OperatorLifecycleTag(operatorID))}
 }

@@ -1,15 +1,15 @@
-# NPC のデッキ（対戦の相手になる NPC が使うデッキ。1 デッキ 1 集約。core#62）。空から作るか、プリセットデッキから写して作る。
-# 写した後に元のプリセットデッキを直しても変わらない（反映するには作り直す）。NPC のアバターとは結びつけない
+# NPC のデッキ（対戦の相手になる NPC が使うデッキ。core#62）。空から作り、名前・カードはどの状態でも変えられる（core#223）。
+# NPC のアバターが使うデッキとして選ぶ
 
 "NPC のデッキ"
 type NpcDeck {
   "公開用の ID"
   id: UUID!
-  "名前（登録・変更したときの表記。前後の空白は除く。状態によらず、すべての NPC のデッキの中で一意。配布デッキ・プリセットデッキと同じ名前でもよい）"
+  "名前（登録・変更したときの表記。前後の空白は除く。状態によらず、すべての NPC のデッキの中で一意。配布デッキと同じ名前でもよい）"
   name: String!
   "状態（準備中・公開中・使用不可）"
   status: NpcDeckStatus!
-  # 名前・種類は read model に書き写さず、データローダーで引いてから並べる（プリセットデッキと同じ）
+  # 名前・種類は read model に書き写さず、データローダーで引いてから並べる
   "入れたカードと枚数（カードの一覧と同じ並び: 種類の順（Creature → Item → Spell）、同じ種類の中は名前の順）"
   cards: [DeckCard!]!
   "カードの枚数の合計"
@@ -25,7 +25,7 @@ type NpcDeck {
 # 準備中から使用不可へ直接は移れず、公開中から準備中へも戻れない。公開中にもう一度公開する・使用不可にもう一度使用不可にするのは、
 # 変わらない操作として成功する（カードの状態と同じ）
 """
-NPC のデッキの状態。準備中は名前・カードを自由に変えられ、決まり（40 枚等）を満たさなくてよい。公開中は決まりを満たす。
+NPC のデッキの状態。名前・カードはどの状態でも変えられる。準備中は決まり（40 枚等）を満たさなくてよい。公開中は決まりを満たす（カードの枚数を変えるときも公開と同じ決まりで確かめる）。
 公開中の数に上限は無い。使用不可は新しい対戦に使わない
 """
 enum NpcDeckStatus {
@@ -55,7 +55,7 @@ type InvalidNpcDeckStatusTransitionError {
   message: String!
 }
 
-"準備中でない NPC のデッキの名前・枚数を変える、または削除しようとした（準備中のものだけ変えられる）"
+"準備中でない NPC のデッキを削除しようとした（削除できるのは準備中のものだけ）"
 type NpcDeckNotDraftError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
@@ -114,7 +114,7 @@ input RegisterNpcDeckInput {
   name: String!
 }
 
-# 変える操作の結果は、公開 ID と新しい revision だけにする（PresetDeck と同じ）
+# 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
 "NPC のデッキを登録した（準備中）"
 type RegisterNpcDeckSuccess {
   "登録した NPC のデッキの公開用の ID"
@@ -125,30 +125,6 @@ type RegisterNpcDeckSuccess {
 
 "NPC のデッキの登録の結果"
 union RegisterNpcDeckResult = RegisterNpcDeckSuccess | ValidationErrors | NpcDeckNameAlreadyInUseError | ForbiddenError
-
-"NPC のデッキをプリセットデッキから写して登録する入力"
-input RegisterNpcDeckFromPresetDeckInput {
-  "写す元のプリセットデッキの公開用の ID（カードと枚数を写す。合計が 40 枚でなくてもよい）"
-  presetDeckId: UUID!
-  "名前（1〜50 文字。前後の空白は除いて保存する。元のプリセットデッキの名前は写さない）"
-  name: String!
-}
-
-"プリセットデッキから写して NPC のデッキを登録した（準備中。写した元の内部 ID と revision は登録のイベントにだけ記録する）"
-type RegisterNpcDeckFromPresetDeckSuccess {
-  "登録した NPC のデッキの公開用の ID"
-  id: UUID!
-  "登録した NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: BigInt!
-}
-
-"プリセットデッキから写した NPC のデッキの登録の結果"
-union RegisterNpcDeckFromPresetDeckResult =
-    RegisterNpcDeckFromPresetDeckSuccess
-  | ValidationErrors
-  | PresetDeckNotFoundError
-  | NpcDeckNameAlreadyInUseError
-  | ForbiddenError
 
 "NPC のデッキの名前を変える入力"
 input RenameNpcDeckInput {
@@ -168,13 +144,12 @@ type RenameNpcDeckSuccess {
   revision: BigInt!
 }
 
-"NPC のデッキの名前の変更の結果（準備中のものだけ変えられる）"
+"NPC のデッキの名前の変更の結果（どの状態でも変えられる）"
 union RenameNpcDeckResult =
     RenameNpcDeckSuccess
   | ValidationErrors
   | NpcDeckNotFoundError
   | NpcDeckNameAlreadyInUseError
-  | NpcDeckNotDraftError
   | RevisionConflictError
   | ForbiddenError
 
@@ -184,7 +159,7 @@ input SetNpcDeckCardCountsInput {
   id: UUID!
   "画面が見ていた NPC のデッキの revision"
   revision: BigInt!
-  "変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れる・増やすカードは公開中だけ）"
+  "変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れる・増やすカードは公開中だけ。公開中のデッキは、変えた後の合計がちょうど 40 枚で、入っているカードがすべて公開中でなければ、公開と同じく項目 cards の入力の誤り）"
   cards: [DeckCardCountInput!]!
 }
 
@@ -196,12 +171,11 @@ type SetNpcDeckCardCountsSuccess {
   revision: BigInt!
 }
 
-"NPC のデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。準備中のものだけ変えられる）"
+"NPC のデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。どの状態でも変えられる）"
 union SetNpcDeckCardCountsResult =
     SetNpcDeckCardCountsSuccess
   | ValidationErrors
   | NpcDeckNotFoundError
-  | NpcDeckNotDraftError
   | RevisionConflictError
   | ForbiddenError
 
@@ -243,12 +217,11 @@ type PublishNpcDeckSuccess {
   revision: BigInt!
 }
 
-# 公開するときの誤りは ValidationErrors の項目 cards に付ける: 合計がちょうど 40 枚でない（FieldTotalMismatch）、
-# 入っているカードに公開中でないものがある（FieldUnavailable）
+# カードの構成（合計・入っているカードが使えるか）は見ない。使えるかは、選ぶときに確かめる
+# （ライフサイクルの状態をほかの情報と依存させないため。core#223）
 "NPC のデッキの公開の結果（準備中・使用不可から公開中にできる）"
 union PublishNpcDeckResult =
     PublishNpcDeckSuccess
-  | ValidationErrors
   | NpcDeckNotFoundError
   | RevisionConflictError
   | ForbiddenError
@@ -283,17 +256,12 @@ extend type Mutation {
     "登録する NPC のデッキ"
     input: RegisterNpcDeckInput!
   ): RegisterNpcDeckResult!
-  "プリセットデッキから写して NPC のデッキを登録する（準備中。紐づいたオペレーターだけ）"
-  registerNpcDeckFromPresetDeck(
-    "写す元"
-    input: RegisterNpcDeckFromPresetDeckInput!
-  ): RegisterNpcDeckFromPresetDeckResult!
-  "NPC のデッキの名前を変える（準備中のものだけ。紐づいたオペレーターだけ）"
+  "NPC のデッキの名前を変える（紐づいたオペレーターだけ）"
   renameNpcDeck(
     "変える内容"
     input: RenameNpcDeckInput!
   ): RenameNpcDeckResult!
-  "NPC のデッキのカードの枚数を変える（準備中のものだけ。紐づいたオペレーターだけ）"
+  "NPC のデッキのカードの枚数を変える（紐づいたオペレーターだけ）"
   setNpcDeckCardCounts(
     "変える内容"
     input: SetNpcDeckCardCountsInput!

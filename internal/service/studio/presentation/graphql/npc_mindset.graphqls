@@ -184,7 +184,7 @@ input RegisterNpcMindsetInput {
   name: String!
 }
 
-# 変える操作の結果は、公開 ID と新しい revision だけにする（PresetDeck と同じ）
+# 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
 "NPC の思考パターンを登録した（準備中）"
 type RegisterNpcMindsetSuccess {
   "登録した NPC の思考パターンの公開用の ID"

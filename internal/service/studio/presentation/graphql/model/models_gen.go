@@ -52,7 +52,7 @@ type Card interface {
 	GetCost() int
 	// 希少度
 	GetRarity() CardRarity
-	// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
+	// 更新の番号（画面が見た時点。変える操作の入力にそのまま渡す。利用者には見せない）
 	GetRevision() int64
 	// 登録した日時
 	GetRegisteredAt() time.Time
@@ -115,6 +115,16 @@ type ChangeCreatureStatsResult interface {
 	IsChangeCreatureStatsResult()
 }
 
+// ゲーム全体のルールの対戦の spec の変更の結果
+type ChangeGameRuleMatchSpecResult interface {
+	IsChangeGameRuleMatchSpecResult()
+}
+
+// ゲーム全体のルールのプレイヤーの spec の変更の結果
+type ChangeGameRulePlayerSpecResult interface {
+	IsChangeGameRulePlayerSpecResult()
+}
+
 // アイテムの分類を変える操作の結果（カードでない ID・アイテム以外のカードの ID は CardNotFoundError）
 type ChangeItemCategoryResult interface {
 	IsChangeItemCategoryResult()
@@ -125,9 +135,14 @@ type ChangeItemEffectsResult interface {
 	IsChangeItemEffectsResult()
 }
 
-// スペルの効果を変える操作の結果（カードでない ID・スペル以外のカードの ID は CardNotFoundError）
+// スペルの効果を変える操作の結果（カードでない ID・スペル以外のカードの ID は CardNotFoundError。どの状態のスペルも効果なしにできる）
 type ChangeSpellEffectResult interface {
 	IsChangeSpellEffectResult()
+}
+
+// studio の決まりのボードの spec の変更の結果
+type ChangeStudioRuleBoardSpecResult interface {
+	IsChangeStudioRuleBoardSpecResult()
 }
 
 // ボードのレイアウトの判定の結果
@@ -160,11 +175,6 @@ type DeleteNpcMindsetResult interface {
 	IsDeleteNpcMindsetResult()
 }
 
-// プリセットデッキの削除の結果
-type DeletePresetDeckResult interface {
-	IsDeletePresetDeckResult()
-}
-
 // スターターセットの削除の結果（準備中のものだけ消せる）
 type DeleteStarterSetResult interface {
 	IsDeleteStarterSetResult()
@@ -191,7 +201,12 @@ type FieldError interface {
 	GetField() string
 }
 
-// ゲーム全体のルールの結果
+// ゲーム全体のルールの詳細の結果
+type GameRuleResult interface {
+	IsGameRuleResult()
+}
+
+// ゲーム全体のルールの一覧の結果
 type GameRulesResult interface {
 	IsGameRulesResult()
 }
@@ -246,22 +261,12 @@ type OperatorsResult interface {
 	IsOperatorsResult()
 }
 
-// プリセットデッキの詳細の結果
-type PresetDeckResult interface {
-	IsPresetDeckResult()
-}
-
-// プリセットデッキの一覧の結果
-type PresetDecksResult interface {
-	IsPresetDecksResult()
-}
-
 // ボードの公開の結果（準備中・使用不可から公開中にできる。公開の条件を満たさなければ公開できない）
 type PublishBoardResult interface {
 	IsPublishBoardResult()
 }
 
-// カードを公開中にする操作の結果
+// カードを公開中にする操作の結果（性能は見ない。効果の無いスペルも公開できる）
 type PublishCardResult interface {
 	IsPublishCardResult()
 }
@@ -307,13 +312,8 @@ type RegisterCreatureResult interface {
 }
 
 // ゲーム全体のルールの登録の結果
-type RegisterGameRulesResult interface {
-	IsRegisterGameRulesResult()
-}
-
-// プリセットデッキから写した配布デッキの登録の結果
-type RegisterGrantDeckFromPresetDeckResult interface {
-	IsRegisterGrantDeckFromPresetDeckResult()
+type RegisterGameRuleResult interface {
+	IsRegisterGameRuleResult()
 }
 
 // 配布デッキの登録の結果
@@ -331,11 +331,6 @@ type RegisterNpcAvatarResult interface {
 	IsRegisterNpcAvatarResult()
 }
 
-// プリセットデッキから写した NPC のデッキの登録の結果
-type RegisterNpcDeckFromPresetDeckResult interface {
-	IsRegisterNpcDeckFromPresetDeckResult()
-}
-
 // NPC のデッキの登録の結果
 type RegisterNpcDeckResult interface {
 	IsRegisterNpcDeckResult()
@@ -344,11 +339,6 @@ type RegisterNpcDeckResult interface {
 // NPC の思考パターンの登録の結果
 type RegisterNpcMindsetResult interface {
 	IsRegisterNpcMindsetResult()
-}
-
-// プリセットデッキの登録の結果
-type RegisterPresetDeckResult interface {
-	IsRegisterPresetDeckResult()
 }
 
 // スペルの登録の結果
@@ -362,8 +352,8 @@ type RegisterStarterSetResult interface {
 }
 
 // studio でマスタを作るときの決まりの登録の結果
-type RegisterStudioRulesResult interface {
-	IsRegisterStudioRulesResult()
+type RegisterStudioRuleResult interface {
+	IsRegisterStudioRuleResult()
 }
 
 // ボードの名前の変更の結果（準備中のものだけ変えられる）
@@ -371,7 +361,12 @@ type RenameBoardResult interface {
 	IsRenameBoardResult()
 }
 
-// 配布デッキの名前の変更の結果（準備中のものだけ変えられる）
+// カードの名前を変える操作の結果
+type RenameCardResult interface {
+	IsRenameCardResult()
+}
+
+// 配布デッキの名前の変更の結果（どの状態でも変えられる）
 type RenameGrantDeckResult interface {
 	IsRenameGrantDeckResult()
 }
@@ -381,7 +376,7 @@ type RenameNpcAvatarResult interface {
 	IsRenameNpcAvatarResult()
 }
 
-// NPC のデッキの名前の変更の結果（準備中のものだけ変えられる）
+// NPC のデッキの名前の変更の結果（どの状態でも変えられる）
 type RenameNpcDeckResult interface {
 	IsRenameNpcDeckResult()
 }
@@ -389,11 +384,6 @@ type RenameNpcDeckResult interface {
 // NPC の思考パターンの名前の変更の結果（準備中のものだけ変えられる）
 type RenameNpcMindsetResult interface {
 	IsRenameNpcMindsetResult()
-}
-
-// プリセットデッキの名前の変更の結果
-type RenamePresetDeckResult interface {
-	IsRenamePresetDeckResult()
 }
 
 // スターターセットの名前の変更の結果（準備中のものだけ変えられる）
@@ -436,7 +426,7 @@ type RetireStarterSetResult interface {
 	IsRetireStarterSetResult()
 }
 
-// 配布デッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。準備中のものだけ変えられる）
+// 配布デッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。どの状態でも変えられる）
 type SetGrantDeckCardCountsResult interface {
 	IsSetGrantDeckCardCountsResult()
 }
@@ -455,7 +445,7 @@ type SetNpcAvatarMindsetsResult interface {
 	IsSetNpcAvatarMindsetsResult()
 }
 
-// NPC のデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。準備中のものだけ変えられる）
+// NPC のデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。どの状態でも変えられる）
 type SetNpcDeckCardCountsResult interface {
 	IsSetNpcDeckCardCountsResult()
 }
@@ -470,11 +460,6 @@ type SetNpcMindsetActionWeightsResult interface {
 // NPC の思考パターンの採点基準ごとの重みの変更の結果（準備中のものだけ変えられる）。入力の誤りの項目名は行動の種類の重みと同じ
 type SetNpcMindsetCriterionWeightsResult interface {
 	IsSetNpcMindsetCriterionWeightsResult()
-}
-
-// プリセットデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない）
-type SetPresetDeckCardCountsResult interface {
-	IsSetPresetDeckCardCountsResult()
 }
 
 // スターターセットの配るデッキの指定の結果（準備中のものだけ変えられる）。
@@ -513,7 +498,12 @@ type StarterSetsResult interface {
 	IsStarterSetsResult()
 }
 
-// studio の決まりの結果
+// studio の決まりの詳細の結果
+type StudioRuleResult interface {
+	IsStudioRuleResult()
+}
+
+// studio の決まりの一覧の結果
 type StudioRulesResult interface {
 	IsStudioRulesResult()
 }
@@ -598,9 +588,9 @@ type Board struct {
 	Name string `json:"name"`
 	// 状態（準備中・公開中・使用不可）
 	Status BoardStatus `json:"status"`
-	// 幅（列の数。範囲は studioRules.board。登録した直後は 8 を範囲に収めた値）
+	// 幅（列の数。範囲は studioRule.board。登録した直後は 8 を範囲に収めた値）
 	Width int `json:"width"`
-	// 高さ（行の数。範囲は studioRules.board。登録した直後は 8 を範囲に収めた値）
+	// 高さ（行の数。範囲は studioRule.board。登録した直後は 8 を範囲に収めた値）
 	Height int `json:"height"`
 	// 既定のルール（対戦を始めるときの既定の値。始めるときにここから変えられる前提）
 	DefaultRules *BoardDefaultRules `json:"defaultRules"`
@@ -739,14 +729,6 @@ type BoardPositionInput struct {
 	X int `json:"x"`
 	// 行
 	Y int `json:"y"`
-}
-
-// ボードの決まり
-type BoardRules struct {
-	// 幅・高さの下限（この値を含む。幅・高さに共通）
-	MinSize int `json:"minSize"`
-	// 幅・高さの上限（この値を含む。幅・高さに共通）
-	MaxSize int `json:"maxSize"`
 }
 
 // ボードのマスの数（read model の投影のときに数える）。土地だけが属性を持つので、属性ごとの数の和が土地の数になる
@@ -890,37 +872,13 @@ type CardNameAlreadyInUseError struct {
 	Message string `json:"message"`
 }
 
+func (CardNameAlreadyInUseError) IsRenameCardResult() {}
+
 func (CardNameAlreadyInUseError) IsRegisterCreatureResult() {}
 
 func (CardNameAlreadyInUseError) IsRegisterItemResult() {}
 
 func (CardNameAlreadyInUseError) IsRegisterSpellResult() {}
-
-// 準備中でないカードの性能を変えようとした（性能を変えられるのは準備中だけ。公開中・使用不可は、デッキに入れた・game に写した性能が途中で変わるため）
-type CardNotDraftError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (CardNotDraftError) IsChangeCardCostResult() {}
-
-func (CardNotDraftError) IsChangeCardRarityResult() {}
-
-func (CardNotDraftError) IsChangeCreatureElementsResult() {}
-
-func (CardNotDraftError) IsChangeCreatureStatsResult() {}
-
-func (CardNotDraftError) IsChangeCreatureEffectsResult() {}
-
-func (CardNotDraftError) IsChangeCreatureItemRestrictionsResult() {}
-
-func (CardNotDraftError) IsChangeCreaturePlacementRestrictionsResult() {}
-
-func (CardNotDraftError) IsChangeItemCategoryResult() {}
-
-func (CardNotDraftError) IsChangeItemEffectsResult() {}
-
-func (CardNotDraftError) IsChangeSpellEffectResult() {}
 
 // カードが無い（公開用の ID に当たるカードが無い。カードでない ID を含む）
 type CardNotFoundError struct {
@@ -935,6 +893,8 @@ func (CardNotFoundError) IsPublishCardResult() {}
 func (CardNotFoundError) IsRetireCardResult() {}
 
 func (CardNotFoundError) IsChangeCardCostResult() {}
+
+func (CardNotFoundError) IsRenameCardResult() {}
 
 func (CardNotFoundError) IsChangeCardRarityResult() {}
 
@@ -1012,9 +972,9 @@ type ChangeBoardLayoutInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたボードの revision
 	Revision int64 `json:"revision"`
-	// 幅（studioRules.board の範囲の中。外なら入力の誤り）
+	// 幅（studioRule.board の範囲の中。外なら入力の誤り）
 	Width int `json:"width"`
-	// 高さ（studioRules.board の範囲の中。外なら入力の誤り）
+	// 高さ（studioRule.board の範囲の中。外なら入力の誤り）
 	Height int `json:"height"`
 	// 置くマスの全体（同じ座標を 2 回入れると入力の誤り）
 	Tiles []*BoardTileInput `json:"tiles"`
@@ -1176,6 +1136,78 @@ type ChangeCreatureStatsSuccess struct {
 
 func (ChangeCreatureStatsSuccess) IsChangeCreatureStatsResult() {}
 
+// ゲーム全体のルールの対戦の spec を変える入力（変えた後の全体。項目の意味と決まりは GameRuleMatchSpec と同じ）
+type ChangeGameRuleMatchSpecInput struct {
+	// ルールの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたルールの revision
+	Revision int64 `json:"revision"`
+	// デッキのカードの合計の枚数
+	TotalCardCount int `json:"totalCardCount"`
+	// 同じカードをデッキに入れられる枚数の上限
+	MaxCardDuplicates int `json:"maxCardDuplicates"`
+	// 対戦に参加できる人数の下限
+	MinPlayers int `json:"minPlayers"`
+	// 対戦に参加できる人数の上限（下限以上）
+	MaxPlayers int `json:"maxPlayers"`
+	// 手札の上限の枚数
+	MaxHandCards int `json:"maxHandCards"`
+	// 対戦の始めに配る手札の枚数（手札の上限以下、デッキのカードの合計の枚数以下）
+	StartingHandCards int `json:"startingHandCards"`
+	// 順位ごとの戦利品のカードの枚数
+	RewardCardsByRank []int `json:"rewardCardsByRank"`
+	// 土地のレベルごとの倍率
+	LandLevelMultipliers []int `json:"landLevelMultipliers"`
+	// 連鎖の数ごとの倍率（百分率）
+	ChainMultipliers []int `json:"chainMultipliers"`
+	// 止まった人が払う割合（百分率）
+	TollPercentage int `json:"tollPercentage"`
+	// 手放したときに受け取る割合（百分率）
+	RelinquishPercentage int `json:"relinquishPercentage"`
+	// 地形効果の、土地のレベル 1 あたりの値
+	TerrainBonusPerLevel int `json:"terrainBonusPerLevel"`
+	// 支援効果の、隣の領地 1 つあたりの値
+	AdjacentTerritoryBonus int `json:"adjacentTerritoryBonus"`
+	// 周回回復の量
+	LapHitPointsRecovery int `json:"lapHitPointsRecovery"`
+	// 土地の属性を変える費用の倍率
+	LandElementChangeMultiplier int `json:"landElementChangeMultiplier"`
+	// 複属性の土地から変えるときの倍率
+	MultiLandElementChangeMultiplier int `json:"multiLandElementChangeMultiplier"`
+}
+
+// ゲーム全体のルールの対戦の spec を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangeGameRuleMatchSpecSuccess struct {
+	// 変えたルールの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangeGameRuleMatchSpecSuccess) IsChangeGameRuleMatchSpecResult() {}
+
+// ゲーム全体のルールのプレイヤーの spec を変える入力（変えた後の全体。どれも 1 以上）
+type ChangeGameRulePlayerSpecInput struct {
+	// ルールの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたルールの revision
+	Revision int64 `json:"revision"`
+	// プレイヤー 1 人が持てるデッキの数
+	MaxDecks int `json:"maxDecks"`
+	// プレイヤー 1 人が持てるアバターの数
+	MaxAvatars int `json:"maxAvatars"`
+}
+
+// ゲーム全体のルールのプレイヤーの spec を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangeGameRulePlayerSpecSuccess struct {
+	// 変えたルールの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangeGameRulePlayerSpecSuccess) IsChangeGameRulePlayerSpecResult() {}
+
 // アイテムの分類を変える入力
 type ChangeItemCategoryInput struct {
 	// 変えるアイテムの公開用の ID
@@ -1236,11 +1268,33 @@ type ChangeSpellEffectSuccess struct {
 
 func (ChangeSpellEffectSuccess) IsChangeSpellEffectResult() {}
 
+// studio の決まりのボードの spec を変える入力（変えた後の全体）
+type ChangeStudioRuleBoardSpecInput struct {
+	// ルールの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたルールの revision
+	Revision int64 `json:"revision"`
+	// 幅・高さの下限（1 以上）
+	MinSize int `json:"minSize"`
+	// 幅・高さの上限（1 以上。下限以上）
+	MaxSize int `json:"maxSize"`
+}
+
+// studio の決まりのボードの spec を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangeStudioRuleBoardSpecSuccess struct {
+	// 変えたルールの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangeStudioRuleBoardSpecSuccess) IsChangeStudioRuleBoardSpecResult() {}
+
 // ボードのレイアウトを保存せずに判定する入力（変えた後の全体。changeBoardLayout の入力から、ボードの id と revision を除いたもの）
 type CheckBoardLayoutInput struct {
-	// 幅（studioRules.board の範囲の中。外なら入力の誤り）
+	// 幅（studioRule.board の範囲の中。外なら入力の誤り）
 	Width int `json:"width"`
-	// 高さ（studioRules.board の範囲の中。外なら入力の誤り）
+	// 高さ（studioRule.board の範囲の中。外なら入力の誤り）
 	Height int `json:"height"`
 	// 置くマスの全体（同じ座標を 2 回入れると入力の誤り）
 	Tiles []*BoardTileInput `json:"tiles"`
@@ -1327,7 +1381,7 @@ func (this Creature) GetCost() int { return this.Cost }
 // 希少度
 func (this Creature) GetRarity() CardRarity { return this.Rarity }
 
-// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
+// 更新の番号（画面が見た時点。変える操作の入力にそのまま渡す。利用者には見せない）
 func (this Creature) GetRevision() int64 { return this.Revision }
 
 // 登録した日時
@@ -1445,22 +1499,6 @@ type DeleteNpcMindsetSuccess struct {
 }
 
 func (DeleteNpcMindsetSuccess) IsDeleteNpcMindsetResult() {}
-
-// プリセットデッキを削除する入力
-type DeletePresetDeckInput struct {
-	// プリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたプリセットデッキの revision
-	Revision int64 `json:"revision"`
-}
-
-// プリセットデッキを削除した（名前はほかのプリセットデッキが使えるようになる）
-type DeletePresetDeckSuccess struct {
-	// 削除したプリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-}
-
-func (DeletePresetDeckSuccess) IsDeletePresetDeckResult() {}
 
 // スターターセットを削除する入力
 type DeleteStarterSetInput struct {
@@ -1581,7 +1619,7 @@ func (FieldNotAdjacent) IsFieldError() {}
 // 誤りのある入力の項目（GraphQL の引数・入力の項目名と同じ。入れ子の入力は filter.nameContains、一覧の中は cards.0.cardId のように . でつなぐ）
 func (this FieldNotAdjacent) GetField() string { return this.Field }
 
-// 入力の ID が指すもの（プリセットデッキに入れるカード等）が無い
+// 入力の ID が指すもの（デッキに入れるカード等）が無い
 type FieldNotFound struct {
 	// 誤りのある入力の項目
 	Field string `json:"field"`
@@ -1703,7 +1741,7 @@ func (FieldTotalMismatch) IsFieldError() {}
 // 誤りのある入力の項目（GraphQL の引数・入力の項目名と同じ。入れ子の入力は filter.nameContains、一覧の中は cards.0.cardId のように . でつなぐ）
 func (this FieldTotalMismatch) GetField() string { return this.Field }
 
-// 入力を当てた後の合計（プリセットデッキのカードの枚数の合計等）が上限を超える（入力の値そのものではなく、今の状態と合わせた結果の誤り）
+// 入力を当てた後の合計（デッキのカードの枚数の合計等）が上限を超える（入力の値そのものではなく、今の状態と合わせた結果の誤り）
 type FieldTotalTooLarge struct {
 	// 誤りのある入力の項目（一覧全体の結果のときは一覧の項目名。例: cards）
 	Field string `json:"field"`
@@ -1803,6 +1841,8 @@ func (ForbiddenError) IsRetireCardResult() {}
 
 func (ForbiddenError) IsChangeCardCostResult() {}
 
+func (ForbiddenError) IsRenameCardResult() {}
+
 func (ForbiddenError) IsChangeCardRarityResult() {}
 
 func (ForbiddenError) IsRegisterCreatureResult() {}
@@ -1819,15 +1859,19 @@ func (ForbiddenError) IsChangeCreaturePlacementRestrictionsResult() {}
 
 func (ForbiddenError) IsGameRulesResult() {}
 
-func (ForbiddenError) IsRegisterGameRulesResult() {}
+func (ForbiddenError) IsGameRuleResult() {}
+
+func (ForbiddenError) IsRegisterGameRuleResult() {}
+
+func (ForbiddenError) IsChangeGameRulePlayerSpecResult() {}
+
+func (ForbiddenError) IsChangeGameRuleMatchSpecResult() {}
 
 func (ForbiddenError) IsGrantDecksResult() {}
 
 func (ForbiddenError) IsGrantDeckResult() {}
 
 func (ForbiddenError) IsRegisterGrantDeckResult() {}
-
-func (ForbiddenError) IsRegisterGrantDeckFromPresetDeckResult() {}
 
 func (ForbiddenError) IsRenameGrantDeckResult() {}
 
@@ -1869,8 +1913,6 @@ func (ForbiddenError) IsNpcDeckResult() {}
 
 func (ForbiddenError) IsRegisterNpcDeckResult() {}
 
-func (ForbiddenError) IsRegisterNpcDeckFromPresetDeckResult() {}
-
 func (ForbiddenError) IsRenameNpcDeckResult() {}
 
 func (ForbiddenError) IsSetNpcDeckCardCountsResult() {}
@@ -1903,18 +1945,6 @@ func (ForbiddenError) IsMeResult() {}
 
 func (ForbiddenError) IsOperatorsResult() {}
 
-func (ForbiddenError) IsPresetDecksResult() {}
-
-func (ForbiddenError) IsPresetDeckResult() {}
-
-func (ForbiddenError) IsRegisterPresetDeckResult() {}
-
-func (ForbiddenError) IsRenamePresetDeckResult() {}
-
-func (ForbiddenError) IsSetPresetDeckCardCountsResult() {}
-
-func (ForbiddenError) IsDeletePresetDeckResult() {}
-
 func (ForbiddenError) IsRegisterSpellResult() {}
 
 func (ForbiddenError) IsChangeSpellEffectResult() {}
@@ -1941,7 +1971,11 @@ func (ForbiddenError) IsRetireStarterSetResult() {}
 
 func (ForbiddenError) IsStudioRulesResult() {}
 
-func (ForbiddenError) IsRegisterStudioRulesResult() {}
+func (ForbiddenError) IsStudioRuleResult() {}
+
+func (ForbiddenError) IsRegisterStudioRuleResult() {}
+
+func (ForbiddenError) IsChangeStudioRuleBoardSpecResult() {}
 
 // 破壊されたら魔力を得る
 type GainMagicOnDestructionEffect struct {
@@ -1973,23 +2007,45 @@ type GainMagicSpellEffectInput struct {
 }
 
 // ゲーム全体のルール
-type GameRules struct {
-	// 対戦の決まり
-	Match *MatchRules `json:"match"`
+type GameRule struct {
+	// 公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 名前（登録したときの表記。前後の空白は除く。ルールどうしで一意）
+	Name string `json:"name"`
+	// 更新の番号（画面が見ていた版。変える操作の入力にそのまま渡す。利用者には見せない）
+	Revision int64 `json:"revision"`
+	// プレイヤーの spec
+	PlayerSpec *GameRulePlayerSpec `json:"playerSpec"`
+	// 対戦の spec
+	MatchSpec *GameRuleMatchSpec `json:"matchSpec"`
 }
 
-func (GameRules) IsGameRulesResult() {}
+func (GameRule) IsGameRuleResult() {}
 
-// デッキに共通の決まりの入力（どれも 1 以上）
-type GameRulesDeckInput struct {
+// ゲーム全体のルールの一覧の 1 ページ（名前の順）
+type GameRuleConnection struct {
+	// このページのルール
+	Edges []*GameRuleEdge `json:"edges"`
+	// ページの情報
+	PageInfo *PageInfo `json:"pageInfo"`
+}
+
+func (GameRuleConnection) IsGameRulesResult() {}
+
+// ゲーム全体のルールの一覧の 1 件と、その位置
+type GameRuleEdge struct {
+	// この 1 件の位置（次のページを取るときに after に渡す）
+	Cursor string `json:"cursor"`
+	// ゲーム全体のルール
+	Node *GameRule `json:"node"`
+}
+
+// 対戦の spec（盤面や部屋によらず、ゲーム全体で同じ値。どの値も 1 以上。一覧は 1 つ以上で、どの要素も 1 以上）
+type GameRuleMatchSpec struct {
 	// デッキのカードの合計の枚数（デッキはちょうどこの枚数にする）
 	TotalCardCount int `json:"totalCardCount"`
-	// 同じカードを入れられる枚数の上限
+	// 同じカードをデッキに入れられる枚数の上限
 	MaxCardDuplicates int `json:"maxCardDuplicates"`
-}
-
-// 対戦の決まりの入力（どの値も 1 以上。一覧は 1 つ以上で、どの要素も 1 以上）
-type GameRulesMatchInput struct {
 	// 対戦に参加できる人数の下限（この値を含む）
 	MinPlayers int `json:"minPlayers"`
 	// 対戦に参加できる人数の上限（この値を含む。下限以上）
@@ -2021,15 +2077,27 @@ type GameRulesMatchInput struct {
 }
 
 // 名前が、ほかのゲーム全体のルールですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
-type GameRulesNameAlreadyInUseError struct {
+type GameRuleNameAlreadyInUseError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
 
-func (GameRulesNameAlreadyInUseError) IsRegisterGameRulesResult() {}
+func (GameRuleNameAlreadyInUseError) IsRegisterGameRuleResult() {}
 
-// プレイヤーの決まりの入力（どれも 1 以上）
-type GameRulesPlayerInput struct {
+// ゲーム全体のルールが無い
+type GameRuleNotFoundError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (GameRuleNotFoundError) IsGameRuleResult() {}
+
+func (GameRuleNotFoundError) IsChangeGameRulePlayerSpecResult() {}
+
+func (GameRuleNotFoundError) IsChangeGameRuleMatchSpecResult() {}
+
+// プレイヤーの spec（どれも 1 以上）
+type GameRulePlayerSpec struct {
 	// プレイヤー 1 人が持てるデッキの数
 	MaxDecks int `json:"maxDecks"`
 	// プレイヤー 1 人が持てるアバターの数
@@ -2070,19 +2138,13 @@ type GrantDeckNameAlreadyInUseError struct {
 
 func (GrantDeckNameAlreadyInUseError) IsRegisterGrantDeckResult() {}
 
-func (GrantDeckNameAlreadyInUseError) IsRegisterGrantDeckFromPresetDeckResult() {}
-
 func (GrantDeckNameAlreadyInUseError) IsRenameGrantDeckResult() {}
 
-// 準備中でない配布デッキの名前・枚数を変える、または削除しようとした（準備中のものだけ変えられる）
+// 準備中でない配布デッキを削除しようとした（削除できるのは準備中のものだけ）
 type GrantDeckNotDraftError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
-
-func (GrantDeckNotDraftError) IsRenameGrantDeckResult() {}
-
-func (GrantDeckNotDraftError) IsSetGrantDeckCardCountsResult() {}
 
 func (GrantDeckNotDraftError) IsDeleteGrantDeckResult() {}
 
@@ -2235,7 +2297,7 @@ func (this Item) GetCost() int { return this.Cost }
 // 希少度
 func (this Item) GetRarity() CardRarity { return this.Rarity }
 
-// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
+// 更新の番号（画面が見た時点。変える操作の入力にそのまま渡す。利用者には見せない）
 func (this Item) GetRevision() int64 { return this.Revision }
 
 // 登録した日時
@@ -2280,18 +2342,6 @@ type LandTileInput struct {
 	Y int `json:"y"`
 	// 属性
 	Element BoardTileElement `json:"element"`
-}
-
-// 対戦の決まり（盤面や部屋によらず、ゲーム全体で同じ値）
-type MatchRules struct {
-	// 対戦に参加できる人数の下限（この値を含む）
-	MinPlayers int `json:"minPlayers"`
-	// 対戦に参加できる人数の上限（この値を含む）
-	MaxPlayers int `json:"maxPlayers"`
-	// 手札の上限の枚数
-	MaxHandCards int `json:"maxHandCards"`
-	// 対戦の始めに配る手札の枚数
-	StartingHandCards int `json:"startingHandCards"`
 }
 
 // サイコロを複数振る効果（対象のプレイヤーが振るとき、count 個を同時に振り、合計の分だけ進む。turns ターン効き続ける）
@@ -2430,19 +2480,13 @@ type NpcDeckNameAlreadyInUseError struct {
 
 func (NpcDeckNameAlreadyInUseError) IsRegisterNpcDeckResult() {}
 
-func (NpcDeckNameAlreadyInUseError) IsRegisterNpcDeckFromPresetDeckResult() {}
-
 func (NpcDeckNameAlreadyInUseError) IsRenameNpcDeckResult() {}
 
-// 準備中でない NPC のデッキの名前・枚数を変える、または削除しようとした（準備中のものだけ変えられる）
+// 準備中でない NPC のデッキを削除しようとした（削除できるのは準備中のものだけ）
 type NpcDeckNotDraftError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
-
-func (NpcDeckNotDraftError) IsRenameNpcDeckResult() {}
-
-func (NpcDeckNotDraftError) IsSetNpcDeckCardCountsResult() {}
 
 func (NpcDeckNotDraftError) IsDeleteNpcDeckResult() {}
 
@@ -2691,58 +2735,6 @@ type PageInfo struct {
 	EndCursor *string `json:"endCursor,omitempty"`
 }
 
-// プリセットデッキの一覧の 1 ページ（名前の順）
-type PresetDeckConnection struct {
-	// このページのプリセットデッキ
-	Edges []*PresetDeckEdge `json:"edges"`
-	// ページの情報
-	PageInfo *PageInfo `json:"pageInfo"`
-}
-
-func (PresetDeckConnection) IsPresetDecksResult() {}
-
-// プリセットデッキの一覧の 1 件と、その位置
-type PresetDeckEdge struct {
-	// この 1 件の位置（次のページを取るときに after に渡す）
-	Cursor string `json:"cursor"`
-	// プリセットデッキ
-	Node *PresetDeck `json:"node"`
-}
-
-// プリセットデッキの一覧の絞り込み
-type PresetDeckFilter struct {
-	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
-	NameContains *string `json:"nameContains,omitempty"`
-}
-
-// 名前が、ほかのプリセットデッキですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
-type PresetDeckNameAlreadyInUseError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (PresetDeckNameAlreadyInUseError) IsRegisterPresetDeckResult() {}
-
-func (PresetDeckNameAlreadyInUseError) IsRenamePresetDeckResult() {}
-
-// プリセットデッキが無い（削除したものを含む）
-type PresetDeckNotFoundError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (PresetDeckNotFoundError) IsRegisterGrantDeckFromPresetDeckResult() {}
-
-func (PresetDeckNotFoundError) IsRegisterNpcDeckFromPresetDeckResult() {}
-
-func (PresetDeckNotFoundError) IsPresetDeckResult() {}
-
-func (PresetDeckNotFoundError) IsRenamePresetDeckResult() {}
-
-func (PresetDeckNotFoundError) IsSetPresetDeckCardCountsResult() {}
-
-func (PresetDeckNotFoundError) IsDeletePresetDeckResult() {}
-
 // 占い館（止まると、選んだ種類のカードを自分の山札から 1 枚引ける）。属性は持たない
 type ProphecyShopTile struct {
 	// 列
@@ -2919,42 +2911,20 @@ type RegisterCreatureSuccess struct {
 func (RegisterCreatureSuccess) IsRegisterCreatureResult() {}
 
 // ゲーム全体のルールを登録する入力
-type RegisterGameRulesInput struct {
+type RegisterGameRuleInput struct {
 	// 名前（1〜20 文字。前後の空白は除いて保存する）
 	Name string `json:"name"`
-	// プレイヤーの決まり
-	Player *GameRulesPlayerInput `json:"player"`
-	// デッキに共通の決まり
-	Deck *GameRulesDeckInput `json:"deck"`
-	// 対戦の決まり
-	Match *GameRulesMatchInput `json:"match"`
 }
 
-// ゲーム全体のルールを登録した
-type RegisterGameRulesSuccess struct {
+// ゲーム全体のルールを登録した（値は既定の値）
+type RegisterGameRuleSuccess struct {
 	// 登録したルールの公開用の ID
 	ID uuid.UUID `json:"id"`
-}
-
-func (RegisterGameRulesSuccess) IsRegisterGameRulesResult() {}
-
-// 配布デッキをプリセットデッキから写して登録する入力
-type RegisterGrantDeckFromPresetDeckInput struct {
-	// 写す元のプリセットデッキの公開用の ID（カードと枚数を写す。合計が 40 枚でなくてもよい）
-	PresetDeckID uuid.UUID `json:"presetDeckId"`
-	// 名前（1〜50 文字。前後の空白は除いて保存する。元のプリセットデッキの名前は写さない）
-	Name string `json:"name"`
-}
-
-// プリセットデッキから写して配布デッキを登録した（準備中。写した元の内部 ID と revision は登録のイベントにだけ記録する）
-type RegisterGrantDeckFromPresetDeckSuccess struct {
-	// 登録した配布デッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 登録した配布デッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	// 登録したルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
 	Revision int64 `json:"revision"`
 }
 
-func (RegisterGrantDeckFromPresetDeckSuccess) IsRegisterGrantDeckFromPresetDeckResult() {}
+func (RegisterGameRuleSuccess) IsRegisterGameRuleResult() {}
 
 // 配布デッキを空から登録する入力
 type RegisterGrantDeckInput struct {
@@ -3002,24 +2972,6 @@ type RegisterNpcAvatarSuccess struct {
 
 func (RegisterNpcAvatarSuccess) IsRegisterNpcAvatarResult() {}
 
-// NPC のデッキをプリセットデッキから写して登録する入力
-type RegisterNpcDeckFromPresetDeckInput struct {
-	// 写す元のプリセットデッキの公開用の ID（カードと枚数を写す。合計が 40 枚でなくてもよい）
-	PresetDeckID uuid.UUID `json:"presetDeckId"`
-	// 名前（1〜50 文字。前後の空白は除いて保存する。元のプリセットデッキの名前は写さない）
-	Name string `json:"name"`
-}
-
-// プリセットデッキから写して NPC のデッキを登録した（準備中。写した元の内部 ID と revision は登録のイベントにだけ記録する）
-type RegisterNpcDeckFromPresetDeckSuccess struct {
-	// 登録した NPC のデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 登録した NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RegisterNpcDeckFromPresetDeckSuccess) IsRegisterNpcDeckFromPresetDeckResult() {}
-
 // NPC のデッキを空から登録する入力
 type RegisterNpcDeckInput struct {
 	// 名前（1〜50 文字。前後の空白は除いて保存する）
@@ -3052,22 +3004,6 @@ type RegisterNpcMindsetSuccess struct {
 
 func (RegisterNpcMindsetSuccess) IsRegisterNpcMindsetResult() {}
 
-// プリセットデッキを登録する入力
-type RegisterPresetDeckInput struct {
-	// 名前（1〜50 文字。前後の空白は除いて保存する）
-	Name string `json:"name"`
-}
-
-// プリセットデッキを登録した
-type RegisterPresetDeckSuccess struct {
-	// 登録したプリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 登録したプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RegisterPresetDeckSuccess) IsRegisterPresetDeckResult() {}
-
 // スペルを登録する入力
 type RegisterSpellInput struct {
 	// カード名（1〜50 文字。前後の空白は除いて保存する）
@@ -3099,20 +3035,20 @@ type RegisterStarterSetSuccess struct {
 func (RegisterStarterSetSuccess) IsRegisterStarterSetResult() {}
 
 // studio でマスタを作るときの決まりを登録する入力
-type RegisterStudioRulesInput struct {
+type RegisterStudioRuleInput struct {
 	// 名前（1〜20 文字。前後の空白は除いて保存する）
 	Name string `json:"name"`
-	// ボードの決まり
-	Board *StudioRulesBoardInput `json:"board"`
 }
 
-// studio でマスタを作るときの決まりを登録した
-type RegisterStudioRulesSuccess struct {
+// studio でマスタを作るときの決まりを登録した（値は既定の値）
+type RegisterStudioRuleSuccess struct {
 	// 登録したルールの公開用の ID
 	ID uuid.UUID `json:"id"`
+	// 登録したルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
 }
 
-func (RegisterStudioRulesSuccess) IsRegisterStudioRulesResult() {}
+func (RegisterStudioRuleSuccess) IsRegisterStudioRuleResult() {}
 
 // ボードの名前を変える入力
 type RenameBoardInput struct {
@@ -3133,6 +3069,26 @@ type RenameBoardSuccess struct {
 }
 
 func (RenameBoardSuccess) IsRenameBoardResult() {}
+
+// カードの名前を変える入力
+type RenameCardInput struct {
+	// カード（Creature・Item・Spell）の公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたカードの revision
+	Revision int64 `json:"revision"`
+	// 変えた後の名前（前後の空白を除いて 1〜50 文字）
+	Name string `json:"name"`
+}
+
+// カードの名前を変えた（同じ名前なら何も変えず、revision も進まない）
+type RenameCardSuccess struct {
+	// 変えたカードの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (RenameCardSuccess) IsRenameCardResult() {}
 
 // 配布デッキの名前を変える入力
 type RenameGrantDeckInput struct {
@@ -3213,26 +3169,6 @@ type RenameNpcMindsetSuccess struct {
 }
 
 func (RenameNpcMindsetSuccess) IsRenameNpcMindsetResult() {}
-
-// プリセットデッキの名前を変える入力
-type RenamePresetDeckInput struct {
-	// プリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたプリセットデッキの revision
-	Revision int64 `json:"revision"`
-	// 新しい名前（1〜50 文字。前後の空白は除いて保存する）
-	Name string `json:"name"`
-}
-
-// プリセットデッキの名前を変えた（同じ名前なら何も変えず、revision も進まない）
-type RenamePresetDeckSuccess struct {
-	// 変えたプリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 変えたプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RenamePresetDeckSuccess) IsRenamePresetDeckResult() {}
 
 // スターターセットの名前を変える入力
 type RenameStarterSetInput struct {
@@ -3417,6 +3353,8 @@ func (RevisionConflictError) IsRetireCardResult() {}
 
 func (RevisionConflictError) IsChangeCardCostResult() {}
 
+func (RevisionConflictError) IsRenameCardResult() {}
+
 func (RevisionConflictError) IsChangeCardRarityResult() {}
 
 func (RevisionConflictError) IsChangeCreatureElementsResult() {}
@@ -3428,6 +3366,10 @@ func (RevisionConflictError) IsChangeCreatureEffectsResult() {}
 func (RevisionConflictError) IsChangeCreatureItemRestrictionsResult() {}
 
 func (RevisionConflictError) IsChangeCreaturePlacementRestrictionsResult() {}
+
+func (RevisionConflictError) IsChangeGameRulePlayerSpecResult() {}
+
+func (RevisionConflictError) IsChangeGameRuleMatchSpecResult() {}
 
 func (RevisionConflictError) IsRenameGrantDeckResult() {}
 
@@ -3477,12 +3419,6 @@ func (RevisionConflictError) IsPublishNpcMindsetResult() {}
 
 func (RevisionConflictError) IsRetireNpcMindsetResult() {}
 
-func (RevisionConflictError) IsRenamePresetDeckResult() {}
-
-func (RevisionConflictError) IsSetPresetDeckCardCountsResult() {}
-
-func (RevisionConflictError) IsDeletePresetDeckResult() {}
-
 func (RevisionConflictError) IsChangeSpellEffectResult() {}
 
 func (RevisionConflictError) IsRenameStarterSetResult() {}
@@ -3498,6 +3434,8 @@ func (RevisionConflictError) IsDeleteStarterSetResult() {}
 func (RevisionConflictError) IsPublishStarterSetResult() {}
 
 func (RevisionConflictError) IsRetireStarterSetResult() {}
+
+func (RevisionConflictError) IsChangeStudioRuleBoardSpecResult() {}
 
 // 聖堂（通る・止まると、属性ごとの品物を売り買いできる）。属性は持たない
 type SanctuaryTile struct {
@@ -3521,7 +3459,7 @@ type SetGrantDeckCardCountsInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた配布デッキの revision
 	Revision int64 `json:"revision"`
-	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れる・増やすカードは公開中だけ）
+	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れる・増やすカードは公開中だけ。公開中のデッキは、変えた後の合計がちょうど 40 枚で、入っているカードがすべて公開中でなければ、公開と同じく項目 cards の入力の誤り）
 	Cards []*DeckCardCountInput `json:"cards"`
 }
 
@@ -3581,7 +3519,7 @@ type SetNpcDeckCardCountsInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のデッキの revision
 	Revision int64 `json:"revision"`
-	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れる・増やすカードは公開中だけ）
+	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れる・増やすカードは公開中だけ。公開中のデッキは、変えた後の合計がちょうど 40 枚で、入っているカードがすべて公開中でなければ、公開と同じく項目 cards の入力の誤り）
 	Cards []*DeckCardCountInput `json:"cards"`
 }
 
@@ -3634,26 +3572,6 @@ type SetNpcMindsetCriterionWeightsSuccess struct {
 }
 
 func (SetNpcMindsetCriterionWeightsSuccess) IsSetNpcMindsetCriterionWeightsResult() {}
-
-// プリセットデッキのカードの枚数を変える入力
-type SetPresetDeckCardCountsInput struct {
-	// プリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたプリセットデッキの revision
-	Revision int64 `json:"revision"`
-	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り）
-	Cards []*DeckCardCountInput `json:"cards"`
-}
-
-// プリセットデッキのカードの枚数を変えた（1 回の操作で revision は 1 つ進む。何も変わらなければ進まない）
-type SetPresetDeckCardCountsSuccess struct {
-	// 変えたプリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 変えたプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (SetPresetDeckCardCountsSuccess) IsSetPresetDeckCardCountsResult() {}
 
 // スターターセットの配るデッキを指定する入力
 type SetStarterSetGrantDecksInput struct {
@@ -3772,7 +3690,7 @@ func (this Spell) GetCost() int { return this.Cost }
 // 希少度
 func (this Spell) GetRarity() CardRarity { return this.Rarity }
 
-// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
+// 更新の番号（画面が見た時点。変える操作の入力にそのまま渡す。利用者には見せない）
 func (this Spell) GetRevision() int64 { return this.Revision }
 
 // 登録した日時
@@ -3794,14 +3712,6 @@ type SpellEffectInput struct {
 	// 対象のクリーチャーにダメージ
 	Damage *DamageSpellEffectInput `json:"damage,omitempty"`
 }
-
-// 効果の無いスペルを公開しようとした（効果の無いスペルは対戦で使えないため、公開できない）
-type SpellEffectRequiredError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (SpellEffectRequiredError) IsPublishCardResult() {}
 
 // スターターセットの一覧の 1 ページ（名前の順）
 type StarterSetConnection struct {
@@ -3910,28 +3820,62 @@ func (StrikeLastEffect) IsEffect() {}
 func (this StrikeLastEffect) GetKind() EffectKind { return this.Kind }
 
 // studio でマスタを作るときの決まり
-type StudioRules struct {
-	// ボードの決まり
-	Board *BoardRules `json:"board"`
+type StudioRule struct {
+	// 公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 名前（登録したときの表記。前後の空白は除く。ルールどうしで一意）
+	Name string `json:"name"`
+	// 更新の番号（画面が見ていた版。変える操作の入力にそのまま渡す。利用者には見せない）
+	Revision int64 `json:"revision"`
+	// ボードの spec
+	BoardSpec *StudioRuleBoardSpec `json:"boardSpec"`
 }
 
-func (StudioRules) IsStudioRulesResult() {}
+func (StudioRule) IsStudioRuleResult() {}
 
-// ボードの決まりの入力（どれも 1 以上）
-type StudioRulesBoardInput struct {
+// ボードの spec
+type StudioRuleBoardSpec struct {
 	// 幅・高さの下限（この値を含む。幅・高さに共通）
 	MinSize int `json:"minSize"`
-	// 幅・高さの上限（この値を含む。幅・高さに共通。下限以上）
+	// 幅・高さの上限（この値を含む。幅・高さに共通）
 	MaxSize int `json:"maxSize"`
 }
 
+// studio の決まりの一覧の 1 ページ（名前の順）
+type StudioRuleConnection struct {
+	// このページの決まり
+	Edges []*StudioRuleEdge `json:"edges"`
+	// ページの情報
+	PageInfo *PageInfo `json:"pageInfo"`
+}
+
+func (StudioRuleConnection) IsStudioRulesResult() {}
+
+// studio の決まりの一覧の 1 件と、その位置
+type StudioRuleEdge struct {
+	// この 1 件の位置（次のページを取るときに after に渡す）
+	Cursor string `json:"cursor"`
+	// studio の決まり
+	Node *StudioRule `json:"node"`
+}
+
 // 名前が、ほかの studio の決まりですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
-type StudioRulesNameAlreadyInUseError struct {
+type StudioRuleNameAlreadyInUseError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
 
-func (StudioRulesNameAlreadyInUseError) IsRegisterStudioRulesResult() {}
+func (StudioRuleNameAlreadyInUseError) IsRegisterStudioRuleResult() {}
+
+// studio の決まりが無い
+type StudioRuleNotFoundError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (StudioRuleNotFoundError) IsStudioRuleResult() {}
+
+func (StudioRuleNotFoundError) IsChangeStudioRuleBoardSpecResult() {}
 
 // 置く拠点・チェックポイント・転送円・橋・施設の座標の入力
 type TilePositionInput struct {
@@ -4015,6 +3959,8 @@ func (ValidationErrors) IsCardsResult() {}
 
 func (ValidationErrors) IsChangeCardCostResult() {}
 
+func (ValidationErrors) IsRenameCardResult() {}
+
 func (ValidationErrors) IsRegisterCreatureResult() {}
 
 func (ValidationErrors) IsChangeCreatureElementsResult() {}
@@ -4027,19 +3973,21 @@ func (ValidationErrors) IsChangeCreatureItemRestrictionsResult() {}
 
 func (ValidationErrors) IsChangeCreaturePlacementRestrictionsResult() {}
 
-func (ValidationErrors) IsRegisterGameRulesResult() {}
+func (ValidationErrors) IsGameRulesResult() {}
+
+func (ValidationErrors) IsRegisterGameRuleResult() {}
+
+func (ValidationErrors) IsChangeGameRulePlayerSpecResult() {}
+
+func (ValidationErrors) IsChangeGameRuleMatchSpecResult() {}
 
 func (ValidationErrors) IsGrantDecksResult() {}
 
 func (ValidationErrors) IsRegisterGrantDeckResult() {}
 
-func (ValidationErrors) IsRegisterGrantDeckFromPresetDeckResult() {}
-
 func (ValidationErrors) IsRenameGrantDeckResult() {}
 
 func (ValidationErrors) IsSetGrantDeckCardCountsResult() {}
-
-func (ValidationErrors) IsPublishGrantDeckResult() {}
 
 func (ValidationErrors) IsRegisterItemResult() {}
 
@@ -4063,13 +4011,9 @@ func (ValidationErrors) IsNpcDecksResult() {}
 
 func (ValidationErrors) IsRegisterNpcDeckResult() {}
 
-func (ValidationErrors) IsRegisterNpcDeckFromPresetDeckResult() {}
-
 func (ValidationErrors) IsRenameNpcDeckResult() {}
 
 func (ValidationErrors) IsSetNpcDeckCardCountsResult() {}
-
-func (ValidationErrors) IsPublishNpcDeckResult() {}
 
 func (ValidationErrors) IsNpcMindsetsResult() {}
 
@@ -4082,14 +4026,6 @@ func (ValidationErrors) IsSetNpcMindsetActionWeightsResult() {}
 func (ValidationErrors) IsSetNpcMindsetCriterionWeightsResult() {}
 
 func (ValidationErrors) IsOperatorsResult() {}
-
-func (ValidationErrors) IsPresetDecksResult() {}
-
-func (ValidationErrors) IsRegisterPresetDeckResult() {}
-
-func (ValidationErrors) IsRenamePresetDeckResult() {}
-
-func (ValidationErrors) IsSetPresetDeckCardCountsResult() {}
 
 func (ValidationErrors) IsRegisterSpellResult() {}
 
@@ -4109,7 +4045,11 @@ func (ValidationErrors) IsSetStarterSetUnlockNpcAvatarsResult() {}
 
 func (ValidationErrors) IsPublishStarterSetResult() {}
 
-func (ValidationErrors) IsRegisterStudioRulesResult() {}
+func (ValidationErrors) IsStudioRulesResult() {}
+
+func (ValidationErrors) IsRegisterStudioRuleResult() {}
+
+func (ValidationErrors) IsChangeStudioRuleBoardSpecResult() {}
 
 // 転送円（ぴったり止まると、対の相手の転送円へ移る。通り過ぎるだけなら移らない）。属性は持たない。
 // 対は Board.pairs で持つ（相手のいない転送円は保存できるが、公開できない）
@@ -4325,7 +4265,7 @@ func (e CardRarity) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// カードの状態。準備中は自由に変えられ、デッキに入れられず、game に写さない。公開中はデッキに入れられ、game に写す。
+// カードの状態。名前と性能はどの状態でも変えられる。準備中はデッキに入れられず、game に写さない。公開中はデッキに入れられ、game に写す。
 // 使用不可は新しくデッキに入れられないが、プレイヤーが持っているので game には写す
 type CardStatus string
 
@@ -4725,7 +4665,7 @@ func (e EffectKind) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// 配布デッキの状態。準備中は名前・カードを自由に変えられ、決まり（40 枚等）を満たさなくてよい。公開中は決まりを満たし、
+// 配布デッキの状態。名前・カードはどの状態でも変えられる。準備中は決まり（40 枚等）を満たさなくてよい。公開中は決まりを満たし（カードの枚数を変えるときも公開と同じ決まりで確かめる）、
 // 新しいプレイヤーに配る。使用不可は配らない（配り済みのデッキはプレイヤーの持ち物なので変わらない）
 type GrantDeckStatus string
 
@@ -5019,7 +4959,7 @@ func (e NpcAvatarStatus) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// NPC のデッキの状態。準備中は名前・カードを自由に変えられ、決まり（40 枚等）を満たさなくてよい。公開中は決まりを満たす。
+// NPC のデッキの状態。名前・カードはどの状態でも変えられる。準備中は決まり（40 枚等）を満たさなくてよい。公開中は決まりを満たす（カードの枚数を変えるときも公開と同じ決まりで確かめる）。
 // 公開中の数に上限は無い。使用不可は新しい対戦に使わない
 type NpcDeckStatus string
 

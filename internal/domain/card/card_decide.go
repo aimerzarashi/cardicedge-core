@@ -66,9 +66,10 @@ func DecideCardRegisterSpell(state CardState, cmd CardRegisterSpellCommand, now 
 	return []domain.Event{event}, nil
 }
 
-// 種類を問わない。種類による決まりは、効果の無いスペルを止めることだけ
+// 公開・使用不可は性能を見ない。効果の無いスペル等が使えるかは、使うもの・選ぶものを決めるときに確かめる
+// （ライフサイクルの状態をほかの情報と依存させないため。2026-12-11 オーナー。core#223）
 func DecideCardPublish(state CardState, cmd CardPublishCommand, now time.Time) ([]domain.Event, error) {
-	c, ok := state.(Card)
+	c, ok := state.(CardLifecycle)
 	if !ok {
 		return nil, ErrInvalidCardState
 	}
@@ -76,16 +77,12 @@ func DecideCardPublish(state CardState, cmd CardPublishCommand, now time.Time) (
 	if err != nil || !changed {
 		return nil, err
 	}
-	// 効果の無いスペルは対戦で使えないため、公開できない（6 種類の効果がそろった core#152 から。2026-11-10 オーナー）
-	if spell, ok := c.Spec.(SpellSpec); ok && spell.Effect.IsNone() {
-		return nil, ErrSpellEffectRequired
-	}
 	event := &CardPublishedEvent{EventMeta: domain.NewEventMeta(now), CardID: c.ID, PublishedByOperatorID: cmd.PublishedByOperatorID}
 	return []domain.Event{event}, nil
 }
 
 func DecideCardRetire(state CardState, cmd CardRetireCommand, now time.Time) ([]domain.Event, error) {
-	c, ok := state.(Card)
+	c, ok := state.(CardLifecycle)
 	if !ok {
 		return nil, ErrInvalidCardState
 	}
@@ -98,7 +95,7 @@ func DecideCardRetire(state CardState, cmd CardRetireCommand, now time.Time) ([]
 }
 
 func DecideCardChangeCost(state CardState, cmd CardChangeCostCommand, now time.Time) ([]domain.Event, error) {
-	c, err := editable(state)
+	c, err := registeredCard(state)
 	if err != nil || c.Cost == cmd.Cost {
 		return nil, err
 	}
@@ -107,7 +104,7 @@ func DecideCardChangeCost(state CardState, cmd CardChangeCostCommand, now time.T
 }
 
 func DecideCardChangeRarity(state CardState, cmd CardChangeRarityCommand, now time.Time) ([]domain.Event, error) {
-	c, err := editable(state)
+	c, err := registeredCard(state)
 	if err != nil || c.Rarity == cmd.Rarity {
 		return nil, err
 	}
@@ -116,7 +113,7 @@ func DecideCardChangeRarity(state CardState, cmd CardChangeRarityCommand, now ti
 }
 
 func DecideCardChangeCreatureElements(state CardState, cmd CardChangeCreatureElementsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := editableCreature(state)
+	c, spec, err := creatureCard(state)
 	if err != nil || spec.Elements.Equal(cmd.Elements) {
 		return nil, err
 	}
@@ -127,7 +124,7 @@ func DecideCardChangeCreatureElements(state CardState, cmd CardChangeCreatureEle
 }
 
 func DecideCardChangeCreatureStats(state CardState, cmd CardChangeCreatureStatsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := editableCreature(state)
+	c, spec, err := creatureCard(state)
 	if err != nil || (spec.Attack == cmd.Attack && spec.HitPoints == cmd.HitPoints) {
 		return nil, err
 	}
@@ -138,7 +135,7 @@ func DecideCardChangeCreatureStats(state CardState, cmd CardChangeCreatureStatsC
 }
 
 func DecideCardChangeCreatureItemRestrictions(state CardState, cmd CardChangeCreatureItemRestrictionsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := editableCreature(state)
+	c, spec, err := creatureCard(state)
 	if err != nil || spec.ItemRestrictions.Equal(cmd.ItemRestrictions) {
 		return nil, err
 	}
@@ -149,7 +146,7 @@ func DecideCardChangeCreatureItemRestrictions(state CardState, cmd CardChangeCre
 }
 
 func DecideCardChangeCreaturePlacementRestrictions(state CardState, cmd CardChangeCreaturePlacementRestrictionsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := editableCreature(state)
+	c, spec, err := creatureCard(state)
 	if err != nil || spec.PlacementRestrictions.Equal(cmd.PlacementRestrictions) {
 		return nil, err
 	}
@@ -160,7 +157,7 @@ func DecideCardChangeCreaturePlacementRestrictions(state CardState, cmd CardChan
 }
 
 func DecideCardChangeCreatureEffects(state CardState, cmd CardChangeCreatureEffectsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := editableCreature(state)
+	c, spec, err := creatureCard(state)
 	if err != nil || spec.Effects.Equal(cmd.Effects) {
 		return nil, err
 	}
@@ -175,7 +172,7 @@ func DecideCardChangeCreatureEffects(state CardState, cmd CardChangeCreatureEffe
 
 // 今の効果を持てない分類には変えられない
 func DecideCardChangeItemCategory(state CardState, cmd CardChangeItemCategoryCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := editableItem(state)
+	c, spec, err := itemCard(state)
 	if err != nil || spec.Category == cmd.Category {
 		return nil, err
 	}
@@ -189,7 +186,7 @@ func DecideCardChangeItemCategory(state CardState, cmd CardChangeItemCategoryCom
 }
 
 func DecideCardChangeItemEffects(state CardState, cmd CardChangeItemEffectsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := editableItem(state)
+	c, spec, err := itemCard(state)
 	if err != nil || spec.Effects.Equal(cmd.Effects) {
 		return nil, err
 	}
@@ -203,7 +200,7 @@ func DecideCardChangeItemEffects(state CardState, cmd CardChangeItemEffectsComma
 }
 
 func DecideCardChangeSpellEffect(state CardState, cmd CardChangeSpellEffectCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := editableSpell(state)
+	c, spec, err := spellCard(state)
 	if err != nil || spec.Effect.Equal(cmd.Effect) {
 		return nil, err
 	}
@@ -213,20 +210,16 @@ func DecideCardChangeSpellEffect(state CardState, cmd CardChangeSpellEffectComma
 	return []domain.Event{event}, nil
 }
 
-// 性能を変えられる（登録済みで準備中の）カード
-func editable(state CardState) (Card, error) {
+// 性能はどの状態でも変えられる（公開した後に直せるようにする。core#223）
+func registeredCard(state CardState) (Card, error) {
 	c, ok := state.(Card)
 	if !ok {
 		return Card{}, ErrInvalidCardState
 	}
-	if !c.Status.SpecEditable() {
-		return Card{}, ErrNotDraft
-	}
 	return c, nil
 }
 
-// 種類を準備中かより先に確かめる。違う種類のカードは application 層が見つからない扱いにするので、準備中でないことを伝えないため
-func editableCreature(state CardState) (Card, CreatureSpec, error) {
+func creatureCard(state CardState) (Card, CreatureSpec, error) {
 	c, ok := state.(Card)
 	if !ok {
 		return Card{}, CreatureSpec{}, ErrInvalidCardState
@@ -235,13 +228,10 @@ func editableCreature(state CardState) (Card, CreatureSpec, error) {
 	if !ok {
 		return Card{}, CreatureSpec{}, ErrNotCreature
 	}
-	if !c.Status.SpecEditable() {
-		return Card{}, CreatureSpec{}, ErrNotDraft
-	}
 	return c, spec, nil
 }
 
-func editableItem(state CardState) (Card, ItemSpec, error) {
+func itemCard(state CardState) (Card, ItemSpec, error) {
 	c, ok := state.(Card)
 	if !ok {
 		return Card{}, ItemSpec{}, ErrInvalidCardState
@@ -250,13 +240,10 @@ func editableItem(state CardState) (Card, ItemSpec, error) {
 	if !ok {
 		return Card{}, ItemSpec{}, ErrNotItem
 	}
-	if !c.Status.SpecEditable() {
-		return Card{}, ItemSpec{}, ErrNotDraft
-	}
 	return c, spec, nil
 }
 
-func editableSpell(state CardState) (Card, SpellSpec, error) {
+func spellCard(state CardState) (Card, SpellSpec, error) {
 	c, ok := state.(Card)
 	if !ok {
 		return Card{}, SpellSpec{}, ErrInvalidCardState
@@ -264,9 +251,6 @@ func editableSpell(state CardState) (Card, SpellSpec, error) {
 	spec, ok := c.Spec.(SpellSpec)
 	if !ok {
 		return Card{}, SpellSpec{}, ErrNotSpell
-	}
-	if !c.Status.SpecEditable() {
-		return Card{}, SpellSpec{}, ErrNotDraft
 	}
 	return c, spec, nil
 }
