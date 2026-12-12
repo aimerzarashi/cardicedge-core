@@ -217,6 +217,28 @@ func TestStudioRuleHandler_RegisterInitialConcurrentlyRegistersOnce(t *testing.T
 	require.Equal(t, 1, count)
 }
 
+func TestStudioRuleHandler_GetDefaultReadsTheBoardSpecOfTheRuleNamedDefault(t *testing.T) {
+	// 「デフォルト」の有無を前提にするので、ほかのテストの行が無い DB で確かめる
+	db, _ := rdbtest.NewDatabase(t)
+	ctx := operatorContext(t, rdb.WithDB(t.Context(), db))
+	handler, store := newStudioRuleHandler(t, ctx)
+	_, missingErr := handler.GetDefault(ctx)
+	_, err := handler.RegisterInitial(ctx)
+	require.NoError(t, err)
+	studioRuleID := studioRuleIDByName(t, ctx, store, domain.DefaultName)
+	publicID, err := identifier.New(loadRegistry(t, ctx), studiorule.NewID).PublicID(ctx, studioRuleID)
+	require.NoError(t, err)
+	_, err = handler.ChangeBoardSpec(ctx, publicID, loadStudioRuleBoardSpec(t, ctx, store, studioRuleID).Position, command.StudioRuleBoardSpecInput{MinSize: 4, MaxSize: 16})
+	require.NoError(t, err)
+
+	spec, err := handler.GetDefault(ctx)
+
+	require.ErrorIs(t, missingErr, command.ErrDefaultStudioRuleNotFound)
+	require.NoError(t, err)
+	require.Equal(t, 4, spec.Size.MinSize.Int())
+	require.Equal(t, 16, spec.Size.MaxSize.Int())
+}
+
 func newStudioRuleHandler(t *testing.T, ctx context.Context) (*command.StudioRuleHandler, domain.EventStore) {
 	t.Helper()
 	registry := loadRegistry(t, ctx)

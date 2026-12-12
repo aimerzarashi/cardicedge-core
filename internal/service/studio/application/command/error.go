@@ -33,6 +33,13 @@ var (
 	ErrNPCDeckNameAlreadyInUse        = errors.New("command: npc deck name already in use")
 	ErrNPCDeckNotDraft                = errors.New("command: npc deck is not draft")
 	ErrInvalidNPCDeckStatusTransition = errors.New("command: invalid npc deck status transition")
+	// 起動時に登録する「デフォルト」の studio_rules が無い（起動の順のコードの誤り）
+	ErrDefaultStudioRuleNotFound = errors.New("command: default studio rule not found")
+	// 無い・削除したボード
+	ErrBoardNotFound                = errors.New("command: board not found")
+	ErrBoardNameAlreadyInUse        = errors.New("command: board name already in use")
+	ErrBoardNotDraft                = errors.New("command: board is not draft")
+	ErrInvalidBoardStatusTransition = errors.New("command: invalid board status transition")
 	// 画面が見ていた revision より後に、ほかの操作で変わっていた（読んでから保存するまでの間を含む）。
 	// 比べる流れ（boundary.Change）が返すものと同じ値にする（読み替えの分岐を操作ごとに書かないため）
 	ErrRevisionConflict = boundary.ErrRevisionConflict

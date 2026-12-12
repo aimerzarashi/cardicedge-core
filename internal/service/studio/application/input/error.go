@@ -80,6 +80,64 @@ func (e *GreaterThan) InputField() string {
 	return e.Field
 }
 
+// 別の入力の項目の値より大きくなければならない値が、それ以下（等しいのも誤り）。Than はその項目の名前
+type NotGreaterThan struct {
+	Field string
+	Than  string
+}
+
+func (e *NotGreaterThan) Error() string {
+	return fmt.Sprintf("%s is not greater than %s", e.Field, e.Than)
+}
+
+func (e *NotGreaterThan) InputField() string {
+	return e.Field
+}
+
+// つながりの両端が隣どうしでない
+type NotAdjacent struct{ Field string }
+
+func (e *NotAdjacent) Error() string {
+	return fmt.Sprintf("%s connects tiles that are not adjacent", e.Field)
+}
+
+func (e *NotAdjacent) InputField() string {
+	return e.Field
+}
+
+// 対の端のマスが、転送円でも橋でもない
+type NotPairable struct{ Field string }
+
+func (e *NotPairable) Error() string {
+	return fmt.Sprintf("%s is not a warp or a bridge", e.Field)
+}
+
+func (e *NotPairable) InputField() string {
+	return e.Field
+}
+
+// 対の両端が、転送円と橋（組めるのは同じ種類どうしだけ）
+type PairKindMismatch struct{ Field string }
+
+func (e *PairKindMismatch) Error() string {
+	return fmt.Sprintf("%s pairs tiles of different kinds", e.Field)
+}
+
+func (e *PairKindMismatch) InputField() string {
+	return e.Field
+}
+
+// 対の両端が同じ座標（自分自身と組んでいる）
+type PairedWithSelf struct{ Field string }
+
+func (e *PairedWithSelf) Error() string {
+	return fmt.Sprintf("%s pairs a tile with itself", e.Field)
+}
+
+func (e *PairedWithSelf) InputField() string {
+	return e.Field
+}
+
 type InvalidFormat struct{ Field string }
 
 func (e *InvalidFormat) Error() string {

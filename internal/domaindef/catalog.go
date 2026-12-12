@@ -122,6 +122,27 @@ var Types = Catalog{
 				{ID: 1507, Name: "NPCDeckNameChangedEvent"},
 			},
 		},
+		{
+			Name:        "board",
+			EntityTypes: []NamedTypeDef{{ID: 1600, Name: "Board"}},
+			TagTypes: []NamedTypeDef{
+				{ID: 1600, Name: "BoardLayoutSpecTag"},
+				{ID: 1601, Name: "BoardDefaultRulesSpecTag"},
+				{ID: 1602, Name: "BoardLifecycleTag"},
+				{ID: 1603, Name: "BoardNameTag"},
+				{ID: 1604, Name: "BoardNameOwnerTag"},
+			},
+			EventTypes: []NamedTypeDef{
+				{ID: 1601, Name: "BoardRegisteredEvent"},
+				{ID: 1602, Name: "BoardLayoutChangedEvent"},
+				{ID: 1603, Name: "BoardDefaultRulesChangedEvent"},
+				{ID: 1604, Name: "BoardPublishedEvent"},
+				{ID: 1605, Name: "BoardRetiredEvent"},
+				{ID: 1606, Name: "BoardDeletedEvent"},
+				{ID: 1607, Name: "BoardNameRegisteredEvent"},
+				{ID: 1608, Name: "BoardNameChangedEvent"},
+			},
+		},
 	},
 }
 
