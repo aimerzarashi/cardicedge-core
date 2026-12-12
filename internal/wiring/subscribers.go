@@ -15,4 +15,5 @@ var studioSubscribers = studio.Subscribers{
 	Cards:      eventdriven.NewSubscriber(1003, "cards"),
 	GrantDecks: eventdriven.NewSubscriber(1004, "grant_decks"),
 	NPCDecks:   eventdriven.NewSubscriber(1005, "npc_decks"),
+	Boards:     eventdriven.NewSubscriber(1006, "boards"),
 }

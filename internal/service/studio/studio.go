@@ -60,6 +60,9 @@ type Studio struct {
 	npcDecks        *command.NPCDeckHandler
 	npcDeckQuery    *query.NPCDeckHandler
 	npcDeckIDs      domain.Identifier[npcdeck.ID]
+	boards          *command.BoardHandler
+	boardQuery      *query.BoardHandler
+	boardIDs        domain.Identifier[board.ID]
 }
 
 // 購読者の id と名前。全サービスの購読者を 1 か所で見渡せるよう、一覧は internal/wiring が持って渡す
@@ -70,6 +73,7 @@ type Subscribers struct {
 	Cards      eventdriven.Subscriber
 	GrantDecks eventdriven.Subscriber
 	NPCDecks   eventdriven.Subscriber
+	Boards     eventdriven.Subscriber
 }
 
 // registry は studio の DB で種別を合わせて照合したもの
@@ -98,6 +102,9 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 	gameRule := command.NewGameRuleHandler(store, gameRuleIDs, now)
 	gameRuleReader := repository.NewGameRuleReader()
 	studioRuleReader := repository.NewStudioRuleReader()
+	studioRule := command.NewStudioRuleHandler(store, studioRuleIDs, now)
+	boardIDs := identifier.New(registry, board.NewID)
+	boardReader := repository.NewBoardReader()
 	return &Studio{
 		config:          config,
 		operators:       operators,
@@ -106,7 +113,7 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		gameRule:        gameRule,
 		gameRuleQuery:   query.NewGameRuleHandler(gameRuleReader.List, gameRuleReader.Get),
 		gameRuleIDs:     gameRuleIDs,
-		studioRule:      command.NewStudioRuleHandler(store, studioRuleIDs, now),
+		studioRule:      studioRule,
 		studioRuleQuery: query.NewStudioRuleHandler(studioRuleReader.List, studioRuleReader.Get),
 		studioRuleIDs:   studioRuleIDs,
 		cards:           command.NewCardHandler(store, cardIDs, now),
@@ -118,6 +125,9 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		npcDecks:        command.NewNPCDeckHandler(store, npcDeckIDs, cardIDs, gameRule.GetDefault, now),
 		npcDeckQuery:    query.NewNPCDeckHandler(npcDeckReader.List, npcDeckReader.Get),
 		npcDeckIDs:      npcDeckIDs,
+		boards:          command.NewBoardHandler(store, boardIDs, studioRule.GetDefault, now),
+		boardQuery:      query.NewBoardHandler(boardReader.List, boardReader.Get, studioRule.GetDefault),
+		boardIDs:        boardIDs,
 	}, nil
 }
 
@@ -128,6 +138,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 	cards := repository.NewCardWriter(c.cardIDs, c.operatorIDs)
 	grantDecks := repository.NewGrantDeckWriter(c.grantDeckIDs, c.cardIDs, c.operatorIDs)
 	npcDecks := repository.NewNPCDeckWriter(c.npcDeckIDs, c.cardIDs, c.operatorIDs)
+	boards := repository.NewBoardWriter(c.boardIDs, c.operatorIDs)
 	return errors.Join(
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Operators,
@@ -224,7 +235,66 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				})
 			},
 		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.Boards,
+			// 単位はボード。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *board.BoardRegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardNameRegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardNameChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardLayoutChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardDefaultRulesChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardPublishedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardRetiredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardDeletedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+			},
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyBoard(ctx, boards, position, event)
+			},
+		}),
 	)
+}
+
+// 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrBoardNotProjected で止まり、受け箱に残る）。
+// 削除を当てたら行を消す
+func applyBoard(ctx context.Context, boards *repository.BoardWriter, position int64, event domain.Event) error {
+	if _, ok := event.(*board.BoardRegisteredEvent); ok {
+		return boards.Upsert(ctx, readmodel.Board{}.Evolve(position, event))
+	}
+	boardID, ok := boardIDOf(event)
+	if !ok {
+		return fmt.Errorf("studio: boards does not apply %s", event.EventType())
+	}
+	state, err := boards.Get(ctx, boardID)
+	if err != nil {
+		return err
+	}
+	next := state.Evolve(position, event)
+	if next.Deleted {
+		return boards.Delete(ctx, next)
+	}
+	return boards.Upsert(ctx, next)
+}
+
+// 登録より後のボードのイベントが指すボード（共通の口を持たせない理由は cardIDOf と同じ）
+func boardIDOf(event domain.Event) (board.ID, bool) {
+	switch e := event.(type) {
+	case *board.BoardNameRegisteredEvent:
+		return e.BoardID, true
+	case *board.BoardNameChangedEvent:
+		return e.BoardID, true
+	case *board.BoardLayoutChangedEvent:
+		return e.BoardID, true
+	case *board.BoardDefaultRulesChangedEvent:
+		return e.BoardID, true
+	case *board.BoardPublishedEvent:
+		return e.BoardID, true
+	case *board.BoardRetiredEvent:
+		return e.BoardID, true
+	case *board.BoardDeletedEvent:
+		return e.BoardID, true
+	}
+	return 0, false
 }
 
 // 今の行に当てる（行が無ければ repository.ErrDeckNotProjected で止まり、受け箱に残る）。削除を当てたら行を消す
