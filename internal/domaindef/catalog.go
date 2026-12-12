@@ -143,6 +143,27 @@ var Types = Catalog{
 				{ID: 1608, Name: "BoardNameChangedEvent"},
 			},
 		},
+		{
+			Name:        "npcmindset",
+			EntityTypes: []NamedTypeDef{{ID: 1700, Name: "NPCMindset"}},
+			TagTypes: []NamedTypeDef{
+				{ID: 1700, Name: "NPCMindsetActionWeightsSpecTag"},
+				{ID: 1701, Name: "NPCMindsetCriterionWeightsSpecTag"},
+				{ID: 1702, Name: "NPCMindsetLifecycleTag"},
+				{ID: 1703, Name: "NPCMindsetNameTag"},
+				{ID: 1704, Name: "NPCMindsetNameOwnerTag"},
+			},
+			EventTypes: []NamedTypeDef{
+				{ID: 1701, Name: "NPCMindsetRegisteredEvent"},
+				{ID: 1702, Name: "NPCMindsetActionWeightsChangedEvent"},
+				{ID: 1703, Name: "NPCMindsetCriterionWeightsChangedEvent"},
+				{ID: 1704, Name: "NPCMindsetPublishedEvent"},
+				{ID: 1705, Name: "NPCMindsetRetiredEvent"},
+				{ID: 1706, Name: "NPCMindsetDeletedEvent"},
+				{ID: 1707, Name: "NPCMindsetNameRegisteredEvent"},
+				{ID: 1708, Name: "NPCMindsetNameChangedEvent"},
+			},
+		},
 	},
 }
 
