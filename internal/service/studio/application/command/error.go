@@ -33,6 +33,11 @@ var (
 	ErrNPCDeckNameAlreadyInUse        = errors.New("command: npc deck name already in use")
 	ErrNPCDeckNotDraft                = errors.New("command: npc deck is not draft")
 	ErrInvalidNPCDeckStatusTransition = errors.New("command: invalid npc deck status transition")
+	// 無い・削除した NPC の思考パターン
+	ErrNPCMindsetNotFound                = errors.New("command: npc mindset not found")
+	ErrNPCMindsetNameAlreadyInUse        = errors.New("command: npc mindset name already in use")
+	ErrNPCMindsetNotDraft                = errors.New("command: npc mindset is not draft")
+	ErrInvalidNPCMindsetStatusTransition = errors.New("command: invalid npc mindset status transition")
 	// 起動時に登録する「デフォルト」の studio_rules が無い（起動の順のコードの誤り）
 	ErrDefaultStudioRuleNotFound = errors.New("command: default studio rule not found")
 	// 無い・削除したボード
