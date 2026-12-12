@@ -7,58 +7,228 @@ package graphql
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
 	"github.com/google/uuid"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
+// SizeRange is the resolver for the sizeRange field.
+func (r *boardResolver) SizeRange(ctx context.Context, obj *model.Board) (*model.BoardSizeRange, error) {
+	sizeRange, err := r.boardsReader.SizeRange(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &model.BoardSizeRange{Min: sizeRange.Min, Max: sizeRange.Max}, nil
+}
+
 // RegisterBoard is the resolver for the registerBoard field.
 func (r *mutationResolver) RegisterBoard(ctx context.Context, input model.RegisterBoardInput) (model.RegisterBoardResult, error) {
-	panic(fmt.Errorf("not implemented: RegisterBoard - registerBoard"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	registered, err := r.boards.Register(ctx, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrBoardNameAlreadyInUse):
+		return &model.BoardNameAlreadyInUseError{Message: "board name already in use"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RegisterBoardSuccess{ID: registered.ID, Revision: registered.Revision}, nil
 }
 
 // RenameBoard is the resolver for the renameBoard field.
 func (r *mutationResolver) RenameBoard(ctx context.Context, input model.RenameBoardInput) (model.RenameBoardResult, error) {
-	panic(fmt.Errorf("not implemented: RenameBoard - renameBoard"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	renamed, err := r.boards.Rename(ctx, input.ID, input.Revision, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrBoardNotFound):
+		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrBoardNameAlreadyInUse):
+		return &model.BoardNameAlreadyInUseError{Message: "board name already in use"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RenameBoardSuccess{ID: renamed.ID, Revision: renamed.Revision}, nil
 }
 
 // ChangeBoardLayout is the resolver for the changeBoardLayout field.
 func (r *mutationResolver) ChangeBoardLayout(ctx context.Context, input model.ChangeBoardLayoutInput) (model.ChangeBoardLayoutResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeBoardLayout - changeBoardLayout"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	layout, err := toBoardLayoutInput(input)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.boards.ChangeLayout(ctx, input.ID, input.Revision, layout)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrBoardNotFound):
+		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.ChangeBoardLayoutSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // ChangeBoardDefaultRules is the resolver for the changeBoardDefaultRules field.
 func (r *mutationResolver) ChangeBoardDefaultRules(ctx context.Context, input model.ChangeBoardDefaultRulesInput) (model.ChangeBoardDefaultRulesResult, error) {
-	panic(fmt.Errorf("not implemented: ChangeBoardDefaultRules - changeBoardDefaultRules"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	rules := command.NewBoardDefaultRulesInput(input.TargetMagic, input.StartingMagic, input.LapBonus, input.CheckpointBonus,
+		input.RoundLimit, input.DiceMin, input.DiceMax, input.BaseLandValue, input.LapBonusPerTerritory)
+	changed, err := r.boards.ChangeDefaultRules(ctx, input.ID, input.Revision, rules)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrBoardNotFound):
+		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.ChangeBoardDefaultRulesSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // DeleteBoard is the resolver for the deleteBoard field.
 func (r *mutationResolver) DeleteBoard(ctx context.Context, input model.DeleteBoardInput) (model.DeleteBoardResult, error) {
-	panic(fmt.Errorf("not implemented: DeleteBoard - deleteBoard"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	err := r.boards.Delete(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrBoardNotFound):
+		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrBoardNotDraft):
+		return &model.BoardNotDraftError{Message: "board is not draft"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.DeleteBoardSuccess{ID: input.ID}, nil
 }
 
 // PublishBoard is the resolver for the publishBoard field.
 func (r *mutationResolver) PublishBoard(ctx context.Context, input model.PublishBoardInput) (model.PublishBoardResult, error) {
-	panic(fmt.Errorf("not implemented: PublishBoard - publishBoard"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	published, err := r.boards.Publish(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrBoardNotFound):
+		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.PublishBoardSuccess{ID: published.ID, Revision: published.Revision}, nil
 }
 
 // RetireBoard is the resolver for the retireBoard field.
 func (r *mutationResolver) RetireBoard(ctx context.Context, input model.RetireBoardInput) (model.RetireBoardResult, error) {
-	panic(fmt.Errorf("not implemented: RetireBoard - retireBoard"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	retired, err := r.boards.Retire(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrBoardNotFound):
+		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrInvalidBoardStatusTransition):
+		return &model.InvalidBoardStatusTransitionError{Message: "invalid board status transition"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RetireBoardSuccess{ID: retired.ID, Revision: retired.Revision}, nil
 }
 
 // Boards is the resolver for the boards field.
 func (r *queryResolver) Boards(ctx context.Context, filter *model.BoardFilter, first *int, after *string) (model.BoardsResult, error) {
-	panic(fmt.Errorf("not implemented: Boards - boards"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	boardFilter, err := toBoardFilter(filter)
+	if err != nil {
+		return nil, err
+	}
+	connection, err := r.boardsReader.List(ctx, boardFilter, first, after)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return toBoardsConnection(connection)
 }
 
 // Board is the resolver for the board field.
 func (r *queryResolver) Board(ctx context.Context, id uuid.UUID) (model.BoardResult, error) {
-	panic(fmt.Errorf("not implemented: Board - board"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	board, err := r.boardsReader.Get(ctx, id)
+	if errors.Is(err, query.ErrBoardNotFound) {
+		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return fromQueryBoard(board)
 }
 
 // CheckBoardLayout is the resolver for the checkBoardLayout field.
 func (r *queryResolver) CheckBoardLayout(ctx context.Context, input model.CheckBoardLayoutInput) (model.CheckBoardLayoutResult, error) {
-	panic(fmt.Errorf("not implemented: CheckBoardLayout - checkBoardLayout"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	layout, err := toCheckBoardLayoutInput(input)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	commandProblems, err := r.boards.CheckLayout(ctx, layout)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	problems, err := fromCommandPublishProblems(commandProblems)
+	if err != nil {
+		return nil, err
+	}
+	return &model.CheckBoardLayoutSuccess{PublishProblems: problems}, nil
 }
+
+// Board returns BoardResolver implementation.
+func (r *Resolver) Board() BoardResolver { return &boardResolver{r} }
+
+type boardResolver struct{ *Resolver }

@@ -93,6 +93,25 @@ type DeckReader interface {
 	Get(ctx context.Context, id uuid.UUID) (query.Deck, error)
 }
 
+// 実装は command.BoardHandler
+type BoardCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedBoard, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedBoard, error)
+	ChangeLayout(ctx context.Context, id uuid.UUID, revision int64, layout command.BoardLayoutInput) (command.ChangedBoard, error)
+	CheckLayout(ctx context.Context, layout command.BoardLayoutInput) ([]command.BoardPublishProblem, error)
+	ChangeDefaultRules(ctx context.Context, id uuid.UUID, revision int64, rules command.BoardDefaultRulesInput) (command.ChangedBoard, error)
+	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedBoard, error)
+	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedBoard, error)
+	Delete(ctx context.Context, id uuid.UUID, revision int64) error
+}
+
+// 実装は query.BoardHandler
+type BoardReader interface {
+	List(ctx context.Context, filter query.BoardFilter, first *int, after *string) (pagination.Connection[query.Board], error)
+	Get(ctx context.Context, id uuid.UUID) (query.Board, error)
+	SizeRange(ctx context.Context) (query.BoardSizeRange, error)
+}
+
 // DCB での作り直しの途中（core#220）。操作は Step ごとに足し、まだの resolver は gqlgen の雛形（panic）のまま
 type Resolver struct {
 	operators        OperatorReader
@@ -106,6 +125,8 @@ type Resolver struct {
 	grantDecksReader DeckReader
 	npcDecks         NPCDeckCommands
 	npcDecksReader   DeckReader
+	boards           BoardCommands
+	boardsReader     BoardReader
 }
 
 func NewResolver(
@@ -115,6 +136,7 @@ func NewResolver(
 	cardCommands CardCommands, cards CardReader,
 	grantDecks GrantDeckCommands, grantDecksReader DeckReader,
 	npcDecks NPCDeckCommands, npcDecksReader DeckReader,
+	boards BoardCommands, boardsReader BoardReader,
 ) *Resolver {
 	return &Resolver{
 		operators:        operators,
@@ -128,5 +150,7 @@ func NewResolver(
 		grantDecksReader: grantDecksReader,
 		npcDecks:         npcDecks,
 		npcDecksReader:   npcDecksReader,
+		boards:           boards,
+		boardsReader:     boardsReader,
 	}
 }
