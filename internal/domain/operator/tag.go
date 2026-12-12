@@ -9,19 +9,19 @@ import (
 )
 
 var (
-	operatorTagType        = domain.NewTagType("OperatorTag")
-	operatorEmailTagType   = domain.NewTagType("OperatorEmailTag")
-	operatorAccountTagType = domain.NewTagType("OperatorAccountTag")
+	operatorLifecycleTagType = domain.NewTagType("OperatorLifecycleTag")
+	operatorEmailTagType     = domain.NewTagType("OperatorEmailTag")
+	operatorAccountTagType   = domain.NewTagType("OperatorAccountTag")
 )
 
 // 値を問わず種類だけで読むのは、初期オペレーターを登録するかの起動時の判断（一度でも登録したか）だけ
-func OperatorTagType() domain.TagType {
-	return operatorTagType
+func OperatorLifecycleTagType() domain.TagType {
+	return operatorLifecycleTagType
 }
 
 // オペレーター 1 人の判断の境界
-func OperatorTag(operatorID ID) domain.Tag {
-	return domain.NewTag(operatorTagType, domain.NewTagValue(strconv.FormatInt(operatorID.Int64(), 10)))
+func OperatorLifecycleTag(operatorID ID) domain.Tag {
+	return domain.NewTag(operatorLifecycleTagType, domain.NewTagValue(strconv.FormatInt(operatorID.Int64(), 10)))
 }
 
 // メールアドレスの名簿の判断の境界。正規化した後のアドレス（NewEmail が小文字にそろえる）をハッシュにして値にする

@@ -6,7 +6,7 @@ import "gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
-		TagTypes:    []domain.TagType{cardTagType, cardNameTagType},
+		TagTypes:    []domain.TagType{cardSpecTagType, cardLifecycleTagType, cardNameTagType, cardNameOwnerTagType},
 		EventTypes: []domain.EventTypeDef{
 			{Name: cardCreatureRegisteredEventName, Decode: decodeCardCreatureRegisteredEvent},
 			{Name: cardItemRegisteredEventName, Decode: decodeCardItemRegisteredEvent},
@@ -24,6 +24,7 @@ func Types() domain.ModuleTypes {
 			{Name: cardItemEffectsChangedEventName, Decode: decodeCardItemEffectsChangedEvent},
 			{Name: cardSpellEffectChangedEventName, Decode: decodeCardSpellEffectChangedEvent},
 			{Name: cardNameRegisteredEventName, Decode: decodeCardNameRegisteredEvent},
+			{Name: cardNameChangedEventName, Decode: decodeCardNameChangedEvent},
 		},
 	}
 }

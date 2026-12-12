@@ -78,8 +78,8 @@ type CardMetadata struct {
 	Creature *CreatureMetadata `json:"creature,omitempty"`
 	Item     *ItemMetadata     `json:"item,omitempty"`
 	Spell    *SpellMetadata    `json:"spell,omitempty"`
-	// 画面が変える操作に渡す値。カードのタグが付いた最後のイベントの位置（domain_events.id）で、コマンドが Load で比べる値と同じ。
-	// 名前の名簿のイベントはカードのタグを持たないので進めない（core#222）
+	// 画面が変える操作に渡す値。カードのタグか、そのカードの名前の名簿のイベントの最後の位置（domain_events.id）。
+	// 名前の変更のコマンドは名前の名簿を、ほかのコマンドはカードのタグを読んで比べるので、どちらでも進める（core#223）
 	Revision     int64     `json:"revision"`
 	RegisteredAt time.Time `json:"registered_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
@@ -300,9 +300,15 @@ func (state Card) Evolve(position int64, event domain.Event) Card {
 		state = registeredCard(e.PublicID, CardTypeSpell, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
 		state.Metadata.Spell = &SpellMetadata{Effect: spellEffectMetadata(e.Effect)}
 	case *card.CardNameRegisteredEvent:
-		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進めない
+		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが、
+		// このカードの名前のイベントの位置を画面が見た時点と比べるため。進め忘れると、名前を見た画面がいつまでも断られる）
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
+		state.Metadata.Revision = position
+	case *card.CardNameChangedEvent:
+		state.SortName = domain.NormalizeName(e.Name.String())
+		state.Metadata.Name = e.Name.String()
+		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
 	case *card.CardPublishedEvent:
 		state = state.changeStatus(CardStatusPublished, position, occurredAt, e.PublishedByOperatorID)
 	case *card.CardRetiredEvent:

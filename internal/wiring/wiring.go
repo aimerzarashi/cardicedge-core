@@ -11,9 +11,11 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerules"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorules"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventdriven"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
@@ -115,7 +117,7 @@ func newHub(registry *domaindef.Registry, options eventdriven.Options) (*eventdr
 
 // 起動するすべてのモジュールの宣言。種別の照合とイベントストアの読み戻しに使う
 func modules() []domain.ModuleTypes {
-	return []domain.ModuleTypes{operator.Types(), gamerules.Types(), studiorules.Types(), card.Types()}
+	return []domain.ModuleTypes{operator.Types(), gamerule.Types(), studiorule.Types(), card.Types(), grantdeck.Types(), npcdeck.Types()}
 }
 
 // 一覧（domaindef.Types）を DB に合わせ、ドメインの宣言と DB を両方向に照合する（core#20・core#33）。

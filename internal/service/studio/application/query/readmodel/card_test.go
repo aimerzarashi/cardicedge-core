@@ -60,8 +60,8 @@ func TestCard_RegisteredAndNameEventsMakeDraftRowOfTheKind(t *testing.T) {
 			metadata := readmodel.CardMetadata{
 				ID: publicID, Name: "Ｄragon", Status: readmodel.CardStatusDraft, Cost: 10, Rarity: "normal",
 				Creature: tt.creature, Item: tt.item, Spell: tt.spell,
-				// 名前のイベントはカードのタグを持たないので、revision は登録のイベントの位置のまま
-				Revision:     5,
+				// 名前のイベントでも進める（名前の変更のコマンドが、このカードの名前のイベントの位置と比べるため）
+				Revision:     6,
 				RegisteredAt: at, UpdatedAt: at,
 			}
 			require.Equal(t, readmodel.Card{
@@ -126,6 +126,20 @@ func TestCard_EvolvesSpecFromCostAndRarityChanged(t *testing.T) {
 	require.Equal(t, int64(8), after.Metadata.Revision)
 	require.Equal(t, changedAt, after.Metadata.UpdatedAt)
 	require.Equal(t, mustOperatorID(t, 12), after.UpdatedBy)
+}
+
+func TestCard_EvolvesNameFromNameChanged(t *testing.T) {
+	registeredAt := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	changedAt := registeredAt.Add(time.Hour)
+
+	after := registeredCreatureRow(t, registeredAt).
+		Evolve(7, &card.CardNameChangedEvent{EventMeta: domain.NewEventMeta(changedAt), CardID: cardtest.ID(t, 1), Name: cardtest.Name(t, "Ｗyrm"), ChangedByOperatorID: mustOperatorID(t, 11)})
+
+	require.Equal(t, "Ｗyrm", after.Metadata.Name)
+	require.Equal(t, "wyrm", after.SortName)
+	require.Equal(t, int64(7), after.Metadata.Revision)
+	require.Equal(t, changedAt, after.Metadata.UpdatedAt)
+	require.Equal(t, mustOperatorID(t, 11), after.UpdatedBy)
 }
 
 func TestCard_EvolvesCreatureSpecFromCreatureChanges(t *testing.T) {

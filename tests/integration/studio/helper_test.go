@@ -157,12 +157,38 @@ func changeSpellEffect(t *testing.T, token string, id, revision, effect any) map
 	return client.Data(t, token, changeSpellEffectMutation, map[string]any{"input": map[string]any{"id": id, "revision": revision, "effect": effect}}, "changeSpellEffect")
 }
 
-// カードでない entity の公開用の ID。プリセットデッキ等の操作がまだ無いため、registerGameRules で作ったルールの ID で代える
+// デッキに入れられるカード（公開中）を、登録して公開して作り、次の操作に渡せる {id, revision} を返す
+func registerPublishedCreature(t *testing.T, token, name string) map[string]any {
+	t.Helper()
+	registered := registerCreature(t, token, name)["creature"].(map[string]any)
+	published := publishCard(t, token, registered["id"], registered["revision"])
+	require.Equal(t, "PublishCardSuccess", published["__typename"])
+	return ref(published)
+}
+
+func registerPublishedSpell(t *testing.T, token, name string) map[string]any {
+	t.Helper()
+	registered := registerSpell(t, token, name)["spell"].(map[string]any)
+	// 効果の無いスペルは公開できないので、先に効果を入れる
+	effective := changeSpellEffect(t, token, registered["id"], registered["revision"], map[string]any{"drawCards": map[string]any{"count": 1}})
+	published := publishCard(t, token, registered["id"], effective["revision"])
+	require.Equal(t, "PublishCardSuccess", published["__typename"])
+	return ref(published)
+}
+
+func cardCount(cardID any, count int) map[string]any {
+	return map[string]any{"cardId": cardID, "count": count}
+}
+
+// 次の操作の入力に渡せるよう、{id, revision} に直す
+func ref(result map[string]any) map[string]any {
+	return map[string]any{"id": result["id"], "revision": result["revision"]}
+}
+
+// カードでない entity の公開用の ID。registerGameRule で作ったルールの ID で代える
 func registerNonCardID(t *testing.T, token string) any {
 	t.Helper()
-	result := client.Data(t, token, registerGameRulesMutation, map[string]any{"input": gameRulesInput("Rules " + testhelper.UniqueID(t)[:8])}, "registerGameRules")
-	require.Equal(t, "RegisterGameRulesSuccess", result["__typename"])
-	return result["id"]
+	return registerGameRule(t, token)["id"]
 }
 
 // 登録した直後のカードの id と revision。種類によらず同じ操作で状態を変えられることを、3 種類で確かめる

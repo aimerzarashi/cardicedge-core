@@ -141,11 +141,11 @@ type ChangeSpellEffectSuccess {
   revision: BigInt!
 }
 
-"スペルの効果を変える操作の結果（カードでない ID・スペル以外のカードの ID は CardNotFoundError）"
-union ChangeSpellEffectResult = ChangeSpellEffectSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | CardNotDraftError | ForbiddenError
+"スペルの効果を変える操作の結果（カードでない ID・スペル以外のカードの ID は CardNotFoundError。どの状態のスペルも効果なしにできる）"
+union ChangeSpellEffectResult = ChangeSpellEffectSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ForbiddenError
 
 extend type Mutation {
-  "スペルの効果を変える（紐づいたオペレーターだけ。準備中だけ）"
+  "スペルの効果を変える（紐づいたオペレーターだけ）"
   changeSpellEffect(
     "変えるスペルと効果"
     input: ChangeSpellEffectInput!

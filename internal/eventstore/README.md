@@ -44,7 +44,7 @@ erDiagram
   }
   domain_tag_types {
     smallint id PK
-    text name UK "例: OperatorTag"
+    text name UK "例: OperatorLifecycleTag"
   }
   domain_events {
     bigint id PK "採番の順。同じタグの中では commit の順と一致する"
@@ -92,8 +92,8 @@ DDL と、人が調べるための view（`domain_events_view` 等。タグを `
 
 ## タグ
 
-- 種類の名前は「リソースの名前 ＋ `Tag`」（`OperatorTag`・`OperatorEmailTag`・`OperatorAccountTag`）で、モジュールが `domain.NewTagType` で宣言する。イベントの名前（「リソースの名前 ＋ 起きたこと ＋ `Event`」）とそろえ、タグを作る関数と同じ名前にする（DB・ログ・コードで 1 つの名前で引けるように）。値の中身（ID・アドレス等）は名前に入れない（何で 1 つを指すかはリソースで決まり、値の作り方は関数が持つため。2026-12-08 オーナー）。種類の id と名前は変えない（変えたいときは新しい種類を足す）
-- 値の組み立て方はモジュールが種類ごとの関数に閉じ（`operator.OperatorTag`・`OperatorEmailTag`・`OperatorAccountTag`）、ストアは中身を見ない
+- 種類の名前は「リソースの名前 ＋ `Tag`」（`OperatorLifecycleTag`・`OperatorEmailTag`・`OperatorAccountTag`）で、モジュールが `domain.NewTagType` で宣言する。イベントの名前（「リソースの名前 ＋ 起きたこと ＋ `Event`」）とそろえ、タグを作る関数と同じ名前にする（DB・ログ・コードで 1 つの名前で引けるように）。値の中身（ID・アドレス等）は名前に入れない（何で 1 つを指すかはリソースで決まり、値の作り方は関数が持つため。2026-12-08 オーナー）。種類の id と名前は変えない（変えたいときは新しい種類を足す）
+- 値の組み立て方はモジュールが種類ごとの関数に閉じ（`operator.OperatorLifecycleTag`・`OperatorEmailTag`・`OperatorAccountTag`）、ストアは中身を見ない
 - 中身を索引とログに残したくない値（メールアドレス・JWT の (iss, sub)）は `domain.NewHashedTagValue` でハッシュにする（今は SHA-256。値の頭に方式の名前 `sha256:` を付ける。方式はこの関数だけで決める。2026-12-07 オーナー）。payload は中身をそのまま持つ
 - 複数の値をつなぐときは、区切りのあいまいさを避ける（`OperatorAccountTag` は iss の文字数を頭に付ける）
 
@@ -161,7 +161,7 @@ _, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
 
 同じタグに同時に入れようとする取引は、一意の索引で先の取引の確定まで待たされる（DB の普通の挙動。明示のロックは取らない）。版 v+1 を書けた保存は、版 v を確定した後に読んでおり、イベントの id はその Load の後に取るので、同じタグの中では版の順・id の順・commit の順が一致する（イベントをタグの行より先に入れても崩れない。衝突した取引の id は使われずに抜ける）。
 
-例: 同じメールアドレスで 2 人のオペレーターを同時に登録する。どちらも `{OperatorEmailTag:<アドレス>: 0, OperatorTag:<自分>: 0}` を渡し、`(OperatorEmailTag, <アドレス>, 1)` を入れようとする。後の取引は先の commit を待ち、一意の制約に当たって衝突する。
+例: 同じメールアドレスで 2 人のオペレーターを同時に登録する。どちらも `{OperatorEmailTag:<アドレス>: 0, OperatorLifecycleTag:<自分>: 0}` を渡し、`(OperatorEmailTag, <アドレス>, 1)` を入れようとする。後の取引は先の commit を待ち、一意の制約に当たって衝突する。
 
 | 守ること | どこで |
 |---|---|
@@ -176,10 +176,10 @@ _, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
 
 - オペレーターの登録: `ErrConflict` をそのまま返す。初期オペレーターの登録（起動時）は、先を越されたら登録しなかったとして成功にする（同じ設定の複数台が同時に起動しても 1 人になる）
 - 初めてのログインでの紐づけ: ① から読み直す（上限 3 回。`maxLinkAttempts`）。同じアカウントの紐づけに先を越されたのなら、読み直せば ① で見える
-- カードの登録: 名前が使われていた（`CardNameAlreadyInUseError`）にする。同じ名前の登録が同時に来て、名前のタグを取り合って負けたのと見分けない（core#222）
-- カードを変える操作（公開・使用不可・コスト・希少度・種類ごとの性能）: やり直さず「先に変えられた」（`RevisionConflictError`）にする。やり直すと、画面が見ていない変更の上に黙って書くため（core#222）
+- カード・ルールの登録: 読み直して判断し直す（上限まで。application/command/boundary の `RetryOnConflict`）。同じ名前の登録が同時に来たのなら、読み直せば名前が使われている（`CardNameAlreadyInUseError` 等）になる。登録には画面の revision が無く、判断し直すので、後の操作が黙って勝つことはない（core#223）
+- 画面の revision を受け取る変える操作（カードの公開・使用不可・性能・名前等）: 読み直して、revision の比べから判断し直す（上限まで。application/command/boundary の `Change`）。間に対象が変わっていれば比べで「先に変えられた」（`RevisionConflictError`）になるので、画面が見ていない変更の上に黙って書くことはない。上限まで衝突し続けたら「先に変えられた」にする（core#223）
 
-画面の revision（画面が見ていた時点。変える操作が Load の直後に比べ、違えば「先に変えられた」）は、その画面の対象のタグの最後のイベントの位置（`domain_events.id`）にする（core#222。2026-12-09 オーナー）。タグの版にしないのは、読む側（read model の行）が複数のタグのイベントからできるときに、行の revision をどのタグの版で表すかが決まらないため（`operators` の行はオペレーターのタグとメールアドレスの名簿のタグのイベントから作る）。位置ならイベントに 1 つで、同じタグの中では commit の順と一致するので、投影も同じ値を書ける。GraphQL では `BigInt`（10 進の文字列）で返す（`domain_events.id` は BIGINT で、Int（32 ビット）・JavaScript の number に収まらないことがあるため）
+画面の revision は、画面が見た時点（read model の行に最後に当てたイベントの位置 `domain_events.id`）にする（core#222・core#223。2026-12-09 オーナー）。変える操作は、自分が読む境界のうち対象のイベントの最後の位置が、見た時点**より後**なら「先に変えられた」にする（一致は求めない）。一致を求めると、画面は別の境界のイベント（名前の変更等）も当てた時点を送ってくるので、画面に映すものが増えるほど断る範囲が広がるため。投影は、コマンドが対象に関わるとみなすイベントのどれでも revision を進める（進めないイベントがあると、そのイベントの後に見た画面が、古い時点を送ってしまう）。比べる流れは application 層の汎用の関数 1 つ（application/command/boundary の `Change`）に置き、境界ごとの読み方（タグ・Evolve・対象の位置）だけをリソースごとに同じパッケージに書く（`boundary.Card`・`boundary.CardName`）。タグの版にしないのは、読む側（read model の行）が複数のタグのイベントからできるときに、行の revision をどのタグの版で表すかが決まらないため。位置ならイベントに 1 つで、同じタグの中では commit の順と一致するので、投影も同じ値を書ける。GraphQL では `BigInt`（10 進の文字列）で返す（`domain_events.id` は BIGINT で、Int（32 ビット）・JavaScript の number に収まらないことがあるため）
 
 ## 読む側
 
@@ -201,7 +201,7 @@ _, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
 
   | イベント | タグ | 投影 operators の単位（payload） |
   |---|---|---|
-  | `OperatorRegisteredEvent` | `OperatorTag` | `OperatorID` |
+  | `OperatorRegisteredEvent` | `OperatorLifecycleTag` | `OperatorID` |
   | `OperatorEmailRegisteredEvent` | `OperatorEmailTag` | `OperatorID` |
   | `OperatorAccountLinkedEvent` | `OperatorEmailTag`・`OperatorAccountTag` | `OperatorID` |
 
@@ -211,17 +211,31 @@ _, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
   | ② | `OperatorEmailTag`（確認済みのアドレス） | ① で見つからないとき。名簿に無ければオペレーターでない。紐づけ済みなら断る |
   | 書く | ① と ② の版をまとめて Save | ② でまだ紐づいていないとき。衝突したら ① から |
 
-- **値を決めずに種類だけで読むのは、起動時の 1 回だけの判断に限る。** 初期オペレーターは「`OperatorTag` が 1 つも無ければ登録する」で判断する（`HasTagType`）。衝突の確かめの外の読み出しなので、ふだんの判断には使わない。同じ設定の複数台が同時に起動しても、同じメールアドレスのタグを取り合って 1 人になる。版の行は消えないので「一度でも登録されたか」の判断で、オペレーターの削除を作るときに見直す。ゲーム全体のルール・studio_rules（core#221）も同じ形で、「`GameRulesTag`（`StudioRulesTag`）が 1 つも無ければ、名前「デフォルト」で登録する」。複数台は同じ名前のタグを取り合って 1 つになる
+- **値を決めずに種類だけで読むのは、起動時の 1 回だけの判断に限る。** 初期オペレーターは「`OperatorLifecycleTag` が 1 つも無ければ登録する」で判断する（`HasTagType`）。衝突の確かめの外の読み出しなので、ふだんの判断には使わない。同じ設定の複数台が同時に起動しても、同じメールアドレスのタグを取り合って 1 人になる。版の行は消えないので「一度でも登録されたか」の判断で、オペレーターの削除を作るときに見直す。ゲーム全体のルール・studio_rules（core#221）も同じ形で、「`GameRuleLifecycleTag`（`StudioRuleLifecycleTag`）が 1 つも無ければ、名前「デフォルト」で登録する」。複数台は同じ名前のタグを取り合って 1 つになる
 
   | イベント | タグ | 投影 game_rules の単位（payload） |
   |---|---|---|
-  | `GameRulesRegisteredEvent` | `GameRulesTag` | `GameRulesID` |
-  | `GameRulesNameRegisteredEvent` | `GameRulesNameTag`（`domain.NormalizeName` した名前ごと） | `GameRulesID` |
+  | `GameRuleRegisteredEvent` | `GameRuleLifecycleTag`・`GameRulePlayerSpecTag`・`GameRuleMatchSpecTag` | `GameRuleID` |
+  | `GameRuleNameRegisteredEvent` | `GameRuleNameTag`（`domain.NormalizeName` した名前ごと） | `GameRuleID` |
+  | `GameRulePlayerSpecChangedEvent` | `GameRulePlayerSpecTag` | `GameRuleID` |
+  | `GameRuleMatchSpecChangedEvent` | `GameRuleMatchSpecTag` | `GameRuleID` |
 
-  登録は名前のタグを Load して名簿を作り、発行したばかりの ID のルールは Load せずに初期の状態から判断して、2 つのイベントを 1 回で Save する（studio_rules も同じ）
-- **タグの粒度は、範囲が小さく同時に使われにくいなら範囲で 1 つ、範囲が大きいなら値ごと。**
-  - デッキの名前（プレイヤーごとに一意）と、デッキの数の上限（プレイヤーごと）は、プレイヤーのデッキの名簿のタグ 1 つにまとめる見込み。同じプレイヤーが別々の名前を同時に付けても衝突するが、まず起きず、数の上限で読む量も小さい
-  - マスタの名前（全体で一意）は、名前ごとのタグにする見込み（範囲で 1 つにすると、すべてのオペレーターの名前の操作が衝突し、すべての名前を読むことになる）。値の組み立て方（正規化、区切りのあいまいさを避ける）はドメインの関数に閉じる
+  登録は名前のタグを Load して名簿を作り、発行したばかりの ID のルールは Load せずに初期の状態から判断して、2 つのイベントを 1 回で Save する（studio_rules も同じ。spec は `StudioRuleBoardSpecTag` の 1 つ）。登録の入力は名前だけで、登録のイベントが既定の spec を明示して持つ。spec は互いに衝突しない単位（プレイヤー・対戦）ごとにタグと変更の操作を分け、ほかの spec の変更で revision を古くしない（2026-12-12 オーナー）
+- **名簿のタグは値ごとに付け、今の値を変える・手放す操作のために、持ち主の ID のタグも付ける。** 値の無いタグ（名簿全体で 1 つ）にすると、関係の無い値の操作どうしも衝突し、名簿のすべてを読むことになる（core#223 で一度そうして、同時の登録が衝突し続けた）。値の組み立て方（正規化、区切りのあいまいさを避ける）はドメインの関数に閉じる。カードの名前（core#223）:
+
+  | イベント | タグ |
+  |---|---|
+  | `CardNameRegisteredEvent` | `CardNameTag`（名前）・`CardNameOwnerTag`（カードの ID） |
+  | `CardNameChangedEvent` | `CardNameTag`（前の名前）・`CardNameTag`（新しい名前）・`CardNameOwnerTag`（カードの ID） |
+
+  | 操作 | Load するタグ | 守ること |
+  |---|---|---|
+  | 登録 | 名前 | 名前が重ならない。発行したばかりの ID の `CardNameOwnerTag` はイベントが無いので読まない |
+  | 名前の変更 | カードの ID・新しい名前 | 1 枚に名前は 1 つ（同じカードの変更は `CardNameOwnerTag` で衝突）・名前が重ならない（新しい名前のタグで衝突） |
+
+  - 前の名前のタグは読まずに書く。その版は、カードがその名前を得たイベント（`CardNameOwnerTag` で読んだもの）に付いた版で、カードが持っている間はほかの誰もその名前のタグを書けない（登録も変更も使われている名前を断る）ので、それが最後の版になる。ほかが書いていても、保存のときに衝突して安全な側に倒れる。前の名前のタグを書くのは、後でその名前を登録する操作が、その名前のタグだけを読んで「手放した」を知るため
+  - 持ち主の ID のタグを、持ち主そのもののタグ（`CardSpecTag`・`CardLifecycleTag`）と分けるのは、性能・状態の変更と名前の変更を衝突させず、互いの revision も古くしないため
+  - game のプレイヤーごとの名簿（デッキの名前等）は、値に持ち主のプレイヤーの ID を含める見込み（境界はプレイヤーの中）
 
 ## モジュールとリソース
 
@@ -291,8 +305,8 @@ B を採った。対戦の件数で差が大きく、全体の件数が増えて
 | 版を保存 × タグに 1 行で、別の表（`domain_tag_versions`）に持つ（2026-12-07 に決めた形） | 読む側のためのタグ（購読タグ）を付けないことにした後は、どのタグも判断のタグで版を持つので、表を分ける理由が無くなった。分けたままだと、Load がイベントごとにどの版で書かれたかを返せない（2026-12-09 オーナー。core#222） |
 | 版の表が、イベントに付けたタグの行（`domain_event_tags`）を指す | タグの行はイベントごとにできるので、別のイベントの同じタグどうしが一意の制約に当たらない。読んだだけのタグ・まだイベントの無いタグの行も無い |
 | 読む側に届けるためのタグ（購読タグ）を、判断のタグとは別の種類でイベントに付ける（2026-12-07 に一度決めた形） | イベントが読み手を知ることになり、後から読む側を足すと、イベントの型を変えなければならず、過去のイベントにはタグが無い。読む側は種別で購読し、単位は payload から決める（2026-12-07 オーナー） |
-| 紐づけのイベントに `OperatorTag` を付け、「1 人は 1 つの (iss, sub) にだけ」をオペレーターで判断する | 同じメールアドレスのアカウントは同時に 2 つ無い（better-auth の user.email は一意で、変更・削除も無効）。別の (iss, sub) が来るのは DB の作り直し・iss の変更の後だけで、メールアドレスの名簿で判断できる（2026-12-07 オーナー） |
-| 初期オペレーターの印のイベントとタグを足す | `OperatorTag` が 1 つも無いかで足りる（2026-12-07 オーナー） |
+| 紐づけのイベントに `OperatorLifecycleTag` を付け、「1 人は 1 つの (iss, sub) にだけ」をオペレーターで判断する | 同じメールアドレスのアカウントは同時に 2 つ無い（better-auth の user.email は一意で、変更・削除も無効）。別の (iss, sub) が来るのは DB の作り直し・iss の変更の後だけで、メールアドレスの名簿で判断できる（2026-12-07 オーナー） |
+| 初期オペレーターの印のイベントとタグを足す | `OperatorLifecycleTag` が 1 つも無いかで足りる（2026-12-07 オーナー） |
 | 配達を、イベントの id・時刻の位置で拾う（時刻をトリガーで入れる形を含む） | id も時刻も commit の前に決まり、遅れて commit された小さい id・早い時刻を取りこぼす（実測） |
 | 複数台で受け箱の行を `FOR UPDATE SKIP LOCKED` で分け合う | 単位の中の順が崩れる（実測）。明示のロックでもある |
 | 投影の受け箱を単位に 1 行（変わった印と数）で持つ | 保存のたびに単位の行を足すか更新することになり、同じ単位の別々の保存が、同じ行を待つか一意の制約の違反でつながる（タグが重ならない保存どうしを衝突させない、に反する）。書き方（upsert 等）によらない（2026-12-07 オーナー） |
@@ -314,3 +328,4 @@ B を採った。対戦の件数で差が大きく、全体の件数が増えて
 | L | 操作する人が持ち主かの確かめ | 名前の変更等で、リソースの状態に持ち主を持たせて Decide で見るか、操作した人（context のプレイヤー）で名簿を引くか。デッキを作り直す Step で決める |
 | M | 件数の多いタグを初めて読むときの遅さ | 困ったら考える（判定の状態のスナップショット等） |
 | N | モジュールへの組み替え | ① 今までの集約をどのモジュールにまとめるか（例: `creature`・`item`・`spell` をカードに、`npcavatar`・`npcdeck`・`npcmindset` を NPC に）は、各 Step の着手のとき。internal/domain/README.md の段も描き直す。② 種別の名前の型（`domain.EntityType`・`EventName` 等）と、その一覧（catalog.go）の置き場所をタグの考え方に合わせて見直すか |
+| O | 関係のタグ・参照のタグ | まだ作らない（2026-12-11 オーナー。core#223）。関係のタグは、あるリソースが別のリソースを使う・指す関係（依存元・依存先）を表すタグで、参照のタグ（参照されている間は消せない。H）はその一つ。ライフサイクルの状態をほかの情報から独立させ、公開の条件を使うとき・選ぶときに確かめる形にしたので、今は境界をまたいで読む判断が無い。スターターセット・NPC のアバターの割り当てと削除（Step 5・6）で、境界をまたいで読む判断が要るときに、どちらの側のイベントに付けるかと一緒に決める |

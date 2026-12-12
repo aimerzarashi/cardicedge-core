@@ -11,10 +11,10 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -95,7 +95,7 @@ func (c *CardHandler) RegisterCreature(ctx context.Context, nameValue string) (R
 		ID: registered.card.PublicID, Name: registered.name.String(), Cost: registered.card.Cost.Int(), Rarity: registered.card.Rarity.String(),
 		Elements: spec.Elements.Strings(), Attack: spec.Attack.Int(), HitPoints: spec.HitPoints.Int(),
 		ItemRestrictions: spec.ItemRestrictions.Strings(), PlacementRestrictions: spec.PlacementRestrictions.Strings(), Effects: effectsOf(spec.Effects),
-		RegisteredAt: registered.at, UpdatedAt: registered.at, Revision: registered.card.Position,
+		RegisteredAt: registered.at, UpdatedAt: registered.at, Revision: registered.revision,
 	}, nil
 }
 
@@ -113,7 +113,7 @@ func (c *CardHandler) RegisterItem(ctx context.Context, nameValue string) (Regis
 	return RegisteredItem{
 		ID: registered.card.PublicID, Name: registered.name.String(), Cost: registered.card.Cost.Int(), Rarity: registered.card.Rarity.String(),
 		Category: spec.Category.String(), Effects: effectsOf(spec.Effects),
-		RegisteredAt: registered.at, UpdatedAt: registered.at, Revision: registered.card.Position,
+		RegisteredAt: registered.at, UpdatedAt: registered.at, Revision: registered.revision,
 	}, nil
 }
 
@@ -131,20 +131,23 @@ func (c *CardHandler) RegisterSpell(ctx context.Context, nameValue string) (Regi
 	return RegisteredSpell{
 		ID: registered.card.PublicID, Name: registered.name.String(), Cost: registered.card.Cost.Int(), Rarity: registered.card.Rarity.String(),
 		Effect:       spellEffectOf(spec.Effect),
-		RegisteredAt: registered.at, UpdatedAt: registered.at, Revision: registered.card.Position,
+		RegisteredAt: registered.at, UpdatedAt: registered.at, Revision: registered.revision,
 	}, nil
 }
 
 type registeredCard struct {
 	card card.Card
 	name card.Name
+	// 保存した最後のイベント（名前の登録）の位置。画面はここまで投影が進むのを待つ（カードのイベントの位置だと、名前の無い行を読みうるため）
+	revision int64
 	// 結果の日時は Decide に渡した時刻（イベントの発生時刻。State は登録した日時を持たないため、State から読まない）
 	at time.Time
 }
 
 type registerDecideFunc func(state card.CardState, publicID uuid.UUID, operatorID operator.ID, now time.Time) ([]domain.Event, error)
 
-// 登録のイベントと名前の登録のイベントを 1 回で保存する（名前のタグの取り合いで、同じ名前の同時の登録は 1 つだけが通る）
+// 登録のイベントと名前の登録のイベントを 1 回で保存する。名前のタグで衝突したら（同じ名前の登録・変更が同時に来た）、読み直して判断し直す
+// （判断し直すので名前の重なりは必ず確かめられ、登録には画面の revision も無いため、やり直しても後の操作が黙って勝つことはない）
 func (c *CardHandler) register(ctx context.Context, nameValue string, decide registerDecideFunc) (registeredCard, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {
@@ -154,12 +157,15 @@ func (c *CardHandler) register(ctx context.Context, nameValue string, decide reg
 	if invalid != nil {
 		return registeredCard{}, input.Errors{invalid}
 	}
-	// 取引の外で読む理由は OperatorHandler.register と同じ
+	return boundary.RetryOnConflict(ctx, func() (registeredCard, error) {
+		return c.registerOnce(ctx, operatorID, name, decide)
+	})
+}
+
+func (c *CardHandler) registerOnce(ctx context.Context, operatorID operator.ID, name card.Name, decide registerDecideFunc) (registeredCard, error) {
+	// 取引の外で読む理由は OperatorHandler.register と同じ。カードの名前のタグ（CardNameOwnerTag）は読まない。
+	// これから発行する ID なので、そのタグのイベントは無い
 	loaded, err := c.store.Load(ctx, card.CardNameTag(name))
-	if err != nil {
-		return registeredCard{}, err
-	}
-	nameState, err := card.EvolveCardName(name, loaded)
 	if err != nil {
 		return registeredCard{}, err
 	}
@@ -167,6 +173,10 @@ func (c *CardHandler) register(ctx context.Context, nameValue string, decide reg
 	// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
 	registered, err := rdb.Transact(ctx, func(ctx context.Context) (registeredCard, error) {
 		cardID, publicID, err := c.identifier.Issue(ctx)
+		if err != nil {
+			return registeredCard{}, err
+		}
+		nameState, err := card.EvolveCardName(cardID, name, loaded)
 		if err != nil {
 			return registeredCard{}, err
 		}
@@ -192,10 +202,9 @@ func (c *CardHandler) register(ctx context.Context, nameValue string, decide reg
 		if err != nil {
 			return registeredCard{}, err
 		}
-		return registeredCard{card: next.(card.Card), name: name, at: now}, nil
+		return registeredCard{card: next.(card.Card), name: name, revision: saved[len(saved)-1].Position, at: now}, nil
 	})
-	// 同じ名前の登録が同時に来て先を越されたのも、名前が使われていたのと同じ
-	if errors.Is(err, card.ErrCardNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
+	if errors.Is(err, card.ErrCardNameAlreadyRegistered) {
 		return registeredCard{}, ErrCardNameAlreadyInUse
 	}
 	if err != nil {
@@ -204,24 +213,24 @@ func (c *CardHandler) register(ctx context.Context, nameValue string, decide reg
 	return registered, nil
 }
 
-// 変える操作は、どれも revision が画面で見たカードの更新の番号。無いカードは ErrCardNotFound、画面を開いた後にほかの操作で
-// 変わっていれば ErrRevisionConflict。変わらない操作（同じ値等）は revision を進めない
+// 変える操作は、どれも revision が画面で見た時点。無いカードは ErrCardNotFound、その時点より後に、操作が読む境界で
+// このカードが変わっていれば ErrRevisionConflict。変わらない操作（同じ値等）は revision を進めない
 
-// 公開中にする（準備中・使用不可から）。効果の無いスペルは ErrSpellEffectRequired
+// 公開中にする（準備中・使用不可から）。性能は見ない（効果の無いスペルも公開できる。使えるかは選ぶときに確かめる。core#223）
 func (c *CardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedCard, error) {
-	return c.change(ctx, id, revision, func(state card.CardState, operatorID operator.ID, now time.Time) ([]domain.Event, error) {
+	return c.changeLifecycle(ctx, id, revision, func(state card.CardState, operatorID operator.ID, now time.Time) ([]domain.Event, error) {
 		return card.DecideCardPublish(state, card.CardPublishCommand{PublishedByOperatorID: operatorID}, now)
 	})
 }
 
-// 使用不可にする（公開中から）。準備中からは ErrInvalidCardStatusTransition
+// 使用不可にする（公開中から）。準備中からは ErrInvalidCardStatusTransition。デッキに入っていても使用不可にできる（core#223）
 func (c *CardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedCard, error) {
-	return c.change(ctx, id, revision, func(state card.CardState, operatorID operator.ID, now time.Time) ([]domain.Event, error) {
+	return c.changeLifecycle(ctx, id, revision, func(state card.CardState, operatorID operator.ID, now time.Time) ([]domain.Event, error) {
 		return card.DecideCardRetire(state, card.CardRetireCommand{RetiredByOperatorID: operatorID}, now)
 	})
 }
 
-// 性能を変える操作は、どれも準備中だけ（違えば ErrCardNotDraft）
+// 性能を変える操作は、どの状態のカードにもできる（公開した後に直せるようにする。core#223）
 
 // 0 未満は input.Errors
 func (c *CardHandler) ChangeCost(ctx context.Context, id uuid.UUID, revision int64, costValue int) (ChangedCard, error) {
@@ -350,37 +359,6 @@ func (c *CardHandler) ChangeItemEffects(ctx context.Context, id uuid.UUID, revis
 	})
 }
 
-// スペルの効果の入力・結果。種類ごとの値のどれか 1 つだけを持ち、どれも無ければ効果なし（domain の effect.SpellEffect と同じ形）
-type SpellEffect struct {
-	DrawCards    *SpellDrawCards
-	GainMagic    *SpellGainMagic
-	MultipleDice *SpellMultipleDice
-	FixedDice    *SpellFixedDice
-	Damage       *SpellDamage
-}
-
-type SpellDrawCards struct {
-	Count int
-}
-
-type SpellGainMagic struct {
-	PerLap int
-}
-
-type SpellMultipleDice struct {
-	Count int
-	Turns int
-}
-
-type SpellFixedDice struct {
-	Value int
-	Turns int
-}
-
-type SpellDamage struct {
-	Amount int
-}
-
 // 変えた後の効果の全体を受け取り、どの種類も無ければ効果なしにする。値が下限より小さいのは input.Errors
 // （項目は effect.drawCards.count・effect.gainMagic.perLap・effect.multipleDice.count・effect.multipleDice.turns・
 // effect.fixedDice.value・effect.fixedDice.turns・effect.damage.amount）。種類が 2 つ以上あるのはコードの誤り（presentation 層が 1 つだけを渡す）
@@ -394,78 +372,86 @@ func (c *CardHandler) ChangeSpellEffect(ctx context.Context, id uuid.UUID, revis
 	})
 }
 
+// 名前を変える。どの状態のカードでも変えられる。入力の誤りは input.Errors、ほかのカードが使っている名前は ErrCardNameAlreadyInUse。
+// 書くのは名簿のタグ（カードの名前・前の名前・新しい名前）だけなので、性能の変更とは衝突しない
+func (c *CardHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, nameValue string) (ChangedCard, error) {
+	operatorID, ok := authentication.Operator(ctx)
+	if !ok {
+		return ChangedCard{}, ErrNotOperator
+	}
+	name, invalid := newCardName("name", nameValue)
+	if invalid != nil {
+		return ChangedCard{}, input.Errors{invalid}
+	}
+	cardID, err := c.resolve(ctx, id)
+	if err != nil {
+		return ChangedCard{}, err
+	}
+	next, err := boundary.Change(ctx, c.store, boundary.CardName(cardID, name), revision, func(state card.CardNameState) ([]domain.Event, error) {
+		return card.DecideCardNameChange(state, card.CardNameChangeCommand{CardID: cardID, Name: name, ChangedByOperatorID: operatorID}, c.now())
+	})
+	if errors.Is(err, card.ErrCardNameAlreadyRegistered) {
+		return ChangedCard{}, ErrCardNameAlreadyInUse
+	}
+	if err != nil {
+		return ChangedCard{}, changeError(err)
+	}
+	return ChangedCard{ID: id, Revision: next}, nil
+}
+
 type changeDecideFunc func(state card.CardState, operatorID operator.ID, now time.Time) ([]domain.Event, error)
 
-// 読んでから保存するまでの間にほかの操作が書いていれば、保存がカードのタグの版の衝突で断る。やり直さず ErrRevisionConflict にする
-// （やり直すと、画面が見ていない変更の上に黙って書くため）
 func (c *CardHandler) change(ctx context.Context, publicID uuid.UUID, revision int64, decide changeDecideFunc) (ChangedCard, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {
 		return ChangedCard{}, ErrNotOperator
 	}
-	current, err := c.load(ctx, publicID, revision)
+	cardID, err := c.resolve(ctx, publicID)
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	events, err := decide(current, operatorID, c.now())
+	next, err := boundary.Change(ctx, c.store, boundary.CardSpec(cardID), revision, func(state card.Card) ([]domain.Event, error) {
+		return decide(state, operatorID, c.now())
+	})
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
-	if len(events) == 0 {
-		return ChangedCard{ID: publicID, Revision: revision}, nil
-	}
-	saved, err := c.store.Save(ctx, current.GetVersions(), events)
-	if errors.Is(err, domain.ErrConflict) {
-		return ChangedCard{}, ErrRevisionConflict
-	}
-	if err != nil {
-		return ChangedCard{}, err
-	}
-	next, err := card.EvolveCard(current, saved)
-	if err != nil {
-		return ChangedCard{}, err
-	}
-	return ChangedCard{ID: publicID, Revision: next.(card.Card).Position}, nil
+	return ChangedCard{ID: publicID, Revision: next}, nil
 }
 
-// 公開 ID でカードを読み、画面が見ていた revision（カードのタグの最後のイベントの位置）と比べる。
-// 変わらない操作でも、revision が古ければ ErrRevisionConflict（画面が古い内容を見ていることを知らせるため）
-func (c *CardHandler) load(ctx context.Context, publicID uuid.UUID, revision int64) (card.Card, error) {
+// change と同じ流れで、ライフサイクルの状態の境界を読む（性能の変更と衝突させず、互いの revision も古くしない）
+func (c *CardHandler) changeLifecycle(ctx context.Context, publicID uuid.UUID, revision int64, decide changeDecideFunc) (ChangedCard, error) {
+	operatorID, ok := authentication.Operator(ctx)
+	if !ok {
+		return ChangedCard{}, ErrNotOperator
+	}
+	cardID, err := c.resolve(ctx, publicID)
+	if err != nil {
+		return ChangedCard{}, err
+	}
+	next, err := boundary.Change(ctx, c.store, boundary.CardLifecycle(cardID), revision, func(state card.CardLifecycle) ([]domain.Event, error) {
+		return decide(state, operatorID, c.now())
+	})
+	if err != nil {
+		return ChangedCard{}, changeError(err)
+	}
+	return ChangedCard{ID: publicID, Revision: next}, nil
+}
+
+func (c *CardHandler) resolve(ctx context.Context, publicID uuid.UUID) (card.ID, error) {
 	cardID, err := c.identifier.Resolve(ctx, publicID)
 	if errors.Is(err, domain.ErrEntityNotFound) {
-		return card.Card{}, ErrCardNotFound
+		return 0, ErrCardNotFound
 	}
-	if err != nil {
-		return card.Card{}, err
-	}
-	loaded, err := c.store.Load(ctx, card.CardTag(cardID))
-	if err != nil {
-		return card.Card{}, err
-	}
-	state, err := card.EvolveCard(card.CardInitialState(cardID), loaded)
-	if err != nil {
-		return card.Card{}, err
-	}
-	current, ok := state.(card.Card)
-	if !ok {
-		return card.Card{}, ErrCardNotFound
-	}
-	if current.Position != revision {
-		return card.Card{}, ErrRevisionConflict
-	}
-	return current, nil
+	return cardID, err
 }
 
 func changeError(err error) error {
 	switch {
-	case errors.Is(err, card.ErrNotCreature), errors.Is(err, card.ErrNotItem), errors.Is(err, card.ErrNotSpell):
+	case errors.Is(err, card.ErrNotCreature), errors.Is(err, card.ErrNotItem), errors.Is(err, card.ErrNotSpell), errors.Is(err, card.ErrCardNotFound):
 		return ErrCardNotFound
 	case errors.Is(err, card.ErrInvalidStatusTransition):
 		return ErrInvalidCardStatusTransition
-	case errors.Is(err, card.ErrNotDraft):
-		return ErrCardNotDraft
-	case errors.Is(err, card.ErrSpellEffectRequired):
-		return ErrSpellEffectRequired
 	case errors.Is(err, card.ErrItemEffectNotAllowed):
 		return ErrItemEffectNotAllowed
 	default:
@@ -485,74 +471,4 @@ func newCardName(field, value string) (card.Name, input.Error) {
 		return "", &input.InvalidFormat{Field: field}
 	}
 	return name, nil
-}
-
-func newSpellEffect(source SpellEffect) (effect.SpellEffect, error) {
-	switch {
-	case source.DrawCards != nil:
-		count, err := effect.NewDrawCount(source.DrawCards.Count)
-		if err != nil {
-			return effect.SpellEffect{}, input.Errors{&input.TooSmall{Field: "effect.drawCards.count", Min: 1}}
-		}
-		return effect.NewDrawCardsSpellEffect(count), nil
-	case source.GainMagic != nil:
-		perLap, err := effect.NewMagicPerLap(source.GainMagic.PerLap)
-		if err != nil {
-			return effect.SpellEffect{}, input.Errors{&input.TooSmall{Field: "effect.gainMagic.perLap", Min: 1}}
-		}
-		return effect.NewGainMagicSpellEffect(perLap), nil
-	case source.MultipleDice != nil:
-		invalid := input.Errors{}
-		count, countErr := effect.NewDiceCount(source.MultipleDice.Count)
-		if countErr != nil {
-			invalid = append(invalid, &input.TooSmall{Field: "effect.multipleDice.count", Min: 2})
-		}
-		turns, turnsErr := effect.NewEffectTurns(source.MultipleDice.Turns)
-		if turnsErr != nil {
-			invalid = append(invalid, &input.TooSmall{Field: "effect.multipleDice.turns", Min: 1})
-		}
-		if len(invalid) > 0 {
-			return effect.SpellEffect{}, invalid
-		}
-		return effect.NewMultipleDiceSpellEffect(count, turns), nil
-	case source.FixedDice != nil:
-		invalid := input.Errors{}
-		value, valueErr := effect.NewDiceFace(source.FixedDice.Value)
-		if valueErr != nil {
-			invalid = append(invalid, &input.TooSmall{Field: "effect.fixedDice.value", Min: 1})
-		}
-		turns, turnsErr := effect.NewEffectTurns(source.FixedDice.Turns)
-		if turnsErr != nil {
-			invalid = append(invalid, &input.TooSmall{Field: "effect.fixedDice.turns", Min: 1})
-		}
-		if len(invalid) > 0 {
-			return effect.SpellEffect{}, invalid
-		}
-		return effect.NewFixedDiceSpellEffect(value, turns), nil
-	case source.Damage != nil:
-		amount, err := effect.NewDamageAmount(source.Damage.Amount)
-		if err != nil {
-			return effect.SpellEffect{}, input.Errors{&input.TooSmall{Field: "effect.damage.amount", Min: 1}}
-		}
-		return effect.NewDamageSpellEffect(amount), nil
-	default:
-		return effect.NoSpellEffect(), nil
-	}
-}
-
-func spellEffectOf(value effect.SpellEffect) SpellEffect {
-	converted := SpellEffect{}
-	switch {
-	case value.DrawCards != nil:
-		converted.DrawCards = &SpellDrawCards{Count: value.DrawCards.Count.Int()}
-	case value.GainMagic != nil:
-		converted.GainMagic = &SpellGainMagic{PerLap: value.GainMagic.PerLap.Int()}
-	case value.MultipleDice != nil:
-		converted.MultipleDice = &SpellMultipleDice{Count: value.MultipleDice.Count.Int(), Turns: value.MultipleDice.Turns.Int()}
-	case value.FixedDice != nil:
-		converted.FixedDice = &SpellFixedDice{Value: value.FixedDice.Value.Int(), Turns: value.FixedDice.Turns.Int()}
-	case value.Damage != nil:
-		converted.Damage = &SpellDamage{Amount: value.Damage.Amount.Int()}
-	}
-	return converted
 }

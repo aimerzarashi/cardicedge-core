@@ -42,13 +42,13 @@ func (c *OperatorHandler) Register(ctx context.Context, emailValue string) error
 }
 
 // 起動時に呼ぶ。オペレーターを一度も登録していないときだけ登録し、登録したかを返す（2 回目以降の起動で、環境変数を変えても増やさない）。
-// 判断は OperatorTag の種類だけで読む。値を決めずに読むのは、この起動時の 1 回だけ（README の「境界の決め方」）
+// 判断は OperatorLifecycleTag の種類だけで読む。値を決めずに読むのは、この起動時の 1 回だけ（README の「境界の決め方」）
 func (c *OperatorHandler) RegisterInitial(ctx context.Context, emailValue string) (bool, error) {
 	email, err := newEmail(emailValue)
 	if err != nil {
 		return false, err
 	}
-	registered, err := c.store.HasTagType(ctx, operator.OperatorTagType())
+	registered, err := c.store.HasTagType(ctx, operator.OperatorLifecycleTagType())
 	if err != nil || registered {
 		return false, err
 	}

@@ -18,12 +18,6 @@ type InvalidCardStatusTransitionError {
   message: String!
 }
 
-"効果の無いスペルを公開しようとした（効果の無いスペルは対戦で使えないため、公開できない）"
-type SpellEffectRequiredError {
-  "開発者向けの説明（画面にそのまま出す文言ではない）"
-  message: String!
-}
-
 "カード（Creature・Item・Spell）。種類は __typename で見分け、種類ごとの項目は断片（... on Creature 等）で取る"
 interface Card {
   "公開用の ID"
@@ -36,7 +30,7 @@ interface Card {
   cost: Int!
   "希少度"
   rarity: CardRarity!
-  "更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）"
+  "更新の番号（画面が見た時点。変える操作の入力にそのまま渡す。利用者には見せない）"
   revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
@@ -46,7 +40,7 @@ interface Card {
 
 # 準備中から使用不可へ直接は移れない。公開中にもう一度公開する・使用不可にもう一度使用不可にするのは、変わらない操作として成功する
 """
-カードの状態。準備中は自由に変えられ、デッキに入れられず、game に写さない。公開中はデッキに入れられ、game に写す。
+カードの状態。名前と性能はどの状態でも変えられる。準備中はデッキに入れられず、game に写さない。公開中はデッキに入れられ、game に写す。
 使用不可は新しくデッキに入れられないが、プレイヤーが持っているので game には写す
 """
 enum CardStatus {
@@ -58,7 +52,7 @@ enum CardStatus {
   RETIRED
 }
 
-# デッキ（プリセットデッキ・配布デッキ等）の中身はどれも同じ形なので、型を 1 つにする（core#25）
+# デッキ（配布デッキ・NPC のデッキ）の中身はどれも同じ形なので、型を 1 つにする（core#25）
 "デッキに入れたカードと枚数"
 type DeckCard {
   "カード"
@@ -67,7 +61,7 @@ type DeckCard {
   count: Int!
 }
 
-# デッキ（プリセットデッキ・配布デッキ）の枚数を変える入力の 1 件も同じ形なので、型を 1 つにする（core#42）
+# デッキ（配布デッキ・NPC のデッキ）の枚数を変える入力の 1 件も同じ形なので、型を 1 つにする（core#42）
 "変えるカードと、その枚数"
 input DeckCardCountInput {
   "カード（Creature・Item・Spell）の公開用の ID"
@@ -87,12 +81,6 @@ enum CardRarity {
   RARE
   "画面では E"
   EXTRA
-}
-
-"準備中でないカードの性能を変えようとした（性能を変えられるのは準備中だけ。公開中・使用不可は、デッキに入れた・game に写した性能が途中で変わるため）"
-type CardNotDraftError {
-  "開発者向けの説明（画面にそのまま出す文言ではない）"
-  message: String!
 }
 
 "カードの種類（一覧の絞り込みに使う）"
@@ -170,8 +158,9 @@ type PublishCardSuccess {
   revision: BigInt!
 }
 
-"カードを公開中にする操作の結果"
-union PublishCardResult = PublishCardSuccess | CardNotFoundError | RevisionConflictError | InvalidCardStatusTransitionError | SpellEffectRequiredError | ForbiddenError
+"カードを公開中にする操作の結果（性能は見ない。効果の無いスペルも公開できる）"
+# 公開の条件は、使うもの・選ぶものを決めるときに確かめる（ライフサイクルの状態をほかの情報と依存させないため。core#223）
+union PublishCardResult = PublishCardSuccess | CardNotFoundError | RevisionConflictError | InvalidCardStatusTransitionError | ForbiddenError
 
 "カードを使用不可にする入力"
 input RetireCardInput {
@@ -211,7 +200,28 @@ type ChangeCardCostSuccess {
 }
 
 "カードのコストを変える操作の結果"
-union ChangeCardCostResult = ChangeCardCostSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | CardNotDraftError | ForbiddenError
+union ChangeCardCostResult = ChangeCardCostSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ForbiddenError
+
+"カードの名前を変える入力"
+input RenameCardInput {
+  "カード（Creature・Item・Spell）の公開用の ID"
+  id: UUID!
+  "画面が見ていたカードの revision"
+  revision: BigInt!
+  "変えた後の名前（前後の空白を除いて 1〜50 文字）"
+  name: String!
+}
+
+"カードの名前を変えた（同じ名前なら何も変えず、revision も進まない）"
+type RenameCardSuccess {
+  "変えたカードの公開用の ID"
+  id: UUID!
+  "変えたカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）"
+  revision: BigInt!
+}
+
+"カードの名前を変える操作の結果"
+union RenameCardResult = RenameCardSuccess | ValidationErrors | CardNameAlreadyInUseError | CardNotFoundError | RevisionConflictError | ForbiddenError
 
 "カードの希少度を変える入力"
 input ChangeCardRarityInput {
@@ -232,15 +242,20 @@ type ChangeCardRaritySuccess {
 }
 
 "カードの希少度を変える操作の結果"
-union ChangeCardRarityResult = ChangeCardRaritySuccess | CardNotFoundError | RevisionConflictError | CardNotDraftError | ForbiddenError
+union ChangeCardRarityResult = ChangeCardRaritySuccess | CardNotFoundError | RevisionConflictError | ForbiddenError
 
 extend type Mutation {
-  "カードのコストを変える（紐づいたオペレーターだけ。準備中だけ）"
+  "カードのコストを変える（紐づいたオペレーターだけ）"
   changeCardCost(
     "変えるカードとコスト"
     input: ChangeCardCostInput!
   ): ChangeCardCostResult!
-  "カードの希少度を変える（紐づいたオペレーターだけ。準備中だけ）"
+  "カードの名前を変える（紐づいたオペレーターだけ。どの状態でも。公開中・使用不可のカードは、次にマスタを写したときに game の表示も変わる）"
+  renameCard(
+    "変えるカードと名前"
+    input: RenameCardInput!
+  ): RenameCardResult!
+  "カードの希少度を変える（紐づいたオペレーターだけ）"
   changeCardRarity(
     "変えるカードと希少度"
     input: ChangeCardRarityInput!

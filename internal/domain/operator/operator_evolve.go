@@ -10,7 +10,7 @@ func EvolveOperator(initial OperatorState, events []domain.RecordedEvent) (Opera
 	state := initial
 	versions := initial.GetVersions()
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, operatorTagType) {
+		if !domain.HasTagOfType(recorded.Event, operatorLifecycleTagType) {
 			continue
 		}
 		switch e := recorded.Event.(type) {

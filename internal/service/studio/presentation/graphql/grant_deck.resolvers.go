@@ -7,60 +7,166 @@ package graphql
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
 	"github.com/google/uuid"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // Cards is the resolver for the cards field.
 func (r *grantDeckResolver) Cards(ctx context.Context, obj *model.GrantDeck) ([]*model.DeckCard, error) {
-	panic(fmt.Errorf("not implemented: Cards - cards"))
+	return loadDeckCards(ctx, obj.CardCounts)
 }
 
 // RegisterGrantDeck is the resolver for the registerGrantDeck field.
 func (r *mutationResolver) RegisterGrantDeck(ctx context.Context, input model.RegisterGrantDeckInput) (model.RegisterGrantDeckResult, error) {
-	panic(fmt.Errorf("not implemented: RegisterGrantDeck - registerGrantDeck"))
-}
-
-// RegisterGrantDeckFromPresetDeck is the resolver for the registerGrantDeckFromPresetDeck field.
-func (r *mutationResolver) RegisterGrantDeckFromPresetDeck(ctx context.Context, input model.RegisterGrantDeckFromPresetDeckInput) (model.RegisterGrantDeckFromPresetDeckResult, error) {
-	panic(fmt.Errorf("not implemented: RegisterGrantDeckFromPresetDeck - registerGrantDeckFromPresetDeck"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	registered, err := r.grantDecks.Register(ctx, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrGrantDeckNameAlreadyInUse):
+		return &model.GrantDeckNameAlreadyInUseError{Message: "grant deck name already in use"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RegisterGrantDeckSuccess{ID: registered.ID, Revision: registered.Revision}, nil
 }
 
 // RenameGrantDeck is the resolver for the renameGrantDeck field.
 func (r *mutationResolver) RenameGrantDeck(ctx context.Context, input model.RenameGrantDeckInput) (model.RenameGrantDeckResult, error) {
-	panic(fmt.Errorf("not implemented: RenameGrantDeck - renameGrantDeck"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	renamed, err := r.grantDecks.Rename(ctx, input.ID, input.Revision, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrGrantDeckNotFound):
+		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrGrantDeckNameAlreadyInUse):
+		return &model.GrantDeckNameAlreadyInUseError{Message: "grant deck name already in use"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RenameGrantDeckSuccess{ID: renamed.ID, Revision: renamed.Revision}, nil
 }
 
 // SetGrantDeckCardCounts is the resolver for the setGrantDeckCardCounts field.
 func (r *mutationResolver) SetGrantDeckCardCounts(ctx context.Context, input model.SetGrantDeckCardCountsInput) (model.SetGrantDeckCardCountsResult, error) {
-	panic(fmt.Errorf("not implemented: SetGrantDeckCardCounts - setGrantDeckCardCounts"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.grantDecks.SetCardCounts(ctx, input.ID, input.Revision, toCardCountInputs(input.Cards))
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrGrantDeckNotFound):
+		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.SetGrantDeckCardCountsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // DeleteGrantDeck is the resolver for the deleteGrantDeck field.
 func (r *mutationResolver) DeleteGrantDeck(ctx context.Context, input model.DeleteGrantDeckInput) (model.DeleteGrantDeckResult, error) {
-	panic(fmt.Errorf("not implemented: DeleteGrantDeck - deleteGrantDeck"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	err := r.grantDecks.Delete(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrGrantDeckNotFound):
+		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrGrantDeckNotDraft):
+		return &model.GrantDeckNotDraftError{Message: "grant deck is not draft"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.DeleteGrantDeckSuccess{ID: input.ID}, nil
 }
 
 // PublishGrantDeck is the resolver for the publishGrantDeck field.
 func (r *mutationResolver) PublishGrantDeck(ctx context.Context, input model.PublishGrantDeckInput) (model.PublishGrantDeckResult, error) {
-	panic(fmt.Errorf("not implemented: PublishGrantDeck - publishGrantDeck"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	published, err := r.grantDecks.Publish(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrGrantDeckNotFound):
+		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.PublishGrantDeckSuccess{ID: published.ID, Revision: published.Revision}, nil
 }
 
 // RetireGrantDeck is the resolver for the retireGrantDeck field.
 func (r *mutationResolver) RetireGrantDeck(ctx context.Context, input model.RetireGrantDeckInput) (model.RetireGrantDeckResult, error) {
-	panic(fmt.Errorf("not implemented: RetireGrantDeck - retireGrantDeck"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	retired, err := r.grantDecks.Retire(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrGrantDeckNotFound):
+		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrInvalidGrantDeckStatusTransition):
+		return &model.InvalidGrantDeckStatusTransitionError{Message: "invalid grant deck status transition"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RetireGrantDeckSuccess{ID: retired.ID, Revision: retired.Revision}, nil
 }
 
 // GrantDecks is the resolver for the grantDecks field.
 func (r *queryResolver) GrantDecks(ctx context.Context, filter *model.GrantDeckFilter, first *int, after *string) (model.GrantDecksResult, error) {
-	panic(fmt.Errorf("not implemented: GrantDecks - grantDecks"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	deckFilter, err := toGrantDeckFilter(filter)
+	if err != nil {
+		return nil, err
+	}
+	connection, err := r.grantDecksReader.List(ctx, deckFilter, first, after)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return toGrantDeckConnection(connection)
 }
 
 // GrantDeck is the resolver for the grantDeck field.
 func (r *queryResolver) GrantDeck(ctx context.Context, id uuid.UUID) (model.GrantDeckResult, error) {
-	panic(fmt.Errorf("not implemented: GrantDeck - grantDeck"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	deck, err := r.grantDecksReader.Get(ctx, id)
+	if errors.Is(err, query.ErrGrantDeckNotFound) {
+		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return fromQueryGrantDeck(deck)
 }
 
 // GrantDeck returns GrantDeckResolver implementation.
