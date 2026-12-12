@@ -1,0 +1,233 @@
+# ゲーム全体のルール（運営が決める値）。ルールは ID を持つリソースで、core は起動時に一度も登録されていなければ、
+# 既定の名前（デフォルト）で登録する（core#221）。登録は名前だけで、値は既定の値から始め、spec ごとの変更の操作で入れる
+# （登録と値の変更の責務を分けるため。2026-12-12 オーナー。core#223）。spec は衝突しない単位で分け、別の spec の変更とは衝突しない
+
+"ゲーム全体のルール"
+type GameRule {
+  "公開用の ID"
+  id: UUID!
+  "名前（登録したときの表記。前後の空白は除く。ルールどうしで一意）"
+  name: String!
+  "更新の番号（画面が見ていた版。変える操作の入力にそのまま渡す。利用者には見せない）"
+  revision: BigInt!
+  "プレイヤーの spec"
+  playerSpec: GameRulePlayerSpec!
+  "対戦の spec"
+  matchSpec: GameRuleMatchSpec!
+}
+
+"プレイヤーの spec（どれも 1 以上）"
+type GameRulePlayerSpec {
+  "プレイヤー 1 人が持てるデッキの数"
+  maxDecks: Int!
+  "プレイヤー 1 人が持てるアバターの数"
+  maxAvatars: Int!
+}
+
+"対戦の spec（盤面や部屋によらず、ゲーム全体で同じ値。どの値も 1 以上。一覧は 1 つ以上で、どの要素も 1 以上）"
+type GameRuleMatchSpec {
+  "デッキのカードの合計の枚数（デッキはちょうどこの枚数にする）"
+  totalCardCount: Int!
+  "同じカードをデッキに入れられる枚数の上限"
+  maxCardDuplicates: Int!
+  "対戦に参加できる人数の下限（この値を含む）"
+  minPlayers: Int!
+  "対戦に参加できる人数の上限（この値を含む。下限以上）"
+  maxPlayers: Int!
+  "手札の上限の枚数"
+  maxHandCards: Int!
+  "対戦の始めに配る手札の枚数（手札の上限以下、デッキのカードの合計の枚数以下）"
+  startingHandCards: Int!
+  "順位（1 位から）ごとの戦利品のカードの枚数。順位より少なければ、下の順位は最後の値を使う"
+  rewardCardsByRank: [Int!]!
+  "土地のレベルごとの倍率（レベル 1 から）"
+  landLevelMultipliers: [Int!]!
+  "連鎖の数ごとの倍率（百分率。1 つから）。数が一覧より多ければ最後の値を使う"
+  chainMultipliers: [Int!]!
+  "土地の価値のうち、止まった人が払う割合（百分率）"
+  tollPercentage: Int!
+  "土地の価値のうち、手放したときに受け取る割合（百分率）"
+  relinquishPercentage: Int!
+  "地形効果で、土地のレベル 1 あたりに守る側の HP へ足す値"
+  terrainBonusPerLevel: Int!
+  "支援効果で、侵略先の隣の領地 1 つあたりに攻める側の AT へ足す値"
+  adjacentTerritoryBonus: Int!
+  "周回回復の量（周回を終えたときに、その人の領地のクリーチャーの HP が回復する量）"
+  lapHitPointsRecovery: Int!
+  "土地の属性を変える費用の、基本の値に掛ける倍率"
+  landElementChangeMultiplier: Int!
+  "複属性の土地から変えるときの倍率"
+  multiLandElementChangeMultiplier: Int!
+}
+
+"ゲーム全体のルールが無い"
+type GameRuleNotFoundError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"名前が、ほかのゲーム全体のルールですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
+type GameRuleNameAlreadyInUseError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"ゲーム全体のルールの一覧の 1 件と、その位置"
+type GameRuleEdge {
+  "この 1 件の位置（次のページを取るときに after に渡す）"
+  cursor: String!
+  "ゲーム全体のルール"
+  node: GameRule!
+}
+
+"ゲーム全体のルールの一覧の 1 ページ（名前の順）"
+type GameRuleConnection {
+  "このページのルール"
+  edges: [GameRuleEdge!]!
+  "ページの情報"
+  pageInfo: PageInfo!
+}
+
+"ゲーム全体のルールの一覧の結果"
+union GameRulesResult = GameRuleConnection | ValidationErrors | ForbiddenError
+
+"ゲーム全体のルールの詳細の結果"
+union GameRuleResult = GameRule | GameRuleNotFoundError | ForbiddenError
+
+"ゲーム全体のルールを登録する入力"
+input RegisterGameRuleInput {
+  "名前（1〜20 文字。前後の空白は除いて保存する）"
+  name: String!
+}
+
+# 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
+"ゲーム全体のルールを登録した（値は既定の値）"
+type RegisterGameRuleSuccess {
+  "登録したルールの公開用の ID"
+  id: UUID!
+  "登録したルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  revision: BigInt!
+}
+
+"ゲーム全体のルールの登録の結果"
+union RegisterGameRuleResult = RegisterGameRuleSuccess | ValidationErrors | GameRuleNameAlreadyInUseError | ForbiddenError
+
+"ゲーム全体のルールのプレイヤーの spec を変える入力（変えた後の全体。どれも 1 以上）"
+input ChangeGameRulePlayerSpecInput {
+  "ルールの公開用の ID"
+  id: UUID!
+  "画面が見ていたルールの revision"
+  revision: BigInt!
+  "プレイヤー 1 人が持てるデッキの数"
+  maxDecks: Int!
+  "プレイヤー 1 人が持てるアバターの数"
+  maxAvatars: Int!
+}
+
+"ゲーム全体のルールのプレイヤーの spec を変えた（同じ値なら何も変えず、revision も進まない）"
+type ChangeGameRulePlayerSpecSuccess {
+  "変えたルールの公開用の ID"
+  id: UUID!
+  "変えたルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  revision: BigInt!
+}
+
+"ゲーム全体のルールのプレイヤーの spec の変更の結果"
+union ChangeGameRulePlayerSpecResult =
+    ChangeGameRulePlayerSpecSuccess
+  | ValidationErrors
+  | GameRuleNotFoundError
+  | RevisionConflictError
+  | ForbiddenError
+
+# 入力の誤りは、1 段目に値ごとの下限（FieldTooSmall{min: 1}。一覧の要素は chainMultipliers.N、空の一覧は FieldRequired）、
+# 満たしたときだけ 2 段目に項目をまたぐ決まり（maxPlayers が minPlayers より小さい FieldLessThan、
+# startingHandCards が maxHandCards・totalCardCount より大きい FieldGreaterThan）
+"ゲーム全体のルールの対戦の spec を変える入力（変えた後の全体。項目の意味と決まりは GameRuleMatchSpec と同じ）"
+input ChangeGameRuleMatchSpecInput {
+  "ルールの公開用の ID"
+  id: UUID!
+  "画面が見ていたルールの revision"
+  revision: BigInt!
+  "デッキのカードの合計の枚数"
+  totalCardCount: Int!
+  "同じカードをデッキに入れられる枚数の上限"
+  maxCardDuplicates: Int!
+  "対戦に参加できる人数の下限"
+  minPlayers: Int!
+  "対戦に参加できる人数の上限（下限以上）"
+  maxPlayers: Int!
+  "手札の上限の枚数"
+  maxHandCards: Int!
+  "対戦の始めに配る手札の枚数（手札の上限以下、デッキのカードの合計の枚数以下）"
+  startingHandCards: Int!
+  "順位ごとの戦利品のカードの枚数"
+  rewardCardsByRank: [Int!]!
+  "土地のレベルごとの倍率"
+  landLevelMultipliers: [Int!]!
+  "連鎖の数ごとの倍率（百分率）"
+  chainMultipliers: [Int!]!
+  "止まった人が払う割合（百分率）"
+  tollPercentage: Int!
+  "手放したときに受け取る割合（百分率）"
+  relinquishPercentage: Int!
+  "地形効果の、土地のレベル 1 あたりの値"
+  terrainBonusPerLevel: Int!
+  "支援効果の、隣の領地 1 つあたりの値"
+  adjacentTerritoryBonus: Int!
+  "周回回復の量"
+  lapHitPointsRecovery: Int!
+  "土地の属性を変える費用の倍率"
+  landElementChangeMultiplier: Int!
+  "複属性の土地から変えるときの倍率"
+  multiLandElementChangeMultiplier: Int!
+}
+
+"ゲーム全体のルールの対戦の spec を変えた（同じ値なら何も変えず、revision も進まない）"
+type ChangeGameRuleMatchSpecSuccess {
+  "変えたルールの公開用の ID"
+  id: UUID!
+  "変えたルールの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  revision: BigInt!
+}
+
+"ゲーム全体のルールの対戦の spec の変更の結果"
+union ChangeGameRuleMatchSpecResult =
+    ChangeGameRuleMatchSpecSuccess
+  | ValidationErrors
+  | GameRuleNotFoundError
+  | RevisionConflictError
+  | ForbiddenError
+
+extend type Query {
+  "ゲーム全体のルールの一覧（紐づいたオペレーターだけ）"
+  gameRules(
+    "1 ページの件数（1〜100。指定が無ければ 50）"
+    first: Int
+    "前のページの pageInfo.endCursor（指定が無ければ最初のページ）"
+    after: String
+  ): GameRulesResult!
+  "ゲーム全体のルールの詳細（紐づいたオペレーターだけ）"
+  gameRule(
+    "ルールの公開用の ID"
+    id: UUID!
+  ): GameRuleResult!
+}
+
+extend type Mutation {
+  "ゲーム全体のルールを登録する（紐づいたオペレーターだけ）"
+  registerGameRule(
+    "登録するルール"
+    input: RegisterGameRuleInput!
+  ): RegisterGameRuleResult!
+  "ゲーム全体のルールのプレイヤーの spec を変える（紐づいたオペレーターだけ）"
+  changeGameRulePlayerSpec(
+    "変える内容"
+    input: ChangeGameRulePlayerSpecInput!
+  ): ChangeGameRulePlayerSpecResult!
+  "ゲーム全体のルールの対戦の spec を変える（紐づいたオペレーターだけ）"
+  changeGameRuleMatchSpec(
+    "変える内容"
+    input: ChangeGameRuleMatchSpecInput!
+  ): ChangeGameRuleMatchSpecResult!
+}

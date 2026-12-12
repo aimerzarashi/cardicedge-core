@@ -27,7 +27,7 @@ func TestStore_LoadReturnsSavedEventsWithPositionsAndTagVersions(t *testing.T) {
 	r := newRegistration(t)
 	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
 
-	idTag := operator.OperatorTag(r.operatorID)
+	idTag := operator.OperatorLifecycleTag(r.operatorID)
 	emailTag := operator.OperatorEmailTag(r.email)
 	loaded, err := store.Load(ctx, idTag, emailTag)
 
@@ -60,7 +60,7 @@ func TestStore_LoadReturnsOnlyEventsCarryingTheTag(t *testing.T) {
 	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
 
 	// 名簿の登録のイベントは、payload にオペレーター ID を持つが、オペレーターのタグは付けない
-	loaded, err := store.Load(ctx, operator.OperatorTag(r.operatorID))
+	loaded, err := store.Load(ctx, operator.OperatorLifecycleTag(r.operatorID))
 
 	require.NoError(t, err)
 	require.Len(t, loaded, 1)
@@ -104,7 +104,7 @@ func TestStore_SaveReturnsTheSavedEventsAsLoadReturnsThem(t *testing.T) {
 	saved, err := store.Save(ctx, versions, events)
 
 	require.NoError(t, err)
-	loaded, err := store.Load(ctx, operator.OperatorTag(r.operatorID), operator.OperatorEmailTag(r.email))
+	loaded, err := store.Load(ctx, operator.OperatorLifecycleTag(r.operatorID), operator.OperatorEmailTag(r.email))
 	require.NoError(t, err)
 	require.Len(t, saved, 2)
 	for i := range saved {
@@ -119,12 +119,12 @@ func TestStore_HasTagTypeAnswersWhetherAnyEventWasSaved(t *testing.T) {
 	db, _ := rdbtest.NewDatabase(t)
 	ctx := rdb.WithDB(t.Context(), db)
 	store := newStore(t, ctx)
-	before, err := store.HasTagType(ctx, operator.OperatorTagType())
+	before, err := store.HasTagType(ctx, operator.OperatorLifecycleTagType())
 	require.NoError(t, err)
 	r := newRegistration(t)
 	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
 
-	after, err := store.HasTagType(ctx, operator.OperatorTagType())
+	after, err := store.HasTagType(ctx, operator.OperatorLifecycleTagType())
 
 	require.NoError(t, err)
 	require.False(t, before)
@@ -138,7 +138,7 @@ func TestStore_SaveRejectsUnreadTag(t *testing.T) {
 	emailState := loadEmailState(t, ctx, store, r.email)
 	_, events := decideRegistration(t, emailState, r)
 
-	// オペレーターの登録のタグ（OperatorTag）を読んだ版を渡さない
+	// オペレーターの登録のタグ（OperatorLifecycleTag）を読んだ版を渡さない
 	_, err := store.Save(ctx, emailState.GetVersions(), events)
 
 	require.ErrorIs(t, err, domain.ErrUnreadTag)

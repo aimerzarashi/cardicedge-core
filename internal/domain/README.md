@@ -25,11 +25,11 @@ core/internal/domain の全パッケージ（集約と語彙）の関係（core#
 | 1 | `npcmindset` | 集約 | studio | NPC の思考パターン（マスタ）。行動の種類ごとの重み・採点基準ごとの重み、採点基準の種類 `Criterion`（思考パターンが何を重く見るかの語彙なので、`match` より下のここに置く） |
 | 1 | `effect` | 語彙 | ― | 効果の定義（効果の種類・値・制約、スペルの効果）。誰が持つかによらない |
 | 1 | `board` | 集約 | studio | ボード（レイアウト・既定のルール） |
-| 1 | `gamerules` | 集約 | studio（game は写しを読む） | ゲーム全体のルール |
+| 1 | `gamerule` | 集約 | studio（game は写しを読む） | ゲーム全体のルール |
 | 1 | `avatar` | 集約 | game | プレイヤーのアバター |
 | 2 | `creature`・`item`・`spell` | 集約 | studio | カードの種類ごとの集約と、その種類だけの性能・持てる効果の表 |
 | 2 | `presetdeck` | 集約 | studio | プリセットデッキ |
-| 2 | `studiorules` | 集約 | studio | studio でマスタを作るときの決まり |
+| 2 | `studiorule` | 集約 | studio | studio でマスタを作るときの決まり |
 | 3 | `grantdeck` | 集約 | studio | 配布デッキ |
 | 3 | `npcdeck` | 集約 | studio | NPC のデッキ |
 | 4 | `npcavatar` | 集約 | studio | NPC のアバター（使う NPC のデッキと思考パターンを持つ） |
@@ -54,28 +54,28 @@ graph TD
   npcmindset --> operator
   match --> creature["creature / item / spell"]
   match --> board
-  match --> gamerules
+  match --> gamerule
   match --> card
   match --> effect
   match --> element
   room --> board
-  room --> gamerules
+  room --> gamerule
   creature --> card
   creature --> effect
   creature --> element
   effect --> element
   board --> card
   board --> element
-  studiorules --> board
-  gamerules --> card
-  gamerules --> player
+  studiorule --> board
+  gamerule --> card
+  gamerule --> player
   presetdeck --> card
-  presetdeck --> gamerules
+  presetdeck --> gamerule
   grantdeck --> card
-  grantdeck --> gamerules
+  grantdeck --> gamerule
   grantdeck --> presetdeck
   npcdeck --> card
-  npcdeck --> gamerules
+  npcdeck --> gamerule
   npcdeck --> presetdeck
   deck --> card
   collection --> card
@@ -86,7 +86,7 @@ graph TD
 - `match` は語彙の大半を読む（カードの性能・効果・ボードの形・全体のルールを、対戦を始めるときに写して使うため）
 - `match` → `npcmindset` は、NPC の参加者に写す重みの型。写すのは対戦を始めるとき（記録したイベントだけで同じ対戦を再生できるようにするため）で、データの集約（`npcmindset`）がやり方（`npcdecision`）を読む逆向きにはしない
 - `grantdeck`・`npcdeck` → `presetdeck` は、写した元の記録（`Source`。ID と revision と名前の型）
-- `gamerules` → `card`・`player` は、ルールの値の型（デッキの枚数・持てる数）が持ち主の側にあるため（`deck` に置かないのは、deck の下の層が gamerules を読み循環するため）
+- `gamerule` → `card`・`player` は、ルールの値の型（デッキの枚数・持てる数）が持ち主の側にあるため（`deck` に置かないのは、deck の下の層が gamerule を読み循環するため）
 
 ## ID で指すだけの線
 
@@ -116,7 +116,7 @@ graph TD
   startergrant -.-> npcavatar
   startergrant -.-> player
   starterset -.-> board
-  starterset -.-> gamerules
+  starterset -.-> gamerule
   starterset -.-> grantdeck
   starterset -.-> npcavatar
   npcavatar -.-> npcdeck

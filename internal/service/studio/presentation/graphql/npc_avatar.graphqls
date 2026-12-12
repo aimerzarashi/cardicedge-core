@@ -114,7 +114,7 @@ input RegisterNpcAvatarInput {
   name: String!
 }
 
-# 変える操作の結果は、公開 ID と新しい revision だけにする（PresetDeck と同じ）
+# 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
 "NPC のアバターを登録した（準備中）"
 type RegisterNpcAvatarSuccess {
   "登録した NPC のアバターの公開用の ID"

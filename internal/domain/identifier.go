@@ -30,6 +30,10 @@ type Identifier[I ID] interface {
 	Issue(context.Context) (I, uuid.UUID, error)
 	// 無ければ ErrEntityNotFound
 	Resolve(context.Context, uuid.UUID) (I, error)
+	// 複数の公開 ID を 1 回で引く。無い（種類が違うものを含む）公開 ID は結果に入れない
+	ResolveAll(context.Context, []uuid.UUID) (map[uuid.UUID]I, error)
 	// 内部 ID から公開 ID を引く。無ければ ErrEntityNotFound
 	PublicID(context.Context, I) (uuid.UUID, error)
+	// 複数の内部 ID を 1 回で引く。無い（種類が違うものを含む）内部 ID は結果に入れない
+	PublicIDs(context.Context, []I) (map[I]uuid.UUID, error)
 }

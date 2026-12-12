@@ -78,8 +78,9 @@ func TestChangeCardCostAndRarity_ReturnResultTypePerReason(t *testing.T) {
 	id := testhelper.UniqueID(t)
 	card := registerCreature(t, token, "ドラゴン-"+id)["creature"].(map[string]any)
 	notCardID := registerNonCardID(t, token)
-	published := registerItem(t, token, "ポーション-"+id)["item"].(map[string]any)
-	publishedRevision := publishCard(t, token, published["id"], published["revision"])["revision"]
+	// 性能の操作が読むのは性能の境界なので、古くするのも性能の変更（公開では古くならない）
+	stale := registerItem(t, token, "ポーション-"+id)["item"].(map[string]any)
+	require.Equal(t, "ChangeCardCostSuccess", changeCardCost(t, token, stale["id"], stale["revision"], 20)["__typename"])
 	notOperator := key.Sign(t, idptest.ValidClaims("not-operator"))
 	tests := []struct {
 		name     string
@@ -91,13 +92,11 @@ func TestChangeCardCostAndRarity_ReturnResultTypePerReason(t *testing.T) {
 	}{
 		{name: "cost_unknown_card", mutation: changeCardCostMutation, field: "changeCardCost", token: token, input: map[string]any{"id": uuid.NewString(), "revision": "1", "cost": 30}, want: "CardNotFoundError"},
 		{name: "cost_not_a_card", mutation: changeCardCostMutation, field: "changeCardCost", token: token, input: map[string]any{"id": notCardID, "revision": "1", "cost": 30}, want: "CardNotFoundError"},
-		{name: "cost_stale_revision", mutation: changeCardCostMutation, field: "changeCardCost", token: token, input: map[string]any{"id": published["id"], "revision": published["revision"], "cost": 30}, want: "RevisionConflictError"},
-		{name: "cost_not_draft", mutation: changeCardCostMutation, field: "changeCardCost", token: token, input: map[string]any{"id": published["id"], "revision": publishedRevision, "cost": 30}, want: "CardNotDraftError"},
+		{name: "cost_stale_revision", mutation: changeCardCostMutation, field: "changeCardCost", token: token, input: map[string]any{"id": stale["id"], "revision": stale["revision"], "cost": 30}, want: "RevisionConflictError"},
 		{name: "cost_negative", mutation: changeCardCostMutation, field: "changeCardCost", token: token, input: map[string]any{"id": card["id"], "revision": card["revision"], "cost": -1}, want: "ValidationErrors"},
 		{name: "cost_not_operator", mutation: changeCardCostMutation, field: "changeCardCost", token: notOperator, input: map[string]any{"id": card["id"], "revision": card["revision"], "cost": 30}, want: "ForbiddenError"},
 		{name: "rarity_unknown_card", mutation: changeCardRarityMutation, field: "changeCardRarity", token: token, input: map[string]any{"id": uuid.NewString(), "revision": "1", "rarity": "RARE"}, want: "CardNotFoundError"},
-		{name: "rarity_stale_revision", mutation: changeCardRarityMutation, field: "changeCardRarity", token: token, input: map[string]any{"id": published["id"], "revision": published["revision"], "rarity": "RARE"}, want: "RevisionConflictError"},
-		{name: "rarity_not_draft", mutation: changeCardRarityMutation, field: "changeCardRarity", token: token, input: map[string]any{"id": published["id"], "revision": publishedRevision, "rarity": "RARE"}, want: "CardNotDraftError"},
+		{name: "rarity_stale_revision", mutation: changeCardRarityMutation, field: "changeCardRarity", token: token, input: map[string]any{"id": stale["id"], "revision": stale["revision"], "rarity": "RARE"}, want: "RevisionConflictError"},
 		{name: "rarity_not_operator", mutation: changeCardRarityMutation, field: "changeCardRarity", token: notOperator, input: map[string]any{"id": card["id"], "revision": card["revision"], "rarity": "RARE"}, want: "ForbiddenError"},
 	}
 	for _, tt := range tests {
@@ -406,8 +405,9 @@ func TestChangeCreatureElementsAndStats_ReturnResultTypePerReason(t *testing.T) 
 	id := testhelper.UniqueID(t)
 	card := registerCreature(t, token, "ドラゴン-"+id)["creature"].(map[string]any)
 	item := registerItem(t, token, "ポーション-"+id)["item"].(map[string]any)
-	published := registerCreature(t, token, "ウルフ-"+id)["creature"].(map[string]any)
-	publishedRevision := publishCard(t, token, published["id"], published["revision"])["revision"]
+	// 性能の変更で古くする（公開はライフサイクルの状態の境界なので、性能の revision を古くしない）
+	stale := registerCreature(t, token, "ウルフ-"+id)["creature"].(map[string]any)
+	require.Equal(t, "ChangeCardCostSuccess", changeCardCost(t, token, stale["id"], stale["revision"], 20)["__typename"])
 	notOperator := key.Sign(t, idptest.ValidClaims("not-operator"))
 	elements := func(token string, id, revision any, values ...string) (string, string, map[string]any, string) {
 		return changeCreatureElementsMutation, "changeCreatureElements", map[string]any{"id": id, "revision": revision, "elements": append([]string{}, values...)}, token
@@ -426,11 +426,8 @@ func TestChangeCreatureElementsAndStats_ReturnResultTypePerReason(t *testing.T) 
 			return elements(token, item["id"], item["revision"], "FIRE")
 		}, want: "CardNotFoundError"},
 		{name: "elements_stale_revision", call: func() (string, string, map[string]any, string) {
-			return elements(token, published["id"], published["revision"], "FIRE")
+			return elements(token, stale["id"], stale["revision"], "FIRE")
 		}, want: "RevisionConflictError"},
-		{name: "elements_not_draft", call: func() (string, string, map[string]any, string) {
-			return elements(token, published["id"], publishedRevision, "FIRE")
-		}, want: "CardNotDraftError"},
 		{name: "elements_empty", call: func() (string, string, map[string]any, string) { return elements(token, card["id"], card["revision"]) }, want: "ValidationErrors"},
 		{name: "elements_neutral_mixed", call: func() (string, string, map[string]any, string) {
 			return elements(token, card["id"], card["revision"], "NEUTRAL", "FIRE")
@@ -446,11 +443,8 @@ func TestChangeCreatureElementsAndStats_ReturnResultTypePerReason(t *testing.T) 
 			return stats(token, item["id"], item["revision"], 30, 50)
 		}, want: "CardNotFoundError"},
 		{name: "stats_stale_revision", call: func() (string, string, map[string]any, string) {
-			return stats(token, published["id"], published["revision"], 30, 50)
+			return stats(token, stale["id"], stale["revision"], 30, 50)
 		}, want: "RevisionConflictError"},
-		{name: "stats_not_draft", call: func() (string, string, map[string]any, string) {
-			return stats(token, published["id"], publishedRevision, 30, 50)
-		}, want: "CardNotDraftError"},
 		{name: "stats_negative_attack", call: func() (string, string, map[string]any, string) {
 			return stats(token, card["id"], card["revision"], -1, 50)
 		}, want: "ValidationErrors"},
@@ -574,19 +568,43 @@ func TestItem_EffectsAreRejectedWhenInvalidOrNotAllowed(t *testing.T) {
 	require.Equal(t, "ItemEffectNotAllowedError", notAllowed["__typename"])
 }
 
-func TestItem_CategoryAndEffectsAreRejectedForOtherThanADraftItem(t *testing.T) {
+func TestItem_CategoryAndEffectsAreRejectedForOtherThanAnItem(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	creature := registerCreature(t, token, "ドラゴン-"+testhelper.UniqueID(t))["creature"].(map[string]any)
+
+	notAnItem := client.Data(t, token, changeItemCategoryMutation, map[string]any{"input": map[string]any{"id": creature["id"], "revision": creature["revision"], "category": "ARMOR"}}, "changeItemCategory")
+
+	require.Equal(t, "CardNotFoundError", notAnItem["__typename"])
+}
+
+// 性能はどの状態でも変えられる（公開した後に直せるようにする。core#223）
+func TestChangeCardSpec_AcceptsPublishedAndRetiredCards(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
-	creature := registerCreature(t, token, "ドラゴン-"+id)["creature"].(map[string]any)
-	published := registerItem(t, token, "かぶと-"+id)["item"].(map[string]any)
-	publishedRevision := publishCard(t, token, published["id"], published["revision"])["revision"]
+	creature := registerPublishedCreature(t, token, "ドラゴン-"+id)
+	item := registerItem(t, token, "かぶと-"+id)["item"].(map[string]any)
+	retired := retireCard(t, token, item["id"], publishCard(t, token, item["id"], item["revision"])["revision"])
+	require.Equal(t, "RetireCardSuccess", retired["__typename"])
 
-	notAnItem := client.Data(t, token, changeItemCategoryMutation, map[string]any{"input": map[string]any{"id": creature["id"], "revision": creature["revision"], "category": "ARMOR"}}, "changeItemCategory")
-	notDraft := client.Data(t, token, changeItemEffectsMutation, map[string]any{"input": map[string]any{"id": published["id"], "revision": publishedRevision, "effects": []map[string]any{{"kind": "ATTACK_MODIFIER", "value": 1}}}}, "changeItemEffects")
+	cost := changeCardCost(t, token, creature["id"], creature["revision"], 30)
+	elements := client.Data(t, token, changeCreatureElementsMutation, map[string]any{"input": map[string]any{"id": creature["id"], "revision": cost["revision"], "elements": []string{"FIRE"}}}, "changeCreatureElements")
+	stats := client.Data(t, token, changeCreatureStatsMutation, map[string]any{"input": map[string]any{"id": creature["id"], "revision": elements["revision"], "attack": 30, "hitPoints": 50}}, "changeCreatureStats")
+	category := client.Data(t, token, changeItemCategoryMutation, map[string]any{"input": map[string]any{"id": item["id"], "revision": retired["revision"], "category": "ARMOR"}}, "changeItemCategory")
 
-	require.Equal(t, "CardNotFoundError", notAnItem["__typename"])
-	require.Equal(t, "CardNotDraftError", notDraft["__typename"])
+	require.Equal(t, "ChangeCardCostSuccess", cost["__typename"])
+	require.Equal(t, "ChangeCreatureElementsSuccess", elements["__typename"])
+	require.Equal(t, "ChangeCreatureStatsSuccess", stats["__typename"])
+	require.Equal(t, "ChangeItemCategorySuccess", category["__typename"])
+	testhelper.Eventually(t, func(c *assert.CollectT) {
+		got, err := client.TryData(t.Context(), token, cardQuery, map[string]any{"id": creature["id"]}, "card")
+		if assert.NoError(c, err) {
+			assert.Equal(c, "PUBLISHED", got["status"])
+			assert.EqualValues(c, 30, got["cost"])
+			assert.Equal(c, stats["revision"], got["revision"])
+		}
+	})
 }
 
 func TestChangeSpellEffect_ChangesSpellAfterProjected(t *testing.T) {
@@ -623,22 +641,29 @@ func TestChangeSpellEffect_ReturnsResultTypePerReason(t *testing.T) {
 	id := testhelper.UniqueID(t)
 	spell := registerSpell(t, token, "ホープ-"+id)["spell"].(map[string]any)
 	creature := registerCreature(t, token, "ドラゴン-"+id)["creature"].(map[string]any)
-	published := registerSpell(t, token, "フライ-"+id)["spell"].(map[string]any)
-	// 効果の無いスペルは公開できないので、先に効果を入れる
-	effective := changeSpellEffect(t, token, published["id"], published["revision"], map[string]any{"multipleDice": map[string]any{"count": 2, "turns": 1}})
-	publishedRevision := publishCard(t, token, published["id"], effective["revision"])["revision"]
 
 	tooSmall := changeSpellEffect(t, token, spell["id"], spell["revision"], map[string]any{"drawCards": map[string]any{"count": 0}})
 	noKind := changeSpellEffect(t, token, spell["id"], spell["revision"], map[string]any{})
 	twoKinds := changeSpellEffect(t, token, spell["id"], spell["revision"], map[string]any{"gainMagic": map[string]any{"perLap": 100}, "multipleDice": map[string]any{"count": 2, "turns": 1}})
 	notASpell := changeSpellEffect(t, token, creature["id"], creature["revision"], nil)
-	notDraft := changeSpellEffect(t, token, published["id"], publishedRevision, nil)
 
 	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{map[string]any{"__typename": "FieldTooSmall", "field": "effect.drawCards.count", "min": float64(1)}}}, tooSmall)
 	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{map[string]any{"__typename": "FieldInvalidFormat", "field": "effect"}}}, noKind)
 	require.Equal(t, noKind, twoKinds)
 	require.Equal(t, "CardNotFoundError", notASpell["__typename"])
-	require.Equal(t, "CardNotDraftError", notDraft["__typename"])
+}
+
+// 公開中のスペルも効果を外せる（効果が要るかは使うときに確かめる。2026-12-11 オーナー。core#223）
+func TestChangeSpellEffect_RemovesTheEffectOfAPublishedSpell(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	spell := registerSpell(t, token, "フライ-"+testhelper.UniqueID(t))["spell"].(map[string]any)
+	effective := changeSpellEffect(t, token, spell["id"], spell["revision"], map[string]any{"multipleDice": map[string]any{"count": 2, "turns": 1}})
+	publishedRevision := publishCard(t, token, spell["id"], effective["revision"])["revision"]
+
+	cleared := changeSpellEffect(t, token, spell["id"], publishedRevision, nil)
+
+	require.Equal(t, "ChangeSpellEffectSuccess", cleared["__typename"])
 }
 
 func TestChangeSpellEffect_ReturnsEachKindAfterProjected(t *testing.T) {
@@ -670,12 +695,12 @@ func TestChangeSpellEffect_ReturnsEachKindAfterProjected(t *testing.T) {
 	})
 }
 
-func TestPublishCard_ReturnsSpellEffectRequiredForASpellWithoutEffect(t *testing.T) {
+func TestPublishCard_PublishesASpellWithoutEffect(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	spell := registerSpell(t, token, "マジックボルト-"+testhelper.UniqueID(t))["spell"].(map[string]any)
 
 	result := client.Data(t, token, `mutation ($input: PublishCardInput!) { publishCard(input: $input) { __typename } }`, map[string]any{"input": map[string]any{"id": spell["id"], "revision": spell["revision"]}}, "publishCard")
 
-	require.Equal(t, "SpellEffectRequiredError", result["__typename"])
+	require.Equal(t, "PublishCardSuccess", result["__typename"])
 }

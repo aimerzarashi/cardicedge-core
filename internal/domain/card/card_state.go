@@ -25,18 +25,18 @@ func (s UnregisteredCard) GetVersions() domain.Versions {
 	return s.Versions
 }
 
-// 状態・コスト・希少度は 3 種類で同じ決まりなので 1 回だけ持ち、種類による違いは Spec にだけ置く
-// （種類ごとに State の型を並べると、共通の操作が 3 つの型への分岐になるため）
+// カードの性能（CardSpecTag の境界）。コスト・希少度は 3 種類で同じ決まりなので 1 回だけ持ち、種類による違いは Spec にだけ置く
+// （種類ごとに State の型を並べると、共通の操作が 3 つの型への分岐になるため）。
+// ライフサイクルの状態は持たない（CardLifecycle。性能の判断は状態によらない。core#223）
 type Card struct {
 	ID       ID
 	PublicID uuid.UUID
-	Status   Status
 	Cost     Cost
 	Rarity   Rarity
 	Spec     Spec
 	Versions domain.Versions
-	// 最後に当てたイベントの位置。画面の revision（タグの版にしないのは、read model の行が複数のタグのイベントで書き換わりうるため、
-	// どのタグの版かを決められないから。位置ならタグによらず、どのイベントの時点かが 1 つに決まる。core#222）
+	// 最後に当てたイベントの位置。画面が見た時点（revision）より後かを比べる（タグの版にしないのは、read model の行が複数のタグの
+	// イベントで書き換わりうるため、どのタグの版かを決められないから。位置ならタグによらず、どのイベントの時点かが 1 つに決まる。core#222・core#223）
 	Position int64
 }
 
@@ -75,7 +75,32 @@ type SpellSpec struct {
 
 func (SpellSpec) isSpec() {}
 
-// 新しいカードは、自分のタグの版 0 から始まる
+// カードのライフサイクルの状態（CardLifecycleTag の境界）。性能は持たない
+type CardLifecycle struct {
+	ID       ID
+	Status   Status
+	Versions domain.Versions
+	// 意味は Card.Position と同じ
+	Position int64
+}
+
+func (CardLifecycle) isCardState() {}
+
+func (s CardLifecycle) GetVersions() domain.Versions {
+	return s.Versions
+}
+
+// 登録するカードの初期状態。登録のイベントは性能とライフサイクルの状態の両方を決めるので、2 つのタグの版 0 を持つ
 func CardInitialState(cardID ID) CardState {
-	return UnregisteredCard{ID: cardID, Versions: domain.NewVersions(CardTag(cardID))}
+	return UnregisteredCard{ID: cardID, Versions: domain.NewVersions(CardSpecTag(cardID), CardLifecycleTag(cardID))}
+}
+
+// 性能を読むときの初期状態（EvolveCard に渡す）
+func CardSpecInitialState(cardID ID) CardState {
+	return UnregisteredCard{ID: cardID, Versions: domain.NewVersions(CardSpecTag(cardID))}
+}
+
+// ライフサイクルの状態を読むときの初期状態（EvolveCardLifecycle に渡す）
+func CardLifecycleInitialState(cardID ID) CardState {
+	return UnregisteredCard{ID: cardID, Versions: domain.NewVersions(CardLifecycleTag(cardID))}
 }

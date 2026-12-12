@@ -80,7 +80,7 @@ type ChangeCreatureElementsSuccess {
 }
 
 "クリーチャーの属性を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"
-union ChangeCreatureElementsResult = ChangeCreatureElementsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | CardNotDraftError | ForbiddenError
+union ChangeCreatureElementsResult = ChangeCreatureElementsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ForbiddenError
 
 "クリーチャーの攻撃力と体力を変える入力"
 input ChangeCreatureStatsInput {
@@ -103,7 +103,7 @@ type ChangeCreatureStatsSuccess {
 }
 
 "クリーチャーの攻撃力と体力を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"
-union ChangeCreatureStatsResult = ChangeCreatureStatsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | CardNotDraftError | ForbiddenError
+union ChangeCreatureStatsResult = ChangeCreatureStatsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ForbiddenError
 
 "クリーチャーの効果の並びを変える入力"
 input ChangeCreatureEffectsInput {
@@ -124,7 +124,7 @@ type ChangeCreatureEffectsSuccess {
 }
 
 "クリーチャーの効果の並びを変える操作の結果（入力の誤りの項目は changeItemEffects と同じ。カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"
-union ChangeCreatureEffectsResult = ChangeCreatureEffectsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | CardNotDraftError | ForbiddenError
+union ChangeCreatureEffectsResult = ChangeCreatureEffectsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ForbiddenError
 
 "クリーチャーのアイテム制限を変える入力"
 input ChangeCreatureItemRestrictionsInput {
@@ -145,7 +145,7 @@ type ChangeCreatureItemRestrictionsSuccess {
 }
 
 "クリーチャーのアイテム制限を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"
-union ChangeCreatureItemRestrictionsResult = ChangeCreatureItemRestrictionsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | CardNotDraftError | ForbiddenError
+union ChangeCreatureItemRestrictionsResult = ChangeCreatureItemRestrictionsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ForbiddenError
 
 "クリーチャーの配置制限を変える入力"
 input ChangeCreaturePlacementRestrictionsInput {
@@ -166,30 +166,30 @@ type ChangeCreaturePlacementRestrictionsSuccess {
 }
 
 "クリーチャーの配置制限を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）"
-union ChangeCreaturePlacementRestrictionsResult = ChangeCreaturePlacementRestrictionsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | CardNotDraftError | ForbiddenError
+union ChangeCreaturePlacementRestrictionsResult = ChangeCreaturePlacementRestrictionsSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ForbiddenError
 
 extend type Mutation {
-  "クリーチャーの属性を変える（紐づいたオペレーターだけ。準備中だけ）"
+  "クリーチャーの属性を変える（紐づいたオペレーターだけ）"
   changeCreatureElements(
     "変えるクリーチャーと属性"
     input: ChangeCreatureElementsInput!
   ): ChangeCreatureElementsResult!
-  "クリーチャーの攻撃力と体力を変える（紐づいたオペレーターだけ。準備中だけ。2 つは一緒に変える）"
+  "クリーチャーの攻撃力と体力を変える（紐づいたオペレーターだけ。2 つは一緒に変える）"
   changeCreatureStats(
     "変えるクリーチャーと攻撃力・体力"
     input: ChangeCreatureStatsInput!
   ): ChangeCreatureStatsResult!
-  "クリーチャーの効果の並びを変える（紐づいたオペレーターだけ。準備中だけ。並びを全体で入れ替える）"
+  "クリーチャーの効果の並びを変える（紐づいたオペレーターだけ。並びを全体で入れ替える）"
   changeCreatureEffects(
     "変えるクリーチャーと効果の並び"
     input: ChangeCreatureEffectsInput!
   ): ChangeCreatureEffectsResult!
-  "クリーチャーのアイテム制限を変える（紐づいたオペレーターだけ。準備中だけ）"
+  "クリーチャーのアイテム制限を変える（紐づいたオペレーターだけ）"
   changeCreatureItemRestrictions(
     "変えるクリーチャーとアイテム制限"
     input: ChangeCreatureItemRestrictionsInput!
   ): ChangeCreatureItemRestrictionsResult!
-  "クリーチャーの配置制限を変える（紐づいたオペレーターだけ。準備中だけ）"
+  "クリーチャーの配置制限を変える（紐づいたオペレーターだけ）"
   changeCreaturePlacementRestrictions(
     "変えるクリーチャーと配置制限"
     input: ChangeCreaturePlacementRestrictionsInput!

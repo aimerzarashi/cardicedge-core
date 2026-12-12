@@ -25,7 +25,7 @@ import (
 // GameRule is an object representing the database table.
 type GameRule struct {
 	// ルールの公開用の ID。domain_entities への外部キーは張らない
-	GameRulesID string `boil:"game_rules_id" json:"game_rules_id" toml:"game_rules_id" yaml:"game_rules_id"`
+	GameRuleID string `boil:"game_rule_id" json:"game_rule_id" toml:"game_rule_id" yaml:"game_rule_id"`
 	// 比べ方をそろえた名前。名前でルールを引くのに使う。名前の登録を当てる前は空
 	NormalizedName string `boil:"normalized_name" json:"normalized_name" toml:"normalized_name" yaml:"normalized_name"`
 	// 登録した日時。イベントの発生時刻
@@ -40,13 +40,13 @@ type GameRule struct {
 }
 
 var GameRuleColumns = struct {
-	GameRulesID    string
+	GameRuleID     string
 	NormalizedName string
 	RegisteredAt   string
 	UpdatedAt      string
 	Metadata       string
 }{
-	GameRulesID:    "game_rules_id",
+	GameRuleID:     "game_rule_id",
 	NormalizedName: "normalized_name",
 	RegisteredAt:   "registered_at",
 	UpdatedAt:      "updated_at",
@@ -54,13 +54,13 @@ var GameRuleColumns = struct {
 }
 
 var GameRuleTableColumns = struct {
-	GameRulesID    string
+	GameRuleID     string
 	NormalizedName string
 	RegisteredAt   string
 	UpdatedAt      string
 	Metadata       string
 }{
-	GameRulesID:    "game_rules.game_rules_id",
+	GameRuleID:     "game_rules.game_rule_id",
 	NormalizedName: "game_rules.normalized_name",
 	RegisteredAt:   "game_rules.registered_at",
 	UpdatedAt:      "game_rules.updated_at",
@@ -70,13 +70,13 @@ var GameRuleTableColumns = struct {
 // Generated where
 
 var GameRuleWhere = struct {
-	GameRulesID    whereHelperstring
+	GameRuleID     whereHelperstring
 	NormalizedName whereHelperstring
 	RegisteredAt   whereHelpertime_Time
 	UpdatedAt      whereHelpertime_Time
 	Metadata       whereHelpertypes_JSON
 }{
-	GameRulesID:    whereHelperstring{field: "\"game_rules\".\"game_rules_id\""},
+	GameRuleID:     whereHelperstring{field: "\"game_rules\".\"game_rule_id\""},
 	NormalizedName: whereHelperstring{field: "\"game_rules\".\"normalized_name\""},
 	RegisteredAt:   whereHelpertime_Time{field: "\"game_rules\".\"registered_at\""},
 	UpdatedAt:      whereHelpertime_Time{field: "\"game_rules\".\"updated_at\""},
@@ -100,10 +100,10 @@ func (*gameRuleR) NewStruct() *gameRuleR {
 type gameRuleL struct{}
 
 var (
-	gameRuleAllColumns            = []string{"game_rules_id", "normalized_name", "registered_at", "updated_at", "metadata"}
-	gameRuleColumnsWithoutDefault = []string{"game_rules_id", "normalized_name", "registered_at", "updated_at", "metadata"}
+	gameRuleAllColumns            = []string{"game_rule_id", "normalized_name", "registered_at", "updated_at", "metadata"}
+	gameRuleColumnsWithoutDefault = []string{"game_rule_id", "normalized_name", "registered_at", "updated_at", "metadata"}
 	gameRuleColumnsWithDefault    = []string{}
-	gameRulePrimaryKeyColumns     = []string{"game_rules_id"}
+	gameRulePrimaryKeyColumns     = []string{"game_rule_id"}
 	gameRuleGeneratedColumns      = []string{}
 )
 
@@ -425,7 +425,7 @@ func GameRules(mods ...qm.QueryMod) gameRuleQuery {
 
 // FindGameRule retrieves a single record by ID with an executor.
 // If selectCols is empty Find will return all columns.
-func FindGameRule(ctx context.Context, exec boil.ContextExecutor, gameRulesID string, selectCols ...string) (*GameRule, error) {
+func FindGameRule(ctx context.Context, exec boil.ContextExecutor, gameRuleID string, selectCols ...string) (*GameRule, error) {
 	gameRuleObj := &GameRule{}
 
 	sel := "*"
@@ -433,10 +433,10 @@ func FindGameRule(ctx context.Context, exec boil.ContextExecutor, gameRulesID st
 		sel = strings.Join(strmangle.IdentQuoteSlice(dialect.LQ, dialect.RQ, selectCols), ",")
 	}
 	query := fmt.Sprintf(
-		"select %s from \"game_rules\" where \"game_rules_id\"=$1", sel,
+		"select %s from \"game_rules\" where \"game_rule_id\"=$1", sel,
 	)
 
-	q := queries.Raw(query, gameRulesID)
+	q := queries.Raw(query, gameRuleID)
 
 	err := q.Bind(ctx, exec, gameRuleObj)
 	if err != nil {
@@ -790,7 +790,7 @@ func (o *GameRule) Delete(ctx context.Context, exec boil.ContextExecutor) (int64
 	}
 
 	args := queries.ValuesFromMapping(reflect.Indirect(reflect.ValueOf(o)), gameRulePrimaryKeyMapping)
-	sql := "DELETE FROM \"game_rules\" WHERE \"game_rules_id\"=$1"
+	sql := "DELETE FROM \"game_rules\" WHERE \"game_rule_id\"=$1"
 
 	if boil.IsDebug(ctx) {
 		writer := boil.DebugWriterFrom(ctx)
@@ -887,7 +887,7 @@ func (o GameRuleSlice) DeleteAll(ctx context.Context, exec boil.ContextExecutor)
 // Reload refetches the object from the database
 // using the primary keys with an executor.
 func (o *GameRule) Reload(ctx context.Context, exec boil.ContextExecutor) error {
-	ret, err := FindGameRule(ctx, exec, o.GameRulesID)
+	ret, err := FindGameRule(ctx, exec, o.GameRuleID)
 	if err != nil {
 		return err
 	}
@@ -926,16 +926,16 @@ func (o *GameRuleSlice) ReloadAll(ctx context.Context, exec boil.ContextExecutor
 }
 
 // GameRuleExists checks if the GameRule row exists.
-func GameRuleExists(ctx context.Context, exec boil.ContextExecutor, gameRulesID string) (bool, error) {
+func GameRuleExists(ctx context.Context, exec boil.ContextExecutor, gameRuleID string) (bool, error) {
 	var exists bool
-	sql := "select exists(select 1 from \"game_rules\" where \"game_rules_id\"=$1 limit 1)"
+	sql := "select exists(select 1 from \"game_rules\" where \"game_rule_id\"=$1 limit 1)"
 
 	if boil.IsDebug(ctx) {
 		writer := boil.DebugWriterFrom(ctx)
 		fmt.Fprintln(writer, sql)
-		fmt.Fprintln(writer, gameRulesID)
+		fmt.Fprintln(writer, gameRuleID)
 	}
-	row := exec.QueryRowContext(ctx, sql, gameRulesID)
+	row := exec.QueryRowContext(ctx, sql, gameRuleID)
 
 	err := row.Scan(&exists)
 	if err != nil {
@@ -947,5 +947,5 @@ func GameRuleExists(ctx context.Context, exec boil.ContextExecutor, gameRulesID 
 
 // Exists checks if the GameRule row exists.
 func (o *GameRule) Exists(ctx context.Context, exec boil.ContextExecutor) (bool, error) {
-	return GameRuleExists(ctx, exec, o.GameRulesID)
+	return GameRuleExists(ctx, exec, o.GameRuleID)
 }

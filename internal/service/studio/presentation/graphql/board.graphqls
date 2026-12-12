@@ -9,9 +9,9 @@ type Board {
   name: String!
   "状態（準備中・公開中・使用不可）"
   status: BoardStatus!
-  "幅（列の数。範囲は studioRules.board。登録した直後は 8 を範囲に収めた値）"
+  "幅（列の数。範囲は studioRule.board。登録した直後は 8 を範囲に収めた値）"
   width: Int!
-  "高さ（行の数。範囲は studioRules.board。登録した直後は 8 を範囲に収めた値）"
+  "高さ（行の数。範囲は studioRule.board。登録した直後は 8 を範囲に収めた値）"
   height: Int!
   "既定のルール（対戦を始めるときの既定の値。始めるときにここから変えられる前提）"
   defaultRules: BoardDefaultRules!
@@ -375,9 +375,9 @@ extend type Query {
 # ChangeBoardLayoutInput から id・revision を除いた形。ボードを指さないので、保存と違い対象も版も持たない
 "ボードのレイアウトを保存せずに判定する入力（変えた後の全体。changeBoardLayout の入力から、ボードの id と revision を除いたもの）"
 input CheckBoardLayoutInput {
-  "幅（studioRules.board の範囲の中。外なら入力の誤り）"
+  "幅（studioRule.board の範囲の中。外なら入力の誤り）"
   width: Int!
-  "高さ（studioRules.board の範囲の中。外なら入力の誤り）"
+  "高さ（studioRule.board の範囲の中。外なら入力の誤り）"
   height: Int!
   "置くマスの全体（同じ座標を 2 回入れると入力の誤り）"
   tiles: [BoardTileInput!]!
@@ -402,7 +402,7 @@ input RegisterBoardInput {
   name: String!
 }
 
-# 変える操作の結果は、公開 ID と新しい revision だけにする（PresetDeck と同じ）
+# 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
 "ボードを登録した（準備中。四角形の 8×8（範囲の外なら範囲に収めた値）で、マスもつながりも無い）"
 type RegisterBoardSuccess {
   "登録したボードの公開用の ID"
@@ -515,9 +515,9 @@ input ChangeBoardLayoutInput {
   id: UUID!
   "画面が見ていたボードの revision"
   revision: BigInt!
-  "幅（studioRules.board の範囲の中。外なら入力の誤り）"
+  "幅（studioRule.board の範囲の中。外なら入力の誤り）"
   width: Int!
-  "高さ（studioRules.board の範囲の中。外なら入力の誤り）"
+  "高さ（studioRule.board の範囲の中。外なら入力の誤り）"
   height: Int!
   "置くマスの全体（同じ座標を 2 回入れると入力の誤り）"
   tiles: [BoardTileInput!]!

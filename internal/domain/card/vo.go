@@ -107,12 +107,6 @@ func (s Status) Retire() (Status, bool, error) {
 	}
 }
 
-// 性能を変えられるか。準備中だけ（公開中・使用不可は、デッキに入れた・game に写した性能が途中で変わるため。
-// 公開した後に直す形は保留。2026-11-07 オーナー。core#112）
-func (s Status) SpecEditable() bool {
-	return s == StatusDraft
-}
-
 // カードを使うのに払う魔力。0 以上（マナのように 0 のカードがある）。上限は持たない（決まりから導ける値が無いため）
 type Cost int
 
@@ -416,6 +410,40 @@ func NewMaxDeckQuantity(value int) (MaxDeckQuantity, error) {
 
 func (m MaxDeckQuantity) Int() int {
 	return int(m)
+}
+
+// デッキに入れるカードの枚数。1 以上で、上限を超えない（デッキから外すことは枚数ではなく、コマンドの入力の側で表す）。
+//
+// 上限を確かめるのは作るとき（コマンド）だけで、保存済みのイベントを読み直すときは確かめない（JSON をそのまま読む）。
+// ルールを変えても、すでにあるデッキを読めるようにするため。上限を引数で受け取るのは、確かめずに作れないようにするため
+type DeckQuantity int
+
+func NewDeckQuantity(value int, max MaxDeckQuantity) (DeckQuantity, error) {
+	if value <= 0 {
+		return 0, ErrQuantityNotPositive
+	}
+	if value > max.Int() {
+		return 0, ErrDeckQuantityOverMax
+	}
+	return DeckQuantity(value), nil
+}
+
+func (q DeckQuantity) Int() int {
+	return int(q)
+}
+
+// 差分を足した後の枚数。0 になったら remains が false（デッキから外れる）。デッキに無いカードの現在の枚数は、ゼロ値（0）で渡す。
+// イベントを読み直して状態を作るときに使うため、上限は確かめない（NewDeckQuantity と同じ理由）
+func (q DeckQuantity) Add(delta int) (next DeckQuantity, remains bool, err error) {
+	total := q.Int() + delta
+	switch {
+	case total < 0:
+		return 0, false, ErrQuantityNotPositive
+	case total == 0:
+		return 0, false, nil
+	default:
+		return DeckQuantity(total), true, nil
+	}
 }
 
 // デッキに入れるカードの合計の枚数（game_rules の Deck.TotalCardCount。デッキはちょうどこの枚数にする）。1 以上。

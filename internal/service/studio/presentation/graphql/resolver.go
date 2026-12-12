@@ -16,24 +16,29 @@ type OperatorReader interface {
 	List(ctx context.Context, first *int, after *string) (pagination.Connection[query.Operator], error)
 }
 
-// 実装は command.GameRulesHandler
-type GameRulesRegisterer interface {
-	Register(ctx context.Context, name string, values command.GameRulesValuesInput) (uuid.UUID, error)
+// 実装は command.GameRuleHandler
+type GameRuleCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedGameRule, error)
+	ChangePlayerSpec(ctx context.Context, id uuid.UUID, revision int64, values command.GameRulePlayerSpecInput) (command.ChangedGameRule, error)
+	ChangeMatchSpec(ctx context.Context, id uuid.UUID, revision int64, values command.GameRuleMatchSpecInput) (command.ChangedGameRule, error)
 }
 
-// 実装は query.GameRulesHandler
-type GameRulesReader interface {
-	GetDefault(ctx context.Context) (query.GameRules, error)
+// 実装は query.GameRuleHandler
+type GameRuleReader interface {
+	List(ctx context.Context, first *int, after *string) (pagination.Connection[query.GameRule], error)
+	Get(ctx context.Context, id uuid.UUID) (query.GameRule, error)
 }
 
-// 実装は command.StudioRulesHandler
-type StudioRulesRegisterer interface {
-	Register(ctx context.Context, name string, values command.StudioRulesValuesInput) (uuid.UUID, error)
+// 実装は command.StudioRuleHandler
+type StudioRuleCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedStudioRule, error)
+	ChangeBoardSpec(ctx context.Context, id uuid.UUID, revision int64, values command.StudioRuleBoardSpecInput) (command.ChangedStudioRule, error)
 }
 
-// 実装は query.StudioRulesHandler
-type StudioRulesReader interface {
-	GetDefault(ctx context.Context) (query.StudioRules, error)
+// 実装は query.StudioRuleHandler
+type StudioRuleReader interface {
+	List(ctx context.Context, first *int, after *string) (pagination.Connection[query.StudioRule], error)
+	Get(ctx context.Context, id uuid.UUID) (query.StudioRule, error)
 }
 
 // 実装は command.CardHandler
@@ -43,6 +48,7 @@ type CardCommands interface {
 	RegisterSpell(ctx context.Context, name string) (command.RegisteredSpell, error)
 	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedCard, error)
 	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedCard, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedCard, error)
 	ChangeCost(ctx context.Context, id uuid.UUID, revision int64, cost int) (command.ChangedCard, error)
 	ChangeRarity(ctx context.Context, id uuid.UUID, revision int64, rarity string) (command.ChangedCard, error)
 	ChangeCreatureElements(ctx context.Context, id uuid.UUID, revision int64, elements []string) (command.ChangedCard, error)
@@ -61,30 +67,66 @@ type CardReader interface {
 	List(ctx context.Context, filter query.CardFilter, first *int, after *string) (pagination.Connection[query.Card], error)
 }
 
+// 実装は command.GrantDeckHandler
+type GrantDeckCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedGrantDeck, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedGrantDeck, error)
+	SetCardCounts(ctx context.Context, id uuid.UUID, revision int64, cards []command.CardCountInput) (command.ChangedGrantDeck, error)
+	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedGrantDeck, error)
+	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedGrantDeck, error)
+	Delete(ctx context.Context, id uuid.UUID, revision int64) error
+}
+
+// 実装は command.NPCDeckHandler
+type NPCDeckCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedNPCDeck, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedNPCDeck, error)
+	SetCardCounts(ctx context.Context, id uuid.UUID, revision int64, cards []command.CardCountInput) (command.ChangedNPCDeck, error)
+	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCDeck, error)
+	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCDeck, error)
+	Delete(ctx context.Context, id uuid.UUID, revision int64) error
+}
+
+// 実装は query.GrantDeckHandler・query.NPCDeckHandler
+type DeckReader interface {
+	List(ctx context.Context, filter query.DeckFilter, first *int, after *string) (pagination.Connection[query.Deck], error)
+	Get(ctx context.Context, id uuid.UUID) (query.Deck, error)
+}
+
 // DCB での作り直しの途中（core#220）。操作は Step ごとに足し、まだの resolver は gqlgen の雛形（panic）のまま
 type Resolver struct {
-	operators         OperatorReader
-	gameRules         GameRulesRegisterer
-	gameRulesReader   GameRulesReader
-	studioRules       StudioRulesRegisterer
-	studioRulesReader StudioRulesReader
-	cardCommands      CardCommands
-	cards             CardReader
+	operators        OperatorReader
+	gameRule         GameRuleCommands
+	gameRuleReader   GameRuleReader
+	studioRule       StudioRuleCommands
+	studioRuleReader StudioRuleReader
+	cardCommands     CardCommands
+	cards            CardReader
+	grantDecks       GrantDeckCommands
+	grantDecksReader DeckReader
+	npcDecks         NPCDeckCommands
+	npcDecksReader   DeckReader
 }
 
 func NewResolver(
 	operators OperatorReader,
-	gameRules GameRulesRegisterer, gameRulesReader GameRulesReader,
-	studioRules StudioRulesRegisterer, studioRulesReader StudioRulesReader,
+	gameRule GameRuleCommands, gameRuleReader GameRuleReader,
+	studioRule StudioRuleCommands, studioRuleReader StudioRuleReader,
 	cardCommands CardCommands, cards CardReader,
+	grantDecks GrantDeckCommands, grantDecksReader DeckReader,
+	npcDecks NPCDeckCommands, npcDecksReader DeckReader,
 ) *Resolver {
 	return &Resolver{
-		operators:         operators,
-		gameRules:         gameRules,
-		gameRulesReader:   gameRulesReader,
-		studioRules:       studioRules,
-		studioRulesReader: studioRulesReader,
-		cardCommands:      cardCommands,
-		cards:             cards,
+		operators:        operators,
+		gameRule:         gameRule,
+		gameRuleReader:   gameRuleReader,
+		studioRule:       studioRule,
+		studioRuleReader: studioRuleReader,
+		cardCommands:     cardCommands,
+		cards:            cards,
+		grantDecks:       grantDecks,
+		grantDecksReader: grantDecksReader,
+		npcDecks:         npcDecks,
+		npcDecksReader:   npcDecksReader,
 	}
 }

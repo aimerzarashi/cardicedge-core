@@ -15,9 +15,11 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerules"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorules"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventdriven"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
@@ -38,32 +40,40 @@ type Config struct {
 }
 
 type Studio struct {
-	config           Config
-	operators        *command.OperatorHandler
-	operatorList     *query.OperatorHandler
-	operatorIDs      domain.Identifier[operator.ID]
-	gameRules        *command.GameRulesHandler
-	gameRulesQuery   *query.GameRulesHandler
-	gameRulesIDs     domain.Identifier[gamerules.ID]
-	studioRules      *command.StudioRulesHandler
-	studioRulesQuery *query.StudioRulesHandler
-	studioRulesIDs   domain.Identifier[studiorules.ID]
-	cards            *command.CardHandler
-	cardQuery        *query.CardHandler
-	cardIDs          domain.Identifier[card.ID]
+	config          Config
+	operators       *command.OperatorHandler
+	operatorList    *query.OperatorHandler
+	operatorIDs     domain.Identifier[operator.ID]
+	gameRule        *command.GameRuleHandler
+	gameRuleQuery   *query.GameRuleHandler
+	gameRuleIDs     domain.Identifier[gamerule.ID]
+	studioRule      *command.StudioRuleHandler
+	studioRuleQuery *query.StudioRuleHandler
+	studioRuleIDs   domain.Identifier[studiorule.ID]
+	cards           *command.CardHandler
+	cardQuery       *query.CardHandler
+	cardIDs         domain.Identifier[card.ID]
+	grantDecks      *command.GrantDeckHandler
+	grantDeckQuery  *query.GrantDeckHandler
+	grantDeckIDs    domain.Identifier[grantdeck.ID]
+	npcDecks        *command.NPCDeckHandler
+	npcDeckQuery    *query.NPCDeckHandler
+	npcDeckIDs      domain.Identifier[npcdeck.ID]
 }
 
 // 購読者の id と名前。全サービスの購読者を 1 か所で見渡せるよう、一覧は internal/wiring が持って渡す
 type Subscribers struct {
-	Operators   eventdriven.Subscriber
-	GameRules   eventdriven.Subscriber
-	StudioRules eventdriven.Subscriber
-	Cards       eventdriven.Subscriber
+	Operators  eventdriven.Subscriber
+	GameRule   eventdriven.Subscriber
+	StudioRule eventdriven.Subscriber
+	Cards      eventdriven.Subscriber
+	GrantDecks eventdriven.Subscriber
+	NPCDecks   eventdriven.Subscriber
 }
 
 // registry は studio の DB で種別を合わせて照合したもの
 func New(config Config, registry *domaindef.Registry) (*Studio, error) {
-	store, err := eventstore.New(registry, operator.Types(), gamerules.Types(), studiorules.Types(), card.Types())
+	store, err := eventstore.New(registry, operator.Types(), gamerule.Types(), studiorule.Types(), card.Types(), grantdeck.Types(), npcdeck.Types())
 	if err != nil {
 		return nil, err
 	}
@@ -76,32 +86,47 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 	operators := command.NewOperatorHandler(store, operatorIDs, now)
 	operatorReader := repository.NewOperatorReader()
 	operatorList := query.NewOperatorHandler(operatorReader.List, operatorReader.Get, operatorIDs.PublicID, time.Now)
-	gameRulesIDs := identifier.New(registry, gamerules.NewID)
-	studioRulesIDs := identifier.New(registry, studiorules.NewID)
+	gameRuleIDs := identifier.New(registry, gamerule.NewID)
+	studioRuleIDs := identifier.New(registry, studiorule.NewID)
 	cardIDs := identifier.New(registry, card.NewID)
 	cardReader := repository.NewCardReader()
+	grantDeckReader := repository.NewGrantDeckReader()
+	npcDeckReader := repository.NewNPCDeckReader()
+	grantDeckIDs := identifier.New(registry, grantdeck.NewID)
+	npcDeckIDs := identifier.New(registry, npcdeck.NewID)
+	gameRule := command.NewGameRuleHandler(store, gameRuleIDs, now)
+	gameRuleReader := repository.NewGameRuleReader()
+	studioRuleReader := repository.NewStudioRuleReader()
 	return &Studio{
-		config:           config,
-		operators:        operators,
-		operatorList:     operatorList,
-		operatorIDs:      operatorIDs,
-		gameRules:        command.NewGameRulesHandler(store, gameRulesIDs, now),
-		gameRulesQuery:   query.NewGameRulesHandler(repository.NewGameRulesReader().GetByName),
-		gameRulesIDs:     gameRulesIDs,
-		studioRules:      command.NewStudioRulesHandler(store, studioRulesIDs, now),
-		studioRulesQuery: query.NewStudioRulesHandler(repository.NewStudioRulesReader().GetByName),
-		studioRulesIDs:   studioRulesIDs,
-		cards:            command.NewCardHandler(store, cardIDs, now),
-		cardQuery:        query.NewCardHandler(cardReader.List, cardReader.Get),
-		cardIDs:          cardIDs,
+		config:          config,
+		operators:       operators,
+		operatorList:    operatorList,
+		operatorIDs:     operatorIDs,
+		gameRule:        gameRule,
+		gameRuleQuery:   query.NewGameRuleHandler(gameRuleReader.List, gameRuleReader.Get),
+		gameRuleIDs:     gameRuleIDs,
+		studioRule:      command.NewStudioRuleHandler(store, studioRuleIDs, now),
+		studioRuleQuery: query.NewStudioRuleHandler(studioRuleReader.List, studioRuleReader.Get),
+		studioRuleIDs:   studioRuleIDs,
+		cards:           command.NewCardHandler(store, cardIDs, now),
+		cardQuery:       query.NewCardHandler(cardReader.List, cardReader.Get),
+		cardIDs:         cardIDs,
+		grantDecks:      command.NewGrantDeckHandler(store, grantDeckIDs, cardIDs, gameRule.GetDefault, now),
+		grantDeckQuery:  query.NewGrantDeckHandler(grantDeckReader.List, grantDeckReader.Get),
+		grantDeckIDs:    grantDeckIDs,
+		npcDecks:        command.NewNPCDeckHandler(store, npcDeckIDs, cardIDs, gameRule.GetDefault, now),
+		npcDeckQuery:    query.NewNPCDeckHandler(npcDeckReader.List, npcDeckReader.Get),
+		npcDeckIDs:      npcDeckIDs,
 	}, nil
 }
 
 func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribers) error {
 	operators := repository.NewOperatorWriter(c.operatorIDs)
-	gameRules := repository.NewGameRulesWriter(c.gameRulesIDs)
-	studioRules := repository.NewStudioRulesWriter(c.studioRulesIDs)
+	gameRule := repository.NewGameRuleWriter(c.gameRuleIDs)
+	studioRule := repository.NewStudioRuleWriter(c.studioRuleIDs)
 	cards := repository.NewCardWriter(c.cardIDs, c.operatorIDs)
+	grantDecks := repository.NewGrantDeckWriter(c.grantDeckIDs, c.cardIDs, c.operatorIDs)
+	npcDecks := repository.NewNPCDeckWriter(c.npcDeckIDs, c.cardIDs, c.operatorIDs)
 	return errors.Join(
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Operators,
@@ -116,25 +141,28 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			},
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
-			Subscriber: subscribers.GameRules,
+			Subscriber: subscribers.GameRule,
 			// 単位はルール。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *gamerules.GameRulesRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRulesID) }),
-				eventdriven.On(func(e *gamerules.GameRulesNameRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRulesID) }),
+				eventdriven.On(func(e *gamerule.GameRuleRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
+				eventdriven.On(func(e *gamerule.GameRuleNameRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
+				eventdriven.On(func(e *gamerule.GameRulePlayerSpecChangedEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
+				eventdriven.On(func(e *gamerule.GameRuleMatchSpecChangedEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
 			},
-			Apply: func(ctx context.Context, _ int64, event domain.Event) error {
-				return applyGameRules(ctx, gameRules, event)
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyGameRule(ctx, gameRule, position, event)
 			},
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
-			Subscriber: subscribers.StudioRules,
+			Subscriber: subscribers.StudioRule,
 			// 単位の決め方は game_rules と同じ
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *studiorules.StudioRulesRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRulesID) }),
-				eventdriven.On(func(e *studiorules.StudioRulesNameRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRulesID) }),
+				eventdriven.On(func(e *studiorule.StudioRuleRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
+				eventdriven.On(func(e *studiorule.StudioRuleNameRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
+				eventdriven.On(func(e *studiorule.StudioRuleBoardSpecChangedEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
 			},
-			Apply: func(ctx context.Context, _ int64, event domain.Event) error {
-				return applyStudioRules(ctx, studioRules, event)
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyStudioRule(ctx, studioRule, position, event)
 			},
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
@@ -145,7 +173,107 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				return applyCard(ctx, cards, position, event)
 			},
 		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.GrantDecks,
+			// 単位はデッキ。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *grantdeck.GrantDeckRegisteredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.GrantDeckNameRegisteredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.GrantDeckNameChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.GrantDeckCardCountsChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.GrantDeckPublishedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.GrantDeckRetiredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.GrantDeckDeletedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+			},
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				if _, ok := event.(*grantdeck.GrantDeckRegisteredEvent); ok {
+					return grantDecks.Upsert(ctx, readmodel.Deck{}.EvolveGrantDeck(position, event))
+				}
+				grantDeckID, ok := grantDeckIDOf(event)
+				if !ok {
+					return fmt.Errorf("studio: grant_decks does not apply %s", event.EventType())
+				}
+				return evolveDeck(ctx, grantDecks, grantDeckID, func(state readmodel.Deck) readmodel.Deck {
+					return state.EvolveGrantDeck(position, event)
+				})
+			},
+		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.NPCDecks,
+			// 単位の決め方は grant_decks と同じ
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *npcdeck.NPCDeckRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.NPCDeckNameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.NPCDeckNameChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.NPCDeckCardCountsChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.NPCDeckPublishedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.NPCDeckRetiredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.NPCDeckDeletedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+			},
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				if _, ok := event.(*npcdeck.NPCDeckRegisteredEvent); ok {
+					return npcDecks.Upsert(ctx, readmodel.Deck{}.EvolveNPCDeck(position, event))
+				}
+				npcDeckID, ok := npcDeckIDOf(event)
+				if !ok {
+					return fmt.Errorf("studio: npc_decks does not apply %s", event.EventType())
+				}
+				return evolveDeck(ctx, npcDecks, npcDeckID, func(state readmodel.Deck) readmodel.Deck {
+					return state.EvolveNPCDeck(position, event)
+				})
+			},
+		}),
 	)
+}
+
+// 今の行に当てる（行が無ければ repository.ErrDeckNotProjected で止まり、受け箱に残る）。削除を当てたら行を消す
+func evolveDeck[I domain.ID](ctx context.Context, decks *repository.DeckWriter[I], deckID I, evolve func(readmodel.Deck) readmodel.Deck) error {
+	state, err := decks.Get(ctx, deckID)
+	if err != nil {
+		return err
+	}
+	next := evolve(state)
+	if next.Deleted {
+		return decks.Delete(ctx, next)
+	}
+	return decks.Upsert(ctx, next)
+}
+
+// 登録より後の配布デッキのイベントが指すデッキ（共通の口を持たせない理由は cardIDOf と同じ）
+func grantDeckIDOf(event domain.Event) (grantdeck.ID, bool) {
+	switch e := event.(type) {
+	case *grantdeck.GrantDeckNameRegisteredEvent:
+		return e.GrantDeckID, true
+	case *grantdeck.GrantDeckNameChangedEvent:
+		return e.GrantDeckID, true
+	case *grantdeck.GrantDeckCardCountsChangedEvent:
+		return e.GrantDeckID, true
+	case *grantdeck.GrantDeckPublishedEvent:
+		return e.GrantDeckID, true
+	case *grantdeck.GrantDeckRetiredEvent:
+		return e.GrantDeckID, true
+	case *grantdeck.GrantDeckDeletedEvent:
+		return e.GrantDeckID, true
+	}
+	return 0, false
+}
+
+func npcDeckIDOf(event domain.Event) (npcdeck.ID, bool) {
+	switch e := event.(type) {
+	case *npcdeck.NPCDeckNameRegisteredEvent:
+		return e.NPCDeckID, true
+	case *npcdeck.NPCDeckNameChangedEvent:
+		return e.NPCDeckID, true
+	case *npcdeck.NPCDeckCardCountsChangedEvent:
+		return e.NPCDeckID, true
+	case *npcdeck.NPCDeckPublishedEvent:
+		return e.NPCDeckID, true
+	case *npcdeck.NPCDeckRetiredEvent:
+		return e.NPCDeckID, true
+	case *npcdeck.NPCDeckDeletedEvent:
+		return e.NPCDeckID, true
+	}
+	return 0, false
 }
 
 func cardSubscriptions() []eventdriven.Subscription {
@@ -154,6 +282,7 @@ func cardSubscriptions() []eventdriven.Subscription {
 		eventdriven.On(func(e *card.CardItemRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CardSpellRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CardNameRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CardNameChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CardPublishedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CardRetiredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CardCostChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
@@ -190,6 +319,8 @@ func applyCard(ctx context.Context, cards *repository.CardWriter, position int64
 func cardIDOf(event domain.Event) (card.ID, bool) {
 	switch e := event.(type) {
 	case *card.CardNameRegisteredEvent:
+		return e.CardID, true
+	case *card.CardNameChangedEvent:
 		return e.CardID, true
 	case *card.CardPublishedEvent:
 		return e.CardID, true
@@ -241,36 +372,59 @@ func evolveOperator(ctx context.Context, operators *repository.OperatorWriter, o
 	return operators.Upsert(ctx, state.Evolve(event))
 }
 
-// 当て方はオペレーターと同じ（行が無ければ repository.ErrGameRulesNotProjected）
-func applyGameRules(ctx context.Context, gameRules *repository.GameRulesWriter, event domain.Event) error {
-	switch e := event.(type) {
-	case *gamerules.GameRulesRegisteredEvent:
-		return gameRules.Upsert(ctx, readmodel.GameRules{}.Evolve(e))
-	case *gamerules.GameRulesNameRegisteredEvent:
-		state, err := gameRules.Get(ctx, e.GameRulesID)
-		if err != nil {
-			return err
-		}
-		return gameRules.Upsert(ctx, state.Evolve(e))
-	default:
+// 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrGameRuleNotProjected）
+func applyGameRule(ctx context.Context, gameRule *repository.GameRuleWriter, position int64, event domain.Event) error {
+	if registered, ok := event.(*gamerule.GameRuleRegisteredEvent); ok {
+		return gameRule.Upsert(ctx, readmodel.GameRule{}.Evolve(position, registered))
+	}
+	gameRuleID, ok := gameRuleIDOf(event)
+	if !ok {
 		return fmt.Errorf("studio: game_rules does not apply %s", event.EventType())
 	}
+	state, err := gameRule.Get(ctx, gameRuleID)
+	if err != nil {
+		return err
+	}
+	return gameRule.Upsert(ctx, state.Evolve(position, event))
 }
 
-// 当て方はオペレーターと同じ（行が無ければ repository.ErrStudioRulesNotProjected）
-func applyStudioRules(ctx context.Context, studioRules *repository.StudioRulesWriter, event domain.Event) error {
-	switch e := event.(type) {
-	case *studiorules.StudioRulesRegisteredEvent:
-		return studioRules.Upsert(ctx, readmodel.StudioRules{}.Evolve(e))
-	case *studiorules.StudioRulesNameRegisteredEvent:
-		state, err := studioRules.Get(ctx, e.StudioRulesID)
-		if err != nil {
-			return err
-		}
-		return studioRules.Upsert(ctx, state.Evolve(e))
-	default:
+// 当て方は applyGameRule と同じ（行が無ければ repository.ErrStudioRuleNotProjected）
+func applyStudioRule(ctx context.Context, studioRule *repository.StudioRuleWriter, position int64, event domain.Event) error {
+	if registered, ok := event.(*studiorule.StudioRuleRegisteredEvent); ok {
+		return studioRule.Upsert(ctx, readmodel.StudioRule{}.Evolve(position, registered))
+	}
+	studioRuleID, ok := studioRuleIDOf(event)
+	if !ok {
 		return fmt.Errorf("studio: studio_rules does not apply %s", event.EventType())
 	}
+	state, err := studioRule.Get(ctx, studioRuleID)
+	if err != nil {
+		return err
+	}
+	return studioRule.Upsert(ctx, state.Evolve(position, event))
+}
+
+// 登録より後のルールのイベントが指すルール（共通の口を持たせない理由は cardIDOf と同じ）
+func gameRuleIDOf(event domain.Event) (gamerule.ID, bool) {
+	switch e := event.(type) {
+	case *gamerule.GameRuleNameRegisteredEvent:
+		return e.GameRuleID, true
+	case *gamerule.GameRulePlayerSpecChangedEvent:
+		return e.GameRuleID, true
+	case *gamerule.GameRuleMatchSpecChangedEvent:
+		return e.GameRuleID, true
+	}
+	return 0, false
+}
+
+func studioRuleIDOf(event domain.Event) (studiorule.ID, bool) {
+	switch e := event.(type) {
+	case *studiorule.StudioRuleNameRegisteredEvent:
+		return e.StudioRuleID, true
+	case *studiorule.StudioRuleBoardSpecChangedEvent:
+		return e.StudioRuleID, true
+	}
+	return 0, false
 }
 
 func idUnit[I domain.ID](id I) eventdriven.Unit {
@@ -291,25 +445,26 @@ func (c *Studio) RegisterInitialOperator(ctx context.Context, email string) erro
 
 // ctx は studio の DB を載せたもの。どちらも、一度も登録していなければ既定の名前と値で登録する
 func (c *Studio) RegisterInitialRules(ctx context.Context) error {
-	gameRulesRegistered, err := c.gameRules.RegisterInitial(ctx)
+	gameRuleRegistered, err := c.gameRule.RegisterInitial(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to register initial game rules: %w", err)
 	}
-	if gameRulesRegistered {
+	if gameRuleRegistered {
 		slog.InfoContext(ctx, "registered initial game rules")
 	}
-	studioRulesRegistered, err := c.studioRules.RegisterInitial(ctx)
+	studioRuleRegistered, err := c.studioRule.RegisterInitial(ctx)
 	if err != nil {
 		return fmt.Errorf("failed to register initial studio rules: %w", err)
 	}
-	if studioRulesRegistered {
+	if studioRuleRegistered {
 		slog.InfoContext(ctx, "registered initial studio rules")
 	}
 	return nil
 }
 
 func (c *Studio) Mount(mux chi.Router, db *sql.DB) {
-	resolver := graphql.NewResolver(c.operatorList, c.gameRules, c.gameRulesQuery, c.studioRules, c.studioRulesQuery, c.cards, c.cardQuery)
+	resolver := graphql.NewResolver(c.operatorList, c.gameRule, c.gameRuleQuery, c.studioRule, c.studioRuleQuery, c.cards, c.cardQuery,
+		c.grantDecks, c.grantDeckQuery, c.npcDecks, c.npcDeckQuery)
 	graphql.NewHandler(mux, resolver, db, c.config.Verifier, c.config.Issuer, c.operators)
 }
 

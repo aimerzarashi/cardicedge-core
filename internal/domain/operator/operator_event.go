@@ -24,7 +24,7 @@ var operatorRegisteredEventName = domain.NewEventName("OperatorRegisteredEvent")
 func (*OperatorRegisteredEvent) isOperatorEvent() {}
 
 func (e *OperatorRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{OperatorTag(e.OperatorID)}
+	return []domain.Tag{OperatorLifecycleTag(e.OperatorID)}
 }
 
 func (*OperatorRegisteredEvent) EventType() domain.EventName {
