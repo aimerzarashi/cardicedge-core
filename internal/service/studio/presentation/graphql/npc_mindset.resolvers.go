@@ -7,53 +7,179 @@ package graphql
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
 	"github.com/google/uuid"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // RegisterNpcMindset is the resolver for the registerNpcMindset field.
 func (r *mutationResolver) RegisterNpcMindset(ctx context.Context, input model.RegisterNpcMindsetInput) (model.RegisterNpcMindsetResult, error) {
-	panic(fmt.Errorf("not implemented: RegisterNpcMindset - registerNpcMindset"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	registered, err := r.npcMindsets.Register(ctx, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrNPCMindsetNameAlreadyInUse):
+		return &model.NpcMindsetNameAlreadyInUseError{Message: "npc mindset name already in use"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RegisterNpcMindsetSuccess{ID: registered.ID, Revision: registered.Revision}, nil
 }
 
 // RenameNpcMindset is the resolver for the renameNpcMindset field.
 func (r *mutationResolver) RenameNpcMindset(ctx context.Context, input model.RenameNpcMindsetInput) (model.RenameNpcMindsetResult, error) {
-	panic(fmt.Errorf("not implemented: RenameNpcMindset - renameNpcMindset"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	renamed, err := r.npcMindsets.Rename(ctx, input.ID, input.Revision, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrNPCMindsetNotFound):
+		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrNPCMindsetNameAlreadyInUse):
+		return &model.NpcMindsetNameAlreadyInUseError{Message: "npc mindset name already in use"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RenameNpcMindsetSuccess{ID: renamed.ID, Revision: renamed.Revision}, nil
 }
 
 // SetNpcMindsetActionWeights is the resolver for the setNpcMindsetActionWeights field.
 func (r *mutationResolver) SetNpcMindsetActionWeights(ctx context.Context, input model.SetNpcMindsetActionWeightsInput) (model.SetNpcMindsetActionWeightsResult, error) {
-	panic(fmt.Errorf("not implemented: SetNpcMindsetActionWeights - setNpcMindsetActionWeights"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.npcMindsets.SetActionWeights(ctx, input.ID, input.Revision, fromActionWeightInputs(input.Weights))
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrNPCMindsetNotFound):
+		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.SetNpcMindsetActionWeightsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // SetNpcMindsetCriterionWeights is the resolver for the setNpcMindsetCriterionWeights field.
 func (r *mutationResolver) SetNpcMindsetCriterionWeights(ctx context.Context, input model.SetNpcMindsetCriterionWeightsInput) (model.SetNpcMindsetCriterionWeightsResult, error) {
-	panic(fmt.Errorf("not implemented: SetNpcMindsetCriterionWeights - setNpcMindsetCriterionWeights"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.npcMindsets.SetCriterionWeights(ctx, input.ID, input.Revision, fromCriterionWeightInputs(input.Weights))
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrNPCMindsetNotFound):
+		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.SetNpcMindsetCriterionWeightsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // DeleteNpcMindset is the resolver for the deleteNpcMindset field.
 func (r *mutationResolver) DeleteNpcMindset(ctx context.Context, input model.DeleteNpcMindsetInput) (model.DeleteNpcMindsetResult, error) {
-	panic(fmt.Errorf("not implemented: DeleteNpcMindset - deleteNpcMindset"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	err := r.npcMindsets.Delete(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrNPCMindsetNotFound):
+		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrNPCMindsetNotDraft):
+		return &model.NpcMindsetNotDraftError{Message: "npc mindset is not draft"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.DeleteNpcMindsetSuccess{ID: input.ID}, nil
 }
 
 // PublishNpcMindset is the resolver for the publishNpcMindset field.
 func (r *mutationResolver) PublishNpcMindset(ctx context.Context, input model.PublishNpcMindsetInput) (model.PublishNpcMindsetResult, error) {
-	panic(fmt.Errorf("not implemented: PublishNpcMindset - publishNpcMindset"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	published, err := r.npcMindsets.Publish(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrNPCMindsetNotFound):
+		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.PublishNpcMindsetSuccess{ID: published.ID, Revision: published.Revision}, nil
 }
 
 // RetireNpcMindset is the resolver for the retireNpcMindset field.
 func (r *mutationResolver) RetireNpcMindset(ctx context.Context, input model.RetireNpcMindsetInput) (model.RetireNpcMindsetResult, error) {
-	panic(fmt.Errorf("not implemented: RetireNpcMindset - retireNpcMindset"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	retired, err := r.npcMindsets.Retire(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrNPCMindsetNotFound):
+		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrInvalidNPCMindsetStatusTransition):
+		return &model.InvalidNpcMindsetStatusTransitionError{Message: "invalid npc mindset status transition"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RetireNpcMindsetSuccess{ID: retired.ID, Revision: retired.Revision}, nil
 }
 
 // NpcMindsets is the resolver for the npcMindsets field.
 func (r *queryResolver) NpcMindsets(ctx context.Context, filter *model.NpcMindsetFilter, first *int, after *string) (model.NpcMindsetsResult, error) {
-	panic(fmt.Errorf("not implemented: NpcMindsets - npcMindsets"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	npcMindsetFilter, err := toNPCMindsetFilter(filter)
+	if err != nil {
+		return nil, err
+	}
+	connection, err := r.npcMindsetsReader.List(ctx, npcMindsetFilter, first, after)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return toNPCMindsetConnection(connection)
 }
 
 // NpcMindset is the resolver for the npcMindset field.
 func (r *queryResolver) NpcMindset(ctx context.Context, id uuid.UUID) (model.NpcMindsetResult, error) {
-	panic(fmt.Errorf("not implemented: NpcMindset - npcMindset"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	npcMindset, err := r.npcMindsetsReader.Get(ctx, id)
+	if errors.Is(err, query.ErrNPCMindsetNotFound) {
+		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return fromQueryNPCMindset(npcMindset)
 }
