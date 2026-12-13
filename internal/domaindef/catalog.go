@@ -187,6 +187,33 @@ var Types = Catalog{
 				{ID: 1810, Name: "NPCAvatarNameChangedEvent"},
 			},
 		},
+		{
+			Name:        "starterset",
+			EntityTypes: []NamedTypeDef{{ID: 1900, Name: "StarterSet"}},
+			TagTypes: []NamedTypeDef{
+				{ID: 1900, Name: "StarterSetGrantDecksSpecTag"},
+				{ID: 1901, Name: "StarterSetUnlockBoardsSpecTag"},
+				{ID: 1902, Name: "StarterSetUnlockNPCAvatarsSpecTag"},
+				{ID: 1903, Name: "StarterSetLifecycleTag"},
+				{ID: 1904, Name: "StarterSetPublicationTag"},
+				{ID: 1905, Name: "StarterSetNameTag"},
+				{ID: 1906, Name: "StarterSetNameOwnerTag"},
+			},
+			EventTypes: []NamedTypeDef{
+				{ID: 1901, Name: "StarterSetRegisteredEvent"},
+				{ID: 1902, Name: "StarterSetGrantDecksUnassignedEvent"},
+				{ID: 1903, Name: "StarterSetGrantDecksAssignedEvent"},
+				{ID: 1904, Name: "StarterSetUnlockBoardsUnassignedEvent"},
+				{ID: 1905, Name: "StarterSetUnlockBoardsAssignedEvent"},
+				{ID: 1906, Name: "StarterSetUnlockNPCAvatarsUnassignedEvent"},
+				{ID: 1907, Name: "StarterSetUnlockNPCAvatarsAssignedEvent"},
+				{ID: 1908, Name: "StarterSetPublishedEvent"},
+				{ID: 1909, Name: "StarterSetRetiredEvent"},
+				{ID: 1910, Name: "StarterSetDeletedEvent"},
+				{ID: 1911, Name: "StarterSetNameRegisteredEvent"},
+				{ID: 1912, Name: "StarterSetNameChangedEvent"},
+			},
+		},
 	},
 }
 
