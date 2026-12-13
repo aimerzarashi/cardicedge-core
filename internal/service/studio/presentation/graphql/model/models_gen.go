@@ -381,7 +381,7 @@ type RenameNpcDeckResult interface {
 	IsRenameNpcDeckResult()
 }
 
-// NPC の思考パターンの名前の変更の結果（準備中のものだけ変えられる）
+// NPC の思考パターンの名前の変更の結果
 type RenameNpcMindsetResult interface {
 	IsRenameNpcMindsetResult()
 }
@@ -450,14 +450,14 @@ type SetNpcDeckCardCountsResult interface {
 	IsSetNpcDeckCardCountsResult()
 }
 
-// NPC の思考パターンの行動の種類ごとの重みの変更の結果（準備中のものだけ変えられる）。
+// NPC の思考パターンの行動の種類ごとの重みの変更の結果。
 // 入力の誤りは ValidationErrors（項目名は weights.<番号>。同じ種類の 2 つ目以降は重複、範囲外の重みは weights.<番号>.weight の範囲外、
 // 種類が足りないときは weights が必須）
 type SetNpcMindsetActionWeightsResult interface {
 	IsSetNpcMindsetActionWeightsResult()
 }
 
-// NPC の思考パターンの採点基準ごとの重みの変更の結果（準備中のものだけ変えられる）。入力の誤りの項目名は行動の種類の重みと同じ
+// NPC の思考パターンの採点基準ごとの重みの変更の結果。入力の誤りの項目名は行動の種類の重みと同じ
 type SetNpcMindsetCriterionWeightsResult interface {
 	IsSetNpcMindsetCriterionWeightsResult()
 }
@@ -2576,7 +2576,7 @@ type NpcMindsetEdge struct {
 
 // NPC の思考パターンの一覧の絞り込み
 type NpcMindsetFilter struct {
-	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
+	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。20 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
 	// 状態（指定が無ければすべて。空のリストは入力の誤り）
 	Statuses []NpcMindsetStatus `json:"statuses,omitempty"`
@@ -2592,17 +2592,11 @@ func (NpcMindsetNameAlreadyInUseError) IsRegisterNpcMindsetResult() {}
 
 func (NpcMindsetNameAlreadyInUseError) IsRenameNpcMindsetResult() {}
 
-// 準備中でない NPC の思考パターンの名前・重みを変える、または削除しようとした（準備中のものだけ変えられる）
+// 準備中でない NPC の思考パターンを削除しようとした（準備中のものだけ消せる）
 type NpcMindsetNotDraftError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
-
-func (NpcMindsetNotDraftError) IsRenameNpcMindsetResult() {}
-
-func (NpcMindsetNotDraftError) IsSetNpcMindsetActionWeightsResult() {}
-
-func (NpcMindsetNotDraftError) IsSetNpcMindsetCriterionWeightsResult() {}
 
 func (NpcMindsetNotDraftError) IsDeleteNpcMindsetResult() {}
 
@@ -5076,7 +5070,7 @@ func (e NpcMindsetCriterion) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// NPC の思考パターンの状態。準備中は名前と重みを自由に変えられる。公開中の数に上限は無い。公開中にするのに満たす条件は無い。
+// NPC の思考パターンの状態。公開するかしないかだけを表し、名前と重みはどの状態でも変えられる。削除できるのは準備中だけ。公開中の数に上限は無い。公開中にするのに満たす条件は無い。
 // 使用不可は新しい対戦に使わない（すでに割り当てたアバターからは外すまで見える）
 type NpcMindsetStatus string
 

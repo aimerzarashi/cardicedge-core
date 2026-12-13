@@ -31185,13 +31185,6 @@ func (ec *executionContext) _RenameNpcMindsetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
-	case model.NpcMindsetNotDraftError:
-		return ec._NpcMindsetNotDraftError(ctx, sel, &obj)
-	case *model.NpcMindsetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetNotDraftError(ctx, sel, obj)
 	case model.NpcMindsetNameAlreadyInUseError:
 		return ec._NpcMindsetNameAlreadyInUseError(ctx, sel, &obj)
 	case *model.NpcMindsetNameAlreadyInUseError:
@@ -31851,13 +31844,6 @@ func (ec *executionContext) _SetNpcMindsetActionWeightsResult(ctx context.Contex
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
-	case model.NpcMindsetNotDraftError:
-		return ec._NpcMindsetNotDraftError(ctx, sel, &obj)
-	case *model.NpcMindsetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetNotDraftError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31906,13 +31892,6 @@ func (ec *executionContext) _SetNpcMindsetCriterionWeightsResult(ctx context.Con
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
-	case model.NpcMindsetNotDraftError:
-		return ec._NpcMindsetNotDraftError(ctx, sel, &obj)
-	case *model.NpcMindsetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetNotDraftError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -37511,7 +37490,7 @@ func (ec *executionContext) _NpcMindsetNameAlreadyInUseError(ctx context.Context
 	return out
 }
 
-var npcMindsetNotDraftErrorImplementors = []string{"NpcMindsetNotDraftError", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult"}
+var npcMindsetNotDraftErrorImplementors = []string{"NpcMindsetNotDraftError", "DeleteNpcMindsetResult"}
 
 func (ec *executionContext) _NpcMindsetNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcMindsetNotDraftError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcMindsetNotDraftErrorImplementors)

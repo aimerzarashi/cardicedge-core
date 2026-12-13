@@ -608,7 +608,7 @@ func (c *Studio) RegisterInitialRules(ctx context.Context) error {
 
 func (c *Studio) Mount(mux chi.Router, db *sql.DB) {
 	resolver := graphql.NewResolver(c.operatorList, c.gameRule, c.gameRuleQuery, c.studioRule, c.studioRuleQuery, c.cards, c.cardQuery,
-		c.grantDecks, c.grantDeckQuery, c.npcDecks, c.npcDeckQuery, c.boards, c.boardQuery)
+		c.grantDecks, c.grantDeckQuery, c.npcDecks, c.npcDeckQuery, c.boards, c.boardQuery, c.npcMindsets, c.npcMindsetQuery)
 	graphql.NewHandler(mux, resolver, db, c.config.Verifier, c.config.Issuer, c.operators)
 }
 
