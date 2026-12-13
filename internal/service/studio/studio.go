@@ -68,6 +68,8 @@ type Studio struct {
 	npcMindsets     *command.NPCMindsetHandler
 	npcMindsetQuery *query.NPCMindsetHandler
 	npcMindsetIDs   domain.Identifier[npcmindset.ID]
+	npcAvatars      *command.NPCAvatarHandler
+	npcAvatarQuery  *query.NPCAvatarHandler
 	npcAvatarIDs    domain.Identifier[npcavatar.ID]
 }
 
@@ -115,6 +117,8 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 	boardReader := repository.NewBoardReader()
 	npcMindsetIDs := identifier.New(registry, npcmindset.NewID)
 	npcMindsetReader := repository.NewNPCMindsetReader()
+	npcAvatarIDs := identifier.New(registry, npcavatar.NewID)
+	npcAvatarReader := repository.NewNPCAvatarReader()
 	return &Studio{
 		config:          config,
 		operators:       operators,
@@ -141,7 +145,9 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		npcMindsets:     command.NewNPCMindsetHandler(store, npcMindsetIDs, now),
 		npcMindsetQuery: query.NewNPCMindsetHandler(npcMindsetReader.List, npcMindsetReader.Get),
 		npcMindsetIDs:   npcMindsetIDs,
-		npcAvatarIDs:    identifier.New(registry, npcavatar.NewID),
+		npcAvatars:      command.NewNPCAvatarHandler(store, npcAvatarIDs, npcDeckIDs, npcMindsetIDs, now),
+		npcAvatarQuery:  query.NewNPCAvatarHandler(npcAvatarReader.List, npcAvatarReader.Get),
+		npcAvatarIDs:    npcAvatarIDs,
 	}, nil
 }
 
@@ -679,7 +685,8 @@ func (c *Studio) RegisterInitialRules(ctx context.Context) error {
 
 func (c *Studio) Mount(mux chi.Router, db *sql.DB) {
 	resolver := graphql.NewResolver(c.operatorList, c.gameRule, c.gameRuleQuery, c.studioRule, c.studioRuleQuery, c.cards, c.cardQuery,
-		c.grantDecks, c.grantDeckQuery, c.npcDecks, c.npcDeckQuery, c.boards, c.boardQuery, c.npcMindsets, c.npcMindsetQuery)
+		c.grantDecks, c.grantDeckQuery, c.npcDecks, c.npcDeckQuery, c.boards, c.boardQuery, c.npcMindsets, c.npcMindsetQuery,
+		c.npcAvatars, c.npcAvatarQuery)
 	graphql.NewHandler(mux, resolver, db, c.config.Verifier, c.config.Issuer, c.operators)
 }
 

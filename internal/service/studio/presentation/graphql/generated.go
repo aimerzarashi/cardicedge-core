@@ -30239,13 +30239,6 @@ func (ec *executionContext) _PublishNpcAvatarResult(ctx context.Context, sel ast
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
-	case model.ValidationErrors:
-		return ec._ValidationErrors(ctx, sel, &obj)
-	case *model.ValidationErrors:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ValidationErrors(ctx, sel, obj)
 	case model.RevisionConflictError:
 		return ec._RevisionConflictError(ctx, sel, &obj)
 	case *model.RevisionConflictError:
@@ -31068,13 +31061,6 @@ func (ec *executionContext) _RenameNpcAvatarResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
-	case model.NpcAvatarNotDraftError:
-		return ec._NpcAvatarNotDraftError(ctx, sel, &obj)
-	case *model.NpcAvatarNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarNotDraftError(ctx, sel, obj)
 	case model.NpcAvatarNameAlreadyInUseError:
 		return ec._NpcAvatarNameAlreadyInUseError(ctx, sel, &obj)
 	case *model.NpcAvatarNameAlreadyInUseError:
@@ -31686,13 +31672,6 @@ func (ec *executionContext) _SetNpcAvatarDecksResult(ctx context.Context, sel as
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
-	case model.NpcAvatarNotDraftError:
-		return ec._NpcAvatarNotDraftError(ctx, sel, &obj)
-	case *model.NpcAvatarNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarNotDraftError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31741,13 +31720,6 @@ func (ec *executionContext) _SetNpcAvatarMindsetsResult(ctx context.Context, sel
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
-	case model.NpcAvatarNotDraftError:
-		return ec._NpcAvatarNotDraftError(ctx, sel, &obj)
-	case *model.NpcAvatarNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarNotDraftError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -36927,7 +36899,7 @@ func (ec *executionContext) _NpcAvatarNameAlreadyInUseError(ctx context.Context,
 	return out
 }
 
-var npcAvatarNotDraftErrorImplementors = []string{"NpcAvatarNotDraftError", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult"}
+var npcAvatarNotDraftErrorImplementors = []string{"NpcAvatarNotDraftError", "DeleteNpcAvatarResult"}
 
 func (ec *executionContext) _NpcAvatarNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcAvatarNotDraftError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcAvatarNotDraftErrorImplementors)
@@ -40640,7 +40612,7 @@ func (ec *executionContext) _UseCreatureAsItemEffect(ctx context.Context, sel as
 	return out
 }
 
-var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "PublishNpcAvatarResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "PublishStarterSetResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
+var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "PublishStarterSetResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _ValidationErrors(ctx context.Context, sel ast.SelectionSet, obj *model.ValidationErrors) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, validationErrorsImplementors)

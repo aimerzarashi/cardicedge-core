@@ -1,6 +1,6 @@
 # NPC のアバター（対戦の相手になるコンピューターのキャラクター。1 アバター 1 集約。core#61）。今は名前・状態と、使う NPC のデッキ
 # （core#87）を持ち、見た目・説明・強さは後で足す。NPC のデッキは別の集約で、アバターが公開 ID で指す（デッキ側は変わらず、
-# 同じデッキを複数のアバターが使える）。準備中のあいだだけ名前と使うデッキを変えられ、削除できる
+# 同じデッキを複数のアバターが使える）。名前と割り当てはどの状態でも変えられ、削除は準備中だけ（状態をほかの項目と依存させない。core#226）
 
 "NPC のアバター"
 type NpcAvatar {
@@ -10,7 +10,7 @@ type NpcAvatar {
   name: String!
   "状態（準備中・公開中・使用不可）"
   status: NpcAvatarStatus!
-  "使う NPC のデッキ（割り当てた順。準備中のあいだは 0 件でもよく、公開中にするには公開中のデッキが 1 つ以上要る。使用不可にしたデッキも、外すまで含まれる）"
+  "使う NPC のデッキ（割り当てた順。0 件でもよく、アバターの公開に条件は無い。使用不可にしたデッキも、外すまで含まれる）"
   decks: [NpcDeck!]!
   "使う NPC の思考パターン（割り当てた順。0 件でもよく、アバターの公開に条件は無い。使用不可にした思考パターンも、外すまで含まれる）。部屋の NPC の席で、デッキと一緒にこの中から 1 つ選ぶ"
   mindsets: [NpcMindset!]!
@@ -25,8 +25,8 @@ type NpcAvatar {
 # 準備中から使用不可へ直接は移れず、公開中から準備中へも戻れない。公開中にもう一度公開する・使用不可にもう一度使用不可にするのは、
 # 変わらない操作として成功する（ボードと同じ）
 """
-NPC のアバターの状態。準備中は名前と使うデッキを自由に変えられる。公開中の数に上限は無い。
-公開中にできるのは、使うデッキに公開中のものが 1 つ以上あるとき。使用不可は新しい対戦に使わない
+NPC のアバターの状態。公開するかしないかだけを表し、名前と割り当てはどの状態でも変えられる。公開中の数に上限は無い。
+公開に条件は無い（使えるデッキがあるかは、使うものを選ぶときに確かめる）。使用不可は新しい対戦に使わない
 """
 enum NpcAvatarStatus {
   "準備中（登録したときの状態）"
@@ -55,7 +55,7 @@ type InvalidNpcAvatarStatusTransitionError {
   message: String!
 }
 
-"準備中でない NPC のアバターの名前・使うデッキ・使う思考パターンを変える、または削除しようとした（準備中のものだけ変えられる）"
+"準備中でない NPC のアバターを削除しようとした（準備中のものだけ消せる）"
 type NpcAvatarNotDraftError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
@@ -63,7 +63,7 @@ type NpcAvatarNotDraftError {
 
 "NPC のアバターの一覧の絞り込み"
 input NpcAvatarFilter {
-  "名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）"
+  "名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。20 文字まで）"
   nameContains: String
   "状態（指定が無ければすべて。空のリストは入力の誤り）"
   statuses: [NpcAvatarStatus!]
@@ -144,13 +144,12 @@ type RenameNpcAvatarSuccess {
   revision: BigInt!
 }
 
-"NPC のアバターの名前の変更の結果（準備中のものだけ変えられる）"
+"NPC のアバターの名前の変更の結果（どの状態でも変えられる）"
 union RenameNpcAvatarResult =
     RenameNpcAvatarSuccess
   | ValidationErrors
   | NpcAvatarNotFoundError
   | NpcAvatarNameAlreadyInUseError
-  | NpcAvatarNotDraftError
   | RevisionConflictError
   | ForbiddenError
 
@@ -173,15 +172,14 @@ type SetNpcAvatarDecksSuccess {
 }
 
 """
-NPC のアバターへの使うデッキの割り当ての結果（準備中のものだけ変えられる）。
+NPC のアバターへの使うデッキの割り当ての結果（どの状態でも変えられる）。
 入力の誤りは ValidationErrors（項目名は deckIds.<番号>。同じデッキの 2 つ目以降は重複、無い・削除したデッキは存在しない、
-新しく入れる公開中でないデッキは使えない）
+新しく入れる公開中でないデッキは使えない。デッキの中身（枚数の決まり等）は確かめない）
 """
 union SetNpcAvatarDecksResult =
     SetNpcAvatarDecksSuccess
   | ValidationErrors
   | NpcAvatarNotFoundError
-  | NpcAvatarNotDraftError
   | RevisionConflictError
   | ForbiddenError
 
@@ -204,7 +202,7 @@ type SetNpcAvatarMindsetsSuccess {
 }
 
 """
-NPC のアバターへの使う思考パターンの割り当ての結果（準備中のものだけ変えられる）。
+NPC のアバターへの使う思考パターンの割り当ての結果（どの状態でも変えられる）。
 入力の誤りは ValidationErrors（項目名は mindsetIds.<番号>。同じ思考パターンの 2 つ目以降は重複、無い・削除した思考パターンは存在しない、
 新しく入れる公開中でない思考パターンは使えない）
 """
@@ -212,7 +210,6 @@ union SetNpcAvatarMindsetsResult =
     SetNpcAvatarMindsetsSuccess
   | ValidationErrors
   | NpcAvatarNotFoundError
-  | NpcAvatarNotDraftError
   | RevisionConflictError
   | ForbiddenError
 
@@ -254,14 +251,9 @@ type PublishNpcAvatarSuccess {
   revision: BigInt!
 }
 
-"""
-NPC のアバターの公開の結果（準備中・使用不可から公開中にできる）。
-公開するときは、使うデッキが 1 つ以上あること（無ければ ValidationErrors の decks が必須）と、
-そのうち 1 つ以上が今も公開中であること（無ければ decks が使えない）を確かめる。すでに公開中なら確かめない
-"""
+"NPC のアバターの公開の結果（準備中・使用不可から公開中にできる。条件は無い）"
 union PublishNpcAvatarResult =
     PublishNpcAvatarSuccess
-  | ValidationErrors
   | NpcAvatarNotFoundError
   | RevisionConflictError
   | ForbiddenError
@@ -296,17 +288,17 @@ extend type Mutation {
     "登録する NPC のアバター"
     input: RegisterNpcAvatarInput!
   ): RegisterNpcAvatarResult!
-  "NPC のアバターの名前を変える（準備中のものだけ。紐づいたオペレーターだけ）"
+  "NPC のアバターの名前を変える（紐づいたオペレーターだけ）"
   renameNpcAvatar(
     "変える内容"
     input: RenameNpcAvatarInput!
   ): RenameNpcAvatarResult!
-  "NPC のアバターに使うデッキを割り当てる（今の割り当てを、渡した一覧に置き換える。外すのも同じ操作。準備中のものだけ。紐づいたオペレーターだけ）"
+  "NPC のアバターに使うデッキを割り当てる（今の割り当てを、渡した一覧に置き換える。外すのも同じ操作。紐づいたオペレーターだけ）"
   setNpcAvatarDecks(
     "変える内容"
     input: SetNpcAvatarDecksInput!
   ): SetNpcAvatarDecksResult!
-  "NPC のアバターに使う思考パターンを割り当てる（今の割り当てを、渡した一覧に置き換える。外すのも同じ操作。準備中のものだけ。紐づいたオペレーターだけ）"
+  "NPC のアバターに使う思考パターンを割り当てる（今の割り当てを、渡した一覧に置き換える。外すのも同じ操作。紐づいたオペレーターだけ）"
   setNpcAvatarMindsets(
     "変える内容"
     input: SetNpcAvatarMindsetsInput!
@@ -316,7 +308,7 @@ extend type Mutation {
     "削除する NPC のアバター"
     input: DeleteNpcAvatarInput!
   ): DeleteNpcAvatarResult!
-  "NPC のアバターを公開中にする（使うデッキに公開中のものが 1 つ以上要る。紐づいたオペレーターだけ）"
+  "NPC のアバターを公開中にする（紐づいたオペレーターだけ）"
   publishNpcAvatar(
     "公開する NPC のアバター"
     input: PublishNpcAvatarInput!

@@ -276,9 +276,7 @@ type PublishGrantDeckResult interface {
 	IsPublishGrantDeckResult()
 }
 
-// NPC のアバターの公開の結果（準備中・使用不可から公開中にできる）。
-// 公開するときは、使うデッキが 1 つ以上あること（無ければ ValidationErrors の decks が必須）と、
-// そのうち 1 つ以上が今も公開中であること（無ければ decks が使えない）を確かめる。すでに公開中なら確かめない
+// NPC のアバターの公開の結果（準備中・使用不可から公開中にできる。条件は無い）
 type PublishNpcAvatarResult interface {
 	IsPublishNpcAvatarResult()
 }
@@ -371,7 +369,7 @@ type RenameGrantDeckResult interface {
 	IsRenameGrantDeckResult()
 }
 
-// NPC のアバターの名前の変更の結果（準備中のものだけ変えられる）
+// NPC のアバターの名前の変更の結果（どの状態でも変えられる）
 type RenameNpcAvatarResult interface {
 	IsRenameNpcAvatarResult()
 }
@@ -431,14 +429,14 @@ type SetGrantDeckCardCountsResult interface {
 	IsSetGrantDeckCardCountsResult()
 }
 
-// NPC のアバターへの使うデッキの割り当ての結果（準備中のものだけ変えられる）。
+// NPC のアバターへの使うデッキの割り当ての結果（どの状態でも変えられる）。
 // 入力の誤りは ValidationErrors（項目名は deckIds.<番号>。同じデッキの 2 つ目以降は重複、無い・削除したデッキは存在しない、
-// 新しく入れる公開中でないデッキは使えない）
+// 新しく入れる公開中でないデッキは使えない。デッキの中身（枚数の決まり等）は確かめない）
 type SetNpcAvatarDecksResult interface {
 	IsSetNpcAvatarDecksResult()
 }
 
-// NPC のアバターへの使う思考パターンの割り当ての結果（準備中のものだけ変えられる）。
+// NPC のアバターへの使う思考パターンの割り当ての結果（どの状態でも変えられる）。
 // 入力の誤りは ValidationErrors（項目名は mindsetIds.<番号>。同じ思考パターンの 2 つ目以降は重複、無い・削除した思考パターンは存在しない、
 // 新しく入れる公開中でない思考パターンは使えない）
 type SetNpcAvatarMindsetsResult interface {
@@ -2390,7 +2388,7 @@ type NpcAvatarEdge struct {
 
 // NPC のアバターの一覧の絞り込み
 type NpcAvatarFilter struct {
-	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
+	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。20 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
 	// 状態（指定が無ければすべて。空のリストは入力の誤り）
 	Statuses []NpcAvatarStatus `json:"statuses,omitempty"`
@@ -2406,17 +2404,11 @@ func (NpcAvatarNameAlreadyInUseError) IsRegisterNpcAvatarResult() {}
 
 func (NpcAvatarNameAlreadyInUseError) IsRenameNpcAvatarResult() {}
 
-// 準備中でない NPC のアバターの名前・使うデッキ・使う思考パターンを変える、または削除しようとした（準備中のものだけ変えられる）
+// 準備中でない NPC のアバターを削除しようとした（準備中のものだけ消せる）
 type NpcAvatarNotDraftError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
-
-func (NpcAvatarNotDraftError) IsRenameNpcAvatarResult() {}
-
-func (NpcAvatarNotDraftError) IsSetNpcAvatarDecksResult() {}
-
-func (NpcAvatarNotDraftError) IsSetNpcAvatarMindsetsResult() {}
 
 func (NpcAvatarNotDraftError) IsDeleteNpcAvatarResult() {}
 
@@ -3993,8 +3985,6 @@ func (ValidationErrors) IsSetNpcAvatarDecksResult() {}
 
 func (ValidationErrors) IsSetNpcAvatarMindsetsResult() {}
 
-func (ValidationErrors) IsPublishNpcAvatarResult() {}
-
 func (ValidationErrors) IsNpcDecksResult() {}
 
 func (ValidationErrors) IsRegisterNpcDeckResult() {}
@@ -4885,8 +4875,8 @@ func (e MatchAction) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// NPC のアバターの状態。準備中は名前と使うデッキを自由に変えられる。公開中の数に上限は無い。
-// 公開中にできるのは、使うデッキに公開中のものが 1 つ以上あるとき。使用不可は新しい対戦に使わない
+// NPC のアバターの状態。公開するかしないかだけを表し、名前と割り当てはどの状態でも変えられる。公開中の数に上限は無い。
+// 公開に条件は無い（使えるデッキがあるかは、使うものを選ぶときに確かめる）。使用不可は新しい対戦に使わない
 type NpcAvatarStatus string
 
 const (

@@ -129,6 +129,23 @@ type NPCMindsetReader interface {
 	Get(ctx context.Context, id uuid.UUID) (query.NPCMindset, error)
 }
 
+// 実装は command.NPCAvatarHandler
+type NPCAvatarCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedNPCAvatar, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedNPCAvatar, error)
+	SetDecks(ctx context.Context, id uuid.UUID, revision int64, deckIDs []uuid.UUID) (command.ChangedNPCAvatar, error)
+	SetMindsets(ctx context.Context, id uuid.UUID, revision int64, mindsetIDs []uuid.UUID) (command.ChangedNPCAvatar, error)
+	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCAvatar, error)
+	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCAvatar, error)
+	Delete(ctx context.Context, id uuid.UUID, revision int64) error
+}
+
+// 実装は query.NPCAvatarHandler
+type NPCAvatarReader interface {
+	List(ctx context.Context, filter query.NPCAvatarFilter, first *int, after *string) (pagination.Connection[query.NPCAvatar], error)
+	Get(ctx context.Context, id uuid.UUID) (query.NPCAvatar, error)
+}
+
 // DCB での作り直しの途中（core#220）。操作は Step ごとに足し、まだの resolver は gqlgen の雛形（panic）のまま
 type Resolver struct {
 	operators         OperatorReader
@@ -146,6 +163,8 @@ type Resolver struct {
 	boardsReader      BoardReader
 	npcMindsets       NPCMindsetCommands
 	npcMindsetsReader NPCMindsetReader
+	npcAvatars        NPCAvatarCommands
+	npcAvatarsReader  NPCAvatarReader
 }
 
 func NewResolver(
@@ -157,6 +176,7 @@ func NewResolver(
 	npcDecks NPCDeckCommands, npcDecksReader DeckReader,
 	boards BoardCommands, boardsReader BoardReader,
 	npcMindsets NPCMindsetCommands, npcMindsetsReader NPCMindsetReader,
+	npcAvatars NPCAvatarCommands, npcAvatarsReader NPCAvatarReader,
 ) *Resolver {
 	return &Resolver{
 		operators:         operators,
@@ -174,5 +194,7 @@ func NewResolver(
 		boardsReader:      boardsReader,
 		npcMindsets:       npcMindsets,
 		npcMindsetsReader: npcMindsetsReader,
+		npcAvatars:        npcAvatars,
+		npcAvatarsReader:  npcAvatarsReader,
 	}
 }
