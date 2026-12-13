@@ -17,4 +17,5 @@ var studioSubscribers = studio.Subscribers{
 	NPCDecks:    eventdriven.NewSubscriber(1005, "npc_decks"),
 	Boards:      eventdriven.NewSubscriber(1006, "boards"),
 	NPCMindsets: eventdriven.NewSubscriber(1007, "npc_mindsets"),
+	NPCAvatars:  eventdriven.NewSubscriber(1008, "npc_avatars"),
 }

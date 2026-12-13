@@ -68,6 +68,7 @@ type Studio struct {
 	npcMindsets     *command.NPCMindsetHandler
 	npcMindsetQuery *query.NPCMindsetHandler
 	npcMindsetIDs   domain.Identifier[npcmindset.ID]
+	npcAvatarIDs    domain.Identifier[npcavatar.ID]
 }
 
 // 購読者の id と名前。全サービスの購読者を 1 か所で見渡せるよう、一覧は internal/wiring が持って渡す
@@ -80,6 +81,7 @@ type Subscribers struct {
 	NPCDecks    eventdriven.Subscriber
 	Boards      eventdriven.Subscriber
 	NPCMindsets eventdriven.Subscriber
+	NPCAvatars  eventdriven.Subscriber
 }
 
 // registry は studio の DB で種別を合わせて照合したもの
@@ -139,6 +141,7 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		npcMindsets:     command.NewNPCMindsetHandler(store, npcMindsetIDs, now),
 		npcMindsetQuery: query.NewNPCMindsetHandler(npcMindsetReader.List, npcMindsetReader.Get),
 		npcMindsetIDs:   npcMindsetIDs,
+		npcAvatarIDs:    identifier.New(registry, npcavatar.NewID),
 	}, nil
 }
 
@@ -151,6 +154,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 	npcDecks := repository.NewNPCDeckWriter(c.npcDeckIDs, c.cardIDs, c.operatorIDs)
 	boards := repository.NewBoardWriter(c.boardIDs, c.operatorIDs)
 	npcMindsets := repository.NewNPCMindsetWriter(c.npcMindsetIDs, c.operatorIDs)
+	npcAvatars := repository.NewNPCAvatarWriter(c.npcAvatarIDs, c.npcDeckIDs, c.npcMindsetIDs, c.operatorIDs)
 	return errors.Join(
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Operators,
@@ -285,7 +289,73 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				return applyNPCMindset(ctx, npcMindsets, position, event)
 			},
 		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.NPCAvatars,
+			// 単位の決め方は boards と同じ
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *npcavatar.NPCAvatarRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarNameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarNameChangedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarDecksUnassignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarDecksAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarMindsetsUnassignedEvent) eventdriven.Unit {
+					return idUnit(e.NPCAvatarID)
+				}),
+				eventdriven.On(func(e *npcavatar.NPCAvatarMindsetsAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarPublishedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarRetiredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarDeletedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+			},
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyNPCAvatar(ctx, npcAvatars, position, event)
+			},
+		}),
 	)
+}
+
+// 当て方は applyBoard と同じ
+func applyNPCAvatar(ctx context.Context, npcAvatars *repository.NPCAvatarWriter, position int64, event domain.Event) error {
+	if _, ok := event.(*npcavatar.NPCAvatarRegisteredEvent); ok {
+		return npcAvatars.Upsert(ctx, readmodel.NPCAvatar{}.Evolve(position, event))
+	}
+	npcAvatarID, ok := npcAvatarIDOf(event)
+	if !ok {
+		return fmt.Errorf("studio: npc_avatars does not apply %s", event.EventType())
+	}
+	state, err := npcAvatars.Get(ctx, npcAvatarID)
+	if err != nil {
+		return err
+	}
+	next := state.Evolve(position, event)
+	if next.Deleted {
+		return npcAvatars.Delete(ctx, next)
+	}
+	return npcAvatars.Upsert(ctx, next)
+}
+
+// 登録より後の NPC のアバターのイベントが指すアバター（共通の口を持たせない理由は cardIDOf と同じ）
+func npcAvatarIDOf(event domain.Event) (npcavatar.ID, bool) {
+	switch e := event.(type) {
+	case *npcavatar.NPCAvatarNameRegisteredEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarNameChangedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarDecksUnassignedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarDecksAssignedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarMindsetsUnassignedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarMindsetsAssignedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarPublishedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarRetiredEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarDeletedEvent:
+		return e.NPCAvatarID, true
+	}
+	return 0, false
 }
 
 // 当て方は applyBoard と同じ

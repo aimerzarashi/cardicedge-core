@@ -18,6 +18,7 @@ var TableNames = struct {
 	EventSubscriptions      string
 	GameRules               string
 	GrantDecks              string
+	NPCAvatars              string
 	NPCDecks                string
 	NPCMindsets             string
 	Operators               string
@@ -37,6 +38,7 @@ var TableNames = struct {
 	EventSubscriptions:      "event_subscriptions",
 	GameRules:               "game_rules",
 	GrantDecks:              "grant_decks",
+	NPCAvatars:              "npc_avatars",
 	NPCDecks:                "npc_decks",
 	NPCMindsets:             "npc_mindsets",
 	Operators:               "operators",
