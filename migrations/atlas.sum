@@ -1,4 +1,4 @@
-h1:OPzRx0mr5o+cAb1k7YGsJwoA3c4Aeb+hKs0VVA+19U0=
+h1:Ml8dZUoQB9UTmnNhC/NknxJHKq4uR3uaVqQDjtvpn0s=
 0001_eventstore.sql h1:WrUS/PXMwcfQ41LtfEmcXN2YBHWLXr1LXlFLdMNnw/s=
 0002_eventdriven.sql h1:pOCFnFJRCdqk6c/S4mnhjc/rchqvWSniY/Kz0ZznfOI=
 0003_operators.sql h1:I2FHtNXodoDJrp/nKEt4komOswhJfOyCZp1tBbDMptM=
@@ -8,3 +8,4 @@ h1:OPzRx0mr5o+cAb1k7YGsJwoA3c4Aeb+hKs0VVA+19U0=
 0007_boards.sql h1:m+q+CWxB/3gZGM6NYf7UgTWVLm+P8h7EN67YbNpf9Ew=
 0008_npc_mindsets.sql h1:iSB3Qfd6OZ8hN4FHswYQl7jUEDFO/p6QRdOGFe2wd4Q=
 0009_npc_avatars.sql h1:fkh3gzlP6XD6UKXws297Dhvcyd2AFBiN4lpbg4Al+Cg=
+0010_starter_sets.sql h1:paW/ViozfqFAS8eK3JCc58SeWSxqfEBBfQKqxFEYpmM=

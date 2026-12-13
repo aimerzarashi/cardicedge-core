@@ -292,9 +292,8 @@ type PublishNpcMindsetResult interface {
 }
 
 // スターターセットの公開の結果（準備中・使用不可から公開中にできる）。
-// 公開するときは、配るデッキが 1 つ以上あること（無ければ ValidationErrors の grantDecks が必須）と、
-// ほかに公開中のスターターセットが無いこと（あれば StarterSetLimitReachedError）を確かめる。解放するボードは 0 件でもよい。
-// すでに公開中なら確かめない。公開した後は、配るデッキと解放するボードを変えられない
+// 公開するときは、ほかに公開中のスターターセットが無いこと（あれば StarterSetLimitReachedError）だけを確かめる。
+// すでに公開中なら確かめない
 type PublishStarterSetResult interface {
 	IsPublishStarterSetResult()
 }
@@ -384,7 +383,7 @@ type RenameNpcMindsetResult interface {
 	IsRenameNpcMindsetResult()
 }
 
-// スターターセットの名前の変更の結果（準備中のものだけ変えられる）
+// スターターセットの名前の変更の結果
 type RenameStarterSetResult interface {
 	IsRenameStarterSetResult()
 }
@@ -460,21 +459,21 @@ type SetNpcMindsetCriterionWeightsResult interface {
 	IsSetNpcMindsetCriterionWeightsResult()
 }
 
-// スターターセットの配るデッキの指定の結果（準備中のものだけ変えられる）。
+// スターターセットの配るデッキの指定の結果。
 // 入力の誤りは ValidationErrors（項目名は grantDeckIds.<番号>。同じデッキの 2 つ目以降は重複、無い・削除した・配布デッキでないものは存在しない、
 // 新しく入れる公開中でないデッキは使えない）
 type SetStarterSetGrantDecksResult interface {
 	IsSetStarterSetGrantDecksResult()
 }
 
-// スターターセットの解放するボードの指定の結果（準備中のものだけ変えられる）。
+// スターターセットの解放するボードの指定の結果。
 // 入力の誤りは ValidationErrors（項目名は unlockBoardIds.<番号>。同じボードの 2 つ目以降は重複、無い・削除した・ボードでないものは存在しない、
 // 新しく入れる公開中でないボードは使えない）
 type SetStarterSetUnlockBoardsResult interface {
 	IsSetStarterSetUnlockBoardsResult()
 }
 
-// スターターセットの解放する NPC のアバターの指定の結果（準備中のものだけ変えられる）。
+// スターターセットの解放する NPC のアバターの指定の結果。
 // 入力の誤りは ValidationErrors（項目名は unlockNpcAvatarIds.<番号>。同じアバターの 2 つ目以降は重複、無い・削除した・NPC のアバターでないものは存在しない、
 // 新しく入れる公開中でないアバターは使えない）
 type SetStarterSetUnlockNpcAvatarsResult interface {
@@ -3004,7 +3003,7 @@ type RegisterStarterSetInput struct {
 	Name string `json:"name"`
 }
 
-// スターターセットを登録した（準備中。配るデッキと解放するボードは登録の後に指定する）
+// スターターセットを登録した（準備中。配るデッキ・解放するボード・解放する NPC のアバターは登録の後に指定する）
 type RegisterStarterSetSuccess struct {
 	// 登録したスターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
@@ -3739,19 +3738,11 @@ func (StarterSetNameAlreadyInUseError) IsRegisterStarterSetResult() {}
 
 func (StarterSetNameAlreadyInUseError) IsRenameStarterSetResult() {}
 
-// 準備中でないスターターセットの名前・配るデッキ・解放するボードを変える、または削除しようとした（準備中のものだけ変えられる）
+// 準備中でないスターターセットを削除しようとした（準備中のものだけ消せる）
 type StarterSetNotDraftError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
-
-func (StarterSetNotDraftError) IsRenameStarterSetResult() {}
-
-func (StarterSetNotDraftError) IsSetStarterSetGrantDecksResult() {}
-
-func (StarterSetNotDraftError) IsSetStarterSetUnlockBoardsResult() {}
-
-func (StarterSetNotDraftError) IsSetStarterSetUnlockNpcAvatarsResult() {}
 
 func (StarterSetNotDraftError) IsDeleteStarterSetResult() {}
 
@@ -4020,8 +4011,6 @@ func (ValidationErrors) IsSetStarterSetGrantDecksResult() {}
 func (ValidationErrors) IsSetStarterSetUnlockBoardsResult() {}
 
 func (ValidationErrors) IsSetStarterSetUnlockNpcAvatarsResult() {}
-
-func (ValidationErrors) IsPublishStarterSetResult() {}
 
 func (ValidationErrors) IsStudioRulesResult() {}
 
@@ -5122,8 +5111,8 @@ func (e NpcMindsetStatus) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// スターターセットの状態。準備中は名前・配るデッキ・解放するボードを自由に変えられる。公開中にできるのは同時に 1 つだけで、
-// 配るデッキが 1 つ以上あるとき。公開中は中身を変えられない（変えたいときは使用不可にして新しく作る）
+// スターターセットの状態。公開するかしないかだけを表し、名前と中身はどの状態でも変えられる。公開中にできるのは同時に 1 つだけ。
+// 公開に中身の条件は無い（配れるかは、game が配布を始めるときに確かめる）。使用不可は新しいプレイヤーに配らない
 type StarterSetStatus string
 
 const (

@@ -22,6 +22,7 @@ var TableNames = struct {
 	NPCDecks                string
 	NPCMindsets             string
 	Operators               string
+	StarterSets             string
 	StudioRules             string
 }{
 	Boards:                  "boards",
@@ -42,5 +43,6 @@ var TableNames = struct {
 	NPCDecks:                "npc_decks",
 	NPCMindsets:             "npc_mindsets",
 	Operators:               "operators",
+	StarterSets:             "starter_sets",
 	StudioRules:             "studio_rules",
 }

@@ -30362,13 +30362,6 @@ func (ec *executionContext) _PublishStarterSetResult(ctx context.Context, sel as
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
-	case model.ValidationErrors:
-		return ec._ValidationErrors(ctx, sel, &obj)
-	case *model.ValidationErrors:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ValidationErrors(ctx, sel, obj)
 	case model.StarterSetNotFoundError:
 		return ec._StarterSetNotFoundError(ctx, sel, &obj)
 	case *model.StarterSetNotFoundError:
@@ -31212,13 +31205,6 @@ func (ec *executionContext) _RenameStarterSetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._StarterSetNotFoundError(ctx, sel, obj)
-	case model.StarterSetNotDraftError:
-		return ec._StarterSetNotDraftError(ctx, sel, &obj)
-	case *model.StarterSetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetNotDraftError(ctx, sel, obj)
 	case model.StarterSetNameAlreadyInUseError:
 		return ec._StarterSetNameAlreadyInUseError(ctx, sel, &obj)
 	case *model.StarterSetNameAlreadyInUseError:
@@ -31898,13 +31884,6 @@ func (ec *executionContext) _SetStarterSetGrantDecksResult(ctx context.Context, 
 			return graphql.Null
 		}
 		return ec._StarterSetNotFoundError(ctx, sel, obj)
-	case model.StarterSetNotDraftError:
-		return ec._StarterSetNotDraftError(ctx, sel, &obj)
-	case *model.StarterSetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetNotDraftError(ctx, sel, obj)
 	case model.SetStarterSetGrantDecksSuccess:
 		return ec._SetStarterSetGrantDecksSuccess(ctx, sel, &obj)
 	case *model.SetStarterSetGrantDecksSuccess:
@@ -31953,13 +31932,6 @@ func (ec *executionContext) _SetStarterSetUnlockBoardsResult(ctx context.Context
 			return graphql.Null
 		}
 		return ec._StarterSetNotFoundError(ctx, sel, obj)
-	case model.StarterSetNotDraftError:
-		return ec._StarterSetNotDraftError(ctx, sel, &obj)
-	case *model.StarterSetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetNotDraftError(ctx, sel, obj)
 	case model.SetStarterSetUnlockBoardsSuccess:
 		return ec._SetStarterSetUnlockBoardsSuccess(ctx, sel, &obj)
 	case *model.SetStarterSetUnlockBoardsSuccess:
@@ -32008,13 +31980,6 @@ func (ec *executionContext) _SetStarterSetUnlockNpcAvatarsResult(ctx context.Con
 			return graphql.Null
 		}
 		return ec._StarterSetNotFoundError(ctx, sel, obj)
-	case model.StarterSetNotDraftError:
-		return ec._StarterSetNotDraftError(ctx, sel, &obj)
-	case *model.StarterSetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetNotDraftError(ctx, sel, obj)
 	case model.SetStarterSetUnlockNpcAvatarsSuccess:
 		return ec._SetStarterSetUnlockNpcAvatarsSuccess(ctx, sel, &obj)
 	case *model.SetStarterSetUnlockNpcAvatarsSuccess:
@@ -40100,7 +40065,7 @@ func (ec *executionContext) _StarterSetNameAlreadyInUseError(ctx context.Context
 	return out
 }
 
-var starterSetNotDraftErrorImplementors = []string{"StarterSetNotDraftError", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult"}
+var starterSetNotDraftErrorImplementors = []string{"StarterSetNotDraftError", "DeleteStarterSetResult"}
 
 func (ec *executionContext) _StarterSetNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.StarterSetNotDraftError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, starterSetNotDraftErrorImplementors)
@@ -40612,7 +40577,7 @@ func (ec *executionContext) _UseCreatureAsItemEffect(ctx context.Context, sel as
 	return out
 }
 
-var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "PublishStarterSetResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
+var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _ValidationErrors(ctx context.Context, sel ast.SelectionSet, obj *model.ValidationErrors) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, validationErrorsImplementors)
