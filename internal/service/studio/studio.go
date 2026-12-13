@@ -22,6 +22,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventdriven"
@@ -71,6 +72,9 @@ type Studio struct {
 	npcAvatars      *command.NPCAvatarHandler
 	npcAvatarQuery  *query.NPCAvatarHandler
 	npcAvatarIDs    domain.Identifier[npcavatar.ID]
+	starterSets     *command.StarterSetHandler
+	starterSetQuery *query.StarterSetHandler
+	starterSetIDs   domain.Identifier[starterset.ID]
 }
 
 // 購読者の id と名前。全サービスの購読者を 1 か所で見渡せるよう、一覧は internal/wiring が持って渡す
@@ -84,11 +88,12 @@ type Subscribers struct {
 	Boards      eventdriven.Subscriber
 	NPCMindsets eventdriven.Subscriber
 	NPCAvatars  eventdriven.Subscriber
+	StarterSets eventdriven.Subscriber
 }
 
 // registry は studio の DB で種別を合わせて照合したもの
 func New(config Config, registry *domaindef.Registry) (*Studio, error) {
-	store, err := eventstore.New(registry, operator.Types(), gamerule.Types(), studiorule.Types(), card.Types(), grantdeck.Types(), npcdeck.Types(), board.Types(), npcmindset.Types(), npcavatar.Types())
+	store, err := eventstore.New(registry, operator.Types(), gamerule.Types(), studiorule.Types(), card.Types(), grantdeck.Types(), npcdeck.Types(), board.Types(), npcmindset.Types(), npcavatar.Types(), starterset.Types())
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +124,8 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 	npcMindsetReader := repository.NewNPCMindsetReader()
 	npcAvatarIDs := identifier.New(registry, npcavatar.NewID)
 	npcAvatarReader := repository.NewNPCAvatarReader()
+	starterSetIDs := identifier.New(registry, starterset.NewID)
+	starterSetReader := repository.NewStarterSetReader()
 	return &Studio{
 		config:          config,
 		operators:       operators,
@@ -148,6 +155,9 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		npcAvatars:      command.NewNPCAvatarHandler(store, npcAvatarIDs, npcDeckIDs, npcMindsetIDs, now),
 		npcAvatarQuery:  query.NewNPCAvatarHandler(npcAvatarReader.List, npcAvatarReader.Get),
 		npcAvatarIDs:    npcAvatarIDs,
+		starterSets:     command.NewStarterSetHandler(store, starterSetIDs, grantDeckIDs, boardIDs, npcAvatarIDs, now),
+		starterSetQuery: query.NewStarterSetHandler(starterSetReader.List, starterSetReader.Get),
+		starterSetIDs:   starterSetIDs,
 	}, nil
 }
 
@@ -161,6 +171,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 	boards := repository.NewBoardWriter(c.boardIDs, c.operatorIDs)
 	npcMindsets := repository.NewNPCMindsetWriter(c.npcMindsetIDs, c.operatorIDs)
 	npcAvatars := repository.NewNPCAvatarWriter(c.npcAvatarIDs, c.npcDeckIDs, c.npcMindsetIDs, c.operatorIDs)
+	starterSets := repository.NewStarterSetWriter(c.starterSetIDs, c.grantDeckIDs, c.boardIDs, c.npcAvatarIDs, c.operatorIDs)
 	return errors.Join(
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Operators,
@@ -316,7 +327,87 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				return applyNPCAvatar(ctx, npcAvatars, position, event)
 			},
 		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.StarterSets,
+			// 単位の決め方は boards と同じ。公開・使用不可のイベントは公開の枠のタグも持つが、単位はそのイベントのセット
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *starterset.StarterSetRegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.StarterSetNameRegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.StarterSetNameChangedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.StarterSetGrantDecksUnassignedEvent) eventdriven.Unit {
+					return idUnit(e.StarterSetID)
+				}),
+				eventdriven.On(func(e *starterset.StarterSetGrantDecksAssignedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.StarterSetUnlockBoardsUnassignedEvent) eventdriven.Unit {
+					return idUnit(e.StarterSetID)
+				}),
+				eventdriven.On(func(e *starterset.StarterSetUnlockBoardsAssignedEvent) eventdriven.Unit {
+					return idUnit(e.StarterSetID)
+				}),
+				eventdriven.On(func(e *starterset.StarterSetUnlockNPCAvatarsUnassignedEvent) eventdriven.Unit {
+					return idUnit(e.StarterSetID)
+				}),
+				eventdriven.On(func(e *starterset.StarterSetUnlockNPCAvatarsAssignedEvent) eventdriven.Unit {
+					return idUnit(e.StarterSetID)
+				}),
+				eventdriven.On(func(e *starterset.StarterSetPublishedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.StarterSetRetiredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.StarterSetDeletedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+			},
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyStarterSet(ctx, starterSets, position, event)
+			},
+		}),
 	)
+}
+
+// 当て方は applyBoard と同じ
+func applyStarterSet(ctx context.Context, starterSets *repository.StarterSetWriter, position int64, event domain.Event) error {
+	if _, ok := event.(*starterset.StarterSetRegisteredEvent); ok {
+		return starterSets.Upsert(ctx, readmodel.StarterSet{}.Evolve(position, event))
+	}
+	starterSetID, ok := starterSetIDOf(event)
+	if !ok {
+		return fmt.Errorf("studio: starter_sets does not apply %s", event.EventType())
+	}
+	state, err := starterSets.Get(ctx, starterSetID)
+	if err != nil {
+		return err
+	}
+	next := state.Evolve(position, event)
+	if next.Deleted {
+		return starterSets.Delete(ctx, next)
+	}
+	return starterSets.Upsert(ctx, next)
+}
+
+// 登録より後のスターターセットのイベントが指すセット（共通の口を持たせない理由は cardIDOf と同じ）
+func starterSetIDOf(event domain.Event) (starterset.ID, bool) {
+	switch e := event.(type) {
+	case *starterset.StarterSetNameRegisteredEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetNameChangedEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetGrantDecksUnassignedEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetGrantDecksAssignedEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetUnlockBoardsUnassignedEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetUnlockBoardsAssignedEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetUnlockNPCAvatarsUnassignedEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetUnlockNPCAvatarsAssignedEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetPublishedEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetRetiredEvent:
+		return e.StarterSetID, true
+	case *starterset.StarterSetDeletedEvent:
+		return e.StarterSetID, true
+	}
+	return 0, false
 }
 
 // 当て方は applyBoard と同じ
@@ -686,7 +777,7 @@ func (c *Studio) RegisterInitialRules(ctx context.Context) error {
 func (c *Studio) Mount(mux chi.Router, db *sql.DB) {
 	resolver := graphql.NewResolver(c.operatorList, c.gameRule, c.gameRuleQuery, c.studioRule, c.studioRuleQuery, c.cards, c.cardQuery,
 		c.grantDecks, c.grantDeckQuery, c.npcDecks, c.npcDeckQuery, c.boards, c.boardQuery, c.npcMindsets, c.npcMindsetQuery,
-		c.npcAvatars, c.npcAvatarQuery)
+		c.npcAvatars, c.npcAvatarQuery, c.starterSets, c.starterSetQuery)
 	graphql.NewHandler(mux, resolver, db, c.config.Verifier, c.config.Issuer, c.operators)
 }
 

@@ -7,75 +7,267 @@ package graphql
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
 	"github.com/google/uuid"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // RegisterStarterSet is the resolver for the registerStarterSet field.
 func (r *mutationResolver) RegisterStarterSet(ctx context.Context, input model.RegisterStarterSetInput) (model.RegisterStarterSetResult, error) {
-	panic(fmt.Errorf("not implemented: RegisterStarterSet - registerStarterSet"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	registered, err := r.starterSets.Register(ctx, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrStarterSetNameAlreadyInUse):
+		return &model.StarterSetNameAlreadyInUseError{Message: "starter set name already in use"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RegisterStarterSetSuccess{ID: registered.ID, Revision: registered.Revision}, nil
 }
 
 // RenameStarterSet is the resolver for the renameStarterSet field.
 func (r *mutationResolver) RenameStarterSet(ctx context.Context, input model.RenameStarterSetInput) (model.RenameStarterSetResult, error) {
-	panic(fmt.Errorf("not implemented: RenameStarterSet - renameStarterSet"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	renamed, err := r.starterSets.Rename(ctx, input.ID, input.Revision, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrStarterSetNotFound):
+		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetNameAlreadyInUse):
+		return &model.StarterSetNameAlreadyInUseError{Message: "starter set name already in use"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RenameStarterSetSuccess{ID: renamed.ID, Revision: renamed.Revision}, nil
 }
 
 // SetStarterSetGrantDecks is the resolver for the setStarterSetGrantDecks field.
 func (r *mutationResolver) SetStarterSetGrantDecks(ctx context.Context, input model.SetStarterSetGrantDecksInput) (model.SetStarterSetGrantDecksResult, error) {
-	panic(fmt.Errorf("not implemented: SetStarterSetGrantDecks - setStarterSetGrantDecks"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.starterSets.SetGrantDecks(ctx, input.ID, input.Revision, input.GrantDeckIds)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrStarterSetNotFound):
+		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.SetStarterSetGrantDecksSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // SetStarterSetUnlockBoards is the resolver for the setStarterSetUnlockBoards field.
 func (r *mutationResolver) SetStarterSetUnlockBoards(ctx context.Context, input model.SetStarterSetUnlockBoardsInput) (model.SetStarterSetUnlockBoardsResult, error) {
-	panic(fmt.Errorf("not implemented: SetStarterSetUnlockBoards - setStarterSetUnlockBoards"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.starterSets.SetUnlockBoards(ctx, input.ID, input.Revision, input.UnlockBoardIds)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrStarterSetNotFound):
+		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.SetStarterSetUnlockBoardsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // SetStarterSetUnlockNpcAvatars is the resolver for the setStarterSetUnlockNpcAvatars field.
 func (r *mutationResolver) SetStarterSetUnlockNpcAvatars(ctx context.Context, input model.SetStarterSetUnlockNpcAvatarsInput) (model.SetStarterSetUnlockNpcAvatarsResult, error) {
-	panic(fmt.Errorf("not implemented: SetStarterSetUnlockNpcAvatars - setStarterSetUnlockNpcAvatars"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.starterSets.SetUnlockNPCAvatars(ctx, input.ID, input.Revision, input.UnlockNpcAvatarIds)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrStarterSetNotFound):
+		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.SetStarterSetUnlockNpcAvatarsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // DeleteStarterSet is the resolver for the deleteStarterSet field.
 func (r *mutationResolver) DeleteStarterSet(ctx context.Context, input model.DeleteStarterSetInput) (model.DeleteStarterSetResult, error) {
-	panic(fmt.Errorf("not implemented: DeleteStarterSet - deleteStarterSet"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	err := r.starterSets.Delete(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrStarterSetNotFound):
+		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetNotDraft):
+		return &model.StarterSetNotDraftError{Message: "starter set is not draft"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.DeleteStarterSetSuccess{ID: input.ID}, nil
 }
 
 // PublishStarterSet is the resolver for the publishStarterSet field.
 func (r *mutationResolver) PublishStarterSet(ctx context.Context, input model.PublishStarterSetInput) (model.PublishStarterSetResult, error) {
-	panic(fmt.Errorf("not implemented: PublishStarterSet - publishStarterSet"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	published, err := r.starterSets.Publish(ctx, input.ID, input.Revision)
+	var limitReached *command.LimitReachedError
+	switch {
+	case errors.Is(err, command.ErrStarterSetNotFound):
+		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetLimitReached) && errors.As(err, &limitReached):
+		return &model.StarterSetLimitReachedError{Message: "published starter set limit reached", Max: limitReached.Max}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.PublishStarterSetSuccess{ID: published.ID, Revision: published.Revision}, nil
 }
 
 // RetireStarterSet is the resolver for the retireStarterSet field.
 func (r *mutationResolver) RetireStarterSet(ctx context.Context, input model.RetireStarterSetInput) (model.RetireStarterSetResult, error) {
-	panic(fmt.Errorf("not implemented: RetireStarterSet - retireStarterSet"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	retired, err := r.starterSets.Retire(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrStarterSetNotFound):
+		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrInvalidStarterSetStatusTransition):
+		return &model.InvalidStarterSetStatusTransitionError{Message: "invalid starter set status transition"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RetireStarterSetSuccess{ID: retired.ID, Revision: retired.Revision}, nil
 }
 
 // StarterSets is the resolver for the starterSets field.
 func (r *queryResolver) StarterSets(ctx context.Context, filter *model.StarterSetFilter, first *int, after *string) (model.StarterSetsResult, error) {
-	panic(fmt.Errorf("not implemented: StarterSets - starterSets"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	starterSetFilter, err := toStarterSetFilter(filter)
+	if err != nil {
+		return nil, err
+	}
+	connection, err := r.starterSetsReader.List(ctx, starterSetFilter, first, after)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return toStarterSetConnection(connection)
 }
 
 // StarterSet is the resolver for the starterSet field.
 func (r *queryResolver) StarterSet(ctx context.Context, id uuid.UUID) (model.StarterSetResult, error) {
-	panic(fmt.Errorf("not implemented: StarterSet - starterSet"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	starterSet, err := r.starterSetsReader.Get(ctx, id)
+	if errors.Is(err, query.ErrStarterSetNotFound) {
+		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return fromQueryStarterSet(starterSet)
 }
 
 // GrantDecks is the resolver for the grantDecks field.
 func (r *starterSetResolver) GrantDecks(ctx context.Context, obj *model.StarterSet) ([]*model.GrantDeck, error) {
-	panic(fmt.Errorf("not implemented: GrantDecks - grantDecks"))
+	grantDecks := make([]*model.GrantDeck, 0, len(obj.GrantDeckIDs))
+	for _, id := range obj.GrantDeckIDs {
+		grantDeck, err := r.grantDecksReader.Get(ctx, id)
+		// 割り当てたデッキは公開中で、公開したデッキは消せないため、無いのは投影が遅れているときだけ。画面を止めずに飛ばす
+		if errors.Is(err, query.ErrGrantDeckNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		converted, err := fromQueryGrantDeck(grantDeck)
+		if err != nil {
+			return nil, err
+		}
+		grantDecks = append(grantDecks, converted)
+	}
+	return grantDecks, nil
 }
 
 // UnlockBoards is the resolver for the unlockBoards field.
 func (r *starterSetResolver) UnlockBoards(ctx context.Context, obj *model.StarterSet) ([]*model.Board, error) {
-	panic(fmt.Errorf("not implemented: UnlockBoards - unlockBoards"))
+	boards := make([]*model.Board, 0, len(obj.UnlockBoardIDs))
+	for _, id := range obj.UnlockBoardIDs {
+		board, err := r.boardsReader.Get(ctx, id)
+		// 理由は GrantDecks と同じ
+		if errors.Is(err, query.ErrBoardNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		converted, err := fromQueryBoard(board)
+		if err != nil {
+			return nil, err
+		}
+		boards = append(boards, converted)
+	}
+	return boards, nil
 }
 
 // UnlockNpcAvatars is the resolver for the unlockNpcAvatars field.
 func (r *starterSetResolver) UnlockNpcAvatars(ctx context.Context, obj *model.StarterSet) ([]*model.NpcAvatar, error) {
-	panic(fmt.Errorf("not implemented: UnlockNpcAvatars - unlockNpcAvatars"))
+	npcAvatars := make([]*model.NpcAvatar, 0, len(obj.UnlockNPCAvatarIDs))
+	for _, id := range obj.UnlockNPCAvatarIDs {
+		npcAvatar, err := r.npcAvatarsReader.Get(ctx, id)
+		// 理由は GrantDecks と同じ
+		if errors.Is(err, query.ErrNPCAvatarNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		converted, err := fromQueryNPCAvatar(npcAvatar)
+		if err != nil {
+			return nil, err
+		}
+		npcAvatars = append(npcAvatars, converted)
+	}
+	return npcAvatars, nil
 }
 
 // StarterSet returns StarterSetResolver implementation.

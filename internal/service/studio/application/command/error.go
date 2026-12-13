@@ -2,6 +2,7 @@ package command
 
 import (
 	"errors"
+	"fmt"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 )
@@ -50,7 +51,29 @@ var (
 	ErrBoardNameAlreadyInUse        = errors.New("command: board name already in use")
 	ErrBoardNotDraft                = errors.New("command: board is not draft")
 	ErrInvalidBoardStatusTransition = errors.New("command: invalid board status transition")
+	// 無い・削除したスターターセット
+	ErrStarterSetNotFound                = errors.New("command: starter set not found")
+	ErrStarterSetNameAlreadyInUse        = errors.New("command: starter set name already in use")
+	ErrStarterSetNotDraft                = errors.New("command: starter set is not draft")
+	ErrInvalidStarterSetStatusTransition = errors.New("command: invalid starter set status transition")
+	// 公開中のスターターセットの数の上限に達している。上限の値は LimitReachedError で受け取る
+	ErrStarterSetLimitReached = errors.New("command: starter set limit reached")
 	// 画面が見ていた revision より後に、ほかの操作で変わっていた（読んでから保存するまでの間を含む）。
 	// 比べる流れ（boundary.Change）が返すものと同じ値にする（読み替えの分岐を操作ごとに書かないため）
 	ErrRevisionConflict = boundary.ErrRevisionConflict
 )
+
+// 上限に達した。画面が「N 個まで」と文言に出せるよう、そのときの上限の値を持つ（studio は上限の値を書き写さないため）。
+// errors.Is は理由ごとの Err...LimitReached と一致する（値の要らない呼び出し側は、理由だけで見分けられる）
+type LimitReachedError struct {
+	reason error
+	Max    int
+}
+
+func (e *LimitReachedError) Error() string {
+	return fmt.Sprintf("%s (max %d)", e.reason, e.Max)
+}
+
+func (e *LimitReachedError) Unwrap() error {
+	return e.reason
+}

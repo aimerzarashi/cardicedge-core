@@ -146,6 +146,24 @@ type NPCAvatarReader interface {
 	Get(ctx context.Context, id uuid.UUID) (query.NPCAvatar, error)
 }
 
+// 実装は command.StarterSetHandler
+type StarterSetCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedStarterSet, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedStarterSet, error)
+	SetGrantDecks(ctx context.Context, id uuid.UUID, revision int64, grantDeckIDs []uuid.UUID) (command.ChangedStarterSet, error)
+	SetUnlockBoards(ctx context.Context, id uuid.UUID, revision int64, boardIDs []uuid.UUID) (command.ChangedStarterSet, error)
+	SetUnlockNPCAvatars(ctx context.Context, id uuid.UUID, revision int64, npcAvatarIDs []uuid.UUID) (command.ChangedStarterSet, error)
+	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedStarterSet, error)
+	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedStarterSet, error)
+	Delete(ctx context.Context, id uuid.UUID, revision int64) error
+}
+
+// 実装は query.StarterSetHandler
+type StarterSetReader interface {
+	List(ctx context.Context, filter query.StarterSetFilter, first *int, after *string) (pagination.Connection[query.StarterSet], error)
+	Get(ctx context.Context, id uuid.UUID) (query.StarterSet, error)
+}
+
 // DCB での作り直しの途中（core#220）。操作は Step ごとに足し、まだの resolver は gqlgen の雛形（panic）のまま
 type Resolver struct {
 	operators         OperatorReader
@@ -165,6 +183,8 @@ type Resolver struct {
 	npcMindsetsReader NPCMindsetReader
 	npcAvatars        NPCAvatarCommands
 	npcAvatarsReader  NPCAvatarReader
+	starterSets       StarterSetCommands
+	starterSetsReader StarterSetReader
 }
 
 func NewResolver(
@@ -177,6 +197,7 @@ func NewResolver(
 	boards BoardCommands, boardsReader BoardReader,
 	npcMindsets NPCMindsetCommands, npcMindsetsReader NPCMindsetReader,
 	npcAvatars NPCAvatarCommands, npcAvatarsReader NPCAvatarReader,
+	starterSets StarterSetCommands, starterSetsReader StarterSetReader,
 ) *Resolver {
 	return &Resolver{
 		operators:         operators,
@@ -196,5 +217,7 @@ func NewResolver(
 		npcMindsetsReader: npcMindsetsReader,
 		npcAvatars:        npcAvatars,
 		npcAvatarsReader:  npcAvatarsReader,
+		starterSets:       starterSets,
+		starterSetsReader: starterSetsReader,
 	}
 }
