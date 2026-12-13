@@ -9,11 +9,12 @@ import (
 // id は自動で振らない（DB ごと・起動の順番で変わりうるため）。1000 から順に、サービスをまたいで重ならないように振る。
 // 種類（投影かポリシーか）は、サービスが Hub に登録するときに決まる
 var studioSubscribers = studio.Subscribers{
-	Operators:  eventdriven.NewSubscriber(1000, "operators"),
-	GameRule:   eventdriven.NewSubscriber(1001, "game_rules"),
-	StudioRule: eventdriven.NewSubscriber(1002, "studio_rules"),
-	Cards:      eventdriven.NewSubscriber(1003, "cards"),
-	GrantDecks: eventdriven.NewSubscriber(1004, "grant_decks"),
-	NPCDecks:   eventdriven.NewSubscriber(1005, "npc_decks"),
-	Boards:     eventdriven.NewSubscriber(1006, "boards"),
+	Operators:   eventdriven.NewSubscriber(1000, "operators"),
+	GameRule:    eventdriven.NewSubscriber(1001, "game_rules"),
+	StudioRule:  eventdriven.NewSubscriber(1002, "studio_rules"),
+	Cards:       eventdriven.NewSubscriber(1003, "cards"),
+	GrantDecks:  eventdriven.NewSubscriber(1004, "grant_decks"),
+	NPCDecks:    eventdriven.NewSubscriber(1005, "npc_decks"),
+	Boards:      eventdriven.NewSubscriber(1006, "boards"),
+	NPCMindsets: eventdriven.NewSubscriber(1007, "npc_mindsets"),
 }

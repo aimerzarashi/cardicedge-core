@@ -64,17 +64,21 @@ type Studio struct {
 	boards          *command.BoardHandler
 	boardQuery      *query.BoardHandler
 	boardIDs        domain.Identifier[board.ID]
+	npcMindsets     *command.NPCMindsetHandler
+	npcMindsetQuery *query.NPCMindsetHandler
+	npcMindsetIDs   domain.Identifier[npcmindset.ID]
 }
 
 // 購読者の id と名前。全サービスの購読者を 1 か所で見渡せるよう、一覧は internal/wiring が持って渡す
 type Subscribers struct {
-	Operators  eventdriven.Subscriber
-	GameRule   eventdriven.Subscriber
-	StudioRule eventdriven.Subscriber
-	Cards      eventdriven.Subscriber
-	GrantDecks eventdriven.Subscriber
-	NPCDecks   eventdriven.Subscriber
-	Boards     eventdriven.Subscriber
+	Operators   eventdriven.Subscriber
+	GameRule    eventdriven.Subscriber
+	StudioRule  eventdriven.Subscriber
+	Cards       eventdriven.Subscriber
+	GrantDecks  eventdriven.Subscriber
+	NPCDecks    eventdriven.Subscriber
+	Boards      eventdriven.Subscriber
+	NPCMindsets eventdriven.Subscriber
 }
 
 // registry は studio の DB で種別を合わせて照合したもの
@@ -106,6 +110,8 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 	studioRule := command.NewStudioRuleHandler(store, studioRuleIDs, now)
 	boardIDs := identifier.New(registry, board.NewID)
 	boardReader := repository.NewBoardReader()
+	npcMindsetIDs := identifier.New(registry, npcmindset.NewID)
+	npcMindsetReader := repository.NewNPCMindsetReader()
 	return &Studio{
 		config:          config,
 		operators:       operators,
@@ -129,6 +135,9 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		boards:          command.NewBoardHandler(store, boardIDs, studioRule.GetDefault, now),
 		boardQuery:      query.NewBoardHandler(boardReader.List, boardReader.Get, studioRule.GetDefault),
 		boardIDs:        boardIDs,
+		npcMindsets:     command.NewNPCMindsetHandler(store, npcMindsetIDs, now),
+		npcMindsetQuery: query.NewNPCMindsetHandler(npcMindsetReader.List, npcMindsetReader.Get),
+		npcMindsetIDs:   npcMindsetIDs,
 	}, nil
 }
 
@@ -140,6 +149,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 	grantDecks := repository.NewGrantDeckWriter(c.grantDeckIDs, c.cardIDs, c.operatorIDs)
 	npcDecks := repository.NewNPCDeckWriter(c.npcDeckIDs, c.cardIDs, c.operatorIDs)
 	boards := repository.NewBoardWriter(c.boardIDs, c.operatorIDs)
+	npcMindsets := repository.NewNPCMindsetWriter(c.npcMindsetIDs, c.operatorIDs)
 	return errors.Join(
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Operators,
@@ -253,7 +263,69 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				return applyBoard(ctx, boards, position, event)
 			},
 		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.NPCMindsets,
+			// 単位の決め方は boards と同じ
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *npcmindset.NPCMindsetRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetNameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetNameChangedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetActionWeightsChangedEvent) eventdriven.Unit {
+					return idUnit(e.NPCMindsetID)
+				}),
+				eventdriven.On(func(e *npcmindset.NPCMindsetCriterionWeightsChangedEvent) eventdriven.Unit {
+					return idUnit(e.NPCMindsetID)
+				}),
+				eventdriven.On(func(e *npcmindset.NPCMindsetPublishedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetRetiredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetDeletedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+			},
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyNPCMindset(ctx, npcMindsets, position, event)
+			},
+		}),
 	)
+}
+
+// 当て方は applyBoard と同じ
+func applyNPCMindset(ctx context.Context, npcMindsets *repository.NPCMindsetWriter, position int64, event domain.Event) error {
+	if _, ok := event.(*npcmindset.NPCMindsetRegisteredEvent); ok {
+		return npcMindsets.Upsert(ctx, readmodel.NPCMindset{}.Evolve(position, event))
+	}
+	npcMindsetID, ok := npcMindsetIDOf(event)
+	if !ok {
+		return fmt.Errorf("studio: npc_mindsets does not apply %s", event.EventType())
+	}
+	state, err := npcMindsets.Get(ctx, npcMindsetID)
+	if err != nil {
+		return err
+	}
+	next := state.Evolve(position, event)
+	if next.Deleted {
+		return npcMindsets.Delete(ctx, next)
+	}
+	return npcMindsets.Upsert(ctx, next)
+}
+
+// 登録より後の思考パターンのイベントが指す思考パターン（共通の口を持たせない理由は cardIDOf と同じ）
+func npcMindsetIDOf(event domain.Event) (npcmindset.ID, bool) {
+	switch e := event.(type) {
+	case *npcmindset.NPCMindsetNameRegisteredEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetNameChangedEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetActionWeightsChangedEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetCriterionWeightsChangedEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetPublishedEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetRetiredEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetDeletedEvent:
+		return e.NPCMindsetID, true
+	}
+	return 0, false
 }
 
 // 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrBoardNotProjected で止まり、受け箱に残る）。
