@@ -164,6 +164,29 @@ var Types = Catalog{
 				{ID: 1708, Name: "NPCMindsetNameChangedEvent"},
 			},
 		},
+		{
+			Name:        "npcavatar",
+			EntityTypes: []NamedTypeDef{{ID: 1800, Name: "NPCAvatar"}},
+			TagTypes: []NamedTypeDef{
+				{ID: 1800, Name: "NPCAvatarDecksSpecTag"},
+				{ID: 1801, Name: "NPCAvatarMindsetsSpecTag"},
+				{ID: 1802, Name: "NPCAvatarLifecycleTag"},
+				{ID: 1803, Name: "NPCAvatarNameTag"},
+				{ID: 1804, Name: "NPCAvatarNameOwnerTag"},
+			},
+			EventTypes: []NamedTypeDef{
+				{ID: 1801, Name: "NPCAvatarRegisteredEvent"},
+				{ID: 1802, Name: "NPCAvatarDecksUnassignedEvent"},
+				{ID: 1803, Name: "NPCAvatarDecksAssignedEvent"},
+				{ID: 1804, Name: "NPCAvatarMindsetsUnassignedEvent"},
+				{ID: 1805, Name: "NPCAvatarMindsetsAssignedEvent"},
+				{ID: 1806, Name: "NPCAvatarPublishedEvent"},
+				{ID: 1807, Name: "NPCAvatarRetiredEvent"},
+				{ID: 1808, Name: "NPCAvatarDeletedEvent"},
+				{ID: 1809, Name: "NPCAvatarNameRegisteredEvent"},
+				{ID: 1810, Name: "NPCAvatarNameChangedEvent"},
+			},
+		},
 	},
 }
 

@@ -1,0 +1,20 @@
+package npcavatar
+
+import "errors"
+
+var (
+	ErrInvalidNPCAvatarState     = errors.New("npc avatar: invalid state")
+	ErrInvalidNPCAvatarNameState = errors.New("npc avatar: invalid name state")
+	ErrNameAlreadyRegistered     = errors.New("npc avatar: name already registered")
+	// 登録していない・削除した NPC のアバターを操作しようとした
+	ErrNPCAvatarNotFound = errors.New("npc avatar: not found")
+	ErrNameEmpty         = errors.New("npc avatar: name is empty")
+	ErrNameTooLong       = errors.New("npc avatar: name is too long")
+	ErrStatusUnknown     = errors.New("npc avatar: unknown status")
+	// 準備中の NPC のアバターを使用不可にしようとした
+	ErrInvalidStatusTransition = errors.New("npc avatar: invalid status transition")
+	// 準備中でない NPC のアバターを削除しようとした
+	ErrNotDraft = errors.New("npc avatar: not draft")
+	// 割り当ての一覧に、同じデッキ・思考パターンが 2 つ以上ある
+	ErrAssignmentDuplicated = errors.New("npc avatar: assignment duplicated")
+)
