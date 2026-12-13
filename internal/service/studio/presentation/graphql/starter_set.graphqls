@@ -1,7 +1,7 @@
 # スターターセット（新しいプレイヤーに配るものを指すマスタ。1 セット 1 集約。core#92）。配るデッキ（配布デッキ）と解放するボードを
 # 公開 ID で指し、中身の写しは配布を始めるときに game が取る（セットを変えても、配り終えたプレイヤーには影響しない）。
-# 項目は「セットがプレイヤーに何をするか」で名付ける（grantDecks・unlockBoards・unlockNpcAvatars）。準備中のあいだだけ名前と中身を変えられ、削除できる。
-# 公開中にできるのは同時に 1 つだけ（入れ替えは今のセットを使用不可にしてから）
+# 項目は「セットがプレイヤーに何をするか」で名付ける（grantDecks・unlockBoards・unlockNpcAvatars）。名前と中身はどの状態でも変えられ、
+# 削除は準備中だけ（状態をほかの項目と依存させない。core#227）。公開中にできるのは同時に 1 つだけ（入れ替えは今のセットを使用不可にしてから）
 
 "スターターセット"
 type StarterSet {
@@ -11,7 +11,7 @@ type StarterSet {
   name: String!
   "状態（準備中・公開中・使用不可）"
   status: StarterSetStatus!
-  "配るデッキ（配布デッキ。割り当てた順。準備中のあいだは 0 件でもよく、公開中にするには 1 つ以上要る。使用不可にしたデッキも、外すまで含まれる）"
+  "配るデッキ（配布デッキ。割り当てた順。0 件でもよく、公開に条件は無い。使用不可にしたデッキも、外すまで含まれる）"
   grantDecks: [GrantDeck!]!
   "解放するボード（割り当てた順。0 件でもよい。使用不可にしたボードも、外すまで含まれる）"
   unlockBoards: [Board!]!
@@ -28,8 +28,8 @@ type StarterSet {
 # 準備中から使用不可へ直接は移れず、公開中から準備中へも戻れない。公開中にもう一度公開する・使用不可にもう一度使用不可にするのは、
 # 変わらない操作として成功する（ボードと同じ）
 """
-スターターセットの状態。準備中は名前・配るデッキ・解放するボードを自由に変えられる。公開中にできるのは同時に 1 つだけで、
-配るデッキが 1 つ以上あるとき。公開中は中身を変えられない（変えたいときは使用不可にして新しく作る）
+スターターセットの状態。公開するかしないかだけを表し、名前と中身はどの状態でも変えられる。公開中にできるのは同時に 1 つだけ。
+公開に中身の条件は無い（配れるかは、game が配布を始めるときに確かめる）。使用不可は新しいプレイヤーに配らない
 """
 enum StarterSetStatus {
   "準備中（登録したときの状態）"
@@ -58,7 +58,7 @@ type InvalidStarterSetStatusTransitionError {
   message: String!
 }
 
-"準備中でないスターターセットの名前・配るデッキ・解放するボードを変える、または削除しようとした（準備中のものだけ変えられる）"
+"準備中でないスターターセットを削除しようとした（準備中のものだけ消せる）"
 type StarterSetNotDraftError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
@@ -126,7 +126,7 @@ input RegisterStarterSetInput {
 }
 
 # 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
-"スターターセットを登録した（準備中。配るデッキと解放するボードは登録の後に指定する）"
+"スターターセットを登録した（準備中。配るデッキ・解放するボード・解放する NPC のアバターは登録の後に指定する）"
 type RegisterStarterSetSuccess {
   "登録したスターターセットの公開用の ID"
   id: UUID!
@@ -155,13 +155,12 @@ type RenameStarterSetSuccess {
   revision: BigInt!
 }
 
-"スターターセットの名前の変更の結果（準備中のものだけ変えられる）"
+"スターターセットの名前の変更の結果"
 union RenameStarterSetResult =
     RenameStarterSetSuccess
   | ValidationErrors
   | StarterSetNotFoundError
   | StarterSetNameAlreadyInUseError
-  | StarterSetNotDraftError
   | RevisionConflictError
   | ForbiddenError
 
@@ -184,7 +183,7 @@ type SetStarterSetGrantDecksSuccess {
 }
 
 """
-スターターセットの配るデッキの指定の結果（準備中のものだけ変えられる）。
+スターターセットの配るデッキの指定の結果。
 入力の誤りは ValidationErrors（項目名は grantDeckIds.<番号>。同じデッキの 2 つ目以降は重複、無い・削除した・配布デッキでないものは存在しない、
 新しく入れる公開中でないデッキは使えない）
 """
@@ -192,7 +191,6 @@ union SetStarterSetGrantDecksResult =
     SetStarterSetGrantDecksSuccess
   | ValidationErrors
   | StarterSetNotFoundError
-  | StarterSetNotDraftError
   | RevisionConflictError
   | ForbiddenError
 
@@ -215,7 +213,7 @@ type SetStarterSetUnlockBoardsSuccess {
 }
 
 """
-スターターセットの解放するボードの指定の結果（準備中のものだけ変えられる）。
+スターターセットの解放するボードの指定の結果。
 入力の誤りは ValidationErrors（項目名は unlockBoardIds.<番号>。同じボードの 2 つ目以降は重複、無い・削除した・ボードでないものは存在しない、
 新しく入れる公開中でないボードは使えない）
 """
@@ -223,7 +221,6 @@ union SetStarterSetUnlockBoardsResult =
     SetStarterSetUnlockBoardsSuccess
   | ValidationErrors
   | StarterSetNotFoundError
-  | StarterSetNotDraftError
   | RevisionConflictError
   | ForbiddenError
 
@@ -246,7 +243,7 @@ type SetStarterSetUnlockNpcAvatarsSuccess {
 }
 
 """
-スターターセットの解放する NPC のアバターの指定の結果（準備中のものだけ変えられる）。
+スターターセットの解放する NPC のアバターの指定の結果。
 入力の誤りは ValidationErrors（項目名は unlockNpcAvatarIds.<番号>。同じアバターの 2 つ目以降は重複、無い・削除した・NPC のアバターでないものは存在しない、
 新しく入れる公開中でないアバターは使えない）
 """
@@ -254,7 +251,6 @@ union SetStarterSetUnlockNpcAvatarsResult =
     SetStarterSetUnlockNpcAvatarsSuccess
   | ValidationErrors
   | StarterSetNotFoundError
-  | StarterSetNotDraftError
   | RevisionConflictError
   | ForbiddenError
 
@@ -298,13 +294,11 @@ type PublishStarterSetSuccess {
 
 """
 スターターセットの公開の結果（準備中・使用不可から公開中にできる）。
-公開するときは、配るデッキが 1 つ以上あること（無ければ ValidationErrors の grantDecks が必須）と、
-ほかに公開中のスターターセットが無いこと（あれば StarterSetLimitReachedError）を確かめる。解放するボードは 0 件でもよい。
-すでに公開中なら確かめない。公開した後は、配るデッキと解放するボードを変えられない
+公開するときは、ほかに公開中のスターターセットが無いこと（あれば StarterSetLimitReachedError）だけを確かめる。
+すでに公開中なら確かめない
 """
 union PublishStarterSetResult =
     PublishStarterSetSuccess
-  | ValidationErrors
   | StarterSetNotFoundError
   | StarterSetLimitReachedError
   | RevisionConflictError
@@ -340,22 +334,22 @@ extend type Mutation {
     "登録するスターターセット"
     input: RegisterStarterSetInput!
   ): RegisterStarterSetResult!
-  "スターターセットの名前を変える（準備中のものだけ。紐づいたオペレーターだけ）"
+  "スターターセットの名前を変える（紐づいたオペレーターだけ）"
   renameStarterSet(
     "変える内容"
     input: RenameStarterSetInput!
   ): RenameStarterSetResult!
-  "スターターセットの配るデッキを指定する（今の指定を、渡した一覧に置き換える。外すのも同じ操作。準備中のものだけ。紐づいたオペレーターだけ）"
+  "スターターセットの配るデッキを指定する（今の指定を、渡した一覧に置き換える。外すのも同じ操作。紐づいたオペレーターだけ）"
   setStarterSetGrantDecks(
     "変える内容"
     input: SetStarterSetGrantDecksInput!
   ): SetStarterSetGrantDecksResult!
-  "スターターセットの解放するボードを指定する（今の指定を、渡した一覧に置き換える。外すのも同じ操作。準備中のものだけ。紐づいたオペレーターだけ）"
+  "スターターセットの解放するボードを指定する（今の指定を、渡した一覧に置き換える。外すのも同じ操作。紐づいたオペレーターだけ）"
   setStarterSetUnlockBoards(
     "変える内容"
     input: SetStarterSetUnlockBoardsInput!
   ): SetStarterSetUnlockBoardsResult!
-  "スターターセットの解放する NPC のアバターを指定する（今の指定を、渡した一覧に置き換える。外すのも同じ操作。準備中のものだけ。紐づいたオペレーターだけ）"
+  "スターターセットの解放する NPC のアバターを指定する（今の指定を、渡した一覧に置き換える。外すのも同じ操作。紐づいたオペレーターだけ）"
   setStarterSetUnlockNpcAvatars(
     "変える内容"
     input: SetStarterSetUnlockNpcAvatarsInput!
@@ -365,7 +359,7 @@ extend type Mutation {
     "削除するスターターセット"
     input: DeleteStarterSetInput!
   ): DeleteStarterSetResult!
-  "スターターセットを公開中にする（配るデッキが 1 つ以上要り、公開中は同時に 1 つだけ。紐づいたオペレーターだけ）"
+  "スターターセットを公開中にする（公開中は同時に 1 つだけ。紐づいたオペレーターだけ）"
   publishStarterSet(
     "公開するスターターセット"
     input: PublishStarterSetInput!
