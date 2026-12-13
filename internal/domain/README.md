@@ -118,7 +118,6 @@ graph TD
   startergrant -.-> npcavatar
   startergrant -.-> player
   starterset -.-> board
-  starterset -.-> gamerule
   starterset -.-> grantdeck
   starterset -.-> npcavatar
   npcavatar -.-> npcdeck
