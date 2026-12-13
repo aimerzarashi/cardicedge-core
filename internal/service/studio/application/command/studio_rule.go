@@ -100,6 +100,43 @@ func (c *StudioRuleHandler) ChangeBoardSpec(ctx context.Context, id uuid.UUID, r
 	return ChangedStudioRule{ID: id, Revision: next}, nil
 }
 
+// コマンドが確かめに使う studio_rules の読み方。どのルールを読むかを決めるまで、名前「デフォルト」のルールのボードの spec を使う（core#226 の決定 F）
+type GetStudioRuleFunc func(ctx context.Context) (studiorule.BoardSpec, error)
+
+// 名前「デフォルト」のルールのボードの spec を読む。読み方と、使う側の Save の条件に入れない理由は GameRuleHandler.GetDefault と同じ
+// （ルールの変更とボードの操作を衝突させないため）。無ければ ErrDefaultStudioRuleNotFound
+func (c *StudioRuleHandler) GetDefault(ctx context.Context) (studiorule.BoardSpec, error) {
+	name, err := studiorule.NewName(domain.DefaultName)
+	if err != nil {
+		return studiorule.BoardSpec{}, err
+	}
+	loaded, err := c.store.Load(ctx, studiorule.StudioRuleNameTag(name))
+	if err != nil {
+		return studiorule.BoardSpec{}, err
+	}
+	nameState, err := studiorule.EvolveStudioRuleName(name, loaded)
+	if err != nil {
+		return studiorule.BoardSpec{}, err
+	}
+	studioRuleID, ok := nameState.Users[domain.NormalizeName(name.String())]
+	if !ok {
+		return studiorule.BoardSpec{}, ErrDefaultStudioRuleNotFound
+	}
+	specLoaded, err := c.store.Load(ctx, studiorule.StudioRuleBoardSpecTag(studioRuleID))
+	if err != nil {
+		return studiorule.BoardSpec{}, err
+	}
+	state, err := studiorule.EvolveStudioRuleBoardSpec(studiorule.StudioRuleBoardSpecInitialState(studioRuleID), specLoaded)
+	if err != nil {
+		return studiorule.BoardSpec{}, err
+	}
+	registered, ok := state.(studiorule.StudioRuleBoardSpec)
+	if !ok {
+		return studiorule.BoardSpec{}, ErrDefaultStudioRuleNotFound
+	}
+	return registered.Spec, nil
+}
+
 func (c *StudioRuleHandler) register(ctx context.Context, name studiorule.Name) (ChangedStudioRule, error) {
 	// 取引の外で読む理由は OperatorHandler.register と同じ
 	loaded, err := c.store.Load(ctx, studiorule.StudioRuleNameTag(name))

@@ -7,65 +7,223 @@ package graphql
 
 import (
 	"context"
-	"fmt"
+	"errors"
 
 	"github.com/google/uuid"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 // RegisterNpcAvatar is the resolver for the registerNpcAvatar field.
 func (r *mutationResolver) RegisterNpcAvatar(ctx context.Context, input model.RegisterNpcAvatarInput) (model.RegisterNpcAvatarResult, error) {
-	panic(fmt.Errorf("not implemented: RegisterNpcAvatar - registerNpcAvatar"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	registered, err := r.npcAvatars.Register(ctx, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrNPCAvatarNameAlreadyInUse):
+		return &model.NpcAvatarNameAlreadyInUseError{Message: "npc avatar name already in use"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RegisterNpcAvatarSuccess{ID: registered.ID, Revision: registered.Revision}, nil
 }
 
 // RenameNpcAvatar is the resolver for the renameNpcAvatar field.
 func (r *mutationResolver) RenameNpcAvatar(ctx context.Context, input model.RenameNpcAvatarInput) (model.RenameNpcAvatarResult, error) {
-	panic(fmt.Errorf("not implemented: RenameNpcAvatar - renameNpcAvatar"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	renamed, err := r.npcAvatars.Rename(ctx, input.ID, input.Revision, input.Name)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrNPCAvatarNotFound):
+		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrNPCAvatarNameAlreadyInUse):
+		return &model.NpcAvatarNameAlreadyInUseError{Message: "npc avatar name already in use"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RenameNpcAvatarSuccess{ID: renamed.ID, Revision: renamed.Revision}, nil
 }
 
 // SetNpcAvatarDecks is the resolver for the setNpcAvatarDecks field.
 func (r *mutationResolver) SetNpcAvatarDecks(ctx context.Context, input model.SetNpcAvatarDecksInput) (model.SetNpcAvatarDecksResult, error) {
-	panic(fmt.Errorf("not implemented: SetNpcAvatarDecks - setNpcAvatarDecks"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.npcAvatars.SetDecks(ctx, input.ID, input.Revision, input.DeckIds)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrNPCAvatarNotFound):
+		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.SetNpcAvatarDecksSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // SetNpcAvatarMindsets is the resolver for the setNpcAvatarMindsets field.
 func (r *mutationResolver) SetNpcAvatarMindsets(ctx context.Context, input model.SetNpcAvatarMindsetsInput) (model.SetNpcAvatarMindsetsResult, error) {
-	panic(fmt.Errorf("not implemented: SetNpcAvatarMindsets - setNpcAvatarMindsets"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	changed, err := r.npcAvatars.SetMindsets(ctx, input.ID, input.Revision, input.MindsetIds)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	switch {
+	case errors.Is(err, command.ErrNPCAvatarNotFound):
+		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.SetNpcAvatarMindsetsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // DeleteNpcAvatar is the resolver for the deleteNpcAvatar field.
 func (r *mutationResolver) DeleteNpcAvatar(ctx context.Context, input model.DeleteNpcAvatarInput) (model.DeleteNpcAvatarResult, error) {
-	panic(fmt.Errorf("not implemented: DeleteNpcAvatar - deleteNpcAvatar"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	err := r.npcAvatars.Delete(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrNPCAvatarNotFound):
+		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrNPCAvatarNotDraft):
+		return &model.NpcAvatarNotDraftError{Message: "npc avatar is not draft"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.DeleteNpcAvatarSuccess{ID: input.ID}, nil
 }
 
 // PublishNpcAvatar is the resolver for the publishNpcAvatar field.
 func (r *mutationResolver) PublishNpcAvatar(ctx context.Context, input model.PublishNpcAvatarInput) (model.PublishNpcAvatarResult, error) {
-	panic(fmt.Errorf("not implemented: PublishNpcAvatar - publishNpcAvatar"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	published, err := r.npcAvatars.Publish(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrNPCAvatarNotFound):
+		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.PublishNpcAvatarSuccess{ID: published.ID, Revision: published.Revision}, nil
 }
 
 // RetireNpcAvatar is the resolver for the retireNpcAvatar field.
 func (r *mutationResolver) RetireNpcAvatar(ctx context.Context, input model.RetireNpcAvatarInput) (model.RetireNpcAvatarResult, error) {
-	panic(fmt.Errorf("not implemented: RetireNpcAvatar - retireNpcAvatar"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	retired, err := r.npcAvatars.Retire(ctx, input.ID, input.Revision)
+	switch {
+	case errors.Is(err, command.ErrNPCAvatarNotFound):
+		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrInvalidNPCAvatarStatusTransition):
+		return &model.InvalidNpcAvatarStatusTransitionError{Message: "invalid npc avatar status transition"}, nil
+	case errors.Is(err, command.ErrRevisionConflict):
+		return &model.RevisionConflictError{Message: "revision conflict"}, nil
+	case err != nil:
+		return nil, err
+	}
+	return &model.RetireNpcAvatarSuccess{ID: retired.ID, Revision: retired.Revision}, nil
 }
 
 // Decks is the resolver for the decks field.
 func (r *npcAvatarResolver) Decks(ctx context.Context, obj *model.NpcAvatar) ([]*model.NpcDeck, error) {
-	panic(fmt.Errorf("not implemented: Decks - decks"))
+	decks := make([]*model.NpcDeck, 0, len(obj.DeckIDs))
+	for _, id := range obj.DeckIDs {
+		npcDeck, err := r.npcDecksReader.Get(ctx, id)
+		// 割り当てたデッキは公開中で、公開したデッキは消せないため、無いのは投影が遅れているときだけ。画面を止めずに飛ばす
+		if errors.Is(err, query.ErrNPCDeckNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		deck, err := fromQueryNpcDeck(npcDeck)
+		if err != nil {
+			return nil, err
+		}
+		decks = append(decks, deck)
+	}
+	return decks, nil
 }
 
 // Mindsets is the resolver for the mindsets field.
 func (r *npcAvatarResolver) Mindsets(ctx context.Context, obj *model.NpcAvatar) ([]*model.NpcMindset, error) {
-	panic(fmt.Errorf("not implemented: Mindsets - mindsets"))
+	mindsets := make([]*model.NpcMindset, 0, len(obj.MindsetIDs))
+	for _, id := range obj.MindsetIDs {
+		npcMindset, err := r.npcMindsetsReader.Get(ctx, id)
+		// 割り当てた思考パターンは公開中で、公開したものは消せないため、無いのは投影が遅れているときだけ。画面を止めずに飛ばす
+		if errors.Is(err, query.ErrNPCMindsetNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		mindset, err := fromQueryNPCMindset(npcMindset)
+		if err != nil {
+			return nil, err
+		}
+		mindsets = append(mindsets, mindset)
+	}
+	return mindsets, nil
 }
 
 // NpcAvatars is the resolver for the npcAvatars field.
 func (r *queryResolver) NpcAvatars(ctx context.Context, filter *model.NpcAvatarFilter, first *int, after *string) (model.NpcAvatarsResult, error) {
-	panic(fmt.Errorf("not implemented: NpcAvatars - npcAvatars"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	npcAvatarFilter, err := toNPCAvatarFilter(filter)
+	if err != nil {
+		return nil, err
+	}
+	connection, err := r.npcAvatarsReader.List(ctx, npcAvatarFilter, first, after)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return toNPCAvatarConnection(connection)
 }
 
 // NpcAvatar is the resolver for the npcAvatar field.
 func (r *queryResolver) NpcAvatar(ctx context.Context, id uuid.UUID) (model.NpcAvatarResult, error) {
-	panic(fmt.Errorf("not implemented: NpcAvatar - npcAvatar"))
+	if forbidden := requireOperator(ctx); forbidden != nil {
+		return forbidden, nil
+	}
+	npcAvatar, err := r.npcAvatarsReader.Get(ctx, id)
+	if errors.Is(err, query.ErrNPCAvatarNotFound) {
+		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return fromQueryNPCAvatar(npcAvatar)
 }
 
 // NpcAvatar returns NpcAvatarResolver implementation.

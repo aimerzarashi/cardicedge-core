@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// 公開できない理由（BaseCountProblem・NoCheckpointProblem・UnreachableTilesProblem・UnpairedTilesProblem）。理由は __typename で見分け、
+// 公開の条件を満たさない理由（BaseCountProblem・NoCheckpointProblem・UnreachableTilesProblem・UnpairedTilesProblem）。理由は __typename で見分け、
 // 座標を持つ理由は断片（... on BaseCountProblem 等）で取る
 type BoardPublishProblem interface {
 	IsBoardPublishProblem()
@@ -70,12 +70,12 @@ type CardsResult interface {
 	IsCardsResult()
 }
 
-// ボードの既定のルールの変更の結果（準備中のものだけ変えられる。どれか 1 つでも誤りがあれば、何も変えない）
+// ボードの既定のルールの変更の結果（状態によらず変えられる。どれか 1 つでも誤りがあれば、何も変えない）
 type ChangeBoardDefaultRulesResult interface {
 	IsChangeBoardDefaultRulesResult()
 }
 
-// ボードのレイアウトの変更の結果（準備中のものだけ変えられる。どれか 1 つでも誤りがあれば、何も変えない）
+// ボードのレイアウトの変更の結果（状態によらず変えられる。どれか 1 つでも誤りがあれば、何も変えない）
 type ChangeBoardLayoutResult interface {
 	IsChangeBoardLayoutResult()
 }
@@ -261,7 +261,7 @@ type OperatorsResult interface {
 	IsOperatorsResult()
 }
 
-// ボードの公開の結果（準備中・使用不可から公開中にできる。公開の条件を満たさなければ公開できない）
+// ボードの公開の結果（準備中・使用不可から公開中にできる。レイアウトが公開の条件を満たすかは確かめない）
 type PublishBoardResult interface {
 	IsPublishBoardResult()
 }
@@ -276,9 +276,7 @@ type PublishGrantDeckResult interface {
 	IsPublishGrantDeckResult()
 }
 
-// NPC のアバターの公開の結果（準備中・使用不可から公開中にできる）。
-// 公開するときは、使うデッキが 1 つ以上あること（無ければ ValidationErrors の decks が必須）と、
-// そのうち 1 つ以上が今も公開中であること（無ければ decks が使えない）を確かめる。すでに公開中なら確かめない
+// NPC のアバターの公開の結果（準備中・使用不可から公開中にできる。条件は無い）
 type PublishNpcAvatarResult interface {
 	IsPublishNpcAvatarResult()
 }
@@ -356,7 +354,7 @@ type RegisterStudioRuleResult interface {
 	IsRegisterStudioRuleResult()
 }
 
-// ボードの名前の変更の結果（準備中のものだけ変えられる）
+// ボードの名前の変更の結果（状態によらず変えられる）
 type RenameBoardResult interface {
 	IsRenameBoardResult()
 }
@@ -371,7 +369,7 @@ type RenameGrantDeckResult interface {
 	IsRenameGrantDeckResult()
 }
 
-// NPC のアバターの名前の変更の結果（準備中のものだけ変えられる）
+// NPC のアバターの名前の変更の結果（どの状態でも変えられる）
 type RenameNpcAvatarResult interface {
 	IsRenameNpcAvatarResult()
 }
@@ -381,7 +379,7 @@ type RenameNpcDeckResult interface {
 	IsRenameNpcDeckResult()
 }
 
-// NPC の思考パターンの名前の変更の結果（準備中のものだけ変えられる）
+// NPC の思考パターンの名前の変更の結果
 type RenameNpcMindsetResult interface {
 	IsRenameNpcMindsetResult()
 }
@@ -431,14 +429,14 @@ type SetGrantDeckCardCountsResult interface {
 	IsSetGrantDeckCardCountsResult()
 }
 
-// NPC のアバターへの使うデッキの割り当ての結果（準備中のものだけ変えられる）。
+// NPC のアバターへの使うデッキの割り当ての結果（どの状態でも変えられる）。
 // 入力の誤りは ValidationErrors（項目名は deckIds.<番号>。同じデッキの 2 つ目以降は重複、無い・削除したデッキは存在しない、
-// 新しく入れる公開中でないデッキは使えない）
+// 新しく入れる公開中でないデッキは使えない。デッキの中身（枚数の決まり等）は確かめない）
 type SetNpcAvatarDecksResult interface {
 	IsSetNpcAvatarDecksResult()
 }
 
-// NPC のアバターへの使う思考パターンの割り当ての結果（準備中のものだけ変えられる）。
+// NPC のアバターへの使う思考パターンの割り当ての結果（どの状態でも変えられる）。
 // 入力の誤りは ValidationErrors（項目名は mindsetIds.<番号>。同じ思考パターンの 2 つ目以降は重複、無い・削除した思考パターンは存在しない、
 // 新しく入れる公開中でない思考パターンは使えない）
 type SetNpcAvatarMindsetsResult interface {
@@ -450,14 +448,14 @@ type SetNpcDeckCardCountsResult interface {
 	IsSetNpcDeckCardCountsResult()
 }
 
-// NPC の思考パターンの行動の種類ごとの重みの変更の結果（準備中のものだけ変えられる）。
+// NPC の思考パターンの行動の種類ごとの重みの変更の結果。
 // 入力の誤りは ValidationErrors（項目名は weights.<番号>。同じ種類の 2 つ目以降は重複、範囲外の重みは weights.<番号>.weight の範囲外、
 // 種類が足りないときは weights が必須）
 type SetNpcMindsetActionWeightsResult interface {
 	IsSetNpcMindsetActionWeightsResult()
 }
 
-// NPC の思考パターンの採点基準ごとの重みの変更の結果（準備中のものだけ変えられる）。入力の誤りの項目名は行動の種類の重みと同じ
+// NPC の思考パターンの採点基準ごとの重みの変更の結果。入力の誤りの項目名は行動の種類の重みと同じ
 type SetNpcMindsetCriterionWeightsResult interface {
 	IsSetNpcMindsetCriterionWeightsResult()
 }
@@ -588,15 +586,17 @@ type Board struct {
 	Name string `json:"name"`
 	// 状態（準備中・公開中・使用不可）
 	Status BoardStatus `json:"status"`
-	// 幅（列の数。範囲は studioRule.board。登録した直後は 8 を範囲に収めた値）
+	// 幅（列の数。範囲は sizeRange。登録した直後は 8 を範囲に収めた値）
 	Width int `json:"width"`
-	// 高さ（行の数。範囲は studioRule.board。登録した直後は 8 を範囲に収めた値）
+	// 高さ（行の数。範囲は sizeRange。登録した直後は 8 を範囲に収めた値）
 	Height int `json:"height"`
+	// 幅・高さに選べる範囲（「デフォルト」の studio_rule のボードの spec。レイアウトを変えるときに core が確かめる範囲と同じ）
+	SizeRange *BoardSizeRange `json:"sizeRange"`
 	// 既定のルール（対戦を始めるときの既定の値。始めるときにここから変えられる前提）
 	DefaultRules *BoardDefaultRules `json:"defaultRules"`
 	// マスの数（種類ごと・土地の属性ごと。置いてあるマスから数えた値）
 	TileCounts *BoardTileCounts `json:"tileCounts"`
-	// 公開できない理由（空なら公開できる）。保存のたびに、置いてあるマスから投影が計算する。状態によらず計算した結果を返す（公開中のボードは条件を満たしているので空）
+	// 公開の条件を満たさない理由（空なら満たす）。保存のたびに、置いてあるマスから投影が計算する。状態によらず計算した結果を返す（公開の操作は条件を確かめないので、公開中・使用不可のボードにも理由がありうる）
 	PublishProblems []BoardPublishProblem `json:"publishProblems"`
 	// 置いてあるマス（置いていない座標は含まない。行 → 列の順: y の小さい順、同じ y では x の小さい順）
 	Tiles []BoardTile `json:"tiles"`
@@ -671,17 +671,11 @@ func (BoardNameAlreadyInUseError) IsRegisterBoardResult() {}
 
 func (BoardNameAlreadyInUseError) IsRenameBoardResult() {}
 
-// 準備中でないボードの名前・レイアウト・既定のルールを変える、または削除しようとした（準備中のものだけ変えられる）
+// 準備中でないボードを削除しようとした（準備中のものだけ消せる）
 type BoardNotDraftError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
-
-func (BoardNotDraftError) IsRenameBoardResult() {}
-
-func (BoardNotDraftError) IsChangeBoardLayoutResult() {}
-
-func (BoardNotDraftError) IsChangeBoardDefaultRulesResult() {}
 
 func (BoardNotDraftError) IsDeleteBoardResult() {}
 
@@ -705,16 +699,6 @@ func (BoardNotFoundError) IsPublishBoardResult() {}
 
 func (BoardNotFoundError) IsRetireBoardResult() {}
 
-// 公開の条件を満たしていない（拠点がちょうど 1 つ、チェックポイントが 1 つ以上、すべてのマスに拠点からつながりと対をたどって行ける、すべての転送円・橋に対の相手がいる）
-type BoardNotPublishableError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-	// 公開できない理由の一覧（Board.publishProblems と同じ形と順）
-	Problems []BoardPublishProblem `json:"problems"`
-}
-
-func (BoardNotPublishableError) IsPublishBoardResult() {}
-
 // 格子の座標。x が列、y が行（どちらも 0 始まり）
 type BoardPosition struct {
 	// 列（0 以上、幅 − 1 以下）
@@ -729,6 +713,14 @@ type BoardPositionInput struct {
 	X int `json:"x"`
 	// 行
 	Y int `json:"y"`
+}
+
+// ボードの幅・高さに選べる範囲（幅・高さに共通）
+type BoardSizeRange struct {
+	// 最小（1 以上）
+	Min int `json:"min"`
+	// 最大（最小以上）
+	Max int `json:"max"`
 }
 
 // ボードのマスの数（read model の投影のときに数える）。土地だけが属性を持つので、属性ごとの数の和が土地の数になる
@@ -930,7 +922,7 @@ func (this CardShopTile) GetX() int { return this.X }
 // 行
 func (this CardShopTile) GetY() int { return this.Y }
 
-// ボードの既定のルールを変える入力（変えた後の 8 つの値の全体）
+// ボードの既定のルールを変える入力（変えた後の 9 つの値の全体）
 type ChangeBoardDefaultRulesInput struct {
 	// ボードの公開用の ID
 	ID uuid.UUID `json:"id"`
@@ -972,9 +964,9 @@ type ChangeBoardLayoutInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたボードの revision
 	Revision int64 `json:"revision"`
-	// 幅（studioRule.board の範囲の中。外なら入力の誤り）
+	// 幅（Board.sizeRange の範囲の中。外なら入力の誤り）
 	Width int `json:"width"`
-	// 高さ（studioRule.board の範囲の中。外なら入力の誤り）
+	// 高さ（Board.sizeRange の範囲の中。外なら入力の誤り）
 	Height int `json:"height"`
 	// 置くマスの全体（同じ座標を 2 回入れると入力の誤り）
 	Tiles []*BoardTileInput `json:"tiles"`
@@ -1292,9 +1284,9 @@ func (ChangeStudioRuleBoardSpecSuccess) IsChangeStudioRuleBoardSpecResult() {}
 
 // ボードのレイアウトを保存せずに判定する入力（変えた後の全体。changeBoardLayout の入力から、ボードの id と revision を除いたもの）
 type CheckBoardLayoutInput struct {
-	// 幅（studioRule.board の範囲の中。外なら入力の誤り）
+	// 幅（Board.sizeRange の範囲の中。外なら入力の誤り）
 	Width int `json:"width"`
-	// 高さ（studioRule.board の範囲の中。外なら入力の誤り）
+	// 高さ（Board.sizeRange の範囲の中。外なら入力の誤り）
 	Height int `json:"height"`
 	// 置くマスの全体（同じ座標を 2 回入れると入力の誤り）
 	Tiles []*BoardTileInput `json:"tiles"`
@@ -1304,9 +1296,9 @@ type CheckBoardLayoutInput struct {
 	Pairs []*BoardTilePairInput `json:"pairs"`
 }
 
-// レイアウトの判定の結果（保存していない）。公開できる条件を満たしていれば publishProblems は空
+// レイアウトの判定の結果（保存していない）。公開の条件を満たしていれば publishProblems は空
 type CheckBoardLayoutSuccess struct {
-	// 公開できない理由（公開するときの BoardNotPublishableError.problems と同じ型・順。空なら公開できる）
+	// 公開の条件を満たさない理由（Board.publishProblems と同じ型・順。空なら満たす）
 	PublishProblems []BoardPublishProblem `json:"publishProblems"`
 }
 
@@ -2396,7 +2388,7 @@ type NpcAvatarEdge struct {
 
 // NPC のアバターの一覧の絞り込み
 type NpcAvatarFilter struct {
-	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
+	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。20 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
 	// 状態（指定が無ければすべて。空のリストは入力の誤り）
 	Statuses []NpcAvatarStatus `json:"statuses,omitempty"`
@@ -2412,17 +2404,11 @@ func (NpcAvatarNameAlreadyInUseError) IsRegisterNpcAvatarResult() {}
 
 func (NpcAvatarNameAlreadyInUseError) IsRenameNpcAvatarResult() {}
 
-// 準備中でない NPC のアバターの名前・使うデッキ・使う思考パターンを変える、または削除しようとした（準備中のものだけ変えられる）
+// 準備中でない NPC のアバターを削除しようとした（準備中のものだけ消せる）
 type NpcAvatarNotDraftError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
-
-func (NpcAvatarNotDraftError) IsRenameNpcAvatarResult() {}
-
-func (NpcAvatarNotDraftError) IsSetNpcAvatarDecksResult() {}
-
-func (NpcAvatarNotDraftError) IsSetNpcAvatarMindsetsResult() {}
 
 func (NpcAvatarNotDraftError) IsDeleteNpcAvatarResult() {}
 
@@ -2582,7 +2568,7 @@ type NpcMindsetEdge struct {
 
 // NPC の思考パターンの一覧の絞り込み
 type NpcMindsetFilter struct {
-	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
+	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。20 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
 	// 状態（指定が無ければすべて。空のリストは入力の誤り）
 	Statuses []NpcMindsetStatus `json:"statuses,omitempty"`
@@ -2598,17 +2584,11 @@ func (NpcMindsetNameAlreadyInUseError) IsRegisterNpcMindsetResult() {}
 
 func (NpcMindsetNameAlreadyInUseError) IsRenameNpcMindsetResult() {}
 
-// 準備中でない NPC の思考パターンの名前・重みを変える、または削除しようとした（準備中のものだけ変えられる）
+// 準備中でない NPC の思考パターンを削除しようとした（準備中のものだけ消せる）
 type NpcMindsetNotDraftError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
 }
-
-func (NpcMindsetNotDraftError) IsRenameNpcMindsetResult() {}
-
-func (NpcMindsetNotDraftError) IsSetNpcMindsetActionWeightsResult() {}
-
-func (NpcMindsetNotDraftError) IsSetNpcMindsetCriterionWeightsResult() {}
 
 func (NpcMindsetNotDraftError) IsDeleteNpcMindsetResult() {}
 
@@ -4005,8 +3985,6 @@ func (ValidationErrors) IsSetNpcAvatarDecksResult() {}
 
 func (ValidationErrors) IsSetNpcAvatarMindsetsResult() {}
 
-func (ValidationErrors) IsPublishNpcAvatarResult() {}
-
 func (ValidationErrors) IsNpcDecksResult() {}
 
 func (ValidationErrors) IsRegisterNpcDeckResult() {}
@@ -4068,7 +4046,7 @@ func (this WarpTile) GetX() int { return this.X }
 // 行
 func (this WarpTile) GetY() int { return this.Y }
 
-// ボードの状態。準備中は名前・レイアウトを自由に変えられ、公開の条件を満たさなくてよい。公開中は公開の条件を満たす。
+// ボードの状態。公開するかしないかだけを表し、名前・レイアウト・既定のルールはどの状態でも変えられる。削除できるのは準備中だけ。
 // 使用不可は新しい対戦に使わない
 type BoardStatus string
 
@@ -4897,8 +4875,8 @@ func (e MatchAction) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// NPC のアバターの状態。準備中は名前と使うデッキを自由に変えられる。公開中の数に上限は無い。
-// 公開中にできるのは、使うデッキに公開中のものが 1 つ以上あるとき。使用不可は新しい対戦に使わない
+// NPC のアバターの状態。公開するかしないかだけを表し、名前と割り当てはどの状態でも変えられる。公開中の数に上限は無い。
+// 公開に条件は無い（使えるデッキがあるかは、使うものを選ぶときに確かめる）。使用不可は新しい対戦に使わない
 type NpcAvatarStatus string
 
 const (
@@ -5082,7 +5060,7 @@ func (e NpcMindsetCriterion) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// NPC の思考パターンの状態。準備中は名前と重みを自由に変えられる。公開中の数に上限は無い。公開中にするのに満たす条件は無い。
+// NPC の思考パターンの状態。公開するかしないかだけを表し、名前と重みはどの状態でも変えられる。削除できるのは準備中だけ。公開中の数に上限は無い。公開中にするのに満たす条件は無い。
 // 使用不可は新しい対戦に使わない（すでに割り当てたアバターからは外すまで見える）
 type NpcMindsetStatus string
 

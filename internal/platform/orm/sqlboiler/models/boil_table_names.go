@@ -4,6 +4,7 @@
 package models
 
 var TableNames = struct {
+	Boards                  string
 	Cards                   string
 	DomainEntities          string
 	DomainEntityTypes       string
@@ -17,10 +18,13 @@ var TableNames = struct {
 	EventSubscriptions      string
 	GameRules               string
 	GrantDecks              string
+	NPCAvatars              string
 	NPCDecks                string
+	NPCMindsets             string
 	Operators               string
 	StudioRules             string
 }{
+	Boards:                  "boards",
 	Cards:                   "cards",
 	DomainEntities:          "domain_entities",
 	DomainEntityTypes:       "domain_entity_types",
@@ -34,7 +38,9 @@ var TableNames = struct {
 	EventSubscriptions:      "event_subscriptions",
 	GameRules:               "game_rules",
 	GrantDecks:              "grant_decks",
+	NPCAvatars:              "npc_avatars",
 	NPCDecks:                "npc_decks",
+	NPCMindsets:             "npc_mindsets",
 	Operators:               "operators",
 	StudioRules:             "studio_rules",
 }

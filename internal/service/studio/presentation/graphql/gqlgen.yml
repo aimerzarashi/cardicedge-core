@@ -56,6 +56,12 @@ models:
         resolver: true
       unlockNpcAvatars:
         resolver: true
+  # sizeRange は resolver で返す（read model でなく、レイアウトを変えるときと同じ「デフォルト」の studio_rule を書く側で読むため。
+  # 一覧で取らなければ読まない。core#226）
+  Board:
+    fields:
+      sizeRange:
+        resolver: true
   NpcDeck:
     model:
       - gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model.NpcDeck

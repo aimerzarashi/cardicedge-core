@@ -93,19 +93,78 @@ type DeckReader interface {
 	Get(ctx context.Context, id uuid.UUID) (query.Deck, error)
 }
 
+// 実装は command.BoardHandler
+type BoardCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedBoard, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedBoard, error)
+	ChangeLayout(ctx context.Context, id uuid.UUID, revision int64, layout command.BoardLayoutInput) (command.ChangedBoard, error)
+	CheckLayout(ctx context.Context, layout command.BoardLayoutInput) ([]command.BoardPublishProblem, error)
+	ChangeDefaultRules(ctx context.Context, id uuid.UUID, revision int64, rules command.BoardDefaultRulesInput) (command.ChangedBoard, error)
+	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedBoard, error)
+	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedBoard, error)
+	Delete(ctx context.Context, id uuid.UUID, revision int64) error
+}
+
+// 実装は query.BoardHandler
+type BoardReader interface {
+	List(ctx context.Context, filter query.BoardFilter, first *int, after *string) (pagination.Connection[query.Board], error)
+	Get(ctx context.Context, id uuid.UUID) (query.Board, error)
+	SizeRange(ctx context.Context) (query.BoardSizeRange, error)
+}
+
+// 実装は command.NPCMindsetHandler
+type NPCMindsetCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedNPCMindset, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedNPCMindset, error)
+	SetActionWeights(ctx context.Context, id uuid.UUID, revision int64, weights []command.ActionWeightInput) (command.ChangedNPCMindset, error)
+	SetCriterionWeights(ctx context.Context, id uuid.UUID, revision int64, weights []command.CriterionWeightInput) (command.ChangedNPCMindset, error)
+	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCMindset, error)
+	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCMindset, error)
+	Delete(ctx context.Context, id uuid.UUID, revision int64) error
+}
+
+// 実装は query.NPCMindsetHandler
+type NPCMindsetReader interface {
+	List(ctx context.Context, filter query.NPCMindsetFilter, first *int, after *string) (pagination.Connection[query.NPCMindset], error)
+	Get(ctx context.Context, id uuid.UUID) (query.NPCMindset, error)
+}
+
+// 実装は command.NPCAvatarHandler
+type NPCAvatarCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedNPCAvatar, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedNPCAvatar, error)
+	SetDecks(ctx context.Context, id uuid.UUID, revision int64, deckIDs []uuid.UUID) (command.ChangedNPCAvatar, error)
+	SetMindsets(ctx context.Context, id uuid.UUID, revision int64, mindsetIDs []uuid.UUID) (command.ChangedNPCAvatar, error)
+	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCAvatar, error)
+	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCAvatar, error)
+	Delete(ctx context.Context, id uuid.UUID, revision int64) error
+}
+
+// 実装は query.NPCAvatarHandler
+type NPCAvatarReader interface {
+	List(ctx context.Context, filter query.NPCAvatarFilter, first *int, after *string) (pagination.Connection[query.NPCAvatar], error)
+	Get(ctx context.Context, id uuid.UUID) (query.NPCAvatar, error)
+}
+
 // DCB での作り直しの途中（core#220）。操作は Step ごとに足し、まだの resolver は gqlgen の雛形（panic）のまま
 type Resolver struct {
-	operators        OperatorReader
-	gameRule         GameRuleCommands
-	gameRuleReader   GameRuleReader
-	studioRule       StudioRuleCommands
-	studioRuleReader StudioRuleReader
-	cardCommands     CardCommands
-	cards            CardReader
-	grantDecks       GrantDeckCommands
-	grantDecksReader DeckReader
-	npcDecks         NPCDeckCommands
-	npcDecksReader   DeckReader
+	operators         OperatorReader
+	gameRule          GameRuleCommands
+	gameRuleReader    GameRuleReader
+	studioRule        StudioRuleCommands
+	studioRuleReader  StudioRuleReader
+	cardCommands      CardCommands
+	cards             CardReader
+	grantDecks        GrantDeckCommands
+	grantDecksReader  DeckReader
+	npcDecks          NPCDeckCommands
+	npcDecksReader    DeckReader
+	boards            BoardCommands
+	boardsReader      BoardReader
+	npcMindsets       NPCMindsetCommands
+	npcMindsetsReader NPCMindsetReader
+	npcAvatars        NPCAvatarCommands
+	npcAvatarsReader  NPCAvatarReader
 }
 
 func NewResolver(
@@ -115,18 +174,27 @@ func NewResolver(
 	cardCommands CardCommands, cards CardReader,
 	grantDecks GrantDeckCommands, grantDecksReader DeckReader,
 	npcDecks NPCDeckCommands, npcDecksReader DeckReader,
+	boards BoardCommands, boardsReader BoardReader,
+	npcMindsets NPCMindsetCommands, npcMindsetsReader NPCMindsetReader,
+	npcAvatars NPCAvatarCommands, npcAvatarsReader NPCAvatarReader,
 ) *Resolver {
 	return &Resolver{
-		operators:        operators,
-		gameRule:         gameRule,
-		gameRuleReader:   gameRuleReader,
-		studioRule:       studioRule,
-		studioRuleReader: studioRuleReader,
-		cardCommands:     cardCommands,
-		cards:            cards,
-		grantDecks:       grantDecks,
-		grantDecksReader: grantDecksReader,
-		npcDecks:         npcDecks,
-		npcDecksReader:   npcDecksReader,
+		operators:         operators,
+		gameRule:          gameRule,
+		gameRuleReader:    gameRuleReader,
+		studioRule:        studioRule,
+		studioRuleReader:  studioRuleReader,
+		cardCommands:      cardCommands,
+		cards:             cards,
+		grantDecks:        grantDecks,
+		grantDecksReader:  grantDecksReader,
+		npcDecks:          npcDecks,
+		npcDecksReader:    npcDecksReader,
+		boards:            boards,
+		boardsReader:      boardsReader,
+		npcMindsets:       npcMindsets,
+		npcMindsetsReader: npcMindsetsReader,
+		npcAvatars:        npcAvatars,
+		npcAvatarsReader:  npcAvatarsReader,
 	}
 }

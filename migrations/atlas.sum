@@ -1,7 +1,10 @@
-h1:JgPpHXWDa4qI3DKEW9tte4AgC9ZtQci/qKVoEEYxB2o=
+h1:OPzRx0mr5o+cAb1k7YGsJwoA3c4Aeb+hKs0VVA+19U0=
 0001_eventstore.sql h1:WrUS/PXMwcfQ41LtfEmcXN2YBHWLXr1LXlFLdMNnw/s=
 0002_eventdriven.sql h1:pOCFnFJRCdqk6c/S4mnhjc/rchqvWSniY/Kz0ZznfOI=
 0003_operators.sql h1:I2FHtNXodoDJrp/nKEt4komOswhJfOyCZp1tBbDMptM=
 0004_rules.sql h1:MK1yVQVlRXMrkr4dTvTtE7J7ItTYKy4KQu1P9aF8MDc=
 0005_cards.sql h1:4jfkA6ghB22lsgAd3mpgl9j2JFryXlNiCLw8l9lph2c=
 0006_decks.sql h1:KVatz8D13IG8Xx52F+VM7VzxpOHziDe2f6qtjhFf4Yo=
+0007_boards.sql h1:m+q+CWxB/3gZGM6NYf7UgTWVLm+P8h7EN67YbNpf9Ew=
+0008_npc_mindsets.sql h1:iSB3Qfd6OZ8hN4FHswYQl7jUEDFO/p6QRdOGFe2wd4Q=
+0009_npc_avatars.sql h1:fkh3gzlP6XD6UKXws297Dhvcyd2AFBiN4lpbg4Al+Cg=

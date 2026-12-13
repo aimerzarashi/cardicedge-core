@@ -31,6 +31,7 @@ func NewExecutableSchema(cfg Config) graphql.ExecutableSchema {
 type Config = graphql.Config[ResolverRoot, DirectiveRoot, ComplexityRoot]
 
 type ResolverRoot interface {
+	Board() BoardResolver
 	GrantDeck() GrantDeckResolver
 	Mutation() MutationResolver
 	NpcAvatar() NpcAvatarResolver
@@ -80,6 +81,7 @@ type ComplexityRoot struct {
 		PublishProblems func(childComplexity int) int
 		RegisteredAt    func(childComplexity int) int
 		Revision        func(childComplexity int) int
+		SizeRange       func(childComplexity int) int
 		Status          func(childComplexity int) int
 		TileCounts      func(childComplexity int) int
 		Tiles           func(childComplexity int) int
@@ -116,14 +118,14 @@ type ComplexityRoot struct {
 		Message func(childComplexity int) int
 	}
 
-	BoardNotPublishableError struct {
-		Message  func(childComplexity int) int
-		Problems func(childComplexity int) int
-	}
-
 	BoardPosition struct {
 		X func(childComplexity int) int
 		Y func(childComplexity int) int
+	}
+
+	BoardSizeRange struct {
+		Max func(childComplexity int) int
+		Min func(childComplexity int) int
 	}
 
 	BoardTileCounts struct {
@@ -1183,6 +1185,9 @@ type ComplexityRoot struct {
 
 // region    ************************** generated!.gotpl **************************
 
+type BoardResolver interface {
+	SizeRange(ctx context.Context, obj *model.Board) (*model.BoardSizeRange, error)
+}
 type GrantDeckResolver interface {
 	Cards(ctx context.Context, obj *model.GrantDeck) ([]*model.DeckCard, error)
 }
@@ -1435,6 +1440,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Board.Revision(childComplexity), true
+	case "Board.sizeRange":
+		if e.ComplexityRoot.Board.SizeRange == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Board.SizeRange(childComplexity), true
 	case "Board.status":
 		if e.ComplexityRoot.Board.Status == nil {
 			break
@@ -1555,19 +1566,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.BoardNotFoundError.Message(childComplexity), true
 
-	case "BoardNotPublishableError.message":
-		if e.ComplexityRoot.BoardNotPublishableError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.BoardNotPublishableError.Message(childComplexity), true
-	case "BoardNotPublishableError.problems":
-		if e.ComplexityRoot.BoardNotPublishableError.Problems == nil {
-			break
-		}
-
-		return e.ComplexityRoot.BoardNotPublishableError.Problems(childComplexity), true
-
 	case "BoardPosition.x":
 		if e.ComplexityRoot.BoardPosition.X == nil {
 			break
@@ -1580,6 +1578,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.BoardPosition.Y(childComplexity), true
+
+	case "BoardSizeRange.max":
+		if e.ComplexityRoot.BoardSizeRange.Max == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BoardSizeRange.Max(childComplexity), true
+	case "BoardSizeRange.min":
+		if e.ComplexityRoot.BoardSizeRange.Min == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BoardSizeRange.Min(childComplexity), true
 
 	case "BoardTileCounts.base":
 		if e.ComplexityRoot.BoardTileCounts.Base == nil {
@@ -5359,6 +5370,8 @@ func (ec *executionContext) childFields_Board(ctx context.Context, field graphql
 		return ec.fieldContext_Board_width(ctx, field)
 	case "height":
 		return ec.fieldContext_Board_height(ctx, field)
+	case "sizeRange":
+		return ec.fieldContext_Board_sizeRange(ctx, field)
 	case "defaultRules":
 		return ec.fieldContext_Board_defaultRules(ctx, field)
 	case "tileCounts":
@@ -5423,6 +5436,16 @@ func (ec *executionContext) childFields_BoardPosition(ctx context.Context, field
 		return ec.fieldContext_BoardPosition_y(ctx, field)
 	}
 	return nil, fmt.Errorf("no field named %q was found under type BoardPosition", field.Name)
+}
+
+func (ec *executionContext) childFields_BoardSizeRange(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "min":
+		return ec.fieldContext_BoardSizeRange_min(ctx, field)
+	case "max":
+		return ec.fieldContext_BoardSizeRange_max(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type BoardSizeRange", field.Name)
 }
 
 func (ec *executionContext) childFields_BoardTileCounts(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
@@ -7840,6 +7863,38 @@ func (ec *executionContext) fieldContext_Board_height(_ context.Context, field g
 	return graphql.NewScalarFieldContext("Board", field, false, false, "Int")
 }
 
+func (ec *executionContext) _Board_sizeRange(ctx context.Context, field graphql.CollectedField, obj *model.Board) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Board_sizeRange(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return ec.Resolvers.Board().SizeRange(ctx, obj)
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.BoardSizeRange) graphql.Marshaler {
+			return ec.marshalNBoardSizeRange2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardSizeRange(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Board_sizeRange(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Board",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_BoardSizeRange(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Board_defaultRules(ctx context.Context, field graphql.CollectedField, obj *model.Board) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -8441,61 +8496,6 @@ func (ec *executionContext) fieldContext_BoardNotFoundError_message(_ context.Co
 	return graphql.NewScalarFieldContext("BoardNotFoundError", field, false, false, "String")
 }
 
-func (ec *executionContext) _BoardNotPublishableError_message(ctx context.Context, field graphql.CollectedField, obj *model.BoardNotPublishableError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_BoardNotPublishableError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_BoardNotPublishableError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("BoardNotPublishableError", field, false, false, "String")
-}
-
-func (ec *executionContext) _BoardNotPublishableError_problems(ctx context.Context, field graphql.CollectedField, obj *model.BoardNotPublishableError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_BoardNotPublishableError_problems(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Problems, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v []model.BoardPublishProblem) graphql.Marshaler {
-			return ec.marshalNBoardPublishProblem2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardPublishProblemᚄ(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_BoardNotPublishableError_problems(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "BoardNotPublishableError",
-		Field:      field,
-		IsMethod:   false,
-		IsResolver: false,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("FieldContext.Child cannot be called on type INTERFACE")
-		},
-	}
-	return fc, nil
-}
-
 func (ec *executionContext) _BoardPosition_x(ctx context.Context, field graphql.CollectedField, obj *model.BoardPosition) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -8540,6 +8540,52 @@ func (ec *executionContext) _BoardPosition_y(ctx context.Context, field graphql.
 }
 func (ec *executionContext) fieldContext_BoardPosition_y(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("BoardPosition", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BoardSizeRange_min(ctx context.Context, field graphql.CollectedField, obj *model.BoardSizeRange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BoardSizeRange_min(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Min, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BoardSizeRange_min(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BoardSizeRange", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BoardSizeRange_max(ctx context.Context, field graphql.CollectedField, obj *model.BoardSizeRange) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BoardSizeRange_max(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Max, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BoardSizeRange_max(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BoardSizeRange", field, false, false, "Int")
 }
 
 func (ec *executionContext) _BoardTileCounts_land(ctx context.Context, field graphql.CollectedField, obj *model.BoardTileCounts) (ret graphql.Marshaler) {
@@ -28378,13 +28424,6 @@ func (ec *executionContext) _ChangeBoardDefaultRulesResult(ctx context.Context, 
 			return graphql.Null
 		}
 		return ec._BoardNotFoundError(ctx, sel, obj)
-	case model.BoardNotDraftError:
-		return ec._BoardNotDraftError(ctx, sel, &obj)
-	case *model.BoardNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._BoardNotDraftError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -28433,13 +28472,6 @@ func (ec *executionContext) _ChangeBoardLayoutResult(ctx context.Context, sel as
 			return graphql.Null
 		}
 		return ec._BoardNotFoundError(ctx, sel, obj)
-	case model.BoardNotDraftError:
-		return ec._BoardNotDraftError(ctx, sel, &obj)
-	case *model.BoardNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._BoardNotDraftError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -30098,13 +30130,6 @@ func (ec *executionContext) _PublishBoardResult(ctx context.Context, sel ast.Sel
 			return graphql.Null
 		}
 		return ec._ForbiddenError(ctx, sel, obj)
-	case model.BoardNotPublishableError:
-		return ec._BoardNotPublishableError(ctx, sel, &obj)
-	case *model.BoardNotPublishableError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._BoardNotPublishableError(ctx, sel, obj)
 	case model.BoardNotFoundError:
 		return ec._BoardNotFoundError(ctx, sel, &obj)
 	case *model.BoardNotFoundError:
@@ -30214,13 +30239,6 @@ func (ec *executionContext) _PublishNpcAvatarResult(ctx context.Context, sel ast
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
-	case model.ValidationErrors:
-		return ec._ValidationErrors(ctx, sel, &obj)
-	case *model.ValidationErrors:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ValidationErrors(ctx, sel, obj)
 	case model.RevisionConflictError:
 		return ec._RevisionConflictError(ctx, sel, &obj)
 	case *model.RevisionConflictError:
@@ -30885,13 +30903,6 @@ func (ec *executionContext) _RenameBoardResult(ctx context.Context, sel ast.Sele
 			return graphql.Null
 		}
 		return ec._BoardNotFoundError(ctx, sel, obj)
-	case model.BoardNotDraftError:
-		return ec._BoardNotDraftError(ctx, sel, &obj)
-	case *model.BoardNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._BoardNotDraftError(ctx, sel, obj)
 	case model.BoardNameAlreadyInUseError:
 		return ec._BoardNameAlreadyInUseError(ctx, sel, &obj)
 	case *model.BoardNameAlreadyInUseError:
@@ -31050,13 +31061,6 @@ func (ec *executionContext) _RenameNpcAvatarResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
-	case model.NpcAvatarNotDraftError:
-		return ec._NpcAvatarNotDraftError(ctx, sel, &obj)
-	case *model.NpcAvatarNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarNotDraftError(ctx, sel, obj)
 	case model.NpcAvatarNameAlreadyInUseError:
 		return ec._NpcAvatarNameAlreadyInUseError(ctx, sel, &obj)
 	case *model.NpcAvatarNameAlreadyInUseError:
@@ -31167,13 +31171,6 @@ func (ec *executionContext) _RenameNpcMindsetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
-	case model.NpcMindsetNotDraftError:
-		return ec._NpcMindsetNotDraftError(ctx, sel, &obj)
-	case *model.NpcMindsetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetNotDraftError(ctx, sel, obj)
 	case model.NpcMindsetNameAlreadyInUseError:
 		return ec._NpcMindsetNameAlreadyInUseError(ctx, sel, &obj)
 	case *model.NpcMindsetNameAlreadyInUseError:
@@ -31675,13 +31672,6 @@ func (ec *executionContext) _SetNpcAvatarDecksResult(ctx context.Context, sel as
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
-	case model.NpcAvatarNotDraftError:
-		return ec._NpcAvatarNotDraftError(ctx, sel, &obj)
-	case *model.NpcAvatarNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarNotDraftError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31730,13 +31720,6 @@ func (ec *executionContext) _SetNpcAvatarMindsetsResult(ctx context.Context, sel
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
-	case model.NpcAvatarNotDraftError:
-		return ec._NpcAvatarNotDraftError(ctx, sel, &obj)
-	case *model.NpcAvatarNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarNotDraftError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31833,13 +31816,6 @@ func (ec *executionContext) _SetNpcMindsetActionWeightsResult(ctx context.Contex
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
-	case model.NpcMindsetNotDraftError:
-		return ec._NpcMindsetNotDraftError(ctx, sel, &obj)
-	case *model.NpcMindsetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetNotDraftError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31888,13 +31864,6 @@ func (ec *executionContext) _SetNpcMindsetCriterionWeightsResult(ctx context.Con
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
-	case model.NpcMindsetNotDraftError:
-		return ec._NpcMindsetNotDraftError(ctx, sel, &obj)
-	case *model.NpcMindsetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetNotDraftError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -32478,72 +32447,78 @@ func (ec *executionContext) _Board(ctx context.Context, sel ast.SelectionSet, ob
 		case "id":
 			out.Values[i] = ec._Board_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "name":
 			out.Values[i] = ec._Board_name(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "status":
 			out.Values[i] = ec._Board_status(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "width":
 			out.Values[i] = ec._Board_width(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "height":
 			out.Values[i] = ec._Board_height(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
+		case "sizeRange":
+			out.ResolveConcurrently(ec.OperationContext, &deferred, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Board_sizeRange(ctx, field, obj)
+				})
 		case "defaultRules":
 			out.Values[i] = ec._Board_defaultRules(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "tileCounts":
 			out.Values[i] = ec._Board_tileCounts(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "publishProblems":
 			out.Values[i] = ec._Board_publishProblems(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "tiles":
 			out.Values[i] = ec._Board_tiles(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "connections":
 			out.Values[i] = ec._Board_connections(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "pairs":
 			out.Values[i] = ec._Board_pairs(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "revision":
 			out.Values[i] = ec._Board_revision(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "registeredAt":
 			out.Values[i] = ec._Board_registeredAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		case "updatedAt":
 			out.Values[i] = ec._Board_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
-				out.Invalids++
+				atomic.AddUint32(&out.Invalids, 1)
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -32706,7 +32681,7 @@ func (ec *executionContext) _BoardNameAlreadyInUseError(ctx context.Context, sel
 	return out
 }
 
-var boardNotDraftErrorImplementors = []string{"BoardNotDraftError", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult"}
+var boardNotDraftErrorImplementors = []string{"BoardNotDraftError", "DeleteBoardResult"}
 
 func (ec *executionContext) _BoardNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.BoardNotDraftError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, boardNotDraftErrorImplementors)
@@ -32772,24 +32747,24 @@ func (ec *executionContext) _BoardNotFoundError(ctx context.Context, sel ast.Sel
 	return out
 }
 
-var boardNotPublishableErrorImplementors = []string{"BoardNotPublishableError", "PublishBoardResult"}
+var boardPositionImplementors = []string{"BoardPosition"}
 
-func (ec *executionContext) _BoardNotPublishableError(ctx context.Context, sel ast.SelectionSet, obj *model.BoardNotPublishableError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, boardNotPublishableErrorImplementors)
+func (ec *executionContext) _BoardPosition(ctx context.Context, sel ast.SelectionSet, obj *model.BoardPosition) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, boardPositionImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := graphql.NewDeferredGroup(ctx)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("BoardNotPublishableError")
-		case "message":
-			out.Values[i] = ec._BoardNotPublishableError_message(ctx, field, obj)
+			out.Values[i] = graphql.MarshalString("BoardPosition")
+		case "x":
+			out.Values[i] = ec._BoardPosition_x(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "problems":
-			out.Values[i] = ec._BoardNotPublishableError_problems(ctx, field, obj)
+		case "y":
+			out.Values[i] = ec._BoardPosition_y(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -32810,24 +32785,24 @@ func (ec *executionContext) _BoardNotPublishableError(ctx context.Context, sel a
 	return out
 }
 
-var boardPositionImplementors = []string{"BoardPosition"}
+var boardSizeRangeImplementors = []string{"BoardSizeRange"}
 
-func (ec *executionContext) _BoardPosition(ctx context.Context, sel ast.SelectionSet, obj *model.BoardPosition) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, boardPositionImplementors)
+func (ec *executionContext) _BoardSizeRange(ctx context.Context, sel ast.SelectionSet, obj *model.BoardSizeRange) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, boardSizeRangeImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := graphql.NewDeferredGroup(ctx)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("BoardPosition")
-		case "x":
-			out.Values[i] = ec._BoardPosition_x(ctx, field, obj)
+			out.Values[i] = graphql.MarshalString("BoardSizeRange")
+		case "min":
+			out.Values[i] = ec._BoardSizeRange_min(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "y":
-			out.Values[i] = ec._BoardPosition_y(ctx, field, obj)
+		case "max":
+			out.Values[i] = ec._BoardSizeRange_max(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -36924,7 +36899,7 @@ func (ec *executionContext) _NpcAvatarNameAlreadyInUseError(ctx context.Context,
 	return out
 }
 
-var npcAvatarNotDraftErrorImplementors = []string{"NpcAvatarNotDraftError", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult"}
+var npcAvatarNotDraftErrorImplementors = []string{"NpcAvatarNotDraftError", "DeleteNpcAvatarResult"}
 
 func (ec *executionContext) _NpcAvatarNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcAvatarNotDraftError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcAvatarNotDraftErrorImplementors)
@@ -37487,7 +37462,7 @@ func (ec *executionContext) _NpcMindsetNameAlreadyInUseError(ctx context.Context
 	return out
 }
 
-var npcMindsetNotDraftErrorImplementors = []string{"NpcMindsetNotDraftError", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult"}
+var npcMindsetNotDraftErrorImplementors = []string{"NpcMindsetNotDraftError", "DeleteNpcMindsetResult"}
 
 func (ec *executionContext) _NpcMindsetNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcMindsetNotDraftError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcMindsetNotDraftErrorImplementors)
@@ -40637,7 +40612,7 @@ func (ec *executionContext) _UseCreatureAsItemEffect(ctx context.Context, sel as
 	return out
 }
 
-var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "PublishNpcAvatarResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "PublishStarterSetResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
+var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "PublishStarterSetResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _ValidationErrors(ctx context.Context, sel ast.SelectionSet, obj *model.ValidationErrors) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, validationErrorsImplementors)
@@ -41218,6 +41193,14 @@ func (ec *executionContext) marshalNBoardResult2gitlabᚗcomᚋaimerzarashiᚋdi
 		return graphql.Null
 	}
 	return ec._BoardResult(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNBoardSizeRange2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardSizeRange(ctx context.Context, sel ast.SelectionSet, v *model.BoardSizeRange) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "BoardSizeRange!")
+		return graphql.Null
+	}
+	return ec._BoardSizeRange(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNBoardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardStatus(ctx context.Context, v any) (model.BoardStatus, error) {

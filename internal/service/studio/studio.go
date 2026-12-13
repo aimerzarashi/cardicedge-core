@@ -14,10 +14,13 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
@@ -59,21 +62,33 @@ type Studio struct {
 	npcDecks        *command.NPCDeckHandler
 	npcDeckQuery    *query.NPCDeckHandler
 	npcDeckIDs      domain.Identifier[npcdeck.ID]
+	boards          *command.BoardHandler
+	boardQuery      *query.BoardHandler
+	boardIDs        domain.Identifier[board.ID]
+	npcMindsets     *command.NPCMindsetHandler
+	npcMindsetQuery *query.NPCMindsetHandler
+	npcMindsetIDs   domain.Identifier[npcmindset.ID]
+	npcAvatars      *command.NPCAvatarHandler
+	npcAvatarQuery  *query.NPCAvatarHandler
+	npcAvatarIDs    domain.Identifier[npcavatar.ID]
 }
 
 // 購読者の id と名前。全サービスの購読者を 1 か所で見渡せるよう、一覧は internal/wiring が持って渡す
 type Subscribers struct {
-	Operators  eventdriven.Subscriber
-	GameRule   eventdriven.Subscriber
-	StudioRule eventdriven.Subscriber
-	Cards      eventdriven.Subscriber
-	GrantDecks eventdriven.Subscriber
-	NPCDecks   eventdriven.Subscriber
+	Operators   eventdriven.Subscriber
+	GameRule    eventdriven.Subscriber
+	StudioRule  eventdriven.Subscriber
+	Cards       eventdriven.Subscriber
+	GrantDecks  eventdriven.Subscriber
+	NPCDecks    eventdriven.Subscriber
+	Boards      eventdriven.Subscriber
+	NPCMindsets eventdriven.Subscriber
+	NPCAvatars  eventdriven.Subscriber
 }
 
 // registry は studio の DB で種別を合わせて照合したもの
 func New(config Config, registry *domaindef.Registry) (*Studio, error) {
-	store, err := eventstore.New(registry, operator.Types(), gamerule.Types(), studiorule.Types(), card.Types(), grantdeck.Types(), npcdeck.Types())
+	store, err := eventstore.New(registry, operator.Types(), gamerule.Types(), studiorule.Types(), card.Types(), grantdeck.Types(), npcdeck.Types(), board.Types(), npcmindset.Types(), npcavatar.Types())
 	if err != nil {
 		return nil, err
 	}
@@ -97,6 +112,13 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 	gameRule := command.NewGameRuleHandler(store, gameRuleIDs, now)
 	gameRuleReader := repository.NewGameRuleReader()
 	studioRuleReader := repository.NewStudioRuleReader()
+	studioRule := command.NewStudioRuleHandler(store, studioRuleIDs, now)
+	boardIDs := identifier.New(registry, board.NewID)
+	boardReader := repository.NewBoardReader()
+	npcMindsetIDs := identifier.New(registry, npcmindset.NewID)
+	npcMindsetReader := repository.NewNPCMindsetReader()
+	npcAvatarIDs := identifier.New(registry, npcavatar.NewID)
+	npcAvatarReader := repository.NewNPCAvatarReader()
 	return &Studio{
 		config:          config,
 		operators:       operators,
@@ -105,7 +127,7 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		gameRule:        gameRule,
 		gameRuleQuery:   query.NewGameRuleHandler(gameRuleReader.List, gameRuleReader.Get),
 		gameRuleIDs:     gameRuleIDs,
-		studioRule:      command.NewStudioRuleHandler(store, studioRuleIDs, now),
+		studioRule:      studioRule,
 		studioRuleQuery: query.NewStudioRuleHandler(studioRuleReader.List, studioRuleReader.Get),
 		studioRuleIDs:   studioRuleIDs,
 		cards:           command.NewCardHandler(store, cardIDs, now),
@@ -117,6 +139,15 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		npcDecks:        command.NewNPCDeckHandler(store, npcDeckIDs, cardIDs, gameRule.GetDefault, now),
 		npcDeckQuery:    query.NewNPCDeckHandler(npcDeckReader.List, npcDeckReader.Get),
 		npcDeckIDs:      npcDeckIDs,
+		boards:          command.NewBoardHandler(store, boardIDs, studioRule.GetDefault, now),
+		boardQuery:      query.NewBoardHandler(boardReader.List, boardReader.Get, studioRule.GetDefault),
+		boardIDs:        boardIDs,
+		npcMindsets:     command.NewNPCMindsetHandler(store, npcMindsetIDs, now),
+		npcMindsetQuery: query.NewNPCMindsetHandler(npcMindsetReader.List, npcMindsetReader.Get),
+		npcMindsetIDs:   npcMindsetIDs,
+		npcAvatars:      command.NewNPCAvatarHandler(store, npcAvatarIDs, npcDeckIDs, npcMindsetIDs, now),
+		npcAvatarQuery:  query.NewNPCAvatarHandler(npcAvatarReader.List, npcAvatarReader.Get),
+		npcAvatarIDs:    npcAvatarIDs,
 	}, nil
 }
 
@@ -127,6 +158,9 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 	cards := repository.NewCardWriter(c.cardIDs, c.operatorIDs)
 	grantDecks := repository.NewGrantDeckWriter(c.grantDeckIDs, c.cardIDs, c.operatorIDs)
 	npcDecks := repository.NewNPCDeckWriter(c.npcDeckIDs, c.cardIDs, c.operatorIDs)
+	boards := repository.NewBoardWriter(c.boardIDs, c.operatorIDs)
+	npcMindsets := repository.NewNPCMindsetWriter(c.npcMindsetIDs, c.operatorIDs)
+	npcAvatars := repository.NewNPCAvatarWriter(c.npcAvatarIDs, c.npcDeckIDs, c.npcMindsetIDs, c.operatorIDs)
 	return errors.Join(
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Operators,
@@ -223,7 +257,194 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				})
 			},
 		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.Boards,
+			// 単位はボード。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *board.BoardRegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardNameRegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardNameChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardLayoutChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardDefaultRulesChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardPublishedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardRetiredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.BoardDeletedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+			},
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyBoard(ctx, boards, position, event)
+			},
+		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.NPCMindsets,
+			// 単位の決め方は boards と同じ
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *npcmindset.NPCMindsetRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetNameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetNameChangedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetActionWeightsChangedEvent) eventdriven.Unit {
+					return idUnit(e.NPCMindsetID)
+				}),
+				eventdriven.On(func(e *npcmindset.NPCMindsetCriterionWeightsChangedEvent) eventdriven.Unit {
+					return idUnit(e.NPCMindsetID)
+				}),
+				eventdriven.On(func(e *npcmindset.NPCMindsetPublishedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetRetiredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NPCMindsetDeletedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+			},
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyNPCMindset(ctx, npcMindsets, position, event)
+			},
+		}),
+		hub.RegisterProjection(eventdriven.Projection{
+			Subscriber: subscribers.NPCAvatars,
+			// 単位の決め方は boards と同じ
+			Subscriptions: []eventdriven.Subscription{
+				eventdriven.On(func(e *npcavatar.NPCAvatarRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarNameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarNameChangedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarDecksUnassignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarDecksAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarMindsetsUnassignedEvent) eventdriven.Unit {
+					return idUnit(e.NPCAvatarID)
+				}),
+				eventdriven.On(func(e *npcavatar.NPCAvatarMindsetsAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarPublishedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarRetiredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NPCAvatarDeletedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+			},
+			Apply: func(ctx context.Context, position int64, event domain.Event) error {
+				return applyNPCAvatar(ctx, npcAvatars, position, event)
+			},
+		}),
 	)
+}
+
+// 当て方は applyBoard と同じ
+func applyNPCAvatar(ctx context.Context, npcAvatars *repository.NPCAvatarWriter, position int64, event domain.Event) error {
+	if _, ok := event.(*npcavatar.NPCAvatarRegisteredEvent); ok {
+		return npcAvatars.Upsert(ctx, readmodel.NPCAvatar{}.Evolve(position, event))
+	}
+	npcAvatarID, ok := npcAvatarIDOf(event)
+	if !ok {
+		return fmt.Errorf("studio: npc_avatars does not apply %s", event.EventType())
+	}
+	state, err := npcAvatars.Get(ctx, npcAvatarID)
+	if err != nil {
+		return err
+	}
+	next := state.Evolve(position, event)
+	if next.Deleted {
+		return npcAvatars.Delete(ctx, next)
+	}
+	return npcAvatars.Upsert(ctx, next)
+}
+
+// 登録より後の NPC のアバターのイベントが指すアバター（共通の口を持たせない理由は cardIDOf と同じ）
+func npcAvatarIDOf(event domain.Event) (npcavatar.ID, bool) {
+	switch e := event.(type) {
+	case *npcavatar.NPCAvatarNameRegisteredEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarNameChangedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarDecksUnassignedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarDecksAssignedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarMindsetsUnassignedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarMindsetsAssignedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarPublishedEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarRetiredEvent:
+		return e.NPCAvatarID, true
+	case *npcavatar.NPCAvatarDeletedEvent:
+		return e.NPCAvatarID, true
+	}
+	return 0, false
+}
+
+// 当て方は applyBoard と同じ
+func applyNPCMindset(ctx context.Context, npcMindsets *repository.NPCMindsetWriter, position int64, event domain.Event) error {
+	if _, ok := event.(*npcmindset.NPCMindsetRegisteredEvent); ok {
+		return npcMindsets.Upsert(ctx, readmodel.NPCMindset{}.Evolve(position, event))
+	}
+	npcMindsetID, ok := npcMindsetIDOf(event)
+	if !ok {
+		return fmt.Errorf("studio: npc_mindsets does not apply %s", event.EventType())
+	}
+	state, err := npcMindsets.Get(ctx, npcMindsetID)
+	if err != nil {
+		return err
+	}
+	next := state.Evolve(position, event)
+	if next.Deleted {
+		return npcMindsets.Delete(ctx, next)
+	}
+	return npcMindsets.Upsert(ctx, next)
+}
+
+// 登録より後の思考パターンのイベントが指す思考パターン（共通の口を持たせない理由は cardIDOf と同じ）
+func npcMindsetIDOf(event domain.Event) (npcmindset.ID, bool) {
+	switch e := event.(type) {
+	case *npcmindset.NPCMindsetNameRegisteredEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetNameChangedEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetActionWeightsChangedEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetCriterionWeightsChangedEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetPublishedEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetRetiredEvent:
+		return e.NPCMindsetID, true
+	case *npcmindset.NPCMindsetDeletedEvent:
+		return e.NPCMindsetID, true
+	}
+	return 0, false
+}
+
+// 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrBoardNotProjected で止まり、受け箱に残る）。
+// 削除を当てたら行を消す
+func applyBoard(ctx context.Context, boards *repository.BoardWriter, position int64, event domain.Event) error {
+	if _, ok := event.(*board.BoardRegisteredEvent); ok {
+		return boards.Upsert(ctx, readmodel.Board{}.Evolve(position, event))
+	}
+	boardID, ok := boardIDOf(event)
+	if !ok {
+		return fmt.Errorf("studio: boards does not apply %s", event.EventType())
+	}
+	state, err := boards.Get(ctx, boardID)
+	if err != nil {
+		return err
+	}
+	next := state.Evolve(position, event)
+	if next.Deleted {
+		return boards.Delete(ctx, next)
+	}
+	return boards.Upsert(ctx, next)
+}
+
+// 登録より後のボードのイベントが指すボード（共通の口を持たせない理由は cardIDOf と同じ）
+func boardIDOf(event domain.Event) (board.ID, bool) {
+	switch e := event.(type) {
+	case *board.BoardNameRegisteredEvent:
+		return e.BoardID, true
+	case *board.BoardNameChangedEvent:
+		return e.BoardID, true
+	case *board.BoardLayoutChangedEvent:
+		return e.BoardID, true
+	case *board.BoardDefaultRulesChangedEvent:
+		return e.BoardID, true
+	case *board.BoardPublishedEvent:
+		return e.BoardID, true
+	case *board.BoardRetiredEvent:
+		return e.BoardID, true
+	case *board.BoardDeletedEvent:
+		return e.BoardID, true
+	}
+	return 0, false
 }
 
 // 今の行に当てる（行が無ければ repository.ErrDeckNotProjected で止まり、受け箱に残る）。削除を当てたら行を消す
@@ -464,7 +685,8 @@ func (c *Studio) RegisterInitialRules(ctx context.Context) error {
 
 func (c *Studio) Mount(mux chi.Router, db *sql.DB) {
 	resolver := graphql.NewResolver(c.operatorList, c.gameRule, c.gameRuleQuery, c.studioRule, c.studioRuleQuery, c.cards, c.cardQuery,
-		c.grantDecks, c.grantDeckQuery, c.npcDecks, c.npcDeckQuery)
+		c.grantDecks, c.grantDeckQuery, c.npcDecks, c.npcDeckQuery, c.boards, c.boardQuery, c.npcMindsets, c.npcMindsetQuery,
+		c.npcAvatars, c.npcAvatarQuery)
 	graphql.NewHandler(mux, resolver, db, c.config.Verifier, c.config.Issuer, c.operators)
 }
 
