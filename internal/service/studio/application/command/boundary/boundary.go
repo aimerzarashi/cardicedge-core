@@ -63,6 +63,40 @@ func Change[S domain.State](ctx context.Context, store domain.EventStore, b Boun
 	return revision, err
 }
 
+// 画面の revision と比べない操作（ログインでの紐づけ等）の流れ。境界を 1 回で読み、判断して保存する。
+// 保存が衝突したら読み直して判断し直し、上限まで衝突し続ければ domain.ErrConflict を返す
+// （比べる revision が無いので「先に変えられた」にはしない）。decide がイベントを返さなければ保存しない。
+// decide は読み直すたびに呼ばれるので、判断の結果を外に渡すときは、最後に呼ばれたときの値を使う
+func Run[S any](ctx context.Context, store domain.EventStore, b domain.Boundary[S], decide func(state S) ([]domain.Event, error)) error {
+	_, err := RetryOnConflict(ctx, func() (struct{}, error) {
+		return struct{}{}, RunOnce(ctx, store, b, decide)
+	})
+	return err
+}
+
+// Run の 1 回分（やり直さない）。ID の発行と同じ取引で読んで保存する登録のように、やり直しを取引の外で囲む操作が使う
+func RunOnce[S any](ctx context.Context, store domain.EventStore, b domain.Boundary[S], decide func(state S) ([]domain.Event, error)) error {
+	loaded, err := store.Load(ctx, b.Tags()...)
+	if err != nil {
+		return err
+	}
+	state, err := b.Evolve(loaded)
+	if err != nil {
+		return err
+	}
+	events, err := decide(state)
+	if err != nil {
+		return err
+	}
+	if len(events) == 0 {
+		return nil
+	}
+	if _, err := store.Save(ctx, b.Condition(loaded), events); err != nil {
+		return err
+	}
+	return nil
+}
+
 func changeOnce[S domain.State](ctx context.Context, store domain.EventStore, b Boundary[S], seen int64, decide func(state S) ([]domain.Event, error)) (int64, error) {
 	loaded, err := store.Load(ctx, b.tags...)
 	if err != nil {
@@ -82,7 +116,7 @@ func changeOnce[S domain.State](ctx context.Context, store domain.EventStore, b 
 	if len(events) == 0 {
 		return seen, nil
 	}
-	saved, err := store.Save(ctx, state.GetVersions(), events)
+	saved, err := store.Save(ctx, domain.SaveCondition{Write: state.GetVersions()}, events)
 	if err != nil {
 		return 0, err
 	}

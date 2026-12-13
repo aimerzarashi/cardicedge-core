@@ -65,8 +65,8 @@ func tagStrings(tags []domain.Tag) []string {
 }
 
 // 呼ぶ側の取引があればそれに入る。版を振る決まりは domain.EventStore.Save
-func (s *Store) Save(ctx context.Context, versions domain.Versions, events []domain.Event) ([]domain.RecordedEvent, error) {
-	recordedTags, rows, err := s.assignTagVersions(versions, events)
+func (s *Store) Save(ctx context.Context, condition domain.SaveCondition, events []domain.Event) ([]domain.RecordedEvent, error) {
+	recordedTags, rows, err := s.assignTagVersions(condition.Write, events)
 	if err != nil {
 		return nil, err
 	}
@@ -97,8 +97,35 @@ func (s *Store) Save(ctx context.Context, versions domain.Versions, events []dom
 				return nil, err
 			}
 		}
+		// 読むだけのタグは、書くタグの行を入れた後に確かめる。書くタグで先の取引を待った後に確かめるので、
+		// 読んでから確定するまでの隙間が狭まる（隙間は残る。READ COMMITTED のまま、使う時点の確かめで整合を保つ。README の「読むタグ」）
+		if err := s.verifyReadVersions(ctx, exec, condition.Read); err != nil {
+			return nil, err
+		}
 		return recorded, nil
 	})
+}
+
+// 読むだけのタグの版が、読んだ後に進んでいれば ErrConflict（呼ぶ側が読み直して判断し直す）
+func (s *Store) verifyReadVersions(ctx context.Context, exec rdb.Executor, versions domain.Versions) error {
+	for tag, version := range versions {
+		tagTypeID, err := s.registry.TagTypeID(tag.Type)
+		if err != nil {
+			return err
+		}
+		advanced, err := models.DomainEventTags(
+			models.DomainEventTagWhere.TagTypeID.EQ(tagTypeID.Int16()),
+			models.DomainEventTagWhere.Value.EQ(tag.Value.String()),
+			models.DomainEventTagWhere.Version.GT(version),
+		).Exists(ctx, exec)
+		if err != nil {
+			return err
+		}
+		if advanced {
+			return domain.ErrConflict
+		}
+	}
+	return nil
 }
 
 // 書くイベントのタグに、読んだ最後の版から 1 つずつ版を振る（同じ保存で同じタグのイベントが 2 つあれば、続けて 2 つ進む）。

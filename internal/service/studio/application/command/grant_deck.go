@@ -88,7 +88,7 @@ func (c *GrantDeckHandler) registerOnce(ctx context.Context, operatorID operator
 		if err != nil {
 			return ChangedGrantDeck{}, err
 		}
-		saved, err := c.store.Save(ctx, versions, append(registered, nameRegistered...))
+		saved, err := c.store.Save(ctx, domain.SaveCondition{Write: versions}, append(registered, nameRegistered...))
 		if err != nil {
 			return ChangedGrantDeck{}, err
 		}
@@ -241,7 +241,7 @@ func (c *GrantDeckHandler) deleteOnce(ctx context.Context, grantDeckID grantdeck
 	if err != nil {
 		return err
 	}
-	_, err = c.store.Save(ctx, versions, events)
+	_, err = c.store.Save(ctx, domain.SaveCondition{Write: versions}, events)
 	return err
 }
 

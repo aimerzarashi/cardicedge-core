@@ -88,7 +88,7 @@ func (c *NPCDeckHandler) registerOnce(ctx context.Context, operatorID operator.I
 		if err != nil {
 			return ChangedNPCDeck{}, err
 		}
-		saved, err := c.store.Save(ctx, versions, append(registered, nameRegistered...))
+		saved, err := c.store.Save(ctx, domain.SaveCondition{Write: versions}, append(registered, nameRegistered...))
 		if err != nil {
 			return ChangedNPCDeck{}, err
 		}
@@ -241,7 +241,7 @@ func (c *NPCDeckHandler) deleteOnce(ctx context.Context, npcDeckID npcdeck.ID, r
 	if err != nil {
 		return err
 	}
-	_, err = c.store.Save(ctx, versions, events)
+	_, err = c.store.Save(ctx, domain.SaveCondition{Write: versions}, events)
 	return err
 }
 

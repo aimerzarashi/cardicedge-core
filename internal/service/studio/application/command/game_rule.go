@@ -214,7 +214,7 @@ func (c *GameRuleHandler) register(ctx context.Context, name gamerule.Name) (Cha
 		if err != nil {
 			return ChangedGameRule{}, err
 		}
-		saved, err := c.store.Save(ctx, versions, append(registered, nameRegistered...))
+		saved, err := c.store.Save(ctx, domain.SaveCondition{Write: versions}, append(registered, nameRegistered...))
 		if err != nil {
 			return ChangedGameRule{}, err
 		}

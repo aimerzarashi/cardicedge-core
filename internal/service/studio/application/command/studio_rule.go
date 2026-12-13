@@ -167,7 +167,7 @@ func (c *StudioRuleHandler) register(ctx context.Context, name studiorule.Name) 
 		if err != nil {
 			return ChangedStudioRule{}, err
 		}
-		saved, err := c.store.Save(ctx, versions, append(registered, nameRegistered...))
+		saved, err := c.store.Save(ctx, domain.SaveCondition{Write: versions}, append(registered, nameRegistered...))
 		if err != nil {
 			return ChangedStudioRule{}, err
 		}

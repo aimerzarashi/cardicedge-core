@@ -98,7 +98,7 @@ func (c *StarterSetHandler) registerOnce(ctx context.Context, operatorID operato
 		if err != nil {
 			return ChangedStarterSet{}, err
 		}
-		saved, err := c.store.Save(ctx, versions, append(registered, nameRegistered...))
+		saved, err := c.store.Save(ctx, domain.SaveCondition{Write: versions}, append(registered, nameRegistered...))
 		if err != nil {
 			return ChangedStarterSet{}, err
 		}
@@ -391,7 +391,7 @@ func (c *StarterSetHandler) deleteOnce(ctx context.Context, starterSetID starter
 	if err != nil {
 		return err
 	}
-	_, err = c.store.Save(ctx, versions, events)
+	_, err = c.store.Save(ctx, domain.SaveCondition{Write: versions}, events)
 	return err
 }
 

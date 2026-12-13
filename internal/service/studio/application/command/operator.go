@@ -9,12 +9,9 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
-
-// 紐づけで先を越されたときに、① から読み直す回数の上限。同じアカウントの紐づけに先を越されたのなら、読み直せば ① で見えて終わる。
-// 前のアカウントで紐づけ済みのメールアドレスは、読み直しても同じなので、上限に当たってからオペレーターではないとする
-const maxLinkAttempts = 3
 
 type OperatorHandler struct {
 	store      domain.EventStore
@@ -53,8 +50,8 @@ func (c *OperatorHandler) RegisterInitial(ctx context.Context, emailValue string
 		return false, err
 	}
 	if err := c.register(ctx, email); err != nil {
-		// 同じ設定の複数台が同時に起動して先を越された。同じアドレスのタグを取り合うので、後の台は衝突するか、名簿に載ったアドレスを見る
-		if errors.Is(err, operator.ErrOperatorEmailAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
+		// 同じ設定の複数台が同時に起動して先を越された。同じアドレスのタグを取り合い、後の台は読み直して名簿に載ったアドレスを見る
+		if errors.Is(err, operator.ErrOperatorEmailAlreadyRegistered) {
 			return false, nil
 		}
 		return false, err
@@ -62,54 +59,26 @@ func (c *OperatorHandler) RegisterInitial(ctx context.Context, emailValue string
 	return true, nil
 }
 
+// 衝突のやり直しを取引の外で囲む。取引の中でやり直すと、一意の制約の違反で中断した取引を使い続けることになるため。
+// やり直すたびに ID を発行し直し、衝突した取引の ID は取り消しで残らない
 func (c *OperatorHandler) register(ctx context.Context, email operator.Email) error {
-	// 取引の外で読む。読んだ後の書き込みは Save が版の行の一意の制約で見つけるので、取引の中で読んでも守りは変わらず、
-	// 外で読めば、同じタグに書くほかの取引を待たせる時間が、版の行を入れてから確定するまでだけになる
-	loaded, err := c.store.Load(ctx, operator.OperatorEmailTag(email))
-	if err != nil {
-		return err
-	}
-	emailState, err := operator.EvolveOperatorEmail(email, loaded)
-	if err != nil {
-		return err
-	}
-	// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
-	if _, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
-		operatorID, publicID, err := c.identifier.Issue(ctx)
-		if err != nil {
-			return struct{}{}, err
-		}
-		now := c.now()
-		// 新しいオペレーターは Load せず、初期状態から判定する（発行したばかりの ID のタグには、まだ誰も書いていない）
-		operatorState := operator.OperatorInitialState(operatorID)
-		registered, err := operator.DecideOperatorRegister(
-			operatorState,
-			operator.OperatorRegisterCommand{PublicID: publicID},
-			now,
-		)
-		if err != nil {
-			return struct{}{}, err
-		}
-		emailRegistered, err := operator.DecideOperatorEmailRegister(
-			emailState,
-			operator.OperatorEmailRegisterCommand{OperatorID: operatorID, Email: email},
-			now,
-		)
-		if err != nil {
-			return struct{}{}, err
-		}
-		versions, err := domain.MergeVersions(operatorState, emailState)
-		if err != nil {
-			return struct{}{}, err
-		}
-		if _, err := c.store.Save(ctx, versions, append(registered, emailRegistered...)); err != nil {
-			return struct{}{}, err
-		}
-		return struct{}{}, nil
-	}); err != nil {
-		return err
-	}
-	return nil
+	_, err := boundary.RetryOnConflict(ctx, func() (struct{}, error) {
+		return rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
+			operatorID, publicID, err := c.identifier.Issue(ctx)
+			if err != nil {
+				return struct{}{}, err
+			}
+			return struct{}{}, boundary.RunOnce(ctx, c.store, operator.OperatorRegisterBoundary(operatorID, email),
+				func(state operator.OperatorRegisterState) ([]domain.Event, error) {
+					return operator.DecideOperatorRegister(
+						state,
+						operator.OperatorRegisterCommand{OperatorID: operatorID, PublicID: publicID, Email: email},
+						c.now(),
+					)
+				})
+		})
+	})
+	return err
 }
 
 // 認証ミドルウェアが、検証済みの JWT の値で呼ぶ。(iss, sub) に紐づいたオペレーターを context に載せて返す。
@@ -126,66 +95,50 @@ func (c *OperatorHandler) Authenticate(ctx context.Context, issuerValue, subject
 		return ctx, ErrInvalidCredentials
 	}
 	account := operator.Account{Issuer: issuer, Subject: subject}
+	// ① アカウントのタグだけを読む。ほとんどの呼び出しは紐づけ済みでここで終わるので、紐づけの境界（アドレスのタグも読む）を通さない
+	accountLoaded, err := c.store.Load(ctx, operator.OperatorAccountTag(account))
+	if err != nil {
+		return ctx, err
+	}
+	accountState, err := operator.EvolveOperatorAccount(account, accountLoaded)
+	if err != nil {
+		return ctx, err
+	}
+	if accountState.Linked {
+		return authentication.WithOperator(ctx, accountState.Operator), nil
+	}
 	// 確認していないメールアドレスでは紐づけない（他人のメールアドレスでサインアップしても、オペレーターになれないように）
 	email, err := operator.NewEmail(emailValue)
-	verified := emailVerified && err == nil
-	for attempt := 1; ; attempt++ {
-		// ① (iss, sub) の名簿: 紐づけ済みなら、そのオペレーター。ほとんどの呼び出しはここで終わる
-		accountLoaded, err := c.store.Load(ctx, operator.OperatorAccountTag(account))
-		if err != nil {
-			return ctx, err
-		}
-		accountState, err := operator.EvolveOperatorAccount(account, accountLoaded)
-		if err != nil {
-			return ctx, err
-		}
-		if operatorID, linked := accountState.LinkedOperator(account); linked {
-			return authentication.WithOperator(ctx, operatorID), nil
-		}
-		if !verified {
-			return ctx, nil
-		}
-		// ② メールアドレスの名簿を読み、(iss, sub) の名簿に紐づける
-		emailLoaded, err := c.store.Load(ctx, operator.OperatorEmailTag(email))
-		if err != nil {
-			return ctx, err
-		}
-		emailState, err := operator.EvolveOperatorEmail(email, emailLoaded)
-		if err != nil {
-			return ctx, err
-		}
-		events, err := operator.DecideOperatorAccountLink(
-			accountState,
-			operator.OperatorAccountLinkCommand{Account: account, Email: email, EmailState: emailState},
-			c.now(),
-		)
-		if errors.Is(err, operator.ErrOperatorEmailNotRegistered) {
-			return ctx, nil
-		}
-		// 紐づけ済みのアドレスは、① の後に同じアカウントの紐づけに先を越されたか（読み直せば ① で見える）、
-		// 前のアカウントで紐づけ済み（DB の作り直し・iss の変更の後。読み直しても同じで、オペレーターではない）
-		if errors.Is(err, operator.ErrOperatorEmailAlreadyLinked) {
-			if attempt < maxLinkAttempts {
-				continue
-			}
-			return ctx, nil
-		}
-		if err != nil {
-			return ctx, err
-		}
-		versions, err := domain.MergeVersions(accountState, emailState)
-		if err != nil {
-			return ctx, err
-		}
-		if _, err := c.store.Save(ctx, versions, events); err != nil {
-			// 同じアカウント・同じアドレスの紐づけが同時に来て先を越された。読み直せば ① で見える
-			if errors.Is(err, domain.ErrConflict) && attempt < maxLinkAttempts {
-				continue
-			}
-			return ctx, err
-		}
-		return authentication.WithOperator(ctx, emailState.Users[email]), nil
+	if !emailVerified || err != nil {
+		return ctx, nil
 	}
+	// ② 紐づけの境界。① の後に同じアカウントの紐づけに先を越されても、境界がアカウントのタグも読むので、読み直せば紐づけ済みが見える
+	// 紐づいたオペレーター。nil ならオペレーターではない（decide は読み直すたびに呼ばれるので、毎回入れ直す）
+	var linked *operator.ID
+	if err := boundary.Run(ctx, c.store, operator.OperatorAccountLinkBoundary(account, email),
+		func(state operator.OperatorAccountLinkState) ([]domain.Event, error) {
+			linked = nil
+			if state.Account.Linked {
+				linked = &state.Account.Operator
+				return nil, nil
+			}
+			events, err := operator.DecideOperatorAccountLink(state, operator.OperatorAccountLinkCommand{Account: account, Email: email}, c.now())
+			// 名簿に無いアドレスと、前のアカウントで紐づけ済みのアドレス（DB の作り直し・iss の変更の後）は、オペレーターではない
+			if errors.Is(err, operator.ErrOperatorEmailNotRegistered) || errors.Is(err, operator.ErrOperatorEmailAlreadyLinked) {
+				return nil, nil
+			}
+			if err != nil {
+				return nil, err
+			}
+			linked = &state.EmailUser
+			return events, nil
+		}); err != nil {
+		return ctx, err
+	}
+	if linked == nil {
+		return ctx, nil
+	}
+	return authentication.WithOperator(ctx, *linked), nil
 }
 
 func newEmail(value string) (operator.Email, error) {

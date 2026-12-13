@@ -97,7 +97,7 @@ func (c *NPCAvatarHandler) registerOnce(ctx context.Context, operatorID operator
 		if err != nil {
 			return ChangedNPCAvatar{}, err
 		}
-		saved, err := c.store.Save(ctx, versions, append(registered, nameRegistered...))
+		saved, err := c.store.Save(ctx, domain.SaveCondition{Write: versions}, append(registered, nameRegistered...))
 		if err != nil {
 			return ChangedNPCAvatar{}, err
 		}
@@ -381,7 +381,7 @@ func (c *NPCAvatarHandler) deleteOnce(ctx context.Context, npcAvatarID npcavatar
 	if err != nil {
 		return err
 	}
-	_, err = c.store.Save(ctx, versions, events)
+	_, err = c.store.Save(ctx, domain.SaveCondition{Write: versions}, events)
 	return err
 }
 

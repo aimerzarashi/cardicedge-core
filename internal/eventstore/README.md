@@ -100,47 +100,51 @@ DDL と、人が調べるための view（`domain_events_view` 等。タグを `
 ## 書く流れ
 
 ```
-store.Load(ctx, tags...) → Evolve（状態が読んだタグの最後の版を持つ）→ Decide（イベントを作る。版は付けない）→ store.Save(ctx, 読んだ版, events)
+境界（書くタグ・読むタグ・Evolve）→ store.Load(ctx, 境界のタグ...) → Evolve（状態は版を持たない）→ Decide（イベントを作る。版は付けない）
+→ store.Save(ctx, 境界が読んだイベントから作った保存の条件, events)
 ```
 
-- `Decide` はリソースごとに 1 つ。複数のリソースにまたがる操作は、application 層がそれぞれの `Decide` を呼び、イベントと、それぞれの状態の版をまとめて（`domain.MergeVersions`）1 回の `Save` に渡す（1 つの取引になる）
-- 判定の材料は、すべて Load → Evolve の状態にする。application 層で判定の材料を作らない
-- 新しく作るものは Load せず、初期状態（`<リソース>InitialState`）から判定する。初期状態は自分のタグの版 0 を持つ（ID は識別子の発行で取るので、まだ誰も書いていない）
-- 複数のタグを 1 回で Load したときは、各リソースの Evolve が自分の種類のタグを持つイベントだけを選ぶ（`domain.HasTagOfType`）。版も自分のタグの分だけを持つ（当てたイベントごとに `Versions.Refresh` で、持っているタグの版だけを置き換える）
-- Load も Save も、イベントごとに位置（`domain_events.id`）と付いたタグの版を添えた `[]domain.RecordedEvent` を返す。最後の版・最後の位置を求める関数は置かず、Evolve が当てるループの中で取る（Save の戻り値を同じ Evolve に当てれば、保存した後の状態になる）
-- Load は取引の外で読み、取引は一緒に確定させたいもの（ID の発行と Save）だけにする（取引の中で読んでも READ COMMITTED では読んだ行をロックせず、守りは変わらない。外で読めば、同じタグに書くほかの取引を待たせるのが、版の行を入れてから確定するまでだけになる。2026-12-07 オーナー）
+core#228 で、operator からこの形に移している（ほかのリソースは、移すまで下の「前の形」のまま）。
 
-例はオペレーターの登録（[command/operator.go](../service/studio/application/command/operator.go) の `register`）。オペレーター自身と、メールアドレスの名簿の 2 つのリソースを 1 回で保存する。
+- コマンドと境界・State・Evolve・Decide は 1 対 1 対 1。境界 `domain.Boundary[S]` は、コマンドごとにドメインのパッケージの `<リソース>_boundary.go` に、State・Evolve・Decide と並べて置く（`operator.OperatorRegisterBoundary`・`OperatorAccountLinkBoundary`）
+- 境界は、書くタグ（そのコマンドのイベントが付けるタグ。保存で版を進める）と読むタグ（判断に読むが書かないタグ。下の「読むタグ」）と、読んだイベントから State を作る Evolve を持つ
+- State は判断の材料だけを持ち、版・位置を持たない。保存の条件 `domain.SaveCondition{Write, Read}` は、境界が読んだイベントのタグから作る（`Boundary.Condition`）。書く版は、書くタグを版 0 にし、読んだイベントが持つタグ（読むタグを除く）の最後の版で上書きする（名前の変更の古い名前のように、読んだイベントが持つほかのタグも書く版に入る）。読む版は、読むタグの最後の版
+- 判定の材料は、すべて Load → Evolve の状態にする。application 層で判定の材料を作らない
+- 1 回で読んだイベントのうち、どれを当てるかは Evolve がタグの値で選ぶ（複数のタグを読むと、ほかの値のイベントも並ぶため）
+- Load も Save も、イベントごとに位置（`domain_events.id`）と付いたタグの版を添えた `[]domain.RecordedEvent` を返す
+- Load は取引の外で読み、取引は一緒に確定させたいもの（ID の発行と Save）だけにする（取引の中で読んでも READ COMMITTED では読んだ行をロックせず、守りは変わらない。外で読めば、同じタグに書くほかの取引を待たせるのが、版の行を入れてから確定するまでだけになる。2026-12-07 オーナー）。登録は ID の発行と同じ取引で読むが、読んでから確定するまでの間は短い
+- 流れは application/command/boundary に置く。画面の revision と比べる `Change` と、比べない `Run`（その 1 回分が `RunOnce`）に分ける（比べない操作に、比べる値の代わりに決め打ちの数を渡す形にしないため）
+
+例はオペレーターの登録（[command/operator.go](../service/studio/application/command/operator.go) の `register`）。書くタグは発行した ID のタグとアドレスのタグで、ID を発行するまで決まらないので、取引の中で境界を作る。
 
 ```go
-// メールアドレスの名簿を読む（取引の外）
-loaded, err := c.store.Load(ctx, operator.OperatorEmailTag(email))
-// 名簿は読んだ値（アドレス）の版 0 から始める。イベントが無くても、書くときに読んだ版を渡せるように
-emailState, err := operator.EvolveOperatorEmail(email, loaded)
-
-_, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
-	operatorID, publicID, err := c.identifier.Issue(ctx)
-	// 新しいオペレーターは Load せず、初期状態から
-	operatorState := operator.OperatorInitialState(operatorID)
-	registered, err := operator.DecideOperatorRegister(operatorState, operator.OperatorRegisterCommand{PublicID: publicID}, now)
-	emailRegistered, err := operator.DecideOperatorEmailRegister(emailState, operator.OperatorEmailRegisterCommand{OperatorID: operatorID, Email: email}, now)
-	versions, err := domain.MergeVersions(operatorState, emailState)
-	_, saveErr := c.store.Save(ctx, versions, append(registered, emailRegistered...))
-	return struct{}{}, saveErr
+_, err := boundary.RetryOnConflict(ctx, func() (struct{}, error) {
+	return rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
+		operatorID, publicID, err := c.identifier.Issue(ctx)
+		// 読む → Evolve → Decide → 境界が作った条件で保存
+		return struct{}{}, boundary.RunOnce(ctx, c.store, operator.OperatorRegisterBoundary(operatorID, email),
+			func(state operator.OperatorRegisterState) ([]domain.Event, error) {
+				return operator.DecideOperatorRegister(state, operator.OperatorRegisterCommand{OperatorID: operatorID, PublicID: publicID, Email: email}, c.now())
+			})
+	})
 })
 ```
+
+衝突のやり直しは取引の外で囲む（一意の制約の違反で中断した取引を使い続けないため）。やり直すたびに ID を発行し直し、衝突した取引の ID は取り消しで残らない。
+
+前の形（operator のほかのリソース。統一の行で移す）: 状態がタグの版を持ち（`GetVersions`）、複数のリソースにまたがる操作は、それぞれの状態の版をまとめて（`domain.MergeVersions`）`SaveCondition{Write: 版}` に入れる。新しく作るものは Load せず、初期状態（`<リソース>InitialState`。自分のタグの版 0）から判定する。版は当てたイベントごとに `Versions.Refresh` で持っているタグの分だけ置き換える
 
 ### 部品ごとの役目
 
 | 部品 | 置き場所 | 役目 |
 |---|---|---|
 | `Store.Load(ctx, tags...)` | eventstore | タグの付いたイベントを id の順に読み、イベントごとに位置と、付いたすべてのタグ（読んでいないタグも）の版を添えて返す（`[]domain.RecordedEvent`） |
-| `Evolve<リソース>` | モジュール | 読んだイベントを順に当て、当てたイベントの自分のタグの版を状態に持たせる。名簿のリソースは読んだ値（`EvolveOperatorEmail(email, loaded)`）から始め、イベントが無くても版 0 を持つ |
-| `<リソース>InitialState(id)` | モジュール | 自分のタグの版 0 を持つ初期状態 |
-| `Decide<リソース><操作>` | モジュール | 自分のリソースの決まりで判定し、イベントを作る。版は付けない |
+| `<コマンド>Boundary(...)` | モジュール（`<リソース>_boundary.go`） | コマンドの境界（`domain.Boundary`）。書くタグ・読むタグ・Evolve を持ち、読むタグ（`Tags`）・保存の条件（`Condition`）・画面と比べる位置（`Position`）を答える |
+| `Evolve<コマンド>` | モジュール | 読んだイベントのうち、境界の値のタグを持つものを順に当て、判断の材料を状態に持たせる（版は持たない） |
+| `Decide<コマンド>` | モジュール | 自分のリソースの決まりで判定し、イベントを作る。版は付けない |
 | イベントの型 | モジュール | `Tags()` で付けるタグを決める |
-| 組み合わせ | service/*/application/command | リソースごとに Load・Evolve・Decide を呼び、版をまとめて Save に渡す |
-| `Store.Save(ctx, versions, events)` | eventstore | 書くイベントのタグがすべて読んだ版にあるかを確かめ、1 つの取引で、イベント・受け箱・版つきのタグの行を入れる。Load と同じ形で保存したイベントを返す |
+| 流れ | service/*/application/command/boundary | 境界で読み、Evolve・Decide を呼び、境界が作った条件で Save する（`Change`・`Run`・`RunOnce`） |
+| `Store.Save(ctx, condition, events)` | eventstore | 書くイベントのタグがすべて書く版にあるかを確かめ、1 つの取引で、イベント・受け箱・版つきのタグの行を入れ、読むタグの版が進んでいないかを確かめる。Load と同じ形で保存したイベントを返す |
 | `Store.HasTagType(ctx, 種類)` | eventstore | その種類のタグの行が 1 つでもあるか。起動時の 1 回だけの判断に限る（下の「境界の決め方」） |
 | `Store.LoadByIDs(ctx, ids)` | eventstore（loader.go） | 受け箱の行が指すイベントを id の順に読む。読む側（eventdriven）が使い、保存したときのトレース（`SpanContext`）を添える |
 
@@ -153,11 +157,12 @@ _, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
 
 版はタグの行に、追記だけで持つ。版は「そのタグを付けたイベントの通し番号」で、イベント × タグに 1 つ（同じ保存で同じタグのイベントが 2 つあれば、続けて 2 つ進む）。
 
-1. Load が、読むタグの行から event_id を、その event_id のイベントを、そのイベントのすべてのタグの行を読む（3 段。下の「測ったこと」）。Evolve が、当てたイベントの自分のタグの版を、最後の版として状態に持つ。イベントが無ければ版 0
-2. Save が、書くイベントのタグがすべて渡した版にあるかを確かめる。無ければ `domain.ErrUnreadTag`（コードの誤り）
+1. Load が、読むタグの行から event_id を、その event_id のイベントを、そのイベントのすべてのタグの行を読む（3 段。下の「測ったこと」）。境界が、読んだイベントのタグから書く版・読む版を作る（イベントが無いタグは版 0）
+2. Save が、書くイベントのタグがすべて書く版にあるかを確かめる。無ければ `domain.ErrUnreadTag`（コードの誤り。読む版にだけあるタグも同じ）
 3. Save が、イベントごと・タグごとに「読んだ最後の版＋1」から順に版を振る
 4. 1 つの取引で、イベント・受け箱を入れてから、版つきのタグの行を普通の INSERT で入れる。タグの行はタグの種類の id → 値 → 版の順に入れる（2 つの取引が同じ 2 つのタグを逆の順に入れると、互いに待ってデッドロックになるため。下の「測ったこと」）
 5. ほかの保存が先に同じタグの同じ版を入れていたら、一意の制約の違反になる。取引ごと戻して `domain.ErrConflict` を返し、application 層が読むところからやり直すか、利用者に返す
+6. タグの行を入れた後に、読むタグに、読んだ版より大きい版の行があれば `domain.ErrConflict` を返す（下の「読むタグ」）
 
 同じタグに同時に入れようとする取引は、一意の索引で先の取引の確定まで待たされる（DB の普通の挙動。明示のロックは取らない）。版 v+1 を書けた保存は、版 v を確定した後に読んでおり、イベントの id はその Load の後に取るので、同じタグの中では版の順・id の順・commit の順が一致する（イベントをタグの行より先に入れても崩れない。衝突した取引の id は使われずに抜ける）。
 
@@ -169,17 +174,29 @@ _, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
 | 版は 1 以上 | DB の `CHECK (version >= 1)` |
 | 版は読んだ最後の版＋1 から隙間なく | `Save`（渡した版から振る） |
 | 書くイベントのタグを読んでいる | `Save`。渡した版に無いタグがあれば `ErrUnreadTag` |
-| 1 回の保存に、別々の時点で読んだ同じタグの版を混ぜない | `domain.MergeVersions`。違えば `ErrVersionsMismatch` |
+| 1 回の保存に、別々の時点で読んだ同じタグの版を混ぜない | 境界は 1 回の Load から条件を作る。前の形は `domain.MergeVersions`（違えば `ErrVersionsMismatch`） |
+| 読むタグは、読んだ後に進んでいない | `Save`。進んでいれば `ErrConflict` |
 | リソースごとの Decide を呼び忘れない | application 層。テストで押さえる |
 
 衝突したときの扱いは操作ごとに決める。今あるもの:
 
-- オペレーターの登録: `ErrConflict` をそのまま返す。初期オペレーターの登録（起動時）は、先を越されたら登録しなかったとして成功にする（同じ設定の複数台が同時に起動しても 1 人になる）
-- 初めてのログインでの紐づけ: ① から読み直す（上限 3 回。`maxLinkAttempts`）。同じアカウントの紐づけに先を越されたのなら、読み直せば ① で見える
+- オペレーターの登録: ID を発行し直して読み直す（上限まで。`RetryOnConflict`）。同じアドレスの登録に先を越されたのなら、読み直せば登録済みのアドレス（`ErrOperatorEmailAlreadyRegistered`）になる。初期オペレーターの登録（起動時）は、それを登録しなかったとして成功にする（同じ設定の複数台が同時に起動しても 1 人になる）（core#228）
+- 初めてのログインでの紐づけ: 紐づけの境界を読み直す（上限まで。`boundary.Run`）。境界がアカウントのタグも読むので、同じアカウントの紐づけに先を越されたのなら、読み直せば紐づけ済みが見える（core#228）
 - カード・ルール・デッキ・ボード・NPC の思考パターンとアバターの登録: 読み直して判断し直す（上限まで。application/command/boundary の `RetryOnConflict`）。同じ名前の登録が同時に来たのなら、読み直せば名前が使われている（`CardNameAlreadyInUseError` 等）になる。登録には画面の revision が無く、判断し直すので、後の操作が黙って勝つことはない（core#223・core#226）
 - 画面の revision を受け取る変える操作（カードの公開・使用不可・性能・名前、ボードのレイアウト、NPC のアバターの割り当て等）: 読み直して、revision の比べから判断し直す（上限まで。application/command/boundary の `Change`）。間に対象が変わっていれば比べで「先に変えられた」（`RevisionConflictError`）になるので、画面が見ていない変更の上に黙って書くことはない。上限まで衝突し続けたら「先に変えられた」にする（core#223）
 
 画面の revision は、画面が見た時点（read model の行に最後に当てたイベントの位置 `domain_events.id`）にする（core#222・core#223。2026-12-09 オーナー）。変える操作は、自分が読む境界のうち対象のイベントの最後の位置が、見た時点**より後**なら「先に変えられた」にする（一致は求めない）。一致を求めると、画面は別の境界のイベント（名前の変更等）も当てた時点を送ってくるので、画面に映すものが増えるほど断る範囲が広がるため。投影は、コマンドが対象に関わるとみなすイベントのどれでも revision を進める（進めないイベントがあると、そのイベントの後に見た画面が、古い時点を送ってしまう）。比べる流れは application 層の汎用の関数 1 つ（application/command/boundary の `Change`）に置き、境界ごとの読み方（タグ・Evolve・対象の位置）だけをリソースごとに同じパッケージに書く（`boundary.Card`・`boundary.CardName`）。タグの版にしないのは、読む側（read model の行）が複数のタグのイベントからできるときに、行の revision をどのタグの版で表すかが決まらないため。位置ならイベントに 1 つで、同じタグの中では commit の順と一致するので、投影も同じ値を書ける。GraphQL では `BigInt`（10 進の文字列）で返す（`domain_events.id` は BIGINT で、Int（32 ビット）・JavaScript の number に収まらないことがあるため）
+
+## 読むタグ
+
+判断に読むが、書くイベントには付けないタグ（`domain.Boundary` の読むタグ。core#228。オーナーの案 .reference/discussion/2/dcb_boundary_draft.md で、前に採らなかった案を仕様に戻した）。
+
+- 新しいイベントに付けない。付けると、そのタグを読むほかの操作どうしが互いの版を進め、関係の無い操作が衝突するため
+- 保存のとき、読んだ後にほかの保存が版を進めていれば衝突にする（`SaveCondition.Read`）。衝突したら書くタグと同じく、読み直して判断し直す
+- 画面の revision とは比べない（比べるのは書くタグのイベントの位置。`Boundary.Position`）。画面が見ていない相手の変更で「先に変えられた」にしないため
+- 確かめるのは、書くタグの行を入れた後。書くタグで先の取引の確定を待った後に確かめるので、読んでから確定するまでの隙間が狭まる。隙間は残る（同時に確定する取引どうしは、互いの行を見ずに通りうる）。取引の分離のレベルは READ COMMITTED のままにし、使う時点（選ぶとき・使うとき）の確かめで整合を保つ
+- 読むタグに書こうとするのはコードの誤りで、`ErrUnreadTag` にする（書くタグと読むタグは重ねない）
+- どの判断に使うかは、境界を決めるときに 1 つずつ決める。今は基盤だけで、業務で使っている境界は無い（operator には要る判断が無い）。今の「判断に読むが、衝突の条件に入れない」もの（下の「境界の決め方」。割り当ての相手が公開中か等）は、読むタグにも入れない例として残る（相手が後で使用不可になっても止めず、使うときに確かめるため）
 
 ## 読む側
 
@@ -208,9 +225,9 @@ _, err := rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
 
   | 認証の順 | Load するタグ | いつ |
   |---|---|---|
-  | ① | `OperatorAccountTag`（JWT の (iss, sub)） | 毎回。紐づいていれば終わり |
-  | ② | `OperatorEmailTag`（確認済みのアドレス） | ① で見つからないとき。名簿に無ければオペレーターでない。紐づけ済みなら断る |
-  | 書く | ① と ② の版をまとめて Save | ② でまだ紐づいていないとき。衝突したら ① から |
+  | ① | `OperatorAccountTag`（JWT の (iss, sub)） | 毎回。紐づいていれば終わり（紐づけの境界を通さない速い道） |
+  | ② | 紐づけの境界 `OperatorAccountLinkBoundary`（`OperatorAccountTag`・`OperatorEmailTag`。どちらも書くタグ） | ① で見つからないとき。名簿に無いアドレス・前のアカウントで紐づけ済みのアドレスならオペレーターでない |
+  | 書く | ② の境界が作った条件で Save | ② でまだ紐づいていないとき。衝突したら ② を読み直す（アカウントが紐づけ済みなら、そのオペレーター） |
 
 - **値を決めずに種類だけで読むのは、起動時の 1 回だけの判断に限る。** 初期オペレーターは「`OperatorLifecycleTag` が 1 つも無ければ登録する」で判断する（`HasTagType`）。衝突の確かめの外の読み出しなので、ふだんの判断には使わない。同じ設定の複数台が同時に起動しても、同じメールアドレスのタグを取り合って 1 人になる。版の行は消えないので「一度でも登録されたか」の判断で、オペレーターの削除を作るときに見直す。ゲーム全体のルール・studio_rules（core#221）も同じ形で、「`GameRuleLifecycleTag`（`StudioRuleLifecycleTag`）が 1 つも無ければ、名前「デフォルト」で登録する」。複数台は同じ名前のタグを取り合って 1 つになる
 

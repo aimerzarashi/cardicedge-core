@@ -193,7 +193,7 @@ func (c *CardHandler) registerOnce(ctx context.Context, operatorID operator.ID, 
 		if err != nil {
 			return registeredCard{}, err
 		}
-		saved, err := c.store.Save(ctx, versions, append(events, nameRegistered...))
+		saved, err := c.store.Save(ctx, domain.SaveCondition{Write: versions}, append(events, nameRegistered...))
 		if err != nil {
 			return registeredCard{}, err
 		}
