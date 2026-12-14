@@ -30,9 +30,11 @@ func TestGameRuleHandler_RegisterStartsWithTheDefaultSpecs(t *testing.T) {
 
 	require.NoError(t, err)
 	gameRuleID := gameRuleIDByName(t, ctx, store, name)
-	playerSpec := loadGameRulePlayerSpec(t, ctx, store, gameRuleID)
-	matchSpec := loadGameRuleMatchSpec(t, ctx, store, gameRuleID)
-	require.Equal(t, registered.ID, playerSpec.PublicID)
+	playerSpec, _ := loadGameRule(t, ctx, store, gamerule.GameRuleChangePlayerSpecBoundary(gameRuleID))
+	matchSpec, _ := loadGameRule(t, ctx, store, gamerule.GameRuleChangeMatchSpecBoundary(gameRuleID))
+	publicID, err := identifier.New(loadRegistry(t, ctx), gamerule.NewID).PublicID(ctx, gameRuleID)
+	require.NoError(t, err)
+	require.Equal(t, registered.ID, publicID)
 	require.Equal(t, gamerule.DefaultPlayerSpec(), playerSpec.Spec)
 	require.True(t, gamerule.DefaultMatchSpec().Equal(matchSpec.Spec))
 	require.Positive(t, registered.Revision)
@@ -88,10 +90,10 @@ func TestGameRuleHandler_ChangePlayerSpecSavesTheSpec(t *testing.T) {
 	changed, err := handler.ChangePlayerSpec(ctx, registered.ID, registered.Revision, command.GameRulePlayerSpecInput{MaxDecks: 3, MaxAvatars: 2})
 
 	require.NoError(t, err)
-	state := loadGameRulePlayerSpec(t, ctx, store, gameRuleIDByName(t, ctx, store, name))
+	state, position := loadGameRule(t, ctx, store, gamerule.GameRuleChangePlayerSpecBoundary(gameRuleIDByName(t, ctx, store, name)))
 	require.Equal(t, 3, state.Spec.MaxDecks.Int())
 	require.Equal(t, 2, state.Spec.MaxAvatars.Int())
-	require.Equal(t, state.Position, changed.Revision)
+	require.Equal(t, position, changed.Revision)
 }
 
 func TestGameRuleHandler_ChangePlayerSpecRejectsValuesBelowOne(t *testing.T) {
@@ -120,7 +122,7 @@ func TestGameRuleHandler_ChangeMatchSpecSavesTheSpec(t *testing.T) {
 	_, err = handler.ChangeMatchSpec(ctx, registered.ID, registered.Revision, values)
 
 	require.NoError(t, err)
-	state := loadGameRuleMatchSpec(t, ctx, store, gameRuleIDByName(t, ctx, store, name))
+	state, _ := loadGameRule(t, ctx, store, gamerule.GameRuleChangeMatchSpecBoundary(gameRuleIDByName(t, ctx, store, name)))
 	require.Equal(t, 30, state.Spec.TotalCardCount.Int())
 	require.Equal(t, gamerule.ChainMultipliers{100, 200}, state.Spec.ChainMultipliers)
 }
@@ -287,7 +289,7 @@ func TestGameRuleHandler_RegisterInitialOnlyWhenNoRulesWereRegistered(t *testing
 	require.NoError(t, err)
 	require.True(t, first)
 	require.False(t, second)
-	state := loadGameRulePlayerSpec(t, ctx, store, gameRuleIDByName(t, ctx, store, domain.DefaultName))
+	state, _ := loadGameRule(t, ctx, store, gamerule.GameRuleChangePlayerSpecBoundary(gameRuleIDByName(t, ctx, store, domain.DefaultName)))
 	require.Equal(t, gamerule.DefaultPlayerSpec(), state.Spec)
 }
 
@@ -348,7 +350,8 @@ func TestGameRuleHandler_GetDefaultReadsTheMatchSpecOfTheRuleNamedDefault(t *tes
 	gameRuleID := gameRuleIDByName(t, ctx, store, domain.DefaultName)
 	publicID, err := identifier.New(loadRegistry(t, ctx), gamerule.NewID).PublicID(ctx, gameRuleID)
 	require.NoError(t, err)
-	_, err = handler.ChangeMatchSpec(ctx, publicID, loadGameRuleMatchSpec(t, ctx, store, gameRuleID).Position, values)
+	_, position := loadGameRule(t, ctx, store, gamerule.GameRuleChangeMatchSpecBoundary(gameRuleID))
+	_, err = handler.ChangeMatchSpec(ctx, publicID, position, values)
 	require.NoError(t, err)
 
 	spec, err := handler.GetDefault(ctx)
@@ -378,37 +381,22 @@ func gameRuleIDByName(t *testing.T, ctx context.Context, store domain.EventStore
 	t.Helper()
 	name, err := gamerule.NewName(nameValue)
 	require.NoError(t, err)
-	namesLoaded, err := store.Load(ctx, gamerule.GameRuleNameTag(name))
+	loaded, err := store.Load(ctx, gamerule.GameRuleNameTag(name))
 	require.NoError(t, err)
-	names, err := gamerule.EvolveGameRuleName(name, namesLoaded)
+	state, err := gamerule.EvolveGameRuleNameUser(name, loaded)
 	require.NoError(t, err)
-	gameRuleID, ok := names.Users[domain.NormalizeName(nameValue)]
-	require.True(t, ok)
-	return gameRuleID
+	require.True(t, state.Used)
+	return state.GameRuleID
 }
 
-// コマンドと同じく、プレイヤーの spec のタグで読む
-func loadGameRulePlayerSpec(t *testing.T, ctx context.Context, store domain.EventStore, gameRuleID gamerule.ID) gamerule.GameRulePlayerSpec {
+// コマンドと同じく、境界のタグで読んで State と、画面の revision と比べる位置を返す
+func loadGameRule[S any](t *testing.T, ctx context.Context, store domain.EventStore, b domain.Boundary[S]) (S, int64) {
 	t.Helper()
-	loaded, err := store.Load(ctx, gamerule.GameRulePlayerSpecTag(gameRuleID))
+	loaded, err := store.Load(ctx, b.Tags()...)
 	require.NoError(t, err)
-	state, err := gamerule.EvolveGameRulePlayerSpec(gamerule.GameRulePlayerSpecInitialState(gameRuleID), loaded)
+	state, err := b.Evolve(loaded)
 	require.NoError(t, err)
-	spec, ok := state.(gamerule.GameRulePlayerSpec)
-	require.True(t, ok)
-	return spec
-}
-
-// コマンドと同じく、対戦の spec のタグで読む
-func loadGameRuleMatchSpec(t *testing.T, ctx context.Context, store domain.EventStore, gameRuleID gamerule.ID) gamerule.GameRuleMatchSpec {
-	t.Helper()
-	loaded, err := store.Load(ctx, gamerule.GameRuleMatchSpecTag(gameRuleID))
-	require.NoError(t, err)
-	state, err := gamerule.EvolveGameRuleMatchSpec(gamerule.GameRuleMatchSpecInitialState(gameRuleID), loaded)
-	require.NoError(t, err)
-	spec, ok := state.(gamerule.GameRuleMatchSpec)
-	require.True(t, ok)
-	return spec
+	return state, b.Position(loaded)
 }
 
 // gamerule.DefaultMatchSpec() と同じ値

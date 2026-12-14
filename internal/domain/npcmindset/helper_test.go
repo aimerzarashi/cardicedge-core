@@ -34,143 +34,142 @@ func newFixture(t *testing.T) fixture {
 	return fixture{id: npcmindsettest.ID(t, 40), operatorID: operatorID}
 }
 
-type decideFunc[C any] func(npcmindset.NPCMindsetState, C, time.Time) ([]domain.Event, error)
-
-// Decide して、出たイベントを 1 回の保存として当てる。変わらない操作ではイベントが無く、状態もそのまま
-func apply[C any](t *testing.T, state npcmindset.NPCMindsetState, decide decideFunc[C], cmd C) (npcmindset.NPCMindsetState, []domain.Event) {
+// 同じオペレーターで操作する、ほかの ID の思考パターン
+func (f fixture) other(t *testing.T, value int64) fixture {
 	t.Helper()
-	events, err := decide(state, cmd, changedAt)
-	require.NoError(t, err)
-	if len(events) == 0 {
-		return state, events
-	}
-	return saved(t, state, events), events
+	f.id = npcmindsettest.ID(t, value)
+	return f
 }
 
-// 保存したものとして、状態と同じ境界で当てる。位置は今の位置の次から振る
-func saved(t *testing.T, state npcmindset.NPCMindsetState, events []domain.Event) npcmindset.NPCMindsetState {
-	t.Helper()
-	var evolve func(npcmindset.NPCMindsetState, []domain.RecordedEvent) (npcmindset.NPCMindsetState, error)
-	var position int64
-	switch s := state.(type) {
-	case npcmindset.NPCMindsetActionWeights:
-		evolve, position = npcmindset.EvolveNPCMindsetActionWeights, s.Position
-	case npcmindset.NPCMindsetCriterionWeights:
-		evolve, position = npcmindset.EvolveNPCMindsetCriterionWeights, s.Position
-	case npcmindset.NPCMindsetLifecycle:
-		evolve, position = npcmindset.EvolveNPCMindsetLifecycle, s.Position
-	default:
-		require.FailNow(t, "saved needs a registered state")
-	}
-	next, err := evolve(state, recordedEvents(state.GetVersions(), position+1, events...))
-	require.NoError(t, err)
-	return next
-}
-
-// ストアの Save と同じく、タグごとに読んだ最後の版（無ければ 0）から 1 つずつ版を振って記録する。位置は firstPosition から 1 つずつ振る
-func recordedEvents(versions domain.Versions, firstPosition int64, events ...domain.Event) []domain.RecordedEvent {
+// history を位置 1 から保存したものとして、ストアの Save と同じくタグごとに版を 1 から振る
+func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	last := domain.NewVersions()
-	for tag, version := range versions {
-		last[tag] = version
-	}
-	recorded := make([]domain.RecordedEvent, len(events))
-	for i, event := range events {
+	recorded := make([]domain.RecordedEvent, len(history))
+	for i, event := range history {
 		var tags []domain.RecordedTag
 		for _, tag := range event.Tags() {
 			last[tag]++
 			tags = append(tags, domain.RecordedTag{Tag: tag, Version: last[tag]})
 		}
-		recorded[i] = domain.RecordedEvent{Position: firstPosition + int64(i), Event: event, Tags: tags}
+		recorded[i] = domain.RecordedEvent{Position: int64(i + 1), Event: event, Tags: tags}
 	}
 	return recorded
 }
 
-func (f fixture) registerEvents(t *testing.T) []domain.Event {
-	t.Helper()
-	events, err := npcmindset.DecideNPCMindsetRegister(
-		npcmindset.NPCMindsetInitialState(f.id), npcmindset.NPCMindsetRegisterCommand{PublicID: publicID, RegisteredByOperatorID: f.operatorID}, registeredAt,
-	)
-	require.NoError(t, err)
-	require.Len(t, events, 1)
+// Load と同じく、境界のタグのどれかを持つイベントだけを返す
+func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+	var events []domain.RecordedEvent
+	for _, recorded := range recordedEvents(history...) {
+		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+			events = append(events, recorded)
+		}
+	}
 	return events
 }
 
-// 登録のイベントを位置 1 から保存したものとして、行動の種類ごとの重みの境界で読む
-func (f fixture) actionWeightsBoundary(t *testing.T) npcmindset.NPCMindsetState {
+func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := npcmindset.EvolveNPCMindsetActionWeights(npcmindset.NPCMindsetActionWeightsInitialState(f.id), recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
+	state, err := b.Evolve(load(b, history...))
 	require.NoError(t, err)
 	return state
 }
 
-// 登録のイベントを位置 1 から保存したものとして、採点基準ごとの重みの境界で読む
-func (f fixture) criterionWeightsBoundary(t *testing.T) npcmindset.NPCMindsetState {
+// history の後に、境界を読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
+func decide[S, C any](t *testing.T, b domain.Boundary[S], decideFunc func(S, C, time.Time) ([]domain.Event, error), cmd C, history ...domain.Event) []domain.Event {
 	t.Helper()
-	state, err := npcmindset.EvolveNPCMindsetCriterionWeights(npcmindset.NPCMindsetCriterionWeightsInitialState(f.id), recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
+	events, err := decideFunc(evolve(t, b, history...), cmd, changedAt)
 	require.NoError(t, err)
-	return state
+	return events
 }
 
-// 登録のイベントを位置 1 から保存したものとして、ライフサイクルの状態の境界で読む（準備中）
-func (f fixture) draftLifecycle(t *testing.T) npcmindset.NPCMindsetState {
+func then(history []domain.Event, events []domain.Event) []domain.Event {
+	return append(slices.Clone(history), events...)
+}
+
+func (f fixture) registerCommand(name npcmindset.Name) npcmindset.NPCMindsetRegisterCommand {
+	return npcmindset.NPCMindsetRegisterCommand{NPCMindsetID: f.id, PublicID: publicID, Name: name, RegisteredByOperatorID: f.operatorID}
+}
+
+// 登録した後の記録（登録と名前の登録の 2 つのイベント）
+func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	state, err := npcmindset.EvolveNPCMindsetLifecycle(npcmindset.NPCMindsetLifecycleInitialState(f.id), recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
-	require.NoError(t, err)
-	return state
+	mindsetName := npcmindsettest.Name(t, name)
+	return decide(t, npcmindset.NPCMindsetRegisterBoundary(f.id, mindsetName), npcmindset.DecideNPCMindsetRegister, f.registerCommand(mindsetName), history...)
 }
 
-func (f fixture) publishedLifecycle(t *testing.T) npcmindset.NPCMindsetState {
+func (f fixture) draft(t *testing.T) []domain.Event {
 	t.Helper()
-	next, events := apply(t, f.draftLifecycle(t), npcmindset.DecideNPCMindsetPublish, npcmindset.NPCMindsetPublishCommand{PublishedByOperatorID: f.operatorID})
-	require.Len(t, events, 1)
-	return next
+	return f.register(t, "バランス")
 }
 
-func (f fixture) retiredLifecycle(t *testing.T) npcmindset.NPCMindsetState {
+func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
-	next, events := apply(t, f.publishedLifecycle(t), npcmindset.DecideNPCMindsetRetire, npcmindset.NPCMindsetRetireCommand{RetiredByOperatorID: f.operatorID})
-	require.Len(t, events, 1)
-	return next
+	history := f.draft(t)
+	return then(history, f.publish(t, history...))
 }
 
-func (f fixture) setActionWeightsCommand(weights npcmindset.ActionWeights) npcmindset.NPCMindsetSetActionWeightsCommand {
-	return npcmindset.NPCMindsetSetActionWeightsCommand{ActionWeights: weights, ChangedByOperatorID: f.operatorID}
-}
-
-func (f fixture) setCriterionWeightsCommand(weights npcmindset.CriterionWeights) npcmindset.NPCMindsetSetCriterionWeightsCommand {
-	return npcmindset.NPCMindsetSetCriterionWeightsCommand{CriterionWeights: weights, ChangedByOperatorID: f.operatorID}
-}
-
-// 削除した思考パターンを、行動の種類ごとの重みの境界で読んだ状態
-func (f fixture) deletedActionWeights(t *testing.T) npcmindset.NPCMindsetState {
+func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	actionWeights := f.actionWeightsBoundary(t)
-	events, err := npcmindset.DecideNPCMindsetDelete(
-		actionWeights, f.criterionWeightsBoundary(t), f.draftLifecycle(t), ownerState(t, f.id, registerName(t, f.id, "消す思考パターン")...), npcmindset.NPCMindsetDeleteCommand{}, changedAt,
+	return decide(
+		t, npcmindset.NPCMindsetPublishBoundary(f.id), npcmindset.DecideNPCMindsetPublish,
+		npcmindset.NPCMindsetPublishCommand{NPCMindsetID: f.id, PublishedByOperatorID: f.operatorID}, history...,
 	)
-	require.NoError(t, err)
-	return saved(t, actionWeights, events)
 }
 
-func actionWeightsOf(t *testing.T, state npcmindset.NPCMindsetState) npcmindset.ActionWeights {
+func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	s, ok := state.(npcmindset.NPCMindsetActionWeights)
-	require.True(t, ok)
-	return s.ActionWeights
+	return decide(
+		t, npcmindset.NPCMindsetRetireBoundary(f.id), npcmindset.DecideNPCMindsetRetire,
+		npcmindset.NPCMindsetRetireCommand{NPCMindsetID: f.id, RetiredByOperatorID: f.operatorID}, history...,
+	)
 }
 
-func criterionWeightsOf(t *testing.T, state npcmindset.NPCMindsetState) npcmindset.CriterionWeights {
+func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	s, ok := state.(npcmindset.NPCMindsetCriterionWeights)
-	require.True(t, ok)
-	return s.CriterionWeights
+	return decide(
+		t, npcmindset.NPCMindsetDeleteBoundary(f.id), npcmindset.DecideNPCMindsetDelete,
+		npcmindset.NPCMindsetDeleteCommand{NPCMindsetID: f.id, DeletedByOperatorID: f.operatorID}, history...,
+	)
 }
 
-func statusOf(t *testing.T, state npcmindset.NPCMindsetState) npcmindset.Status {
+func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	s, ok := state.(npcmindset.NPCMindsetLifecycle)
-	require.True(t, ok)
-	return s.Status
+	mindsetName := npcmindsettest.Name(t, name)
+	return decide(
+		t, npcmindset.NPCMindsetRenameBoundary(f.id, mindsetName), npcmindset.DecideNPCMindsetRename,
+		npcmindset.NPCMindsetRenameCommand{NPCMindsetID: f.id, Name: mindsetName, ChangedByOperatorID: f.operatorID}, history...,
+	)
+}
+
+func (f fixture) setActionWeights(t *testing.T, weights npcmindset.ActionWeights, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(
+		t, npcmindset.NPCMindsetSetActionWeightsBoundary(f.id), npcmindset.DecideNPCMindsetSetActionWeights,
+		npcmindset.NPCMindsetSetActionWeightsCommand{NPCMindsetID: f.id, ActionWeights: weights, ChangedByOperatorID: f.operatorID}, history...,
+	)
+}
+
+func (f fixture) setCriterionWeights(t *testing.T, weights npcmindset.CriterionWeights, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(
+		t, npcmindset.NPCMindsetSetCriterionWeightsBoundary(f.id), npcmindset.DecideNPCMindsetSetCriterionWeights,
+		npcmindset.NPCMindsetSetCriterionWeightsCommand{NPCMindsetID: f.id, CriterionWeights: weights, ChangedByOperatorID: f.operatorID}, history...,
+	)
+}
+
+func (f fixture) status(t *testing.T, history ...domain.Event) npcmindset.Status {
+	t.Helper()
+	return evolve(t, npcmindset.NPCMindsetPublishBoundary(f.id), history...).Status
+}
+
+func (f fixture) actionWeights(t *testing.T, history ...domain.Event) npcmindset.ActionWeights {
+	t.Helper()
+	return evolve(t, npcmindset.NPCMindsetSetActionWeightsBoundary(f.id), history...).ActionWeights
+}
+
+func (f fixture) criterionWeights(t *testing.T, history ...domain.Event) npcmindset.CriterionWeights {
+	t.Helper()
+	return evolve(t, npcmindset.NPCMindsetSetCriterionWeightsBoundary(f.id), history...).CriterionWeights
 }
 
 // 重みを変えた、種類のすべてを持つ重み
@@ -210,47 +209,4 @@ func unknownCriterion(t *testing.T) npcmindset.Criterion {
 	}
 	require.FailNow(t, "no criterion")
 	return ""
-}
-
-func registerName(t *testing.T, npcMindsetID npcmindset.ID, name string) []domain.Event {
-	t.Helper()
-	events, err := npcmindset.DecideNPCMindsetNameRegister(npcmindset.NPCMindsetNameState{}, npcmindset.NPCMindsetNameRegisterCommand{NPCMindsetID: npcMindsetID, Name: npcmindsettest.Name(t, name)}, registeredAt)
-	require.NoError(t, err)
-	return events
-}
-
-// history の後に、npcMindsetID の名前を name に変える
-func renameName(t *testing.T, npcMindsetID npcmindset.ID, name string, history ...domain.Event) []domain.Event {
-	t.Helper()
-	events, err := npcmindset.DecideNPCMindsetNameChange(nameState(t, npcMindsetID, name, history...), npcmindset.NPCMindsetNameChangeCommand{NPCMindsetID: npcMindsetID, Name: npcmindsettest.Name(t, name)}, changedAt)
-	require.NoError(t, err)
-	return events
-}
-
-// history を位置 1 から 1 回ずつ保存したものとして、Load と同じく読んだタグを持つイベントだけを返す
-func loaded(history []domain.Event, read ...domain.Tag) []domain.RecordedEvent {
-	var events []domain.RecordedEvent
-	for _, recorded := range recordedEvents(domain.Versions{}, 1, history...) {
-		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(read, tag) }) {
-			events = append(events, recorded)
-		}
-	}
-	return events
-}
-
-// npcMindsetID の思考パターンと name の名前のタグで読んだ名簿
-func nameState(t *testing.T, npcMindsetID npcmindset.ID, name string, history ...domain.Event) npcmindset.NPCMindsetNameState {
-	t.Helper()
-	read := []domain.Tag{npcmindset.NPCMindsetNameOwnerTag(npcMindsetID), npcmindset.NPCMindsetNameTag(npcmindsettest.Name(t, name))}
-	state, err := npcmindset.EvolveNPCMindsetName(npcMindsetID, npcmindsettest.Name(t, name), loaded(history, read...))
-	require.NoError(t, err)
-	return state
-}
-
-// npcMindsetID の思考パターンの持ち主のタグだけで読んだ名簿（削除のとき）
-func ownerState(t *testing.T, npcMindsetID npcmindset.ID, history ...domain.Event) npcmindset.NPCMindsetNameState {
-	t.Helper()
-	state, err := npcmindset.EvolveNPCMindsetNameOwner(npcMindsetID, loaded(history, npcmindset.NPCMindsetNameOwnerTag(npcMindsetID)))
-	require.NoError(t, err)
-	return state
 }

@@ -8,17 +8,20 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 対象の ID は状態（初期状態・読んだ状態）が持つので、コマンドには持たせない
+// 対象の ID はコマンドが持つ（State は判断に要る値だけを持ち、ID を持たない。core#228）
 
+// 登録は NPC のデッキと名前を 1 つの事実として決める（登録のイベントと名前の登録のイベントを 1 回で保存する）
 type NPCDeckRegisterCommand struct {
+	NPCDeckID              ID
 	PublicID               uuid.UUID
+	Name                   Name
 	RegisteredByOperatorID operator.ID
 }
 
 // 入力は「その枚数にする」で、イベントの差分は Decide が計算する。外す（0 にする）カードを分けるのは、0 は枚数ではなく
-// 操作の入力の概念のため。ルールは、ドメインが既定の値を読まず、コマンドを動かす側が game_rules を読んで渡す。
-// 入れるカードのライフサイクルの状態は見ない（どのカードも入れられる。core#223）
+// 操作の入力の概念のため。ルールは、ドメインが既定の値を読まず、コマンドを動かす側が game_rules を読んで渡す
 type NPCDeckSetCardCountsCommand struct {
+	NPCDeckID           ID
 	Set                 map[card.ID]card.DeckQuantity
 	Remove              []card.ID
 	MatchSpec           gamerule.MatchSpec
@@ -26,13 +29,16 @@ type NPCDeckSetCardCountsCommand struct {
 }
 
 type NPCDeckPublishCommand struct {
+	NPCDeckID             ID
 	PublishedByOperatorID operator.ID
 }
 
 type NPCDeckRetireCommand struct {
+	NPCDeckID           ID
 	RetiredByOperatorID operator.ID
 }
 
 type NPCDeckDeleteCommand struct {
+	NPCDeckID           ID
 	DeletedByOperatorID operator.ID
 }

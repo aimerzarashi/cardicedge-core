@@ -240,8 +240,8 @@ func registeredBoard(t *testing.T, boardID board.ID) readmodel.Board {
 func layoutChanged(t *testing.T, boardID board.ID, before, after board.Layout, by operator.ID) *board.BoardLayoutChangedEvent {
 	t.Helper()
 	events, err := board.DecideBoardChangeLayout(
-		board.BoardLayout{ID: boardID, Layout: before},
-		board.BoardChangeLayoutCommand{Layout: after, ChangedByOperatorID: by},
+		board.BoardChangeLayoutState{Layout: before},
+		board.BoardChangeLayoutCommand{BoardID: boardID, Layout: after, ChangedByOperatorID: by},
 		boardChangedAt,
 	)
 	require.NoError(t, err)

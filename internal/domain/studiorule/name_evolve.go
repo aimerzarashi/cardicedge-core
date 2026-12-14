@@ -4,27 +4,29 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態を受け取らないのは、名簿には始まりが無く、最初のイベントがどのルールのものかも決まっていないため。
-// name は Load で読んだ名前（イベントが無くても、そのタグを版 0 で Save に渡すため）。
-// 読んだイベントのうち、名前のタグを持つものだけを集める（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
-func EvolveStudioRuleName(name Name, events []domain.RecordedEvent) (StudioRuleNameState, error) {
-	state := StudioRuleNameState{Users: map[string]ID{}, Versions: domain.NewVersions(StudioRuleNameTag(name))}
+func EvolveStudioRuleNameUser(name Name, events []domain.RecordedEvent) (StudioRuleNameUserState, error) {
+	studioRuleID, used, err := evolveNameUser(name, events)
+	if err != nil {
+		return StudioRuleNameUserState{}, err
+	}
+	return StudioRuleNameUserState{StudioRuleID: studioRuleID, Used: used}, nil
+}
+
+// 名前のタグ（比べ方をそろえた名前）を持つイベントだけを当てる。名簿には始まりが無く、最初のイベントがどのルールのものかも決まっていない
+func evolveNameUser(name Name, events []domain.RecordedEvent) (ID, bool, error) {
+	var user ID
+	used := false
+	tag := StudioRuleNameTag(name)
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, studioRuleNameTagType) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
-		switch e := recorded.Event.(type) {
-		case *StudioRuleNameRegisteredEvent:
-			key := domain.NormalizeName(e.Name.String())
-			// 名簿の判定を通らずに同じ名前で 2 つ目が入るのは、壊れた記録
-			if _, used := state.Users[key]; used {
-				return StudioRuleNameState{}, ErrInvalidStudioRuleNameState
-			}
-			state.Users[key] = e.StudioRuleID
-		default:
-			return StudioRuleNameState{}, ErrInvalidStudioRuleNameState
+		e, ok := recorded.Event.(*StudioRuleNameRegisteredEvent)
+		// 名簿の判定を通らずに同じ名前で 2 つ目が入るのは、壊れた記録
+		if !ok || used {
+			return 0, false, ErrInvalidStudioRuleNameState
 		}
-		state.Versions = state.Versions.Refresh(recorded.Tags)
+		user, used = e.StudioRuleID, true
 	}
-	return state, nil
+	return user, used, nil
 }

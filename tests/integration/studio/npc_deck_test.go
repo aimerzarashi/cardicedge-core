@@ -272,8 +272,8 @@ func TestSetNpcDeckCardCounts_ReturnsFieldErrorPerCard(t *testing.T) {
 	}}, result)
 }
 
-// 入れるカードの状態は見ない（準備中のカードも入れられる。公開できるかは選ぶときに確かめる。2026-12-11 オーナー。core#223）
-func TestSetNpcDeckCardCounts_AcceptsCardNotPublished(t *testing.T) {
+// 新しく入れるカードは公開中だけ（2026-12-14 オーナー。core#228）
+func TestSetNpcDeckCardCounts_RejectsNewCardNotPublished(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
@@ -282,7 +282,9 @@ func TestSetNpcDeckCardCounts_AcceptsCardNotPublished(t *testing.T) {
 
 	result := setNpcDeckCardCounts(t, token, npcDeck, cardCount(draftCard, 1))
 
-	require.Equal(t, "SetNpcDeckCardCountsSuccess", result["__typename"])
+	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{
+		map[string]any{"__typename": "FieldUnavailable", "field": "cards.0.cardId"},
+	}}, result)
 }
 
 // 名前と枚数は状態によらず変えられ、変えた後に決まりの合計でなくてもよい（合計は選ぶときに確かめる）

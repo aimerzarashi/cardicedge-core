@@ -128,52 +128,36 @@ func (c *BoardHandler) Register(ctx context.Context, nameValue string) (ChangedB
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	// 名前のタグで衝突したら読み直して判断し直す（理由は CardHandler.register と同じ）
+	// 衝突のやり直しを取引の外で囲む理由と、名前のタグで衝突したら ID を発行し直して判断し直す理由は CardHandler.register と同じ
 	registered, err := boundary.RetryOnConflict(ctx, func() (ChangedBoard, error) {
-		return c.registerOnce(ctx, operatorID, name, rules.Size)
+		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
+		return rdb.Transact(ctx, func(ctx context.Context) (ChangedBoard, error) {
+			boardID, publicID, err := c.identifier.Issue(ctx)
+			if err != nil {
+				return ChangedBoard{}, err
+			}
+			saved, err := boundary.ExecuteOnce(
+				ctx, c.store, board.BoardRegisterBoundary(boardID, name),
+				func(state board.BoardRegisterState) ([]domain.Event, error) {
+					return board.DecideBoardRegister(state, board.BoardRegisterCommand{
+						BoardID:                boardID,
+						PublicID:               publicID,
+						Name:                   name,
+						Rules:                  rules.Size,
+						RegisteredByOperatorID: operatorID,
+					}, c.now())
+				},
+			)
+			if err != nil {
+				return ChangedBoard{}, err
+			}
+			return ChangedBoard{ID: publicID, Revision: saved[len(saved)-1].Position}, nil
+		})
 	})
-	if errors.Is(err, board.ErrNameAlreadyRegistered) {
-		return ChangedBoard{}, ErrBoardNameAlreadyInUse
-	}
-	return registered, err
-}
-
-func (c *BoardHandler) registerOnce(ctx context.Context, operatorID operator.ID, name board.Name, sizeRange board.SizeRange) (ChangedBoard, error) {
-	// 取引の外で読む理由は OperatorHandler.register と同じ。持ち主のタグは読まない（これから発行する ID なので、イベントは無い）
-	loaded, err := c.store.Load(ctx, board.BoardNameTag(name))
 	if err != nil {
-		return ChangedBoard{}, err
+		return ChangedBoard{}, boardError(err)
 	}
-	now := c.now()
-	// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
-	return rdb.Transact(ctx, func(ctx context.Context) (ChangedBoard, error) {
-		boardID, publicID, err := c.identifier.Issue(ctx)
-		if err != nil {
-			return ChangedBoard{}, err
-		}
-		nameState, err := board.EvolveBoardName(boardID, name, loaded)
-		if err != nil {
-			return ChangedBoard{}, err
-		}
-		boardState := board.BoardInitialState(boardID)
-		registered, err := board.DecideBoardRegister(boardState, board.BoardRegisterCommand{PublicID: publicID, Rules: sizeRange, RegisteredByOperatorID: operatorID}, now)
-		if err != nil {
-			return ChangedBoard{}, err
-		}
-		nameRegistered, err := board.DecideBoardNameRegister(nameState, board.BoardNameRegisterCommand{BoardID: boardID, Name: name}, now)
-		if err != nil {
-			return ChangedBoard{}, err
-		}
-		versions, err := domain.MergeVersions(boardState, nameState)
-		if err != nil {
-			return ChangedBoard{}, err
-		}
-		saved, err := c.store.Save(ctx, domain.SaveCondition{Write: versions}, append(registered, nameRegistered...))
-		if err != nil {
-			return ChangedBoard{}, err
-		}
-		return ChangedBoard{ID: publicID, Revision: saved[len(saved)-1].Position}, nil
-	})
+	return registered, nil
 }
 
 // 変える・消す操作は、どれも revision が画面で見た時点。無い・削除したなら ErrBoardNotFound、その時点より後に、操作が読む境界で
@@ -182,22 +166,30 @@ func (c *BoardHandler) registerOnce(ctx context.Context, operatorID operator.ID,
 
 // 名前を変える。入力の誤りは input.Errors、ほかのボードが使っている名前は ErrBoardNameAlreadyInUse。
 // 書くのは名簿のタグだけなので、レイアウト・既定のルール・状態の変更とは衝突しない
-func (c *BoardHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, nameValue string) (ChangedBoard, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
+func (c *BoardHandler) Rename(
+	ctx context.Context, id uuid.UUID, revision int64, nameValue string,
+) (ChangedBoard, error) {
+	if _, ok := authentication.Operator(ctx); !ok {
 		return ChangedBoard{}, ErrNotOperator
 	}
 	name, invalid := newBoardName("name", nameValue)
 	if invalid != nil {
 		return ChangedBoard{}, input.Errors{invalid}
 	}
-	boardID, err := c.resolve(ctx, id)
+	operatorID, boardID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.BoardName(boardID, name), revision, func(state board.BoardNameState) ([]domain.Event, error) {
-		return board.DecideBoardNameChange(state, board.BoardNameChangeCommand{BoardID: boardID, Name: name, ChangedByOperatorID: operatorID}, c.now())
-	})
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, board.BoardRenameBoundary(boardID, name), revision,
+		func(state board.BoardRenameState) ([]domain.Event, error) {
+			return board.DecideBoardRename(state, board.BoardRenameCommand{
+				BoardID:             boardID,
+				Name:                name,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
 	if err != nil {
 		return ChangedBoard{}, boardError(err)
 	}
@@ -206,9 +198,10 @@ func (c *BoardHandler) Rename(ctx context.Context, id uuid.UUID, revision int64,
 
 // 変えた後のレイアウトの全体を受け取る。入力の誤りは input.Errors（項目は newLayout）。
 // 幅・高さの範囲は「デフォルト」の studio_rules のボードの spec で、書く側で読むが Save の条件には入れない（core#226 の決定 F）
-func (c *BoardHandler) ChangeLayout(ctx context.Context, id uuid.UUID, revision int64, layoutInput BoardLayoutInput) (ChangedBoard, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
+func (c *BoardHandler) ChangeLayout(
+	ctx context.Context, id uuid.UUID, revision int64, layoutInput BoardLayoutInput,
+) (ChangedBoard, error) {
+	if _, ok := authentication.Operator(ctx); !ok {
 		return ChangedBoard{}, ErrNotOperator
 	}
 	rules, err := c.getRules(ctx)
@@ -219,13 +212,20 @@ func (c *BoardHandler) ChangeLayout(ctx context.Context, id uuid.UUID, revision 
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	boardID, err := c.resolve(ctx, id)
+	operatorID, boardID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.BoardLayout(boardID), revision, func(state board.BoardLayout) ([]domain.Event, error) {
-		return board.DecideBoardChangeLayout(state, board.BoardChangeLayoutCommand{Layout: layout, ChangedByOperatorID: operatorID}, c.now())
-	})
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, board.BoardChangeLayoutBoundary(boardID), revision,
+		func(state board.BoardChangeLayoutState) ([]domain.Event, error) {
+			return board.DecideBoardChangeLayout(state, board.BoardChangeLayoutCommand{
+				BoardID:             boardID,
+				Layout:              layout,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
 	if err != nil {
 		return ChangedBoard{}, boardError(err)
 	}
@@ -252,22 +252,30 @@ func (c *BoardHandler) CheckLayout(ctx context.Context, layoutInput BoardLayoutI
 }
 
 // 既定のルールの全体を変える。入力の誤りは input.Errors（項目は newBoardDefaultRules）。同じ値なら変えずに成功する
-func (c *BoardHandler) ChangeDefaultRules(ctx context.Context, id uuid.UUID, revision int64, rulesInput BoardDefaultRulesInput) (ChangedBoard, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
+func (c *BoardHandler) ChangeDefaultRules(
+	ctx context.Context, id uuid.UUID, revision int64, rulesInput BoardDefaultRulesInput,
+) (ChangedBoard, error) {
+	if _, ok := authentication.Operator(ctx); !ok {
 		return ChangedBoard{}, ErrNotOperator
 	}
 	defaultRules, err := newBoardDefaultRules(rulesInput)
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	boardID, err := c.resolve(ctx, id)
+	operatorID, boardID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.BoardDefaultRules(boardID), revision, func(state board.BoardDefaultRules) ([]domain.Event, error) {
-		return board.DecideBoardChangeDefaultRules(state, board.BoardChangeDefaultRulesCommand{DefaultRules: defaultRules, ChangedByOperatorID: operatorID}, c.now())
-	})
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, board.BoardChangeDefaultRulesBoundary(boardID), revision,
+		func(state board.BoardChangeDefaultRulesState) ([]domain.Event, error) {
+			return board.DecideBoardChangeDefaultRules(state, board.BoardChangeDefaultRulesCommand{
+				BoardID:             boardID,
+				DefaultRules:        defaultRules,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
 	if err != nil {
 		return ChangedBoard{}, boardError(err)
 	}
@@ -276,109 +284,77 @@ func (c *BoardHandler) ChangeDefaultRules(ctx context.Context, id uuid.UUID, rev
 
 // 公開中にする（使用不可からの公開し直しも）。レイアウトは見ない（core#226 の決定 E）。すでに公開中なら変えずに成功する
 func (c *BoardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedBoard, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedBoard{}, ErrNotOperator
+	operatorID, boardID, err := c.prepare(ctx, id)
+	if err != nil {
+		return ChangedBoard{}, err
 	}
-	return c.changeLifecycle(ctx, id, revision, func(state board.BoardLifecycle) ([]domain.Event, error) {
-		return board.DecideBoardPublish(state, board.BoardPublishCommand{PublishedByOperatorID: operatorID}, c.now())
-	})
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, board.BoardPublishBoundary(boardID), revision,
+		func(state board.BoardPublishState) ([]domain.Event, error) {
+			return board.DecideBoardPublish(state, board.BoardPublishCommand{
+				BoardID:               boardID,
+				PublishedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	if err != nil {
+		return ChangedBoard{}, boardError(err)
+	}
+	return ChangedBoard{ID: id, Revision: next}, nil
 }
 
 // 使用不可にする。すでに使用不可なら変えずに成功する。準備中なら ErrInvalidBoardStatusTransition
 func (c *BoardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedBoard, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedBoard{}, ErrNotOperator
+	operatorID, boardID, err := c.prepare(ctx, id)
+	if err != nil {
+		return ChangedBoard{}, err
 	}
-	return c.changeLifecycle(ctx, id, revision, func(state board.BoardLifecycle) ([]domain.Event, error) {
-		return board.DecideBoardRetire(state, board.BoardRetireCommand{RetiredByOperatorID: operatorID}, c.now())
-	})
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, board.BoardRetireBoundary(boardID), revision,
+		func(state board.BoardRetireState) ([]domain.Event, error) {
+			return board.DecideBoardRetire(state, board.BoardRetireCommand{
+				BoardID:             boardID,
+				RetiredByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	if err != nil {
+		return ChangedBoard{}, boardError(err)
+	}
+	return ChangedBoard{ID: id, Revision: next}, nil
 }
 
 // 準備中のものだけ消せる（公開したものはスターターセット等から使われうるため）。準備中でなければ ErrBoardNotDraft。
 // 名前も手放す（後でほかのボードが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）
+// レイアウト・既定のルール・ライフサイクルの状態・名前のどれかが画面の見た時点より後に変わっていれば断る（削除はすべての面を終えるため）
 func (c *BoardHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
+	operatorID, boardID, err := c.prepare(ctx, id)
+	if err != nil {
+		return err
+	}
+	_, executed := boundary.ExecuteSince(
+		ctx, c.store, board.BoardDeleteBoundary(boardID), revision,
+		func(state board.BoardDeleteState) ([]domain.Event, error) {
+			return board.DecideBoardDelete(state, board.BoardDeleteCommand{
+				BoardID:             boardID,
+				DeletedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	return boardError(executed)
+}
+
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
+func (c *BoardHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, board.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {
-		return ErrNotOperator
+		return 0, 0, ErrNotOperator
 	}
-	boardID, err := c.resolve(ctx, id)
-	if err != nil {
-		return err
-	}
-	_, err = boundary.RetryOnConflict(ctx, func() (struct{}, error) {
-		return struct{}{}, c.deleteOnce(ctx, boardID, revision, operatorID)
-	})
-	// 上限まで衝突し続けたのは、先に変えられたのと同じに扱う（boundary.Change と同じ）
-	if errors.Is(err, domain.ErrConflict) {
-		return ErrRevisionConflict
-	}
-	return boardError(err)
-}
-
-// レイアウト・既定のルール・ライフサイクルの状態・名簿の持ち主の 4 つの境界を 1 回で読み、どれかが画面の見た時点より後に変わっていれば断る
-// （書き方の理由は NPCDeckHandler.deleteOnce と同じ）
-func (c *BoardHandler) deleteOnce(ctx context.Context, boardID board.ID, revision int64, operatorID operator.ID) error {
-	loaded, err := c.store.Load(ctx,
-		board.BoardLayoutSpecTag(boardID), board.BoardDefaultRulesSpecTag(boardID), board.BoardLifecycleTag(boardID), board.BoardNameOwnerTag(boardID),
-	)
-	if err != nil {
-		return err
-	}
-	layoutState, err := board.EvolveBoardLayout(board.BoardLayoutInitialState(boardID), loaded)
-	if err != nil {
-		return err
-	}
-	layout, ok := layoutState.(board.BoardLayout)
-	if !ok {
-		return board.ErrBoardNotFound
-	}
-	rulesState, err := board.EvolveBoardDefaultRules(board.BoardDefaultRulesInitialState(boardID), loaded)
-	if err != nil {
-		return err
-	}
-	defaultRules, ok := rulesState.(board.BoardDefaultRules)
-	if !ok {
-		return board.ErrBoardNotFound
-	}
-	lifecycleState, err := board.EvolveBoardLifecycle(board.BoardLifecycleInitialState(boardID), loaded)
-	if err != nil {
-		return err
-	}
-	lifecycle, ok := lifecycleState.(board.BoardLifecycle)
-	if !ok {
-		return board.ErrBoardNotFound
-	}
-	nameState, err := board.EvolveBoardNameOwner(boardID, loaded)
-	if err != nil {
-		return err
-	}
-	if layout.Position > revision || defaultRules.Position > revision || lifecycle.Position > revision || nameState.Position > revision {
-		return ErrRevisionConflict
-	}
-	events, err := board.DecideBoardDelete(layout, defaultRules, lifecycle, nameState, board.BoardDeleteCommand{DeletedByOperatorID: operatorID}, c.now())
-	if err != nil {
-		return err
-	}
-	versions, err := domain.MergeVersions(layout, defaultRules, lifecycle, nameState)
-	if err != nil {
-		return err
-	}
-	_, err = c.store.Save(ctx, domain.SaveCondition{Write: versions}, events)
-	return err
-}
-
-func (c *BoardHandler) changeLifecycle(ctx context.Context, publicID uuid.UUID, revision int64, decide func(state board.BoardLifecycle) ([]domain.Event, error)) (ChangedBoard, error) {
 	boardID, err := c.resolve(ctx, publicID)
 	if err != nil {
-		return ChangedBoard{}, err
+		return 0, 0, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.BoardLifecycle(boardID), revision, decide)
-	if err != nil {
-		return ChangedBoard{}, boardError(err)
-	}
-	return ChangedBoard{ID: publicID, Revision: next}, nil
+	return operatorID, boardID, nil
 }
 
 func (c *BoardHandler) resolve(ctx context.Context, publicID uuid.UUID) (board.ID, error) {

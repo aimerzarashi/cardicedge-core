@@ -4,107 +4,100 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態を受け取らないのは、名簿には始まりが無いため。npcDeckID・name は Load で読んだタグ（イベントが無くても、そのタグを版 0 で
-// Save に渡すため）。読んだイベントのうち、名簿のイベント（持ち主のタグを持つもの）だけを集める
-func EvolveNPCDeckName(npcDeckID ID, name Name, events []domain.RecordedEvent) (NPCDeckNameState, error) {
-	nameTag := NPCDeckNameTag(name)
-	return evolveName(npcDeckID, &nameTag, events)
+// 名簿に無い（登録していない・削除した）NPC のデッキは、無い NPC のデッキ
+func EvolveNPCDeckRename(npcDeckID ID, name Name, events []domain.RecordedEvent) (NPCDeckRenameState, error) {
+	current, registered, err := evolveCurrentName(npcDeckID, events)
+	if err != nil {
+		return NPCDeckRenameState{}, err
+	}
+	if !registered {
+		return NPCDeckRenameState{}, ErrNPCDeckNotFound
+	}
+	user, used, err := evolveNameUse(name, events)
+	if err != nil {
+		return NPCDeckRenameState{}, err
+	}
+	return NPCDeckRenameState{Current: current, NameUser: user, NameUsed: used}, nil
 }
 
-// 名前のタグを読まず、NPC のデッキの持ち主のタグだけで読んだときの名簿（削除で今の名前を手放すときに使う。今の名前はここで分かるので、
-// 前もって名前のタグを読めない）
-func EvolveNPCDeckNameOwner(npcDeckID ID, events []domain.RecordedEvent) (NPCDeckNameState, error) {
-	return evolveName(npcDeckID, nil, events)
-}
-
-// nameTag は読んだ名前のタグ。読んでいなければ nil（使っているNPC のデッキは数えない）
-func evolveName(npcDeckID ID, nameTag *domain.Tag, events []domain.RecordedEvent) (NPCDeckNameState, error) {
-	state := NPCDeckNameState{Versions: domain.NewVersions(NPCDeckNameOwnerTag(npcDeckID))}
-	if nameTag != nil {
-		state.Versions[*nameTag] = 0
-	}
-	reads := func(name Name) bool {
-		return nameTag != nil && NPCDeckNameTag(name) == *nameTag
-	}
-	// 今の名前のタグの版は、読んだNPC のデッキがその名前を得たイベントに付いた版（card.EvolveCardName と同じ理由で最後の版になる）
-	var currentVersion int64
+// 1 つの NPC のデッキの今の名前。持ち主のタグを持つイベントだけを当てる。登録していない・削除したなら registered が false
+func evolveCurrentName(npcDeckID ID, events []domain.RecordedEvent) (Name, bool, error) {
+	var current Name
+	registered, deleted := false, false
+	tag := NPCDeckNameOwnerTag(npcDeckID)
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, npcDeckNameOwnerTagType) {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		if deleted {
+			return "", false, ErrInvalidNPCDeckNameState
+		}
+		switch e := recorded.Event.(type) {
+		case *NPCDeckNameRegisteredEvent:
+			// 1 つに名前の登録は 1 回だけ
+			if registered {
+				return "", false, ErrInvalidNPCDeckNameState
+			}
+			current, registered = e.Name, true
+		case *NPCDeckNameChangedEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCDeckNameState
+			}
+			current = e.Name
+		case *NPCDeckDeletedEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCDeckNameState
+			}
+			deleted = true
+		default:
+			return "", false, ErrInvalidNPCDeckNameState
+		}
+	}
+	return current, registered && !deleted, nil
+}
+
+// 1 つの名前を今使っている NPC のデッキ。名前のタグを持つイベントだけを当てる
+func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
+	var user ID
+	used := false
+	tag := NPCDeckNameTag(name)
+	use := func(npcDeckID ID) error {
+		// 名簿の判定を通らずに、ほかの NPC のデッキが使っている名前が入るのは、壊れた記録
+		if used && user != npcDeckID {
+			return ErrInvalidNPCDeckNameState
+		}
+		user, used = npcDeckID, true
+		return nil
+	}
+	release := func(npcDeckID ID) {
+		if used && user == npcDeckID {
+			used = false
+		}
+	}
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
 		case *NPCDeckNameRegisteredEvent:
-			if e.NPCDeckID == npcDeckID {
-				// 1 つに名前の登録は 1 回だけ（削除した後にも登録しない）
-				if state.Registered || state.Position != 0 {
-					return NPCDeckNameState{}, ErrInvalidNPCDeckNameState
-				}
-				state.Current, state.Registered, state.Position = e.Name, true, recorded.Position
-				currentVersion = versionOf(recorded.Tags, NPCDeckNameTag(e.Name))
-			}
-			if reads(e.Name) {
-				if err := state.use(e.NPCDeckID); err != nil {
-					return NPCDeckNameState{}, err
-				}
+			if err := use(e.NPCDeckID); err != nil {
+				return user, false, err
 			}
 		case *NPCDeckNameChangedEvent:
-			if e.NPCDeckID == npcDeckID {
-				if !state.Registered {
-					return NPCDeckNameState{}, ErrInvalidNPCDeckNameState
-				}
-				state.Current, state.Position = e.Name, recorded.Position
-				currentVersion = versionOf(recorded.Tags, NPCDeckNameTag(e.Name))
+			// 書き方だけを変えた（同じタグの）変更は、使っている NPC のデッキが変わらない
+			if NPCDeckNameTag(e.PreviousName) == tag {
+				release(e.NPCDeckID)
 			}
-			if reads(e.PreviousName) {
-				state.release(e.NPCDeckID)
-			}
-			if reads(e.Name) {
-				if err := state.use(e.NPCDeckID); err != nil {
-					return NPCDeckNameState{}, err
+			if NPCDeckNameTag(e.Name) == tag {
+				if err := use(e.NPCDeckID); err != nil {
+					return user, false, err
 				}
 			}
 		case *NPCDeckDeletedEvent:
-			if e.NPCDeckID == npcDeckID {
-				if !state.Registered {
-					return NPCDeckNameState{}, ErrInvalidNPCDeckNameState
-				}
-				state.Current, state.Registered, state.Position = "", false, recorded.Position
-			}
-			if reads(e.Name) {
-				state.release(e.NPCDeckID)
-			}
+			release(e.NPCDeckID)
 		default:
-			return NPCDeckNameState{}, ErrInvalidNPCDeckNameState
-		}
-		state.Versions = state.Versions.Refresh(recorded.Tags)
-	}
-	// 読んだ名前と今の名前が同じタグなら、読んだ版のほうを使う（その名前のイベントをすべて読んでいるため）
-	if currentTag := NPCDeckNameTag(state.Current); state.Registered && (nameTag == nil || currentTag != *nameTag) {
-		state.Versions[currentTag] = currentVersion
-	}
-	return state, nil
-}
-
-// 名簿の判定を通らずに、ほかのNPC のデッキが使っている名前が入るのは、壊れた記録
-func (s *NPCDeckNameState) use(npcDeckID ID) error {
-	if s.Used && s.User != npcDeckID {
-		return ErrInvalidNPCDeckNameState
-	}
-	s.User, s.Used = npcDeckID, true
-	return nil
-}
-
-func (s *NPCDeckNameState) release(npcDeckID ID) {
-	if s.Used && s.User == npcDeckID {
-		s.Used = false
-	}
-}
-
-func versionOf(tags []domain.RecordedTag, tag domain.Tag) int64 {
-	for _, recorded := range tags {
-		if recorded.Tag == tag {
-			return recorded.Version
+			return user, false, ErrInvalidNPCDeckNameState
 		}
 	}
-	return 0
+	return user, used, nil
 }

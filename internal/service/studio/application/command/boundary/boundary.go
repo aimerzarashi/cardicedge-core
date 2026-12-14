@@ -1,6 +1,5 @@
 // 判断の境界を読んで判断し、保存する流れ。画面の revision と比べるかで口を分ける（比べる ExecuteSince・比べない Execute）。
-// 境界はドメインのパッケージがコマンドごとに domain.Boundary で持つ。前の形のリソース（境界の読み方をこのパッケージの
-// リソースの名前のファイルに書いたもの）は、移すまで Change を使う（core#228）
+// 境界はドメインのパッケージがコマンドごとに domain.Boundary で持つ（core#228）
 package boundary
 
 import (
@@ -14,15 +13,6 @@ import (
 
 // 画面が見ていた時点より後に、ほかの操作で対象が変わっていた（読んでから保存するまでの間を含む）
 var ErrRevisionConflict = errors.New("boundary: revision conflict")
-
-// 判断の境界 1 つ分の読み方。作るのはこのパッケージのリソースごとの関数だけ
-type Boundary[S domain.State] struct {
-	tags []domain.Tag
-	// 読んだイベントから State を作る。対象が無ければ、そのリソースのドメインの「見つからない」エラーを返す
-	evolve func(events []domain.RecordedEvent) (S, error)
-	// 対象の最後のイベントの位置。名簿の名前のタグのようにほかの対象のイベントも読む境界では、対象の分だけを返す
-	position func(state S) int64
-}
 
 // Save の衝突でやり直す回数の上限。衝突は同じ対象・同じ値（名前等）の操作が重なったときだけなので、ふつうは 1 回で済む
 const conflictAttempts = 10
@@ -48,24 +38,10 @@ func RetryOnConflict[T any](ctx context.Context, attempt func() (T, error)) (T, 
 	return attempt()
 }
 
-// 画面が見た時点（seen。read model の revision）より後に対象が変わっていれば ErrRevisionConflict。
-// 一致ではなく「より後か」で比べるのは、比べる範囲をこのコマンドが読む境界だけにするため
+// 画面が見た時点（seen。read model の revision）から対象が変わっていなければ実行する。変わっていれば ErrRevisionConflict。
+// 一致ではなく「より後か」で比べるのは、比べる範囲をこのコマンドの書くタグだけにするため
 // （画面は別の境界のイベントも当てた時点を送ってくるので、一致を求めると、画面に映すものが増えるほど断る範囲が広がる）。
 // Save が衝突したら読み直して比べからやり直す（間に対象が変わっていれば比べで断るので、見ていない変更の上に書かない）。
-// 返すのは新しい revision（保存した最後のイベントの位置。変わらない操作なら seen のまま）
-func Change[S domain.State](ctx context.Context, store domain.EventStore, b Boundary[S], seen int64, decide func(state S) ([]domain.Event, error)) (int64, error) {
-	revision, err := RetryOnConflict(ctx, func() (int64, error) {
-		return changeOnce(ctx, store, b, seen, decide)
-	})
-	// 上限まで衝突し続けたのは、ほかの操作に追い越され続けたということなので、先に変えられたのと同じに扱う
-	if errors.Is(err, domain.ErrConflict) {
-		return 0, ErrRevisionConflict
-	}
-	return revision, err
-}
-
-// 画面が見た時点（seen。read model の revision）から対象が変わっていなければ実行する。比べ方と衝突の扱いは Change と同じで、
-// 境界が domain.Boundary の形のリソースが使う（core#228。前の形のリソースは移すまで Change を使う）。
 // 1 回分の流れ（読む → 比べる → Evolve → Decide → 保存）は、ここに上から順に書く（ExecuteOnce と共通の関数に切り出すと、
 // 比べるところで別の関数に飛び、1 回の流れが 1 か所で読めなかったため。2026-12-14 オーナー）。
 // 返すのは新しい revision（保存した最後のイベントの位置。変わらない操作なら seen のまま）
@@ -138,30 +114,4 @@ func ExecuteOnce[S any](
 		return nil, err
 	}
 	return store.Save(ctx, b.Condition(loaded), events)
-}
-
-func changeOnce[S domain.State](ctx context.Context, store domain.EventStore, b Boundary[S], seen int64, decide func(state S) ([]domain.Event, error)) (int64, error) {
-	loaded, err := store.Load(ctx, b.tags...)
-	if err != nil {
-		return 0, err
-	}
-	state, err := b.evolve(loaded)
-	if err != nil {
-		return 0, err
-	}
-	if b.position(state) > seen {
-		return 0, ErrRevisionConflict
-	}
-	events, err := decide(state)
-	if err != nil {
-		return 0, err
-	}
-	if len(events) == 0 {
-		return seen, nil
-	}
-	saved, err := store.Save(ctx, domain.SaveCondition{Write: state.GetVersions()}, events)
-	if err != nil {
-		return 0, err
-	}
-	return saved[len(saved)-1].Position, nil
 }

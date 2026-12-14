@@ -36,143 +36,147 @@ func newFixture(t *testing.T) fixture {
 	return fixture{id: npcavatartest.ID(t, 50), operatorID: operatorID}
 }
 
-type decideFunc[C any] func(npcavatar.NPCAvatarState, C, time.Time) ([]domain.Event, error)
-
-// Decide して、出たイベントを 1 回の保存として当てる。変わらない操作ではイベントが無く、状態もそのまま
-func apply[C any](t *testing.T, state npcavatar.NPCAvatarState, decide decideFunc[C], cmd C) (npcavatar.NPCAvatarState, []domain.Event) {
+// 同じオペレーターで操作する、ほかの ID の NPC のアバター
+func (f fixture) other(t *testing.T, value int64) fixture {
 	t.Helper()
-	events, err := decide(state, cmd, changedAt)
-	require.NoError(t, err)
-	if len(events) == 0 {
-		return state, events
-	}
-	return saved(t, state, events), events
+	f.id = npcavatartest.ID(t, value)
+	return f
 }
 
-// 保存したものとして、状態と同じ境界で当てる。位置は今の位置の次から振る
-func saved(t *testing.T, state npcavatar.NPCAvatarState, events []domain.Event) npcavatar.NPCAvatarState {
-	t.Helper()
-	var evolve func(npcavatar.NPCAvatarState, []domain.RecordedEvent) (npcavatar.NPCAvatarState, error)
-	var position int64
-	switch s := state.(type) {
-	case npcavatar.NPCAvatarDecks:
-		evolve, position = npcavatar.EvolveNPCAvatarDecks, s.Position
-	case npcavatar.NPCAvatarMindsets:
-		evolve, position = npcavatar.EvolveNPCAvatarMindsets, s.Position
-	case npcavatar.NPCAvatarLifecycle:
-		evolve, position = npcavatar.EvolveNPCAvatarLifecycle, s.Position
-	default:
-		require.FailNow(t, "saved needs a registered state")
-	}
-	next, err := evolve(state, recordedEvents(state.GetVersions(), position+1, events...))
-	require.NoError(t, err)
-	return next
-}
-
-// ストアの Save と同じく、タグごとに読んだ最後の版（無ければ 0）から 1 つずつ版を振って記録する。位置は firstPosition から 1 つずつ振る
-func recordedEvents(versions domain.Versions, firstPosition int64, events ...domain.Event) []domain.RecordedEvent {
+// history を位置 1 から保存したものとして、ストアの Save と同じくタグごとに版を 1 から振る
+func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	last := domain.NewVersions()
-	for tag, version := range versions {
-		last[tag] = version
-	}
-	recorded := make([]domain.RecordedEvent, len(events))
-	for i, event := range events {
+	recorded := make([]domain.RecordedEvent, len(history))
+	for i, event := range history {
 		var tags []domain.RecordedTag
 		for _, tag := range event.Tags() {
 			last[tag]++
 			tags = append(tags, domain.RecordedTag{Tag: tag, Version: last[tag]})
 		}
-		recorded[i] = domain.RecordedEvent{Position: firstPosition + int64(i), Event: event, Tags: tags}
+		recorded[i] = domain.RecordedEvent{Position: int64(i + 1), Event: event, Tags: tags}
 	}
 	return recorded
 }
 
-func (f fixture) registerEvents(t *testing.T) []domain.Event {
-	t.Helper()
-	events, err := npcavatar.DecideNPCAvatarRegister(
-		npcavatar.NPCAvatarInitialState(f.id), npcavatar.NPCAvatarRegisterCommand{PublicID: publicID, RegisteredByOperatorID: f.operatorID}, registeredAt,
-	)
-	require.NoError(t, err)
-	require.Len(t, events, 1)
+// Load と同じく、境界のタグのどれかを持つイベントだけを返す
+func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+	var events []domain.RecordedEvent
+	for _, recorded := range recordedEvents(history...) {
+		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+			events = append(events, recorded)
+		}
+	}
 	return events
 }
 
-// 登録のイベントを位置 1 から保存したものとして、使うデッキの境界で読む
-func (f fixture) decksBoundary(t *testing.T) npcavatar.NPCAvatarState {
+func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := npcavatar.EvolveNPCAvatarDecks(npcavatar.NPCAvatarDecksInitialState(f.id), recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
+	state, err := b.Evolve(load(b, history...))
 	require.NoError(t, err)
 	return state
 }
 
-// 登録のイベントを位置 1 から保存したものとして、使う思考パターンの境界で読む
-func (f fixture) mindsetsBoundary(t *testing.T) npcavatar.NPCAvatarState {
+// history の後に、境界を読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
+func decide[S, C any](
+	t *testing.T, b domain.Boundary[S], decideFunc func(S, C, time.Time) ([]domain.Event, error), cmd C, history ...domain.Event,
+) []domain.Event {
 	t.Helper()
-	state, err := npcavatar.EvolveNPCAvatarMindsets(npcavatar.NPCAvatarMindsetsInitialState(f.id), recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
+	events, err := decideFunc(evolve(t, b, history...), cmd, changedAt)
 	require.NoError(t, err)
-	return state
+	return events
 }
 
-// 登録のイベントを位置 1 から保存したものとして、ライフサイクルの状態の境界で読む（準備中）
-func (f fixture) draftLifecycle(t *testing.T) npcavatar.NPCAvatarState {
+func then(history []domain.Event, events []domain.Event) []domain.Event {
+	return append(slices.Clone(history), events...)
+}
+
+// 登録した後の記録（登録と名前の登録の 2 つのイベント）
+func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	state, err := npcavatar.EvolveNPCAvatarLifecycle(npcavatar.NPCAvatarLifecycleInitialState(f.id), recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
-	require.NoError(t, err)
-	return state
+	avatarName := npcavatartest.Name(t, name)
+	return decide(t, npcavatar.NPCAvatarRegisterBoundary(f.id, avatarName), npcavatar.DecideNPCAvatarRegister, npcavatar.NPCAvatarRegisterCommand{
+		NPCAvatarID: f.id, PublicID: publicID, Name: avatarName, RegisteredByOperatorID: f.operatorID,
+	}, history...)
 }
 
-func (f fixture) publishedLifecycle(t *testing.T) npcavatar.NPCAvatarState {
+func (f fixture) draft(t *testing.T) []domain.Event {
 	t.Helper()
-	next, events := apply(t, f.draftLifecycle(t), npcavatar.DecideNPCAvatarPublish, npcavatar.NPCAvatarPublishCommand{PublishedByOperatorID: f.operatorID})
-	require.Len(t, events, 1)
-	return next
+	return f.register(t, "ゴリガン")
 }
 
-func (f fixture) retiredLifecycle(t *testing.T) npcavatar.NPCAvatarState {
+func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
-	next, events := apply(t, f.publishedLifecycle(t), npcavatar.DecideNPCAvatarRetire, npcavatar.NPCAvatarRetireCommand{RetiredByOperatorID: f.operatorID})
-	require.Len(t, events, 1)
-	return next
+	history := f.draft(t)
+	return then(history, f.publish(t, history...))
 }
 
-func (f fixture) setDecksCommand(deckIDs ...npcdeck.ID) npcavatar.NPCAvatarSetDecksCommand {
-	return npcavatar.NPCAvatarSetDecksCommand{NPCDeckIDs: deckIDs, ChangedByOperatorID: f.operatorID}
-}
-
-func (f fixture) setMindsetsCommand(mindsetIDs ...npcmindset.ID) npcavatar.NPCAvatarSetMindsetsCommand {
-	return npcavatar.NPCAvatarSetMindsetsCommand{NPCMindsetIDs: mindsetIDs, ChangedByOperatorID: f.operatorID}
-}
-
-// 削除した NPC のアバターを、使うデッキの境界で読んだ状態
-func (f fixture) deletedDecks(t *testing.T) npcavatar.NPCAvatarState {
+func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	decks := f.decksBoundary(t)
-	events, err := npcavatar.DecideNPCAvatarDelete(
-		decks, f.mindsetsBoundary(t), f.draftLifecycle(t), ownerState(t, f.id, registerName(t, f.id, "消すアバター")...), npcavatar.NPCAvatarDeleteCommand{}, changedAt,
-	)
-	require.NoError(t, err)
-	return saved(t, decks, events)
+	cmd := npcavatar.NPCAvatarPublishCommand{NPCAvatarID: f.id, PublishedByOperatorID: f.operatorID}
+	return decide(t, npcavatar.NPCAvatarPublishBoundary(f.id), npcavatar.DecideNPCAvatarPublish, cmd, history...)
 }
 
-func decksOf(t *testing.T, state npcavatar.NPCAvatarState) []npcdeck.ID {
+func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	s, ok := state.(npcavatar.NPCAvatarDecks)
-	require.True(t, ok)
-	return s.NPCDeckIDs
+	cmd := npcavatar.NPCAvatarRetireCommand{NPCAvatarID: f.id, RetiredByOperatorID: f.operatorID}
+	return decide(t, npcavatar.NPCAvatarRetireBoundary(f.id), npcavatar.DecideNPCAvatarRetire, cmd, history...)
 }
 
-func mindsetsOf(t *testing.T, state npcavatar.NPCAvatarState) []npcmindset.ID {
+func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	s, ok := state.(npcavatar.NPCAvatarMindsets)
-	require.True(t, ok)
-	return s.NPCMindsetIDs
+	cmd := npcavatar.NPCAvatarDeleteCommand{NPCAvatarID: f.id, DeletedByOperatorID: f.operatorID}
+	return decide(t, npcavatar.NPCAvatarDeleteBoundary(f.id), npcavatar.DecideNPCAvatarDelete, cmd, history...)
 }
 
-func statusOf(t *testing.T, state npcavatar.NPCAvatarState) npcavatar.Status {
+func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	s, ok := state.(npcavatar.NPCAvatarLifecycle)
-	require.True(t, ok)
-	return s.Status
+	avatarName := npcavatartest.Name(t, name)
+	cmd := npcavatar.NPCAvatarRenameCommand{NPCAvatarID: f.id, Name: avatarName, ChangedByOperatorID: f.operatorID}
+	return decide(t, npcavatar.NPCAvatarRenameBoundary(f.id, avatarName), npcavatar.DecideNPCAvatarRename, cmd, history...)
+}
+
+func (f fixture) status(t *testing.T, history ...domain.Event) npcavatar.Status {
+	t.Helper()
+	return evolve(t, npcavatar.NPCAvatarPublishBoundary(f.id), history...).Status
+}
+
+func (f fixture) setDecksCommand(t *testing.T, values ...int64) npcavatar.NPCAvatarSetDecksCommand {
+	t.Helper()
+	return npcavatar.NPCAvatarSetDecksCommand{NPCAvatarID: f.id, NPCDeckIDs: deckIDs(t, values...), ChangedByOperatorID: f.operatorID}
+}
+
+func (f fixture) setMindsetsCommand(t *testing.T, values ...int64) npcavatar.NPCAvatarSetMindsetsCommand {
+	t.Helper()
+	return npcavatar.NPCAvatarSetMindsetsCommand{NPCAvatarID: f.id, NPCMindsetIDs: mindsetIDs(t, values...), ChangedByOperatorID: f.operatorID}
+}
+
+// コマンドを動かす側と同じく、割り当てるデッキを読むタグにした境界
+func (f fixture) setDecksBoundary(cmd npcavatar.NPCAvatarSetDecksCommand) domain.Boundary[npcavatar.NPCAvatarSetDecksState] {
+	return npcavatar.NPCAvatarSetDecksBoundary(f.id, cmd.NPCDeckIDs)
+}
+
+func (f fixture) setMindsetsBoundary(cmd npcavatar.NPCAvatarSetMindsetsCommand) domain.Boundary[npcavatar.NPCAvatarSetMindsetsState] {
+	return npcavatar.NPCAvatarSetMindsetsBoundary(f.id, cmd.NPCMindsetIDs)
+}
+
+func (f fixture) setDecks(t *testing.T, cmd npcavatar.NPCAvatarSetDecksCommand, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, f.setDecksBoundary(cmd), npcavatar.DecideNPCAvatarSetDecks, cmd, history...)
+}
+
+func (f fixture) setMindsets(t *testing.T, cmd npcavatar.NPCAvatarSetMindsetsCommand, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, f.setMindsetsBoundary(cmd), npcavatar.DecideNPCAvatarSetMindsets, cmd, history...)
+}
+
+func (f fixture) decks(t *testing.T, history ...domain.Event) []npcdeck.ID {
+	t.Helper()
+	return evolve(t, npcavatar.NPCAvatarSetDecksBoundary(f.id, nil), history...).NPCDeckIDs
+}
+
+func (f fixture) mindsets(t *testing.T, history ...domain.Event) []npcmindset.ID {
+	t.Helper()
+	return evolve(t, npcavatar.NPCAvatarSetMindsetsBoundary(f.id, nil), history...).NPCMindsetIDs
 }
 
 func deckIDs(t *testing.T, values ...int64) []npcdeck.ID {
@@ -193,45 +197,66 @@ func mindsetIDs(t *testing.T, values ...int64) []npcmindset.ID {
 	return ids
 }
 
-func registerName(t *testing.T, npcAvatarID npcavatar.ID, name string) []domain.Event {
+// NPC のデッキの記録（ライフサイクルのタグに書く登録と公開・使用不可・削除）。NPC のアバターの判断はライフサイクルの状態だけを読む
+func registeredDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
-	events, err := npcavatar.DecideNPCAvatarNameRegister(npcavatar.NPCAvatarNameState{}, npcavatar.NPCAvatarNameRegisterCommand{NPCAvatarID: npcAvatarID, Name: npcavatartest.Name(t, name)}, registeredAt)
-	require.NoError(t, err)
-	return events
-}
-
-// history の後に、npcAvatarID の名前を name に変える
-func renameName(t *testing.T, npcAvatarID npcavatar.ID, name string, history ...domain.Event) []domain.Event {
-	t.Helper()
-	events, err := npcavatar.DecideNPCAvatarNameChange(nameState(t, npcAvatarID, name, history...), npcavatar.NPCAvatarNameChangeCommand{NPCAvatarID: npcAvatarID, Name: npcavatartest.Name(t, name)}, changedAt)
-	require.NoError(t, err)
-	return events
-}
-
-// history を位置 1 から 1 回ずつ保存したものとして、Load と同じく読んだタグを持つイベントだけを返す
-func loaded(history []domain.Event, read ...domain.Tag) []domain.RecordedEvent {
-	var events []domain.RecordedEvent
-	for _, recorded := range recordedEvents(domain.Versions{}, 1, history...) {
-		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(read, tag) }) {
-			events = append(events, recorded)
-		}
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcdeck.NPCDeckRegisteredEvent{NPCDeckID: npcdecktest.ID(t, value)})
 	}
 	return events
 }
 
-// npcAvatarID の NPC のアバターと name の名前のタグで読んだ名簿
-func nameState(t *testing.T, npcAvatarID npcavatar.ID, name string, history ...domain.Event) npcavatar.NPCAvatarNameState {
+func publishedDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
-	read := []domain.Tag{npcavatar.NPCAvatarNameOwnerTag(npcAvatarID), npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, name))}
-	state, err := npcavatar.EvolveNPCAvatarName(npcAvatarID, npcavatartest.Name(t, name), loaded(history, read...))
-	require.NoError(t, err)
-	return state
+	events := registeredDecks(t, values...)
+	for _, value := range values {
+		events = append(events, &npcdeck.NPCDeckPublishedEvent{NPCDeckID: npcdecktest.ID(t, value)})
+	}
+	return events
 }
 
-// npcAvatarID の NPC のアバターの持ち主のタグだけで読んだ名簿（削除のとき）
-func ownerState(t *testing.T, npcAvatarID npcavatar.ID, history ...domain.Event) npcavatar.NPCAvatarNameState {
+func retiredDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
-	state, err := npcavatar.EvolveNPCAvatarNameOwner(npcAvatarID, loaded(history, npcavatar.NPCAvatarNameOwnerTag(npcAvatarID)))
-	require.NoError(t, err)
-	return state
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcdeck.NPCDeckRetiredEvent{NPCDeckID: npcdecktest.ID(t, value)})
+	}
+	return events
+}
+
+func deletedDecks(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcdeck.NPCDeckDeletedEvent{NPCDeckID: npcdecktest.ID(t, value), Name: npcdecktest.Name(t, "削除したデッキ")})
+	}
+	return events
+}
+
+func registeredMindsets(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcmindset.NPCMindsetRegisteredEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
+	}
+	return events
+}
+
+func publishedMindsets(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	events := registeredMindsets(t, values...)
+	for _, value := range values {
+		events = append(events, &npcmindset.NPCMindsetPublishedEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
+	}
+	return events
+}
+
+func retiredMindsets(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcmindset.NPCMindsetRetiredEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
+	}
+	return events
 }

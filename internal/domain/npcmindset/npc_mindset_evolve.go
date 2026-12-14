@@ -6,163 +6,196 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態にイベントを順に当て、当てたイベントのタグの版と位置を持たせる。渡した状態は書き換えない。
-// 行動の種類ごとの重みのタグを持つイベントだけを当てる（複数のタグを 1 回で Load すると、ほかの面・リソースのイベントも並ぶため）
-func EvolveNPCMindsetActionWeights(initial NPCMindsetState, events []domain.RecordedEvent) (NPCMindsetState, error) {
-	return evolve(initial, events, npcMindsetActionWeightsSpecTagType, evolveNPCMindsetActionWeights)
+// コマンドごとの Evolve は、境界で読んだイベントから下の小さな部品で今の重み・状態・名前を組み立て、判断に要る値だけを State に写す
+
+func EvolveNPCMindsetRegister(npcMindsetID ID, name Name, events []domain.RecordedEvent) (NPCMindsetRegisterState, error) {
+	_, registered, err := evolveActionWeights(npcMindsetID, events)
+	if err != nil {
+		return NPCMindsetRegisterState{}, err
+	}
+	// 自分の ID で名前を使っているのは、登録が済んでいるとき（Registered で断る）だけなので、使っている思考パターンは見ない
+	_, used, err := evolveNameUse(name, events)
+	if err != nil {
+		return NPCMindsetRegisterState{}, err
+	}
+	return NPCMindsetRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-// EvolveNPCMindsetActionWeights と同じ形で、採点基準ごとの重みのタグを持つイベントだけを当てる
-func EvolveNPCMindsetCriterionWeights(initial NPCMindsetState, events []domain.RecordedEvent) (NPCMindsetState, error) {
-	return evolve(initial, events, npcMindsetCriterionWeightsSpecTagType, evolveNPCMindsetCriterionWeights)
+func EvolveNPCMindsetSetActionWeights(npcMindsetID ID, events []domain.RecordedEvent) (NPCMindsetSetActionWeightsState, error) {
+	weights, exists, err := evolveActionWeights(npcMindsetID, events)
+	if err != nil {
+		return NPCMindsetSetActionWeightsState{}, err
+	}
+	if !exists {
+		return NPCMindsetSetActionWeightsState{}, ErrNPCMindsetNotFound
+	}
+	return NPCMindsetSetActionWeightsState{ActionWeights: weights}, nil
 }
 
-// EvolveNPCMindsetActionWeights と同じ形で、ライフサイクルの状態のタグを持つイベントだけを当てる
-func EvolveNPCMindsetLifecycle(initial NPCMindsetState, events []domain.RecordedEvent) (NPCMindsetState, error) {
-	return evolve(initial, events, npcMindsetLifecycleTagType, evolveNPCMindsetLifecycle)
+func EvolveNPCMindsetSetCriterionWeights(npcMindsetID ID, events []domain.RecordedEvent) (NPCMindsetSetCriterionWeightsState, error) {
+	weights, exists, err := evolveCriterionWeights(npcMindsetID, events)
+	if err != nil {
+		return NPCMindsetSetCriterionWeightsState{}, err
+	}
+	if !exists {
+		return NPCMindsetSetCriterionWeightsState{}, ErrNPCMindsetNotFound
+	}
+	return NPCMindsetSetCriterionWeightsState{CriterionWeights: weights}, nil
 }
 
-func evolve(
-	initial NPCMindsetState, events []domain.RecordedEvent, tagType domain.TagType, apply func(NPCMindsetState, domain.Event) (NPCMindsetState, error),
-) (NPCMindsetState, error) {
-	state := initial
-	versions := initial.GetVersions()
-	position := positionOf(initial)
+func EvolveNPCMindsetPublish(npcMindsetID ID, events []domain.RecordedEvent) (NPCMindsetPublishState, error) {
+	status, err := existingStatus(npcMindsetID, events)
+	return NPCMindsetPublishState{Status: status}, err
+}
+
+func EvolveNPCMindsetRetire(npcMindsetID ID, events []domain.RecordedEvent) (NPCMindsetRetireState, error) {
+	status, err := existingStatus(npcMindsetID, events)
+	return NPCMindsetRetireState{Status: status}, err
+}
+
+func EvolveNPCMindsetDelete(npcMindsetID ID, events []domain.RecordedEvent) (NPCMindsetDeleteState, error) {
+	status, err := existingStatus(npcMindsetID, events)
+	if err != nil {
+		return NPCMindsetDeleteState{}, err
+	}
+	current, registered, err := evolveCurrentName(npcMindsetID, events)
+	if err != nil {
+		return NPCMindsetDeleteState{}, err
+	}
+	// 登録は思考パターンと名前を 1 回で保存するので、思考パターンがあれば名前もある
+	if !registered {
+		return NPCMindsetDeleteState{}, ErrInvalidNPCMindsetNameState
+	}
+	return NPCMindsetDeleteState{Status: status, Name: current}, nil
+}
+
+// ライフサイクルの状態。ほかのリソースの判断も、思考パターンが使えるかを読むのに使う（NPC のアバターに新しく割り当てる等）。
+// 登録していない・削除したなら exists が false
+func EvolveNPCMindsetLifecycleStatus(npcMindsetID ID, events []domain.RecordedEvent) (Status, bool, error) {
+	var status Status
+	registered, deleted := false, false
+	tag := NPCMindsetLifecycleTag(npcMindsetID)
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, tagType) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
-		next, err := apply(state, recorded.Event)
-		if err != nil {
-			return nil, err
+		if deleted {
+			return "", false, ErrInvalidNPCMindsetState
 		}
-		state = next
-		versions = versions.Refresh(recorded.Tags)
-		position = recorded.Position
+		switch recorded.Event.(type) {
+		case *NPCMindsetRegisteredEvent:
+			if registered {
+				return "", false, ErrInvalidNPCMindsetState
+			}
+			status, registered = StatusDraft, true
+		case *NPCMindsetPublishedEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCMindsetState
+			}
+			next, _, err := status.Publish()
+			if err != nil {
+				return "", false, err
+			}
+			status = next
+		case *NPCMindsetRetiredEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCMindsetState
+			}
+			next, _, err := status.Retire()
+			if err != nil {
+				return "", false, err
+			}
+			status = next
+		case *NPCMindsetDeletedEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCMindsetState
+			}
+			deleted = true
+		default:
+			return "", false, ErrInvalidNPCMindsetState
+		}
 	}
-	switch s := state.(type) {
-	case UnregisteredNPCMindset:
-		s.Versions = versions
-		return s, nil
-	case NPCMindsetActionWeights:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case NPCMindsetCriterionWeights:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case NPCMindsetLifecycle:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case DeletedNPCMindset:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	default:
-		return nil, ErrInvalidNPCMindsetState
-	}
+	return status, registered && !deleted, nil
 }
 
-func positionOf(state NPCMindsetState) int64 {
-	switch s := state.(type) {
-	case NPCMindsetActionWeights:
-		return s.Position
-	case NPCMindsetCriterionWeights:
-		return s.Position
-	case NPCMindsetLifecycle:
-		return s.Position
-	case DeletedNPCMindset:
-		return s.Position
-	default:
-		return 0
+func existingStatus(npcMindsetID ID, events []domain.RecordedEvent) (Status, error) {
+	status, exists, err := EvolveNPCMindsetLifecycleStatus(npcMindsetID, events)
+	if err != nil {
+		return "", err
 	}
+	if !exists {
+		return "", ErrNPCMindsetNotFound
+	}
+	return status, nil
 }
 
+// 行動の種類ごとの重みのタグを持つイベントだけを当てて、今の重みを作る。登録していない・削除したなら exists が false。
 // 重みの map は写して持つ（イベントの map と同じものを持つと、片方を書き換えたときにもう片方も変わるため）
-func evolveNPCMindsetActionWeights(state NPCMindsetState, event domain.Event) (NPCMindsetState, error) {
-	switch e := event.(type) {
-	case *NPCMindsetRegisteredEvent:
-		if _, ok := state.(UnregisteredNPCMindset); !ok {
-			return nil, ErrInvalidNPCMindsetState
+func evolveActionWeights(npcMindsetID ID, events []domain.RecordedEvent) (ActionWeights, bool, error) {
+	var weights ActionWeights
+	registered, deleted := false, false
+	tag := NPCMindsetActionWeightsSpecTag(npcMindsetID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		return NPCMindsetActionWeights{ID: e.NPCMindsetID, PublicID: e.PublicID, ActionWeights: maps.Clone(e.ActionWeights)}, nil
-	case *NPCMindsetActionWeightsChangedEvent:
-		mindset, ok := state.(NPCMindsetActionWeights)
-		if !ok {
-			return nil, ErrInvalidNPCMindsetState
+		if deleted {
+			return nil, false, ErrInvalidNPCMindsetState
 		}
-		mindset.ActionWeights = maps.Clone(e.ActionWeights)
-		return mindset, nil
-	case *NPCMindsetDeletedEvent:
-		mindset, ok := state.(NPCMindsetActionWeights)
-		if !ok {
-			return nil, ErrInvalidNPCMindsetState
+		switch e := recorded.Event.(type) {
+		case *NPCMindsetRegisteredEvent:
+			if registered {
+				return nil, false, ErrInvalidNPCMindsetState
+			}
+			weights, registered = maps.Clone(e.ActionWeights), true
+		case *NPCMindsetActionWeightsChangedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCMindsetState
+			}
+			weights = maps.Clone(e.ActionWeights)
+		case *NPCMindsetDeletedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCMindsetState
+			}
+			deleted = true
+		default:
+			return nil, false, ErrInvalidNPCMindsetState
 		}
-		return DeletedNPCMindset{ID: mindset.ID}, nil
-	default:
-		return nil, ErrInvalidNPCMindsetState
 	}
+	return weights, registered && !deleted, nil
 }
 
-func evolveNPCMindsetCriterionWeights(state NPCMindsetState, event domain.Event) (NPCMindsetState, error) {
-	switch e := event.(type) {
-	case *NPCMindsetRegisteredEvent:
-		if _, ok := state.(UnregisteredNPCMindset); !ok {
-			return nil, ErrInvalidNPCMindsetState
+// 採点基準ごとの重みについて、evolveActionWeights と同じ
+func evolveCriterionWeights(npcMindsetID ID, events []domain.RecordedEvent) (CriterionWeights, bool, error) {
+	var weights CriterionWeights
+	registered, deleted := false, false
+	tag := NPCMindsetCriterionWeightsSpecTag(npcMindsetID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		return NPCMindsetCriterionWeights{ID: e.NPCMindsetID, CriterionWeights: maps.Clone(e.CriterionWeights)}, nil
-	case *NPCMindsetCriterionWeightsChangedEvent:
-		mindset, ok := state.(NPCMindsetCriterionWeights)
-		if !ok {
-			return nil, ErrInvalidNPCMindsetState
+		if deleted {
+			return nil, false, ErrInvalidNPCMindsetState
 		}
-		mindset.CriterionWeights = maps.Clone(e.CriterionWeights)
-		return mindset, nil
-	case *NPCMindsetDeletedEvent:
-		mindset, ok := state.(NPCMindsetCriterionWeights)
-		if !ok {
-			return nil, ErrInvalidNPCMindsetState
+		switch e := recorded.Event.(type) {
+		case *NPCMindsetRegisteredEvent:
+			if registered {
+				return nil, false, ErrInvalidNPCMindsetState
+			}
+			weights, registered = maps.Clone(e.CriterionWeights), true
+		case *NPCMindsetCriterionWeightsChangedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCMindsetState
+			}
+			weights = maps.Clone(e.CriterionWeights)
+		case *NPCMindsetDeletedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCMindsetState
+			}
+			deleted = true
+		default:
+			return nil, false, ErrInvalidNPCMindsetState
 		}
-		return DeletedNPCMindset{ID: mindset.ID}, nil
-	default:
-		return nil, ErrInvalidNPCMindsetState
 	}
-}
-
-func evolveNPCMindsetLifecycle(state NPCMindsetState, event domain.Event) (NPCMindsetState, error) {
-	switch e := event.(type) {
-	case *NPCMindsetRegisteredEvent:
-		if _, ok := state.(UnregisteredNPCMindset); !ok {
-			return nil, ErrInvalidNPCMindsetState
-		}
-		return NPCMindsetLifecycle{ID: e.NPCMindsetID, Status: StatusDraft}, nil
-	case *NPCMindsetPublishedEvent:
-		mindset, ok := state.(NPCMindsetLifecycle)
-		if !ok {
-			return nil, ErrInvalidNPCMindsetState
-		}
-		status, _, err := mindset.Status.Publish()
-		if err != nil {
-			return nil, err
-		}
-		mindset.Status = status
-		return mindset, nil
-	case *NPCMindsetRetiredEvent:
-		mindset, ok := state.(NPCMindsetLifecycle)
-		if !ok {
-			return nil, ErrInvalidNPCMindsetState
-		}
-		status, _, err := mindset.Status.Retire()
-		if err != nil {
-			return nil, err
-		}
-		mindset.Status = status
-		return mindset, nil
-	case *NPCMindsetDeletedEvent:
-		mindset, ok := state.(NPCMindsetLifecycle)
-		if !ok {
-			return nil, ErrInvalidNPCMindsetState
-		}
-		return DeletedNPCMindset{ID: mindset.ID}, nil
-	default:
-		return nil, ErrInvalidNPCMindsetState
-	}
+	return weights, registered && !deleted, nil
 }

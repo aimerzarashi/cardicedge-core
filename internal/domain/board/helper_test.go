@@ -34,147 +34,133 @@ func newFixture(t *testing.T) fixture {
 	return fixture{id: boardtest.ID(t, 30), operatorID: operatorID, rules: boardtest.SizeRange(t, 1, 32)}
 }
 
-type decideFunc[C any] func(board.BoardState, C, time.Time) ([]domain.Event, error)
-
-// Decide して、出たイベントを 1 回の保存として当てる。変わらない操作ではイベントが無く、状態もそのまま
-func apply[C any](t *testing.T, state board.BoardState, decide decideFunc[C], cmd C) (board.BoardState, []domain.Event) {
+// 同じオペレーター・範囲で操作する、ほかの ID のボード
+func (f fixture) other(t *testing.T, value int64) fixture {
 	t.Helper()
-	events, err := decide(state, cmd, changedAt)
-	require.NoError(t, err)
-	if len(events) == 0 {
-		return state, events
-	}
-	return saved(t, state, events), events
+	f.id = boardtest.ID(t, value)
+	return f
 }
 
-// 保存したものとして、状態と同じ境界で当てる。位置は今の位置の次から振る
-func saved(t *testing.T, state board.BoardState, events []domain.Event) board.BoardState {
-	t.Helper()
-	var evolve func(board.BoardState, []domain.RecordedEvent) (board.BoardState, error)
-	var position int64
-	switch s := state.(type) {
-	case board.BoardLayout:
-		evolve, position = board.EvolveBoardLayout, s.Position
-	case board.BoardDefaultRules:
-		evolve, position = board.EvolveBoardDefaultRules, s.Position
-	case board.BoardLifecycle:
-		evolve, position = board.EvolveBoardLifecycle, s.Position
-	default:
-		require.FailNow(t, "saved needs a registered state")
-	}
-	next, err := evolve(state, recordedEvents(state.GetVersions(), position+1, events...))
-	require.NoError(t, err)
-	return next
-}
-
-// ストアの Save と同じく、タグごとに読んだ最後の版（無ければ 0）から 1 つずつ版を振って記録する。位置は firstPosition から 1 つずつ振る
-func recordedEvents(versions domain.Versions, firstPosition int64, events ...domain.Event) []domain.RecordedEvent {
+// history を位置 1 から保存したものとして、ストアの Save と同じくタグごとに版を 1 から振る
+func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	last := domain.NewVersions()
-	for tag, version := range versions {
-		last[tag] = version
-	}
-	recorded := make([]domain.RecordedEvent, len(events))
-	for i, event := range events {
+	recorded := make([]domain.RecordedEvent, len(history))
+	for i, event := range history {
 		var tags []domain.RecordedTag
 		for _, tag := range event.Tags() {
 			last[tag]++
 			tags = append(tags, domain.RecordedTag{Tag: tag, Version: last[tag]})
 		}
-		recorded[i] = domain.RecordedEvent{Position: firstPosition + int64(i), Event: event, Tags: tags}
+		recorded[i] = domain.RecordedEvent{Position: int64(i + 1), Event: event, Tags: tags}
 	}
 	return recorded
 }
 
-func (f fixture) registerCommand() board.BoardRegisterCommand {
-	return board.BoardRegisterCommand{PublicID: publicID, Rules: f.rules, RegisteredByOperatorID: f.operatorID}
-}
-
-func (f fixture) registerEvents(t *testing.T) []domain.Event {
-	t.Helper()
-	events, err := board.DecideBoardRegister(board.BoardInitialState(f.id), f.registerCommand(), registeredAt)
-	require.NoError(t, err)
-	require.Len(t, events, 1)
+// Load と同じく、境界のタグのどれかを持つイベントだけを返す
+func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+	var events []domain.RecordedEvent
+	for _, recorded := range recordedEvents(history...) {
+		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+			events = append(events, recorded)
+		}
+	}
 	return events
 }
 
-// 登録のイベントを位置 1 から保存したものとして、レイアウトの境界で読む
-func (f fixture) layoutBoundary(t *testing.T) board.BoardState {
+func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := board.EvolveBoardLayout(board.BoardLayoutInitialState(f.id), recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
+	state, err := b.Evolve(load(b, history...))
 	require.NoError(t, err)
 	return state
 }
 
-// 登録のイベントを位置 1 から保存したものとして、既定のルールの境界で読む
-func (f fixture) defaultRulesBoundary(t *testing.T) board.BoardState {
+// history の後に、境界を読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
+func decide[S, C any](t *testing.T, b domain.Boundary[S], decideFunc func(S, C, time.Time) ([]domain.Event, error), cmd C, history ...domain.Event) []domain.Event {
 	t.Helper()
-	state, err := board.EvolveBoardDefaultRules(board.BoardDefaultRulesInitialState(f.id), recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
+	events, err := decideFunc(evolve(t, b, history...), cmd, changedAt)
 	require.NoError(t, err)
-	return state
+	return events
 }
 
-// 登録のイベントを位置 1 から保存したものとして、ライフサイクルの状態の境界で読む（準備中）
-func (f fixture) draftLifecycle(t *testing.T) board.BoardState {
+func then(history []domain.Event, events []domain.Event) []domain.Event {
+	return append(slices.Clone(history), events...)
+}
+
+func (f fixture) registerCommand(name board.Name) board.BoardRegisterCommand {
+	return board.BoardRegisterCommand{BoardID: f.id, PublicID: publicID, Name: name, Rules: f.rules, RegisteredByOperatorID: f.operatorID}
+}
+
+// 登録した後の記録（登録と名前の登録の 2 つのイベント）
+func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	state, err := board.EvolveBoardLifecycle(board.BoardLifecycleInitialState(f.id), recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
-	require.NoError(t, err)
-	return state
+	boardName := boardtest.Name(t, name)
+	return decide(t, board.BoardRegisterBoundary(f.id, boardName), board.DecideBoardRegister, f.registerCommand(boardName), history...)
 }
 
-func (f fixture) publishedLifecycle(t *testing.T) board.BoardState {
+func (f fixture) draft(t *testing.T) []domain.Event {
 	t.Helper()
-	next, events := apply(t, f.draftLifecycle(t), board.DecideBoardPublish, board.BoardPublishCommand{PublishedByOperatorID: f.operatorID})
-	require.Len(t, events, 1)
-	return next
+	return f.register(t, "草原")
 }
 
-func (f fixture) retiredLifecycle(t *testing.T) board.BoardState {
+func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
-	next, events := apply(t, f.publishedLifecycle(t), board.DecideBoardRetire, board.BoardRetireCommand{RetiredByOperatorID: f.operatorID})
-	require.Len(t, events, 1)
-	return next
+	history := f.draft(t)
+	return then(history, f.publish(t, history...))
 }
 
-func (f fixture) changeLayoutCommand(layout board.Layout) board.BoardChangeLayoutCommand {
-	return board.BoardChangeLayoutCommand{Layout: layout, ChangedByOperatorID: f.operatorID}
-}
-
-// 登録したボードのレイアウトを layout に変えた状態
-func (f fixture) withLayout(t *testing.T, layout board.Layout) board.BoardState {
+func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	next, events := apply(t, f.layoutBoundary(t), board.DecideBoardChangeLayout, f.changeLayoutCommand(layout))
-	require.Len(t, events, 1)
-	return next
+	return decide(t, board.BoardPublishBoundary(f.id), board.DecideBoardPublish, board.BoardPublishCommand{BoardID: f.id, PublishedByOperatorID: f.operatorID}, history...)
 }
 
-// 削除したボードを、レイアウトの境界で読んだ状態
-func (f fixture) deletedLayout(t *testing.T) board.BoardState {
+func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	layout := f.layoutBoundary(t)
-	events, err := board.DecideBoardDelete(layout, f.defaultRulesBoundary(t), f.draftLifecycle(t), ownerState(t, f.id, registerName(t, f.id, "消すボード")...), board.BoardDeleteCommand{}, changedAt)
-	require.NoError(t, err)
-	return saved(t, layout, events)
+	return decide(t, board.BoardRetireBoundary(f.id), board.DecideBoardRetire, board.BoardRetireCommand{BoardID: f.id, RetiredByOperatorID: f.operatorID}, history...)
 }
 
-func layoutOf(t *testing.T, state board.BoardState) board.Layout {
+func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	b, ok := state.(board.BoardLayout)
-	require.True(t, ok)
-	return b.Layout
+	return decide(t, board.BoardDeleteBoundary(f.id), board.DecideBoardDelete, board.BoardDeleteCommand{BoardID: f.id, DeletedByOperatorID: f.operatorID}, history...)
 }
 
-func defaultRulesOf(t *testing.T, state board.BoardState) board.DefaultRules {
+func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	b, ok := state.(board.BoardDefaultRules)
-	require.True(t, ok)
-	return b.DefaultRules
+	boardName := boardtest.Name(t, name)
+	return decide(t, board.BoardRenameBoundary(f.id, boardName), board.DecideBoardRename, board.BoardRenameCommand{BoardID: f.id, Name: boardName, ChangedByOperatorID: f.operatorID}, history...)
 }
 
-func statusOf(t *testing.T, state board.BoardState) board.Status {
+func (f fixture) changeLayout(t *testing.T, layout board.Layout, history ...domain.Event) []domain.Event {
 	t.Helper()
-	b, ok := state.(board.BoardLifecycle)
-	require.True(t, ok)
-	return b.Status
+	return decide(t, board.BoardChangeLayoutBoundary(f.id), board.DecideBoardChangeLayout, board.BoardChangeLayoutCommand{BoardID: f.id, Layout: layout, ChangedByOperatorID: f.operatorID}, history...)
+}
+
+func (f fixture) changeDefaultRules(t *testing.T, rules board.DefaultRules, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, board.BoardChangeDefaultRulesBoundary(f.id), board.DecideBoardChangeDefaultRules, board.BoardChangeDefaultRulesCommand{
+		BoardID: f.id, DefaultRules: rules, ChangedByOperatorID: f.operatorID,
+	}, history...)
+}
+
+// 登録したボードのレイアウトを layout に変えた記録
+func (f fixture) withLayout(t *testing.T, layout board.Layout) []domain.Event {
+	t.Helper()
+	history := f.draft(t)
+	return then(history, f.changeLayout(t, layout, history...))
+}
+
+func (f fixture) status(t *testing.T, history ...domain.Event) board.Status {
+	t.Helper()
+	return evolve(t, board.BoardPublishBoundary(f.id), history...).Status
+}
+
+func (f fixture) layout(t *testing.T, history ...domain.Event) board.Layout {
+	t.Helper()
+	return evolve(t, board.BoardChangeLayoutBoundary(f.id), history...).Layout
+}
+
+func (f fixture) defaultRules(t *testing.T, history ...domain.Event) board.DefaultRules {
+	t.Helper()
+	return evolve(t, board.BoardChangeDefaultRulesBoundary(f.id), history...).DefaultRules
 }
 
 // 拠点 → 土地 → チェックポイントが横に並ぶ 3×3
@@ -188,47 +174,4 @@ func lineLayout(t *testing.T) board.Layout {
 func initialDefaultRules(t *testing.T) board.DefaultRules {
 	t.Helper()
 	return boardtest.DefaultRules(t, 8000, 600, 300, 100, 30, 1, 6, 100, 20)
-}
-
-func registerName(t *testing.T, boardID board.ID, name string) []domain.Event {
-	t.Helper()
-	events, err := board.DecideBoardNameRegister(board.BoardNameState{}, board.BoardNameRegisterCommand{BoardID: boardID, Name: boardtest.Name(t, name)}, registeredAt)
-	require.NoError(t, err)
-	return events
-}
-
-// history の後に、boardID の名前を name に変える
-func renameName(t *testing.T, boardID board.ID, name string, history ...domain.Event) []domain.Event {
-	t.Helper()
-	events, err := board.DecideBoardNameChange(nameState(t, boardID, name, history...), board.BoardNameChangeCommand{BoardID: boardID, Name: boardtest.Name(t, name)}, changedAt)
-	require.NoError(t, err)
-	return events
-}
-
-// history を位置 1 から 1 回ずつ保存したものとして、Load と同じく読んだタグを持つイベントだけを返す
-func loaded(history []domain.Event, read ...domain.Tag) []domain.RecordedEvent {
-	var events []domain.RecordedEvent
-	for _, recorded := range recordedEvents(domain.Versions{}, 1, history...) {
-		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(read, tag) }) {
-			events = append(events, recorded)
-		}
-	}
-	return events
-}
-
-// boardID のボードと name の名前のタグで読んだ名簿
-func nameState(t *testing.T, boardID board.ID, name string, history ...domain.Event) board.BoardNameState {
-	t.Helper()
-	read := []domain.Tag{board.BoardNameOwnerTag(boardID), board.BoardNameTag(boardtest.Name(t, name))}
-	state, err := board.EvolveBoardName(boardID, boardtest.Name(t, name), loaded(history, read...))
-	require.NoError(t, err)
-	return state
-}
-
-// boardID のボードの持ち主のタグだけで読んだ名簿（削除のとき）
-func ownerState(t *testing.T, boardID board.ID, history ...domain.Event) board.BoardNameState {
-	t.Helper()
-	state, err := board.EvolveBoardNameOwner(boardID, loaded(history, board.BoardNameOwnerTag(boardID)))
-	require.NoError(t, err)
-	return state
 }

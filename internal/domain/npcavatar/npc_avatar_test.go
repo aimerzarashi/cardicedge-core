@@ -2,6 +2,7 @@ package npcavatar_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,6 +11,10 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck/npcdecktest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
 )
 
 func TestNewName_TrimsAndChecksLength(t *testing.T) {
@@ -75,73 +80,101 @@ func TestNewStatus_RejectsAnUnknownValue(t *testing.T) {
 	require.ErrorIs(t, err, npcavatar.ErrStatusUnknown)
 }
 
-// 登録は空の割り当ての準備中で、3 つの境界のタグを書く
-func TestDecideNPCAvatarRegister_MakesADraftWithoutAssignments(t *testing.T) {
+// 登録は空の割り当ての準備中で、名前を一緒に名簿へ載せる
+func TestDecideNPCAvatarRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) {
 	f := newFixture(t)
 
-	events := f.registerEvents(t)
+	events := f.register(t, "ゴリガン")
 
-	require.Equal(t, []domain.Event{&npcavatar.NPCAvatarRegisteredEvent{
-		EventMeta: domain.NewEventMeta(registeredAt), NPCAvatarID: f.id, PublicID: publicID, RegisteredByOperatorID: f.operatorID,
-	}}, events)
+	require.Equal(t, []domain.Event{
+		&npcavatar.NPCAvatarRegisteredEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, PublicID: publicID, RegisteredByOperatorID: f.operatorID},
+		&npcavatar.NPCAvatarNameRegisteredEvent{EventMeta: domain.NewEventMeta(changedAt), Name: npcavatartest.Name(t, "ゴリガン"), NPCAvatarID: f.id},
+	}, events)
 	require.Equal(t, []domain.Tag{
 		npcavatar.NPCAvatarDecksSpecTag(f.id), npcavatar.NPCAvatarMindsetsSpecTag(f.id), npcavatar.NPCAvatarLifecycleTag(f.id),
 	}, events[0].Tags())
-	decksVersions := domain.Versions{npcavatar.NPCAvatarDecksSpecTag(f.id): 1}
-	mindsetsVersions := domain.Versions{npcavatar.NPCAvatarMindsetsSpecTag(f.id): 1}
-	lifecycleVersions := domain.Versions{npcavatar.NPCAvatarLifecycleTag(f.id): 1}
-	require.Equal(t, npcavatar.NPCAvatarDecks{ID: f.id, PublicID: publicID, Versions: decksVersions, Position: 1}, f.decksBoundary(t))
-	require.Equal(t, npcavatar.NPCAvatarMindsets{ID: f.id, Versions: mindsetsVersions, Position: 1}, f.mindsetsBoundary(t))
-	require.Equal(t, npcavatar.NPCAvatarLifecycle{ID: f.id, Status: npcavatar.StatusDraft, Versions: lifecycleVersions, Position: 1}, f.draftLifecycle(t))
+	require.Equal(t, npcavatar.StatusDraft, f.status(t, events...))
+	require.Empty(t, f.decks(t, events...))
+	require.Empty(t, f.mindsets(t, events...))
 }
 
+// 発行した ID の NPC のアバターがもう登録されているのは、ID の使い回し（コードの誤り）
 func TestDecideNPCAvatarRegister_RejectsWhenAlreadyRegistered(t *testing.T) {
 	f := newFixture(t)
+	name := npcavatartest.Name(t, "森の番人")
 
-	_, err := npcavatar.DecideNPCAvatarRegister(f.decksBoundary(t), npcavatar.NPCAvatarRegisterCommand{PublicID: publicID}, changedAt)
+	_, err := npcavatar.DecideNPCAvatarRegister(
+		evolve(t, npcavatar.NPCAvatarRegisterBoundary(f.id, name), f.draft(t)...),
+		npcavatar.NPCAvatarRegisterCommand{NPCAvatarID: f.id, Name: name}, changedAt,
+	)
 
 	require.ErrorIs(t, err, npcavatar.ErrInvalidNPCAvatarState)
+}
+
+// 名前は状態によらずすべての NPC のアバターの中で一意で、正規化した名前で比べる
+func TestDecideNPCAvatarRegister_RejectsNameInUse(t *testing.T) {
+	f := newFixture(t)
+	other := f.other(t, 51)
+	name := npcavatartest.Name(t, "ＡＢＣ")
+
+	_, err := npcavatar.DecideNPCAvatarRegister(
+		evolve(t, npcavatar.NPCAvatarRegisterBoundary(other.id, name), f.register(t, "abc")...),
+		npcavatar.NPCAvatarRegisterCommand{NPCAvatarID: other.id, Name: name}, changedAt,
+	)
+
+	require.ErrorIs(t, err, npcavatar.ErrNameAlreadyRegistered)
 }
 
 // 外したものと割り当てたものを、外す → 割り当てるの順に 1 回の保存で出す。一覧の順は割り当てた順（残ったもの → 新しいもの）
 func TestDecideNPCAvatarSetDecks_UnassignsThenAssignsTheDifference(t *testing.T) {
 	f := newFixture(t)
-	first, _ := apply(t, f.decksBoundary(t), npcavatar.DecideNPCAvatarSetDecks, f.setDecksCommand(deckIDs(t, 1, 2)...))
+	history := then(f.draft(t), publishedDecks(t, 1, 2, 3))
+	history = then(history, f.setDecks(t, f.setDecksCommand(t, 1, 2), history...))
 
-	state, events := apply(t, first, npcavatar.DecideNPCAvatarSetDecks, f.setDecksCommand(deckIDs(t, 3, 2)...))
+	events := f.setDecks(t, f.setDecksCommand(t, 3, 2), history...)
 
 	require.Equal(t, []domain.Event{
-		&npcavatar.NPCAvatarDecksUnassignedEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCDeckIDs: deckIDs(t, 1), UnassignedByOperatorID: f.operatorID},
-		&npcavatar.NPCAvatarDecksAssignedEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCDeckIDs: deckIDs(t, 3), AssignedByOperatorID: f.operatorID},
+		&npcavatar.NPCAvatarDecksUnassignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCDeckIDs: deckIDs(t, 1), UnassignedByOperatorID: f.operatorID,
+		},
+		&npcavatar.NPCAvatarDecksAssignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCDeckIDs: deckIDs(t, 3), AssignedByOperatorID: f.operatorID,
+		},
 	}, events)
 	for _, event := range events {
 		require.Equal(t, []domain.Tag{npcavatar.NPCAvatarDecksSpecTag(f.id)}, event.Tags())
 	}
-	require.Equal(t, deckIDs(t, 2, 3), decksOf(t, state))
+	require.Equal(t, deckIDs(t, 2, 3), f.decks(t, then(history, events)...))
 }
 
 // 持ち方は使うデッキと同じ
 func TestDecideNPCAvatarSetMindsets_UnassignsThenAssignsTheDifference(t *testing.T) {
 	f := newFixture(t)
-	first, _ := apply(t, f.mindsetsBoundary(t), npcavatar.DecideNPCAvatarSetMindsets, f.setMindsetsCommand(mindsetIDs(t, 1, 2)...))
+	history := then(f.draft(t), publishedMindsets(t, 1, 2, 3))
+	history = then(history, f.setMindsets(t, f.setMindsetsCommand(t, 1, 2), history...))
 
-	state, events := apply(t, first, npcavatar.DecideNPCAvatarSetMindsets, f.setMindsetsCommand(mindsetIDs(t, 3)...))
+	events := f.setMindsets(t, f.setMindsetsCommand(t, 3), history...)
 
 	require.Equal(t, []domain.Event{
-		&npcavatar.NPCAvatarMindsetsUnassignedEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCMindsetIDs: mindsetIDs(t, 1, 2), UnassignedByOperatorID: f.operatorID},
-		&npcavatar.NPCAvatarMindsetsAssignedEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCMindsetIDs: mindsetIDs(t, 3), AssignedByOperatorID: f.operatorID},
+		&npcavatar.NPCAvatarMindsetsUnassignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCMindsetIDs: mindsetIDs(t, 1, 2), UnassignedByOperatorID: f.operatorID,
+		},
+		&npcavatar.NPCAvatarMindsetsAssignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCMindsetIDs: mindsetIDs(t, 3), AssignedByOperatorID: f.operatorID,
+		},
 	}, events)
 	for _, event := range events {
 		require.Equal(t, []domain.Tag{npcavatar.NPCAvatarMindsetsSpecTag(f.id)}, event.Tags())
 	}
-	require.Equal(t, mindsetIDs(t, 3), mindsetsOf(t, state))
+	require.Equal(t, mindsetIDs(t, 3), f.mindsets(t, then(history, events)...))
 }
 
 func TestDecideNPCAvatarSetAssignments_RejectsDuplicates(t *testing.T) {
 	f := newFixture(t)
+	decksCmd, mindsetsCmd := f.setDecksCommand(t, 1, 1), f.setMindsetsCommand(t, 2, 2)
 
-	_, decksErr := npcavatar.DecideNPCAvatarSetDecks(f.decksBoundary(t), f.setDecksCommand(deckIDs(t, 1, 1)...), changedAt)
-	_, mindsetsErr := npcavatar.DecideNPCAvatarSetMindsets(f.mindsetsBoundary(t), f.setMindsetsCommand(mindsetIDs(t, 2, 2)...), changedAt)
+	_, decksErr := npcavatar.DecideNPCAvatarSetDecks(evolve(t, f.setDecksBoundary(decksCmd), f.draft(t)...), decksCmd, changedAt)
+	_, mindsetsErr := npcavatar.DecideNPCAvatarSetMindsets(evolve(t, f.setMindsetsBoundary(mindsetsCmd), f.draft(t)...), mindsetsCmd, changedAt)
 
 	require.ErrorIs(t, decksErr, npcavatar.ErrAssignmentDuplicated)
 	require.ErrorIs(t, mindsetsErr, npcavatar.ErrAssignmentDuplicated)
@@ -150,122 +183,223 @@ func TestDecideNPCAvatarSetAssignments_RejectsDuplicates(t *testing.T) {
 // 画面で見た revision を古くしないため
 func TestDecideNPCAvatar_EmitsNothingWhenNothingChanges(t *testing.T) {
 	f := newFixture(t)
-	assigned, _ := apply(t, f.decksBoundary(t), npcavatar.DecideNPCAvatarSetDecks, f.setDecksCommand(deckIDs(t, 1, 2)...))
-	tests := map[string]func() ([]domain.Event, error){
-		"same_empty_decks": func() ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarSetDecks(f.decksBoundary(t), f.setDecksCommand(), changedAt)
-		},
-		"reordered_decks": func() ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarSetDecks(assigned, f.setDecksCommand(deckIDs(t, 2, 1)...), changedAt)
-		},
-		"same_empty_mindsets": func() ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarSetMindsets(f.mindsetsBoundary(t), f.setMindsetsCommand(), changedAt)
-		},
-		"publish_published": func() ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarPublish(f.publishedLifecycle(t), npcavatar.NPCAvatarPublishCommand{}, changedAt)
-		},
-		"retire_retired": func() ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarRetire(f.retiredLifecycle(t), npcavatar.NPCAvatarRetireCommand{}, changedAt)
-		},
+	history := then(f.draft(t), publishedDecks(t, 1, 2))
+	history = then(history, f.setDecks(t, f.setDecksCommand(t, 1, 2), history...))
+	published := f.published(t)
+	tests := map[string]func() []domain.Event{
+		"same_empty_decks":    func() []domain.Event { return f.setDecks(t, f.setDecksCommand(t), f.draft(t)...) },
+		"reordered_decks":     func() []domain.Event { return f.setDecks(t, f.setDecksCommand(t, 2, 1), history...) },
+		"same_empty_mindsets": func() []domain.Event { return f.setMindsets(t, f.setMindsetsCommand(t), f.draft(t)...) },
+		"publish_published":   func() []domain.Event { return f.publish(t, published...) },
+		"retire_retired":      func() []domain.Event { return f.retire(t, then(published, f.retire(t, published...))...) },
 	}
-	for name, decide := range tests {
+	for name, run := range tests {
 		t.Run(name, func(t *testing.T) {
-			events, err := decide()
-
-			require.NoError(t, err)
-			require.Empty(t, events)
+			require.Empty(t, run())
 		})
 	}
 }
 
-// 状態を書き換えないよう、イベント・コマンドが持つ一覧と状態の一覧は別にする
-func TestNPCAvatarDecks_AreNotSharedWithTheCommandOrTheEvent(t *testing.T) {
+// 新しく割り当てるデッキは公開中だけ。無い・削除したものと、準備中・使用不可のものを分けて、割り当てる一覧の順にまとめて返す（2026-12-14 オーナー）
+func TestDecideNPCAvatarSetDecks_RejectsNewDecksNotPublished(t *testing.T) {
 	f := newFixture(t)
-	requested := deckIDs(t, 1, 2)
+	history := then(f.draft(t), registeredDecks(t, 1))
+	history = then(history, publishedDecks(t, 2, 4))
+	history = then(history, retiredDecks(t, 2))
+	history = then(history, registeredDecks(t, 5))
+	history = then(history, deletedDecks(t, 5))
+	cmd := f.setDecksCommand(t, 4, 3, 2, 1, 5)
 
-	state, events := apply(t, f.decksBoundary(t), npcavatar.DecideNPCAvatarSetDecks, f.setDecksCommand(requested...))
-	requested[0] = deckIDs(t, 9)[0]
+	_, err := npcavatar.DecideNPCAvatarSetDecks(evolve(t, f.setDecksBoundary(cmd), history...), cmd, changedAt)
+
+	unavailable, ok := errors.AsType[*npcavatar.AssignmentUnavailableError[npcdeck.ID]](err)
+	require.True(t, ok)
+	require.ErrorIs(t, err, npcavatar.ErrAssignmentUnavailable)
+	require.Equal(t, deckIDs(t, 3, 5), unavailable.NotFoundIDs)
+	require.Equal(t, deckIDs(t, 2, 1), unavailable.UnavailableIDs)
+}
+
+func TestDecideNPCAvatarSetMindsets_RejectsNewMindsetsNotPublished(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), registeredMindsets(t, 1))
+	history = then(history, publishedMindsets(t, 2, 4))
+	history = then(history, retiredMindsets(t, 2))
+	cmd := f.setMindsetsCommand(t, 4, 3, 2, 1)
+
+	_, err := npcavatar.DecideNPCAvatarSetMindsets(evolve(t, f.setMindsetsBoundary(cmd), history...), cmd, changedAt)
+
+	unavailable, ok := errors.AsType[*npcavatar.AssignmentUnavailableError[npcmindset.ID]](err)
+	require.True(t, ok)
+	require.ErrorIs(t, err, npcavatar.ErrAssignmentUnavailable)
+	require.Equal(t, mindsetIDs(t, 3), unavailable.NotFoundIDs)
+	require.Equal(t, mindsetIDs(t, 2, 1), unavailable.UnavailableIDs)
+}
+
+// 今の一覧のデッキは、使用不可になっていても残せる（外さずに、ほかのデッキだけを変えられるように）
+func TestDecideNPCAvatarSetDecks_KeepsDecksAlreadyAssignedAfterTheyAreRetired(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedDecks(t, 1, 2))
+	history = then(history, f.setDecks(t, f.setDecksCommand(t, 1), history...))
+	history = then(history, retiredDecks(t, 1))
+
+	events := f.setDecks(t, f.setDecksCommand(t, 1, 2), history...)
+
+	require.Equal(t, []domain.Event{&npcavatar.NPCAvatarDecksAssignedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCDeckIDs: deckIDs(t, 2), AssignedByOperatorID: f.operatorID,
+	}}, events)
+}
+
+func TestDecideNPCAvatarSetMindsets_KeepsMindsetsAlreadyAssignedAfterTheyAreRetired(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedMindsets(t, 1, 2))
+	history = then(history, f.setMindsets(t, f.setMindsetsCommand(t, 1), history...))
+	history = then(history, retiredMindsets(t, 1))
+
+	events := f.setMindsets(t, f.setMindsetsCommand(t, 1, 2), history...)
+
+	require.Equal(t, []domain.Event{&npcavatar.NPCAvatarMindsetsAssignedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCMindsetIDs: mindsetIDs(t, 2), AssignedByOperatorID: f.operatorID,
+	}}, events)
+}
+
+// 割り当てるデッキのライフサイクルのタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書く版には入れない。
+// 画面の revision と比べる位置も、NPC のアバターのデッキの割り当てのイベントだけ（デッキの公開・使用不可で、画面が見た NPC のアバターを古くしない）
+func TestNPCAvatarSetDecksBoundary_ReadsTheDeckLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedDecks(t, 1))
+	b := f.setDecksBoundary(f.setDecksCommand(t, 1))
+
+	loaded := load(b, history...)
+
+	require.Equal(t, domain.Versions{npcdeck.NPCDeckLifecycleTag(npcdecktest.ID(t, 1)): 2}, b.Condition(loaded).Read)
+	require.NotContains(t, b.Condition(loaded).Write, npcdeck.NPCDeckLifecycleTag(npcdecktest.ID(t, 1)))
+	require.Equal(t, int64(1), b.Condition(loaded).Write[npcavatar.NPCAvatarDecksSpecTag(f.id)])
+	require.Equal(t, int64(1), b.Position(loaded))
+}
+
+func TestNPCAvatarSetMindsetsBoundary_ReadsTheMindsetLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedMindsets(t, 1))
+	b := f.setMindsetsBoundary(f.setMindsetsCommand(t, 1))
+
+	loaded := load(b, history...)
+
+	require.Equal(t, domain.Versions{npcmindset.NPCMindsetLifecycleTag(npcmindsettest.ID(t, 1)): 2}, b.Condition(loaded).Read)
+	require.NotContains(t, b.Condition(loaded).Write, npcmindset.NPCMindsetLifecycleTag(npcmindsettest.ID(t, 1)))
+	require.Equal(t, int64(1), b.Condition(loaded).Write[npcavatar.NPCAvatarMindsetsSpecTag(f.id)])
+	require.Equal(t, int64(1), b.Position(loaded))
+}
+
+// 状態を書き換えないよう、イベント・コマンドが持つ一覧と状態の一覧は別にする
+func TestEvolveNPCAvatarSetDecks_DoesNotShareTheListWithTheCommandOrTheEvent(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedDecks(t, 1, 2))
+	cmd := f.setDecksCommand(t, 1, 2)
+	events := f.setDecks(t, cmd, history...)
+	decks := f.decks(t, then(history, events)...)
+
+	cmd.NPCDeckIDs[0] = npcdecktest.ID(t, 9)
 	assigned, ok := events[0].(*npcavatar.NPCAvatarDecksAssignedEvent)
 	require.True(t, ok)
-	assigned.NPCDeckIDs[1] = deckIDs(t, 8)[0]
+	assigned.NPCDeckIDs[1] = npcdecktest.ID(t, 8)
 
-	require.Equal(t, deckIDs(t, 1, 2), decksOf(t, state))
+	require.Equal(t, deckIDs(t, 1, 2), decks)
 }
 
 // 公開に満たす条件は持たない（割り当てが無くても公開できる。core#226 の決定 H）
-func TestDecideNPCAvatarPublish_PublishesTheDraftWithoutAssignments(t *testing.T) {
+func TestDecideNPCAvatarPublish_PublishesWithoutAssignments(t *testing.T) {
 	f := newFixture(t)
 
-	events, err := npcavatar.DecideNPCAvatarPublish(f.draftLifecycle(t), npcavatar.NPCAvatarPublishCommand{PublishedByOperatorID: f.operatorID}, changedAt)
+	events := f.publish(t, f.draft(t)...)
 
-	require.NoError(t, err)
-	require.Equal(t, []domain.Event{&npcavatar.NPCAvatarPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, PublishedByOperatorID: f.operatorID}}, events)
+	require.Equal(t, []domain.Event{
+		&npcavatar.NPCAvatarPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, PublishedByOperatorID: f.operatorID},
+	}, events)
 	require.Equal(t, []domain.Tag{npcavatar.NPCAvatarLifecycleTag(f.id)}, events[0].Tags())
 }
 
 func TestDecideNPCAvatarStatus_MovesBetweenPublishedAndRetired(t *testing.T) {
 	f := newFixture(t)
-	published := f.publishedLifecycle(t)
+	published := f.published(t)
 
-	retired, retiredEvents := apply(t, published, npcavatar.DecideNPCAvatarRetire, npcavatar.NPCAvatarRetireCommand{RetiredByOperatorID: f.operatorID})
-	republished, republishedEvents := apply(t, retired, npcavatar.DecideNPCAvatarPublish, npcavatar.NPCAvatarPublishCommand{PublishedByOperatorID: f.operatorID})
+	retiredEvents := f.retire(t, published...)
+	retired := then(published, retiredEvents)
+	republished := then(retired, f.publish(t, retired...))
 
-	require.Equal(t, npcavatar.StatusPublished, statusOf(t, published))
-	require.Equal(t, []domain.Event{&npcavatar.NPCAvatarRetiredEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, RetiredByOperatorID: f.operatorID}}, retiredEvents)
-	require.Equal(t, npcavatar.StatusRetired, statusOf(t, retired))
-	require.Len(t, republishedEvents, 1)
-	require.Equal(t, npcavatar.StatusPublished, statusOf(t, republished))
+	require.Equal(t, npcavatar.StatusPublished, f.status(t, published...))
+	require.Equal(t, []domain.Event{
+		&npcavatar.NPCAvatarRetiredEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, RetiredByOperatorID: f.operatorID},
+	}, retiredEvents)
+	require.Equal(t, npcavatar.StatusRetired, f.status(t, retired...))
+	require.Equal(t, npcavatar.StatusPublished, f.status(t, republished...))
 }
 
 func TestDecideNPCAvatarRetire_RejectsDraft(t *testing.T) {
 	f := newFixture(t)
 
-	_, err := npcavatar.DecideNPCAvatarRetire(f.draftLifecycle(t), npcavatar.NPCAvatarRetireCommand{}, changedAt)
+	_, err := npcavatar.DecideNPCAvatarRetire(
+		evolve(t, npcavatar.NPCAvatarRetireBoundary(f.id), f.draft(t)...), npcavatar.NPCAvatarRetireCommand{NPCAvatarID: f.id}, changedAt,
+	)
 
 	require.ErrorIs(t, err, npcavatar.ErrInvalidStatusTransition)
 }
 
-// どの操作も自分の境界の状態だけを受け付ける（境界を取り違えた読み方・登録の前・削除の後を止める）
-func TestDecideNPCAvatar_RejectsStatesOfOtherBoundaries(t *testing.T) {
+// 登録していない・削除した NPC のアバターは、どの境界でも見つからない
+func TestEvolveNPCAvatar_RejectsNPCAvatarNotRegisteredOrDeleted(t *testing.T) {
 	f := newFixture(t)
-	decks, mindsets, lifecycle := f.decksBoundary(t), f.mindsetsBoundary(t), f.draftLifecycle(t)
-	setDecks := func(state npcavatar.NPCAvatarState) error {
-		_, err := npcavatar.DecideNPCAvatarSetDecks(state, f.setDecksCommand(deckIDs(t, 1)...), changedAt)
-		return err
-	}
-	setMindsets := func(state npcavatar.NPCAvatarState) error {
-		_, err := npcavatar.DecideNPCAvatarSetMindsets(state, f.setMindsetsCommand(mindsetIDs(t, 1)...), changedAt)
-		return err
-	}
-	publish := func(state npcavatar.NPCAvatarState) error {
-		_, err := npcavatar.DecideNPCAvatarPublish(state, npcavatar.NPCAvatarPublishCommand{}, changedAt)
-		return err
-	}
-	tests := map[string]error{
-		"set_decks_on_mindsets":     setDecks(mindsets),
-		"set_decks_on_lifecycle":    setDecks(lifecycle),
-		"set_decks_on_unregistered": setDecks(npcavatar.NPCAvatarDecksInitialState(f.id)),
-		"set_decks_on_deleted":      setDecks(f.deletedDecks(t)),
-		"set_mindsets_on_decks":     setMindsets(decks),
-		"publish_on_decks":          publish(decks),
-		"publish_on_unregistered":   publish(npcavatar.NPCAvatarLifecycleInitialState(f.id)),
-	}
-	for name, err := range tests {
-		t.Run(name, func(t *testing.T) {
-			require.ErrorIs(t, err, npcavatar.ErrInvalidNPCAvatarState)
-		})
+	draft := f.draft(t)
+	deleted := then(draft, f.delete(t, draft...))
+	name := npcavatartest.Name(t, "森の番人")
+	setDecks := npcavatar.NPCAvatarSetDecksBoundary(f.id, nil)
+	setMindsets := npcavatar.NPCAvatarSetMindsetsBoundary(f.id, nil)
+	publish := npcavatar.NPCAvatarPublishBoundary(f.id)
+	retire := npcavatar.NPCAvatarRetireBoundary(f.id)
+	rename := npcavatar.NPCAvatarRenameBoundary(f.id, name)
+	deleteBoundary := npcavatar.NPCAvatarDeleteBoundary(f.id)
+
+	for _, history := range [][]domain.Event{nil, deleted} {
+		_, setDecksErr := setDecks.Evolve(load(setDecks, history...))
+		_, setMindsetsErr := setMindsets.Evolve(load(setMindsets, history...))
+		_, publishErr := publish.Evolve(load(publish, history...))
+		_, retireErr := retire.Evolve(load(retire, history...))
+		_, renameErr := rename.Evolve(load(rename, history...))
+		_, deleteErr := deleteBoundary.Evolve(load(deleteBoundary, history...))
+
+		require.ErrorIs(t, setDecksErr, npcavatar.ErrNPCAvatarNotFound)
+		require.ErrorIs(t, setMindsetsErr, npcavatar.ErrNPCAvatarNotFound)
+		require.ErrorIs(t, publishErr, npcavatar.ErrNPCAvatarNotFound)
+		require.ErrorIs(t, retireErr, npcavatar.ErrNPCAvatarNotFound)
+		require.ErrorIs(t, renameErr, npcavatar.ErrNPCAvatarNotFound)
+		require.ErrorIs(t, deleteErr, npcavatar.ErrNPCAvatarNotFound)
 	}
 }
 
-// 削除は、3 つの面のタグと、名簿の持ち主・今の名前のタグを書く。以後の操作はどの境界でも止まり、名前は手放される
+// 1 回の Load にほかの面・リソースのイベントが並んでも、それぞれのタグを持つイベントだけを当てる
+func TestEvolveNPCAvatar_AppliesOnlyEventsWithItsTag(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedDecks(t, 1))
+	history = then(history, publishedMindsets(t, 2))
+	history = then(history, f.setDecks(t, f.setDecksCommand(t, 1), history...))
+	history = then(history, f.setMindsets(t, f.setMindsetsCommand(t, 2), history...))
+	history = then(history, f.publish(t, history...))
+
+	decks, decksErr := npcavatar.EvolveNPCAvatarSetDecks(f.id, nil, recordedEvents(history...))
+	mindsets, mindsetsErr := npcavatar.EvolveNPCAvatarSetMindsets(f.id, nil, recordedEvents(history...))
+	status, statusErr := npcavatar.EvolveNPCAvatarPublish(f.id, recordedEvents(history...))
+
+	require.NoError(t, errors.Join(decksErr, mindsetsErr, statusErr))
+	require.Equal(t, deckIDs(t, 1), decks.NPCDeckIDs)
+	require.Equal(t, mindsetIDs(t, 2), mindsets.NPCMindsetIDs)
+	require.Equal(t, npcavatar.StatusPublished, status.Status)
+}
+
+// 削除は、使うデッキ・使う思考パターン・ライフサイクルの状態のタグと、名簿の持ち主・今の名前のタグを書く。名前を手放し、ほかの NPC のアバターが使える
 func TestDecideNPCAvatarDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 	f := newFixture(t)
-	decks, mindsets, lifecycle := f.decksBoundary(t), f.mindsetsBoundary(t), f.draftLifecycle(t)
-	named := registerName(t, f.id, "ゴリガン")
+	history := f.draft(t)
 
-	events, err := npcavatar.DecideNPCAvatarDelete(decks, mindsets, lifecycle, ownerState(t, f.id, named...), npcavatar.NPCAvatarDeleteCommand{DeletedByOperatorID: f.operatorID}, changedAt)
+	events := f.delete(t, history...)
 
-	require.NoError(t, err)
 	require.Equal(t, []domain.Event{&npcavatar.NPCAvatarDeletedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, Name: npcavatartest.Name(t, "ゴリガン"), DeletedByOperatorID: f.operatorID,
 	}}, events)
@@ -273,177 +407,120 @@ func TestDecideNPCAvatarDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 		npcavatar.NPCAvatarDecksSpecTag(f.id), npcavatar.NPCAvatarMindsetsSpecTag(f.id), npcavatar.NPCAvatarLifecycleTag(f.id),
 		npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "ゴリガン")), npcavatar.NPCAvatarNameOwnerTag(f.id),
 	}, events[0].Tags())
-	decksVersions := domain.Versions{npcavatar.NPCAvatarDecksSpecTag(f.id): 2}
-	mindsetsVersions := domain.Versions{npcavatar.NPCAvatarMindsetsSpecTag(f.id): 2}
-	lifecycleVersions := domain.Versions{npcavatar.NPCAvatarLifecycleTag(f.id): 2}
-	require.Equal(t, npcavatar.DeletedNPCAvatar{ID: f.id, Versions: decksVersions, Position: 2}, saved(t, decks, events))
-	require.Equal(t, npcavatar.DeletedNPCAvatar{ID: f.id, Versions: mindsetsVersions, Position: 2}, saved(t, mindsets, events))
-	require.Equal(t, npcavatar.DeletedNPCAvatar{ID: f.id, Versions: lifecycleVersions, Position: 2}, saved(t, lifecycle, events))
-	other := npcavatartest.ID(t, 51)
-	_, reuseErr := npcavatar.DecideNPCAvatarNameRegister(
-		nameState(t, other, "ゴリガン", append(named, events...)...), npcavatar.NPCAvatarNameRegisterCommand{NPCAvatarID: other, Name: npcavatartest.Name(t, "ゴリガン")}, changedAt,
-	)
-	require.NoError(t, reuseErr)
-	_, renameErr := npcavatar.DecideNPCAvatarNameChange(
-		nameState(t, f.id, "森の番人", append(named, events...)...), npcavatar.NPCAvatarNameChangeCommand{NPCAvatarID: f.id, Name: npcavatartest.Name(t, "森の番人")}, changedAt,
-	)
-	require.ErrorIs(t, renameErr, npcavatar.ErrNPCAvatarNotFound)
+	f.other(t, 51).register(t, "ゴリガン", then(history, events)...)
+}
+
+// 今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版で書く
+// （ほかの NPC のアバターが手放したあとに得た名前でも、手放したイベントの分まで数えた版になる）。比べる位置は持ち主のイベントまで含む
+func TestNPCAvatarDeleteBoundary_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
+	f := newFixture(t)
+	other := f.other(t, 51)
+	history := other.register(t, "ゴリガン")
+	history = then(history, f.register(t, "森の番人", history...))
+	history = then(history, other.rename(t, "炎の剣士", history...))
+	history = then(history, f.rename(t, "ゴリガン", history...))
+	b := npcavatar.NPCAvatarDeleteBoundary(f.id)
+
+	loaded := load(b, history...)
+
+	require.Equal(t, npcavatartest.Name(t, "ゴリガン"), evolve(t, b, history...).Name)
+	require.Equal(t, int64(3), b.Condition(loaded).Write[npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "ゴリガン"))])
+	require.Equal(t, int64(6), b.Position(loaded))
 }
 
 // 公開したものはスターターセット等から使われうるため、準備中だけ消せる
 func TestDecideNPCAvatarDelete_RejectsNotDraft(t *testing.T) {
 	f := newFixture(t)
-	named := registerName(t, f.id, "ゴリガン")
-	tests := map[string]npcavatar.NPCAvatarState{
-		"published": f.publishedLifecycle(t),
-		"retired":   f.retiredLifecycle(t),
+	published := f.published(t)
+	tests := map[string][]domain.Event{
+		"published": published,
+		"retired":   then(published, f.retire(t, published...)),
 	}
-	for name, lifecycle := range tests {
+	for name, history := range tests {
 		t.Run(name, func(t *testing.T) {
-			_, err := npcavatar.DecideNPCAvatarDelete(f.decksBoundary(t), f.mindsetsBoundary(t), lifecycle, ownerState(t, f.id, named...), npcavatar.NPCAvatarDeleteCommand{}, changedAt)
+			_, err := npcavatar.DecideNPCAvatarDelete(
+				evolve(t, npcavatar.NPCAvatarDeleteBoundary(f.id), history...), npcavatar.NPCAvatarDeleteCommand{NPCAvatarID: f.id}, changedAt,
+			)
 
 			require.ErrorIs(t, err, npcavatar.ErrNotDraft)
 		})
 	}
 }
 
-// 1 回の Load にほかの面・リソースのイベントが並んでも、その境界のタグを持つイベントだけを当てる
-func TestEvolveNPCAvatar_AppliesOnlyEventsWithTheTagOfTheBoundary(t *testing.T) {
-	f := newFixture(t)
-	history := f.registerEvents(t)
-	_, deckEvents := apply(t, f.decksBoundary(t), npcavatar.DecideNPCAvatarSetDecks, f.setDecksCommand(deckIDs(t, 1)...))
-	_, mindsetEvents := apply(t, f.mindsetsBoundary(t), npcavatar.DecideNPCAvatarSetMindsets, f.setMindsetsCommand(mindsetIDs(t, 2)...))
-	_, publishEvents := apply(t, f.draftLifecycle(t), npcavatar.DecideNPCAvatarPublish, npcavatar.NPCAvatarPublishCommand{})
-	history = append(append(append(append(history, deckEvents...), mindsetEvents...), publishEvents...), registerName(t, f.id, "ゴリガン")...)
-	recorded := recordedEvents(domain.Versions{}, 1, history...)
-
-	decks, decksErr := npcavatar.EvolveNPCAvatarDecks(npcavatar.NPCAvatarDecksInitialState(f.id), recorded)
-	mindsets, mindsetsErr := npcavatar.EvolveNPCAvatarMindsets(npcavatar.NPCAvatarMindsetsInitialState(f.id), recorded)
-	lifecycle, lifecycleErr := npcavatar.EvolveNPCAvatarLifecycle(npcavatar.NPCAvatarLifecycleInitialState(f.id), recorded)
-
-	require.NoError(t, errors.Join(decksErr, mindsetsErr, lifecycleErr))
-	decksVersions := domain.Versions{npcavatar.NPCAvatarDecksSpecTag(f.id): 2}
-	mindsetsVersions := domain.Versions{npcavatar.NPCAvatarMindsetsSpecTag(f.id): 2}
-	lifecycleVersions := domain.Versions{npcavatar.NPCAvatarLifecycleTag(f.id): 2}
-	require.Equal(t, npcavatar.NPCAvatarDecks{ID: f.id, PublicID: publicID, NPCDeckIDs: deckIDs(t, 1), Versions: decksVersions, Position: 2}, decks)
-	require.Equal(t, npcavatar.NPCAvatarMindsets{ID: f.id, NPCMindsetIDs: mindsetIDs(t, 2), Versions: mindsetsVersions, Position: 3}, mindsets)
-	require.Equal(t, npcavatar.NPCAvatarLifecycle{ID: f.id, Status: npcavatar.StatusPublished, Versions: lifecycleVersions, Position: 4}, lifecycle)
-}
-
 func TestNPCAvatarNameTag_UsesTheNormalizedName(t *testing.T) {
 	require.Equal(t, npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, " fire 剣士 ")), npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "Ｆire 剣士")))
 }
 
-func TestDecideNPCAvatarNameRegister_RejectsANameInUse(t *testing.T) {
-	f := newFixture(t)
-	other := npcavatartest.ID(t, 51)
-	state := nameState(t, other, "ＡＢＣ", registerName(t, f.id, "abc")...)
-
-	_, err := npcavatar.DecideNPCAvatarNameRegister(state, npcavatar.NPCAvatarNameRegisterCommand{NPCAvatarID: other, Name: npcavatartest.Name(t, "ＡＢＣ")}, changedAt)
-
-	require.ErrorIs(t, err, npcavatar.ErrNameAlreadyRegistered)
-}
-
 // 名前を変えると、前の名前は手放され、ほかの NPC のアバターが使える
-func TestDecideNPCAvatarNameChange_ReleasesThePreviousName(t *testing.T) {
+func TestDecideNPCAvatarRename_ReleasesThePreviousName(t *testing.T) {
 	f := newFixture(t)
-	registered := registerName(t, f.id, "ゴリガン")
+	history := f.draft(t)
 
-	events, err := npcavatar.DecideNPCAvatarNameChange(
-		nameState(t, f.id, "森の番人", registered...),
-		npcavatar.NPCAvatarNameChangeCommand{NPCAvatarID: f.id, Name: npcavatartest.Name(t, "森の番人"), ChangedByOperatorID: f.operatorID}, changedAt,
-	)
+	events := f.rename(t, "森の番人", history...)
 
-	require.NoError(t, err)
 	require.Equal(t, []domain.Event{&npcavatar.NPCAvatarNameChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), PreviousName: npcavatartest.Name(t, "ゴリガン"), Name: npcavatartest.Name(t, "森の番人"),
 		NPCAvatarID: f.id, ChangedByOperatorID: f.operatorID,
 	}}, events)
 	require.Equal(t, []domain.Tag{
-		npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "ゴリガン")), npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "森の番人")), npcavatar.NPCAvatarNameOwnerTag(f.id),
+		npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "ゴリガン")), npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "森の番人")),
+		npcavatar.NPCAvatarNameOwnerTag(f.id),
 	}, events[0].Tags())
-	other := npcavatartest.ID(t, 51)
-	_, reuseErr := npcavatar.DecideNPCAvatarNameRegister(
-		nameState(t, other, "ゴリガン", append(registered, events...)...), npcavatar.NPCAvatarNameRegisterCommand{NPCAvatarID: other, Name: npcavatartest.Name(t, "ゴリガン")}, changedAt,
-	)
-	require.NoError(t, reuseErr)
+	f.other(t, 51).register(t, "ゴリガン", then(history, events)...)
 }
 
-func TestDecideNPCAvatarNameChange_RejectsANameUsedByAnotherNPCAvatar(t *testing.T) {
+func TestDecideNPCAvatarRename_RejectsNameUsedByAnotherNPCAvatar(t *testing.T) {
 	f := newFixture(t)
-	history := append(registerName(t, f.id, "ゴリガン"), registerName(t, npcavatartest.ID(t, 51), "森の番人")...)
+	history := f.draft(t)
+	history = then(history, f.other(t, 51).register(t, "森の番人", history...))
+	name := npcavatartest.Name(t, "森の番人")
 
-	_, err := npcavatar.DecideNPCAvatarNameChange(nameState(t, f.id, "森の番人", history...), npcavatar.NPCAvatarNameChangeCommand{NPCAvatarID: f.id, Name: npcavatartest.Name(t, "森の番人")}, changedAt)
+	_, err := npcavatar.DecideNPCAvatarRename(
+		evolve(t, npcavatar.NPCAvatarRenameBoundary(f.id, name), history...),
+		npcavatar.NPCAvatarRenameCommand{NPCAvatarID: f.id, Name: name}, changedAt,
+	)
 
 	require.ErrorIs(t, err, npcavatar.ErrNameAlreadyRegistered)
 }
 
-func TestDecideNPCAvatarNameChange_IgnoresTheSameName(t *testing.T) {
+func TestDecideNPCAvatarRename_IgnoresTheSameName(t *testing.T) {
 	f := newFixture(t)
 
-	events, err := npcavatar.DecideNPCAvatarNameChange(
-		nameState(t, f.id, "ゴリガン", registerName(t, f.id, "ゴリガン")...), npcavatar.NPCAvatarNameChangeCommand{NPCAvatarID: f.id, Name: npcavatartest.Name(t, "ゴリガン")}, changedAt,
-	)
+	events := f.rename(t, "ゴリガン", f.draft(t)...)
 
-	require.NoError(t, err)
 	require.Empty(t, events)
-}
-
-func TestDecideNPCAvatarNameChange_RejectsANPCAvatarNotInTheRoster(t *testing.T) {
-	f := newFixture(t)
-	other := npcavatartest.ID(t, 51)
-
-	_, err := npcavatar.DecideNPCAvatarNameChange(
-		nameState(t, other, "森の番人", registerName(t, f.id, "ゴリガン")...), npcavatar.NPCAvatarNameChangeCommand{NPCAvatarID: other, Name: npcavatartest.Name(t, "森の番人")}, changedAt,
-	)
-
-	require.ErrorIs(t, err, npcavatar.ErrNPCAvatarNotFound)
-}
-
-// 名前のタグを読まなくても、今の名前のタグの版は、その名前を得たイベントから取る（削除で今の名前のタグを書くため）
-func TestEvolveNPCAvatarNameOwner_TakesTheVersionOfItsCurrentName(t *testing.T) {
-	f := newFixture(t)
-	other := npcavatartest.ID(t, 51)
-	history := append(registerName(t, other, "ゴリガン"), registerName(t, f.id, "森の番人")...)
-	history = append(history, renameName(t, other, "炎の剣士", history...)...)
-	history = append(history, renameName(t, f.id, "ゴリガン", history...)...)
-
-	state := ownerState(t, f.id, history...)
-
-	require.Equal(t, npcavatartest.Name(t, "ゴリガン"), state.Current)
-	require.Equal(t, int64(4), state.Position)
-	require.Equal(t, domain.Versions{
-		npcavatar.NPCAvatarNameOwnerTag(f.id):                     2,
-		npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "ゴリガン")): 3,
-	}, state.Versions)
 }
 
 // 保存した payload から同じイベントに戻る（名前は Go の項目名。項目名を変えると保存済みのイベントが読めなくなる）
 func TestNPCAvatarEvents_PayloadRoundTrips(t *testing.T) {
 	f := newFixture(t)
-	events := f.registerEvents(t)
-	assignedDecks, _ := apply(t, f.decksBoundary(t), npcavatar.DecideNPCAvatarSetDecks, f.setDecksCommand(deckIDs(t, 1)...))
-	_, deckEvents := apply(t, assignedDecks, npcavatar.DecideNPCAvatarSetDecks, f.setDecksCommand(deckIDs(t, 2)...))
-	assignedMindsets, _ := apply(t, f.mindsetsBoundary(t), npcavatar.DecideNPCAvatarSetMindsets, f.setMindsetsCommand(mindsetIDs(t, 1)...))
-	_, mindsetEvents := apply(t, assignedMindsets, npcavatar.DecideNPCAvatarSetMindsets, f.setMindsetsCommand(mindsetIDs(t, 2)...))
-	published, publishEvents := apply(t, f.draftLifecycle(t), npcavatar.DecideNPCAvatarPublish, npcavatar.NPCAvatarPublishCommand{PublishedByOperatorID: f.operatorID})
-	_, retireEvents := apply(t, published, npcavatar.DecideNPCAvatarRetire, npcavatar.NPCAvatarRetireCommand{RetiredByOperatorID: f.operatorID})
-	named := registerName(t, f.id, "ゴリガン")
-	renamed := renameName(t, f.id, "森の番人", named...)
-	deleted, err := npcavatar.DecideNPCAvatarDelete(
-		f.decksBoundary(t), f.mindsetsBoundary(t), f.draftLifecycle(t), ownerState(t, f.id, append(named, renamed...)...),
-		npcavatar.NPCAvatarDeleteCommand{DeletedByOperatorID: f.operatorID}, changedAt,
+	draft := f.draft(t)
+	published := f.published(t)
+	withDecks := then(draft, publishedDecks(t, 1, 2))
+	withMindsets := then(draft, publishedMindsets(t, 1, 2))
+	assignedDecks := then(withDecks, f.setDecks(t, f.setDecksCommand(t, 1), withDecks...))
+	assignedMindsets := then(withMindsets, f.setMindsets(t, f.setMindsetsCommand(t, 1), withMindsets...))
+	events := slices.Concat(
+		draft,
+		f.setDecks(t, f.setDecksCommand(t, 1), withDecks...),
+		f.setDecks(t, f.setDecksCommand(t, 2), assignedDecks...),
+		f.setMindsets(t, f.setMindsetsCommand(t, 1), withMindsets...),
+		f.setMindsets(t, f.setMindsetsCommand(t, 2), assignedMindsets...),
+		f.publish(t, draft...),
+		f.retire(t, published...),
+		f.rename(t, "森の番人", draft...),
+		f.delete(t, draft...),
 	)
-	require.NoError(t, err)
-	for _, more := range [][]domain.Event{deckEvents, mindsetEvents, publishEvents, retireEvents, named, renamed, deleted} {
-		events = append(events, more...)
-	}
 	decoders := map[domain.EventName]domain.EventDecoder{}
 	for _, def := range npcavatar.Types().EventTypes {
 		decoders[def.Name] = def.Decode
 	}
+	covered := map[domain.EventName]bool{}
+	for _, event := range events {
+		covered[event.EventType()] = true
+	}
 
-	require.Len(t, events, len(decoders))
+	require.Len(t, covered, len(decoders))
 	for _, event := range events {
 		t.Run(event.EventType().String(), func(t *testing.T) {
 			payload, err := domain.MarshalPayload(event)

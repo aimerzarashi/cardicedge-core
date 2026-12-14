@@ -16,8 +16,10 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb/rdbtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -208,8 +210,7 @@ func TestNPCAvatarHandler_SetDecksKeepsARetiredDeckAlreadyAssigned(t *testing.T)
 	require.Equal(t, a.npcDeckIDs(t, ctx, kept.ID, added), a.loadDecks(t, ctx, a.resolve(t, ctx, registered.ID)).NPCDeckIDs)
 }
 
-// 使うデッキ・使う思考パターン・名前・ライフサイクルの状態は別の境界なので、互いの書き込みで画面の revision を古くしない。
-// 割り当てる相手のライフサイクルも衝突の条件に入れない（core#226 の決定 G）
+// 使うデッキ・使う思考パターン・名前・ライフサイクルの状態は別の境界なので、互いの書き込みで画面の revision を古くしない
 func TestNPCAvatarHandler_AssignmentsNameAndLifecycleDoNotConflict(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
@@ -226,6 +227,38 @@ func TestNPCAvatarHandler_AssignmentsNameAndLifecycleDoNotConflict(t *testing.T)
 	require.NoError(t, decksErr)
 	require.NoError(t, mindsetsErr)
 	require.NoError(t, renameErr)
+}
+
+// 新しく割り当てるデッキが、読んでから保存するまでの間に使用不可になれば衝突し、読み直して使えないものとして断る
+func TestNPCAvatarHandler_SetDecksConflictsWithTheNewDeckRetiredBeforeSaving(t *testing.T) {
+	db, _ := rdbtest.NewDatabase(t)
+	ctx := operatorContext(t, rdb.WithDB(t.Context(), db))
+	a := newNPCAvatarTest(t, ctx)
+	registered, err := a.handler.Register(ctx, uniqueRulesName())
+	require.NoError(t, err)
+	npcAvatarID := a.resolve(t, ctx, registered.ID)
+	deck, err := a.npcDecks.Register(ctx, uniqueRulesName())
+	require.NoError(t, err)
+	deckPublished, err := a.npcDecks.Publish(ctx, deck.ID, deck.Revision)
+	require.NoError(t, err)
+	deckIDs := a.npcDeckIDs(t, ctx, deck.ID)
+	cmd := npcavatar.NPCAvatarSetDecksCommand{NPCAvatarID: npcAvatarID, NPCDeckIDs: deckIDs}
+
+	_, saveErr := boundary.ExecuteOnce(
+		ctx, a.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, deckIDs),
+		func(state npcavatar.NPCAvatarSetDecksState) ([]domain.Event, error) {
+			_, retireErr := a.npcDecks.Retire(ctx, deck.ID, deckPublished.Revision)
+			require.NoError(t, retireErr)
+			return npcavatar.DecideNPCAvatarSetDecks(state, cmd, time.Now())
+		},
+	)
+	_, retried := a.handler.SetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{deck.ID})
+
+	require.ErrorIs(t, saveErr, domain.ErrConflict)
+	require.Empty(t, a.loadDecks(t, ctx, npcAvatarID).NPCDeckIDs)
+	invalid, ok := input.AsErrors(retried)
+	require.True(t, ok)
+	require.Equal(t, []input.Error{&input.Unavailable{Field: "deckIds.0"}}, []input.Error(invalid))
 }
 
 // 割り当ては状態によらず変えられ、状態は公開中のまま（core#226 の決定 D）
@@ -409,49 +442,43 @@ func (a npcAvatarTest) npcMindsetIDs(t *testing.T, ctx context.Context, publicID
 	return ids
 }
 
-// コマンドと同じく、使うデッキのタグで読む
-func (a npcAvatarTest) loadDecks(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.NPCAvatarDecks {
+// コマンドと同じ境界で読む（境界が読むタグ・Evolve・対象の位置をそのまま使う）
+func loadNPCAvatarBoundary[S any](t *testing.T, ctx context.Context, store domain.EventStore, b domain.Boundary[S]) (S, int64) {
 	t.Helper()
-	loaded, err := a.store.Load(ctx, npcavatar.NPCAvatarDecksSpecTag(npcAvatarID))
+	loaded, err := store.Load(ctx, b.Tags()...)
 	require.NoError(t, err)
-	state, err := npcavatar.EvolveNPCAvatarDecks(npcavatar.NPCAvatarDecksInitialState(npcAvatarID), loaded)
+	state, err := b.Evolve(loaded)
 	require.NoError(t, err)
-	current, ok := state.(npcavatar.NPCAvatarDecks)
-	require.True(t, ok)
-	return current
+	return state, b.Position(loaded)
 }
 
-// コマンドと同じく、使う思考パターンのタグで読む
-func (a npcAvatarTest) loadMindsets(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.NPCAvatarMindsets {
+func (a npcAvatarTest) loadDecks(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.NPCAvatarSetDecksState {
 	t.Helper()
-	loaded, err := a.store.Load(ctx, npcavatar.NPCAvatarMindsetsSpecTag(npcAvatarID))
-	require.NoError(t, err)
-	state, err := npcavatar.EvolveNPCAvatarMindsets(npcavatar.NPCAvatarMindsetsInitialState(npcAvatarID), loaded)
-	require.NoError(t, err)
-	current, ok := state.(npcavatar.NPCAvatarMindsets)
-	require.True(t, ok)
-	return current
+	state, _ := loadNPCAvatarBoundary(t, ctx, a.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, nil))
+	return state
 }
 
-// コマンドと同じく、ライフサイクルの状態のタグで読む
-func (a npcAvatarTest) loadLifecycle(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.NPCAvatarLifecycle {
+func (a npcAvatarTest) loadMindsets(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.NPCAvatarSetMindsetsState {
 	t.Helper()
-	loaded, err := a.store.Load(ctx, npcavatar.NPCAvatarLifecycleTag(npcAvatarID))
-	require.NoError(t, err)
-	state, err := npcavatar.EvolveNPCAvatarLifecycle(npcavatar.NPCAvatarLifecycleInitialState(npcAvatarID), loaded)
-	require.NoError(t, err)
-	current, ok := state.(npcavatar.NPCAvatarLifecycle)
-	require.True(t, ok)
-	return current
+	state, _ := loadNPCAvatarBoundary(t, ctx, a.store, npcavatar.NPCAvatarSetMindsetsBoundary(npcAvatarID, nil))
+	return state
 }
 
-func (a npcAvatarTest) loadName(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID, nameValue string) npcavatar.NPCAvatarNameState {
+func (a npcAvatarTest) loadLifecycle(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.NPCAvatarPublishState {
+	t.Helper()
+	state, _ := loadNPCAvatarBoundary(t, ctx, a.store, npcavatar.NPCAvatarPublishBoundary(npcAvatarID))
+	return state
+}
+
+type loadedNPCAvatarName struct {
+	Current  npcavatar.Name
+	Position int64
+}
+
+func (a npcAvatarTest) loadName(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID, nameValue string) loadedNPCAvatarName {
 	t.Helper()
 	name, err := npcavatar.NewName(nameValue)
 	require.NoError(t, err)
-	loaded, err := a.store.Load(ctx, npcavatar.NPCAvatarNameOwnerTag(npcAvatarID), npcavatar.NPCAvatarNameTag(name))
-	require.NoError(t, err)
-	state, err := npcavatar.EvolveNPCAvatarName(npcAvatarID, name, loaded)
-	require.NoError(t, err)
-	return state
+	state, position := loadNPCAvatarBoundary(t, ctx, a.store, npcavatar.NPCAvatarRenameBoundary(npcAvatarID, name))
+	return loadedNPCAvatarName{Current: state.Current, Position: position}
 }

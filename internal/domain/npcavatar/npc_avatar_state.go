@@ -1,112 +1,44 @@
 package npcavatar
 
 import (
-	"github.com/google/uuid"
-
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 )
 
-// domain.State を含めるのは、application 層が状態の型を確かめずに、読んだ版を Save へ渡せるようにするため
-type NPCAvatarState interface {
-	domain.State
-	isNPCAvatarState()
+// コマンドごとに、判断に要る値だけを持つ State を 1 つ置く（npcdeck と同じ。core#228）。
+// 版・位置は持たない。対象が無い（登録していない・削除した）ことは State で表さず、Evolve が ErrNPCAvatarNotFound を返す
+
+type NPCAvatarRegisterState struct {
+	// 発行した ID の NPC のアバターがもう登録されている（ID の使い回しで、コードの誤り）
+	Registered bool
+	// 名前をほかの NPC のアバターが使っている
+	NameUsed bool
 }
 
-// ID は識別子の発行で先に取るので、登録の前から持つ
-type UnregisteredNPCAvatar struct {
-	ID       ID
-	Versions domain.Versions
-}
-
-func (UnregisteredNPCAvatar) isNPCAvatarState() {}
-
-func (s UnregisteredNPCAvatar) GetVersions() domain.Versions {
-	return s.Versions
-}
-
-// NPC のアバターの使うデッキ（NPCAvatarDecksSpecTag の境界）。使う思考パターン・ライフサイクルの状態は持たない（別の境界。core#226）。
-// 名前は持たない（名簿から引く）。登録した人・日時も持たない（read model がイベントから作るため）
-type NPCAvatarDecks struct {
-	ID       ID
-	PublicID uuid.UUID
-	// 割り当てた順。Decide が今の一覧と比べて、外したもの・割り当てたものを出すために持つ
+type NPCAvatarSetDecksState struct {
+	// 今割り当てているデッキ（割り当てた順）
 	NPCDeckIDs []npcdeck.ID
-	Versions   domain.Versions
-	// 最後に当てたイベントの位置。画面が見た時点（revision）より後かを比べる（card.Card.Position と同じ）
-	Position int64
+	// 割り当てるデッキのライフサイクルの状態（読むタグで読む）。登録していない・削除したデッキは入らない
+	NPCDeckStatuses map[npcdeck.ID]npcdeck.Status
 }
 
-func (NPCAvatarDecks) isNPCAvatarState() {}
-
-func (s NPCAvatarDecks) GetVersions() domain.Versions {
-	return s.Versions
-}
-
-// NPC のアバターの使う思考パターン（NPCAvatarMindsetsSpecTag の境界）
-type NPCAvatarMindsets struct {
-	ID ID
-	// 割り当てた順（NPCAvatarDecks.NPCDeckIDs と同じ理由で持つ）
+type NPCAvatarSetMindsetsState struct {
+	// 今割り当てている思考パターン（割り当てた順）
 	NPCMindsetIDs []npcmindset.ID
-	Versions      domain.Versions
-	// 意味は NPCAvatarDecks.Position と同じ
-	Position int64
+	// 割り当てる思考パターンのライフサイクルの状態（読むタグで読む）。登録していない・削除した思考パターンは入らない
+	NPCMindsetStatuses map[npcmindset.ID]npcmindset.Status
 }
 
-func (NPCAvatarMindsets) isNPCAvatarState() {}
-
-func (s NPCAvatarMindsets) GetVersions() domain.Versions {
-	return s.Versions
+type NPCAvatarPublishState struct {
+	Status Status
 }
 
-// NPC のアバターのライフサイクルの状態（NPCAvatarLifecycleTag の境界）
-type NPCAvatarLifecycle struct {
-	ID       ID
-	Status   Status
-	Versions domain.Versions
-	// 意味は NPCAvatarDecks.Position と同じ
-	Position int64
+type NPCAvatarRetireState struct {
+	Status Status
 }
 
-func (NPCAvatarLifecycle) isNPCAvatarState() {}
-
-func (s NPCAvatarLifecycle) GetVersions() domain.Versions {
-	return s.Versions
-}
-
-// 削除した後も版と位置を持つ（削除の後の操作を、版の衝突ではなく「見つからない」にするため）。
-// 削除のイベントはすべての境界のタグを持つので、どの境界で読んでもこの状態になる
-type DeletedNPCAvatar struct {
-	ID       ID
-	Versions domain.Versions
-	Position int64
-}
-
-func (DeletedNPCAvatar) isNPCAvatarState() {}
-
-func (s DeletedNPCAvatar) GetVersions() domain.Versions {
-	return s.Versions
-}
-
-// 登録する NPC のアバターの初期状態。登録のイベントは使うデッキ・使う思考パターン・ライフサイクルの状態を決めるので、3 つのタグの版 0 を持つ
-func NPCAvatarInitialState(npcAvatarID ID) NPCAvatarState {
-	return UnregisteredNPCAvatar{ID: npcAvatarID, Versions: domain.NewVersions(
-		NPCAvatarDecksSpecTag(npcAvatarID), NPCAvatarMindsetsSpecTag(npcAvatarID), NPCAvatarLifecycleTag(npcAvatarID),
-	)}
-}
-
-// 使うデッキを読むときの初期状態（EvolveNPCAvatarDecks に渡す）
-func NPCAvatarDecksInitialState(npcAvatarID ID) NPCAvatarState {
-	return UnregisteredNPCAvatar{ID: npcAvatarID, Versions: domain.NewVersions(NPCAvatarDecksSpecTag(npcAvatarID))}
-}
-
-// 使う思考パターンを読むときの初期状態（EvolveNPCAvatarMindsets に渡す）
-func NPCAvatarMindsetsInitialState(npcAvatarID ID) NPCAvatarState {
-	return UnregisteredNPCAvatar{ID: npcAvatarID, Versions: domain.NewVersions(NPCAvatarMindsetsSpecTag(npcAvatarID))}
-}
-
-// ライフサイクルの状態を読むときの初期状態（EvolveNPCAvatarLifecycle に渡す）
-func NPCAvatarLifecycleInitialState(npcAvatarID ID) NPCAvatarState {
-	return UnregisteredNPCAvatar{ID: npcAvatarID, Versions: domain.NewVersions(NPCAvatarLifecycleTag(npcAvatarID))}
+// 削除は準備中かを見て、今の名前を手放す
+type NPCAvatarDeleteState struct {
+	Status Status
+	Name   Name
 }

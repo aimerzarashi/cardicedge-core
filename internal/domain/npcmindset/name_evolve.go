@@ -4,107 +4,100 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態を受け取らないのは、名簿には始まりが無いため。npcMindsetID・name は Load で読んだタグ（イベントが無くても、そのタグを版 0 で
-// Save に渡すため）。読んだイベントのうち、名簿のイベント（持ち主のタグを持つもの）だけを集める
-func EvolveNPCMindsetName(npcMindsetID ID, name Name, events []domain.RecordedEvent) (NPCMindsetNameState, error) {
-	nameTag := NPCMindsetNameTag(name)
-	return evolveName(npcMindsetID, &nameTag, events)
+// 名簿に無い（登録していない・削除した）思考パターンは、無い思考パターン
+func EvolveNPCMindsetRename(npcMindsetID ID, name Name, events []domain.RecordedEvent) (NPCMindsetRenameState, error) {
+	current, registered, err := evolveCurrentName(npcMindsetID, events)
+	if err != nil {
+		return NPCMindsetRenameState{}, err
+	}
+	if !registered {
+		return NPCMindsetRenameState{}, ErrNPCMindsetNotFound
+	}
+	user, used, err := evolveNameUse(name, events)
+	if err != nil {
+		return NPCMindsetRenameState{}, err
+	}
+	return NPCMindsetRenameState{Current: current, NameUser: user, NameUsed: used}, nil
 }
 
-// 名前のタグを読まず、思考パターンの持ち主のタグだけで読んだときの名簿（削除で今の名前を手放すときに使う。今の名前はここで分かるので、
-// 前もって名前のタグを読めない）
-func EvolveNPCMindsetNameOwner(npcMindsetID ID, events []domain.RecordedEvent) (NPCMindsetNameState, error) {
-	return evolveName(npcMindsetID, nil, events)
-}
-
-// nameTag は読んだ名前のタグ。読んでいなければ nil（使っている思考パターンは数えない）
-func evolveName(npcMindsetID ID, nameTag *domain.Tag, events []domain.RecordedEvent) (NPCMindsetNameState, error) {
-	state := NPCMindsetNameState{Versions: domain.NewVersions(NPCMindsetNameOwnerTag(npcMindsetID))}
-	if nameTag != nil {
-		state.Versions[*nameTag] = 0
-	}
-	reads := func(name Name) bool {
-		return nameTag != nil && NPCMindsetNameTag(name) == *nameTag
-	}
-	// 今の名前のタグの版は、読んだ思考パターンがその名前を得たイベントに付いた版（card.EvolveCardName と同じ理由で最後の版になる）
-	var currentVersion int64
+// 1 つの思考パターンの今の名前。持ち主のタグを持つイベントだけを当てる。登録していない・削除したなら registered が false
+func evolveCurrentName(npcMindsetID ID, events []domain.RecordedEvent) (Name, bool, error) {
+	var current Name
+	registered, deleted := false, false
+	tag := NPCMindsetNameOwnerTag(npcMindsetID)
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, npcMindsetNameOwnerTagType) {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		if deleted {
+			return "", false, ErrInvalidNPCMindsetNameState
+		}
+		switch e := recorded.Event.(type) {
+		case *NPCMindsetNameRegisteredEvent:
+			// 1 つに名前の登録は 1 回だけ
+			if registered {
+				return "", false, ErrInvalidNPCMindsetNameState
+			}
+			current, registered = e.Name, true
+		case *NPCMindsetNameChangedEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCMindsetNameState
+			}
+			current = e.Name
+		case *NPCMindsetDeletedEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCMindsetNameState
+			}
+			deleted = true
+		default:
+			return "", false, ErrInvalidNPCMindsetNameState
+		}
+	}
+	return current, registered && !deleted, nil
+}
+
+// 1 つの名前を今使っている思考パターン。名前のタグを持つイベントだけを当てる
+func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
+	var user ID
+	used := false
+	tag := NPCMindsetNameTag(name)
+	use := func(npcMindsetID ID) error {
+		// 名簿の判定を通らずに、ほかの思考パターンが使っている名前が入るのは、壊れた記録
+		if used && user != npcMindsetID {
+			return ErrInvalidNPCMindsetNameState
+		}
+		user, used = npcMindsetID, true
+		return nil
+	}
+	release := func(npcMindsetID ID) {
+		if used && user == npcMindsetID {
+			used = false
+		}
+	}
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
 		case *NPCMindsetNameRegisteredEvent:
-			if e.NPCMindsetID == npcMindsetID {
-				// 1 つに名前の登録は 1 回だけ（削除した後にも登録しない）
-				if state.Registered || state.Position != 0 {
-					return NPCMindsetNameState{}, ErrInvalidNPCMindsetNameState
-				}
-				state.Current, state.Registered, state.Position = e.Name, true, recorded.Position
-				currentVersion = versionOf(recorded.Tags, NPCMindsetNameTag(e.Name))
-			}
-			if reads(e.Name) {
-				if err := state.use(e.NPCMindsetID); err != nil {
-					return NPCMindsetNameState{}, err
-				}
+			if err := use(e.NPCMindsetID); err != nil {
+				return user, false, err
 			}
 		case *NPCMindsetNameChangedEvent:
-			if e.NPCMindsetID == npcMindsetID {
-				if !state.Registered {
-					return NPCMindsetNameState{}, ErrInvalidNPCMindsetNameState
-				}
-				state.Current, state.Position = e.Name, recorded.Position
-				currentVersion = versionOf(recorded.Tags, NPCMindsetNameTag(e.Name))
+			// 書き方だけを変えた（同じタグの）変更は、使っている思考パターンが変わらない
+			if NPCMindsetNameTag(e.PreviousName) == tag {
+				release(e.NPCMindsetID)
 			}
-			if reads(e.PreviousName) {
-				state.release(e.NPCMindsetID)
-			}
-			if reads(e.Name) {
-				if err := state.use(e.NPCMindsetID); err != nil {
-					return NPCMindsetNameState{}, err
+			if NPCMindsetNameTag(e.Name) == tag {
+				if err := use(e.NPCMindsetID); err != nil {
+					return user, false, err
 				}
 			}
 		case *NPCMindsetDeletedEvent:
-			if e.NPCMindsetID == npcMindsetID {
-				if !state.Registered {
-					return NPCMindsetNameState{}, ErrInvalidNPCMindsetNameState
-				}
-				state.Current, state.Registered, state.Position = "", false, recorded.Position
-			}
-			if reads(e.Name) {
-				state.release(e.NPCMindsetID)
-			}
+			release(e.NPCMindsetID)
 		default:
-			return NPCMindsetNameState{}, ErrInvalidNPCMindsetNameState
-		}
-		state.Versions = state.Versions.Refresh(recorded.Tags)
-	}
-	// 読んだ名前と今の名前が同じタグなら、読んだ版のほうを使う（その名前のイベントをすべて読んでいるため）
-	if currentTag := NPCMindsetNameTag(state.Current); state.Registered && (nameTag == nil || currentTag != *nameTag) {
-		state.Versions[currentTag] = currentVersion
-	}
-	return state, nil
-}
-
-// 名簿の判定を通らずに、ほかの思考パターンが使っている名前が入るのは、壊れた記録
-func (s *NPCMindsetNameState) use(npcMindsetID ID) error {
-	if s.Used && s.User != npcMindsetID {
-		return ErrInvalidNPCMindsetNameState
-	}
-	s.User, s.Used = npcMindsetID, true
-	return nil
-}
-
-func (s *NPCMindsetNameState) release(npcMindsetID ID) {
-	if s.Used && s.User == npcMindsetID {
-		s.Used = false
-	}
-}
-
-func versionOf(tags []domain.RecordedTag, tag domain.Tag) int64 {
-	for _, recorded := range tags {
-		if recorded.Tag == tag {
-			return recorded.Version
+			return user, false, ErrInvalidNPCMindsetNameState
 		}
 	}
-	return 0
+	return user, used, nil
 }

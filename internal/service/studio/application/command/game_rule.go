@@ -11,6 +11,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/player"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
@@ -75,6 +76,34 @@ func (c *GameRuleHandler) Register(ctx context.Context, nameValue string) (Chang
 	return registered, err
 }
 
+// 登録は ID の発行と保存を同じ取引にするので、衝突のやり直しを取引の外で囲む。名前のタグで衝突したら、ID を発行し直して判断し直す
+// （読み直せば名前が使われていると分かる）。理由は GrantDeckHandler.Register と同じ
+func (c *GameRuleHandler) register(ctx context.Context, name gamerule.Name) (ChangedGameRule, error) {
+	return boundary.RetryOnConflict(ctx, func() (ChangedGameRule, error) {
+		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
+		return rdb.Transact(ctx, func(ctx context.Context) (ChangedGameRule, error) {
+			gameRuleID, publicID, err := c.identifier.Issue(ctx)
+			if err != nil {
+				return ChangedGameRule{}, err
+			}
+			saved, err := boundary.ExecuteOnce(
+				ctx, c.store, gamerule.GameRuleRegisterBoundary(gameRuleID, name),
+				func(state gamerule.GameRuleRegisterState) ([]domain.Event, error) {
+					return gamerule.DecideGameRuleRegister(state, gamerule.GameRuleRegisterCommand{
+						GameRuleID: gameRuleID,
+						PublicID:   publicID,
+						Name:       name,
+					}, c.now())
+				},
+			)
+			if err != nil {
+				return ChangedGameRule{}, err
+			}
+			return ChangedGameRule{ID: publicID, Revision: saved[len(saved)-1].Position}, nil
+		})
+	})
+}
+
 // 起動時に呼ぶ。ルールを一度も登録していないときだけ、既定の名前で登録し、登録したかを返す。
 // 判断は GameRuleLifecycleTag の種類だけで読む。値を決めずに読むのは、この起動時の 1 回だけ（README の「境界の決め方」）
 func (c *GameRuleHandler) RegisterInitial(ctx context.Context) (bool, error) {
@@ -100,22 +129,27 @@ func (c *GameRuleHandler) RegisterInitial(ctx context.Context) (bool, error) {
 // ErrRevisionConflict。spec ごとに境界を分けるので、ほかの spec の変更とは衝突しない
 
 // 値ごとの下限の誤りは input.Errors
-func (c *GameRuleHandler) ChangePlayerSpec(ctx context.Context, id uuid.UUID, revision int64, values GameRulePlayerSpecInput) (ChangedGameRule, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedGameRule{}, ErrNotOperator
-	}
+func (c *GameRuleHandler) ChangePlayerSpec(
+	ctx context.Context, id uuid.UUID, revision int64, values GameRulePlayerSpecInput,
+) (ChangedGameRule, error) {
 	spec, err := newGameRulePlayerSpec(values)
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	gameRuleID, err := c.resolve(ctx, id)
+	operatorID, gameRuleID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.GameRulePlayerSpec(gameRuleID), revision, func(state gamerule.GameRulePlayerSpec) ([]domain.Event, error) {
-		return gamerule.DecideGameRuleChangePlayerSpec(state, gamerule.GameRuleChangePlayerSpecCommand{Spec: spec, ChangedByOperatorID: operatorID}, c.now())
-	})
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, gamerule.GameRuleChangePlayerSpecBoundary(gameRuleID), revision,
+		func(state gamerule.GameRuleChangePlayerSpecState) ([]domain.Event, error) {
+			return gamerule.DecideGameRuleChangePlayerSpec(state, gamerule.GameRuleChangePlayerSpecCommand{
+				GameRuleID:          gameRuleID,
+				Spec:                spec,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
 	if err != nil {
 		return ChangedGameRule{}, gameRuleChangeError(err)
 	}
@@ -123,22 +157,27 @@ func (c *GameRuleHandler) ChangePlayerSpec(ctx context.Context, id uuid.UUID, re
 }
 
 // 値ごとの下限と、項目をまたぐ決まりの誤りは input.Errors（newGameRuleMatchSpec の 2 段）
-func (c *GameRuleHandler) ChangeMatchSpec(ctx context.Context, id uuid.UUID, revision int64, values GameRuleMatchSpecInput) (ChangedGameRule, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedGameRule{}, ErrNotOperator
-	}
+func (c *GameRuleHandler) ChangeMatchSpec(
+	ctx context.Context, id uuid.UUID, revision int64, values GameRuleMatchSpecInput,
+) (ChangedGameRule, error) {
 	spec, err := newGameRuleMatchSpec(values)
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	gameRuleID, err := c.resolve(ctx, id)
+	operatorID, gameRuleID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.GameRuleMatchSpec(gameRuleID), revision, func(state gamerule.GameRuleMatchSpec) ([]domain.Event, error) {
-		return gamerule.DecideGameRuleChangeMatchSpec(state, gamerule.GameRuleChangeMatchSpecCommand{Spec: spec, ChangedByOperatorID: operatorID}, c.now())
-	})
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, gamerule.GameRuleChangeMatchSpecBoundary(gameRuleID), revision,
+		func(state gamerule.GameRuleChangeMatchSpecState) ([]domain.Event, error) {
+			return gamerule.DecideGameRuleChangeMatchSpec(state, gamerule.GameRuleChangeMatchSpecCommand{
+				GameRuleID:          gameRuleID,
+				Spec:                spec,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
 	if err != nil {
 		return ChangedGameRule{}, gameRuleChangeError(err)
 	}
@@ -156,70 +195,45 @@ func (c *GameRuleHandler) GetDefault(ctx context.Context) (gamerule.MatchSpec, e
 	if err != nil {
 		return gamerule.MatchSpec{}, err
 	}
-	loaded, err := c.store.Load(ctx, gamerule.GameRuleNameTag(name))
+	// 保存しない読み出しなので境界（domain.Boundary）を作らず、タグで読んで Evolve だけを当てる
+	// （読むタグは保存のときに確かめるタグで、ここで使うと意味がずれるため）。
+	// 名前から ID を引いてから spec を読むので、読みは 2 回に分かれる
+	nameLoaded, err := c.store.Load(ctx, gamerule.GameRuleNameTag(name))
 	if err != nil {
 		return gamerule.MatchSpec{}, err
 	}
-	nameState, err := gamerule.EvolveGameRuleName(name, loaded)
+	nameUser, err := gamerule.EvolveGameRuleNameUser(name, nameLoaded)
 	if err != nil {
 		return gamerule.MatchSpec{}, err
 	}
-	gameRuleID, ok := nameState.Users[domain.NormalizeName(name.String())]
-	if !ok {
+	if !nameUser.Used {
 		return gamerule.MatchSpec{}, ErrDefaultGameRuleNotFound
 	}
-	specLoaded, err := c.store.Load(ctx, gamerule.GameRuleMatchSpecTag(gameRuleID))
+	specLoaded, err := c.store.Load(ctx, gamerule.GameRuleMatchSpecTag(nameUser.GameRuleID))
 	if err != nil {
 		return gamerule.MatchSpec{}, err
 	}
-	state, err := gamerule.EvolveGameRuleMatchSpec(gamerule.GameRuleMatchSpecInitialState(gameRuleID), specLoaded)
-	if err != nil {
-		return gamerule.MatchSpec{}, err
-	}
-	registered, ok := state.(gamerule.GameRuleMatchSpec)
-	if !ok {
+	state, err := gamerule.EvolveGameRuleMatchSpecRead(nameUser.GameRuleID, specLoaded)
+	if errors.Is(err, gamerule.ErrGameRuleNotFound) {
 		return gamerule.MatchSpec{}, ErrDefaultGameRuleNotFound
 	}
-	return registered.Spec, nil
+	if err != nil {
+		return gamerule.MatchSpec{}, err
+	}
+	return state.Spec, nil
 }
 
-func (c *GameRuleHandler) register(ctx context.Context, name gamerule.Name) (ChangedGameRule, error) {
-	// 取引の外で読む理由は OperatorHandler.register と同じ
-	loaded, err := c.store.Load(ctx, gamerule.GameRuleNameTag(name))
-	if err != nil {
-		return ChangedGameRule{}, err
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は GrantDeckHandler.prepare と同じ
+func (c *GameRuleHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, gamerule.ID, error) {
+	operatorID, ok := authentication.Operator(ctx)
+	if !ok {
+		return 0, 0, ErrNotOperator
 	}
-	nameState, err := gamerule.EvolveGameRuleName(name, loaded)
+	gameRuleID, err := c.resolve(ctx, publicID)
 	if err != nil {
-		return ChangedGameRule{}, err
+		return 0, 0, err
 	}
-	// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
-	return rdb.Transact(ctx, func(ctx context.Context) (ChangedGameRule, error) {
-		gameRuleID, publicID, err := c.identifier.Issue(ctx)
-		if err != nil {
-			return ChangedGameRule{}, err
-		}
-		now := c.now()
-		// 新しいルールは Load せず、初期状態から判定する（発行したばかりの ID のタグには、まだ誰も書いていない）
-		ruleState := gamerule.GameRuleInitialState(gameRuleID)
-		registered, err := gamerule.DecideGameRuleRegister(ruleState, gamerule.GameRuleRegisterCommand{PublicID: publicID}, now)
-		if err != nil {
-			return ChangedGameRule{}, err
-		}
-		nameRegistered, err := gamerule.DecideGameRuleNameRegister(nameState, gamerule.GameRuleNameRegisterCommand{GameRuleID: gameRuleID, Name: name}, now)
-		if err != nil {
-			return ChangedGameRule{}, err
-		}
-		versions, err := domain.MergeVersions(ruleState, nameState)
-		if err != nil {
-			return ChangedGameRule{}, err
-		}
-		saved, err := c.store.Save(ctx, domain.SaveCondition{Write: versions}, append(registered, nameRegistered...))
-		if err != nil {
-			return ChangedGameRule{}, err
-		}
-		return ChangedGameRule{ID: publicID, Revision: saved[len(saved)-1].Position}, nil
-	})
+	return operatorID, gameRuleID, nil
 }
 
 func (c *GameRuleHandler) resolve(ctx context.Context, publicID uuid.UUID) (gamerule.ID, error) {
