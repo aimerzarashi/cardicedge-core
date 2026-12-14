@@ -9,7 +9,7 @@ func EvolveOperatorAccount(account Account, events []domain.RecordedEvent) (Oper
 	tag := OperatorAccountTag(account)
 	var state OperatorAccountState
 	for _, recorded := range events {
-		if !hasTag(recorded, tag) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
 		switch e := recorded.Event.(type) {

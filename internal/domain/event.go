@@ -94,3 +94,14 @@ func HasTagOfType(event Event, tagType TagType) bool {
 	}
 	return false
 }
+
+// 読んだイベントが、渡したタグ（種類と値）を持つか。境界は複数のタグを 1 回で読むので、Evolve が対象のイベントを値で選ぶために使う
+// （種類で選ぶと、同じ種類のタグで読んだほかの対象のイベントも当ててしまう）
+func (r RecordedEvent) HasTag(tag Tag) bool {
+	for _, recorded := range r.Tags {
+		if recorded.Tag == tag {
+			return true
+		}
+	}
+	return false
+}

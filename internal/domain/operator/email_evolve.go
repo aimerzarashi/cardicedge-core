@@ -9,7 +9,7 @@ func evolveEmailRoster(email Email, events []domain.RecordedEvent) (emailRoster,
 	tag := OperatorEmailTag(email)
 	var roster emailRoster
 	for _, recorded := range events {
-		if !hasTag(recorded, tag) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
@@ -30,13 +30,4 @@ func evolveEmailRoster(email Email, events []domain.RecordedEvent) (emailRoster,
 		}
 	}
 	return roster, nil
-}
-
-func hasTag(recorded domain.RecordedEvent, tag domain.Tag) bool {
-	for _, recordedTag := range recorded.Tags {
-		if recordedTag.Tag == tag {
-			return true
-		}
-	}
-	return false
 }

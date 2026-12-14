@@ -1,5 +1,6 @@
-// 判断の境界の読み方（タグ・Evolve・対象の位置）と、それを読んで比べて保存する流れ。
-// 境界の読み方はリソースごとに 1 回だけ（このパッケージのリソースの名前のファイルに）書き、変える操作はどれも Change を通す
+// 判断の境界を読んで判断し、保存する流れ。画面の revision と比べるかで口を分ける（比べる ExecuteSince・比べない Execute）。
+// 境界はドメインのパッケージがコマンドごとに domain.Boundary で持つ。前の形のリソース（境界の読み方をこのパッケージの
+// リソースの名前のファイルに書いたもの）は、移すまで Change を使う（core#228）
 package boundary
 
 import (
@@ -63,38 +64,63 @@ func Change[S domain.State](ctx context.Context, store domain.EventStore, b Boun
 	return revision, err
 }
 
-// 画面の revision と比べない操作（ログインでの紐づけ等）の流れ。境界を 1 回で読み、判断して保存する。
+// 画面が見た時点（seen。read model の revision）から対象が変わっていなければ実行する。比べ方と衝突の扱いは Change と同じで、
+// 境界が domain.Boundary の形のリソースが使う（core#228。前の形のリソースは移すまで Change を使う）。
+// 返すのは新しい revision（保存した最後のイベントの位置。変わらない操作なら seen のまま）
+func ExecuteSince[S any](ctx context.Context, store domain.EventStore, b domain.Boundary[S], seen int64, decide func(state S) ([]domain.Event, error)) (int64, error) {
+	revision, err := RetryOnConflict(ctx, func() (int64, error) {
+		loaded, err := store.Load(ctx, b.Tags()...)
+		if err != nil {
+			return 0, err
+		}
+		if b.Position(loaded) > seen {
+			return 0, ErrRevisionConflict
+		}
+		saved, err := decideAndSave(ctx, store, b, loaded, decide)
+		if err != nil || len(saved) == 0 {
+			return seen, err
+		}
+		return saved[len(saved)-1].Position, nil
+	})
+	// 上限まで衝突し続けたのは、ほかの操作に追い越され続けたということなので、先に変えられたのと同じに扱う
+	if errors.Is(err, domain.ErrConflict) {
+		return 0, ErrRevisionConflict
+	}
+	return revision, err
+}
+
+// 画面の revision と比べずに実行する（ログインでの紐づけ等、画面を通らない操作）。境界を 1 回で読み、判断して保存する。
 // 保存が衝突したら読み直して判断し直し、上限まで衝突し続ければ domain.ErrConflict を返す
 // （比べる revision が無いので「先に変えられた」にはしない）。decide がイベントを返さなければ保存しない。
 // decide は読み直すたびに呼ばれるので、判断の結果を外に渡すときは、最後に呼ばれたときの値を使う
-func Run[S any](ctx context.Context, store domain.EventStore, b domain.Boundary[S], decide func(state S) ([]domain.Event, error)) error {
-	_, err := RetryOnConflict(ctx, func() (struct{}, error) {
-		return struct{}{}, RunOnce(ctx, store, b, decide)
+func Execute[S any](ctx context.Context, store domain.EventStore, b domain.Boundary[S], decide func(state S) ([]domain.Event, error)) error {
+	_, err := RetryOnConflict(ctx, func() ([]domain.RecordedEvent, error) {
+		return ExecuteOnce(ctx, store, b, decide)
 	})
 	return err
 }
 
-// Run の 1 回分（やり直さない）。ID の発行と同じ取引で読んで保存する登録のように、やり直しを取引の外で囲む操作が使う
-func RunOnce[S any](ctx context.Context, store domain.EventStore, b domain.Boundary[S], decide func(state S) ([]domain.Event, error)) error {
+// Execute の 1 回分（やり直さない）。ID の発行と同じ取引で読んで保存する登録のように、やり直しを取引の外で囲む操作が使う。
+// 返すのは保存したイベント（保存しなければ空。登録の結果と revision を作るため）
+func ExecuteOnce[S any](ctx context.Context, store domain.EventStore, b domain.Boundary[S], decide func(state S) ([]domain.Event, error)) ([]domain.RecordedEvent, error) {
 	loaded, err := store.Load(ctx, b.Tags()...)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	return decideAndSave(ctx, store, b, loaded, decide)
+}
+
+// 読んだイベントから判断し、境界が作った条件で保存する。イベントが無ければ保存せず、空を返す
+func decideAndSave[S any](ctx context.Context, store domain.EventStore, b domain.Boundary[S], loaded []domain.RecordedEvent, decide func(state S) ([]domain.Event, error)) ([]domain.RecordedEvent, error) {
 	state, err := b.Evolve(loaded)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	events, err := decide(state)
-	if err != nil {
-		return err
+	if err != nil || len(events) == 0 {
+		return nil, err
 	}
-	if len(events) == 0 {
-		return nil
-	}
-	if _, err := store.Save(ctx, b.Condition(loaded), events); err != nil {
-		return err
-	}
-	return nil
+	return store.Save(ctx, b.Condition(loaded), events)
 }
 
 func changeOnce[S domain.State](ctx context.Context, store domain.EventStore, b Boundary[S], seen int64, decide func(state S) ([]domain.Event, error)) (int64, error) {

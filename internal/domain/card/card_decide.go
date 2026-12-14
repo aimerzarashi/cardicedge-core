@@ -9,14 +9,15 @@ import (
 
 // 変わらない操作（公開中にもう一度公開する・同じ値に変える等）は、イベントを作らない（版を進めず、画面の revision を古くしないため）
 
-func DecideCardRegisterCreature(state CardState, cmd CardRegisterCreatureCommand, now time.Time) ([]domain.Event, error) {
-	s, ok := state.(UnregisteredCard)
-	if !ok {
-		return nil, ErrInvalidCardState
+// 登録は、カードの登録と名前の登録の 2 つのイベントを返す（1 つの事実なので 1 つの Decide にする）。
+// 名簿は種類をまたいで 1 つなので、クリーチャーが使う名前はアイテム・スペルにも使えない
+func DecideCardRegisterCreature(state CardRegisterCreatureState, cmd CardRegisterCreatureCommand, now time.Time) ([]domain.Event, error) {
+	if err := checkRegistration(state.Registered, state.NameUsed); err != nil {
+		return nil, err
 	}
 	event := &CardCreatureRegisteredEvent{
 		EventMeta:              domain.NewEventMeta(now),
-		CardID:                 s.ID,
+		CardID:                 cmd.CardID,
 		PublicID:               cmd.PublicID,
 		Cost:                   DefaultCost,
 		Rarity:                 DefaultRarity,
@@ -28,17 +29,16 @@ func DecideCardRegisterCreature(state CardState, cmd CardRegisterCreatureCommand
 		Effects:                effect.DefaultEffects(),
 		RegisteredByOperatorID: cmd.RegisteredByOperatorID,
 	}
-	return []domain.Event{event}, nil
+	return []domain.Event{event, nameRegistered(cmd.CardID, cmd.Name, now)}, nil
 }
 
-func DecideCardRegisterItem(state CardState, cmd CardRegisterItemCommand, now time.Time) ([]domain.Event, error) {
-	s, ok := state.(UnregisteredCard)
-	if !ok {
-		return nil, ErrInvalidCardState
+func DecideCardRegisterItem(state CardRegisterItemState, cmd CardRegisterItemCommand, now time.Time) ([]domain.Event, error) {
+	if err := checkRegistration(state.Registered, state.NameUsed); err != nil {
+		return nil, err
 	}
 	event := &CardItemRegisteredEvent{
 		EventMeta:              domain.NewEventMeta(now),
-		CardID:                 s.ID,
+		CardID:                 cmd.CardID,
 		PublicID:               cmd.PublicID,
 		Cost:                   DefaultCost,
 		Rarity:                 DefaultRarity,
@@ -46,211 +46,187 @@ func DecideCardRegisterItem(state CardState, cmd CardRegisterItemCommand, now ti
 		Effects:                effect.DefaultEffects(),
 		RegisteredByOperatorID: cmd.RegisteredByOperatorID,
 	}
-	return []domain.Event{event}, nil
+	return []domain.Event{event, nameRegistered(cmd.CardID, cmd.Name, now)}, nil
 }
 
-func DecideCardRegisterSpell(state CardState, cmd CardRegisterSpellCommand, now time.Time) ([]domain.Event, error) {
-	s, ok := state.(UnregisteredCard)
-	if !ok {
-		return nil, ErrInvalidCardState
+func DecideCardRegisterSpell(state CardRegisterSpellState, cmd CardRegisterSpellCommand, now time.Time) ([]domain.Event, error) {
+	if err := checkRegistration(state.Registered, state.NameUsed); err != nil {
+		return nil, err
 	}
 	event := &CardSpellRegisteredEvent{
 		EventMeta:              domain.NewEventMeta(now),
-		CardID:                 s.ID,
+		CardID:                 cmd.CardID,
 		PublicID:               cmd.PublicID,
 		Cost:                   DefaultCost,
 		Rarity:                 DefaultRarity,
 		Effect:                 effect.NoSpellEffect(),
 		RegisteredByOperatorID: cmd.RegisteredByOperatorID,
 	}
-	return []domain.Event{event}, nil
+	return []domain.Event{event, nameRegistered(cmd.CardID, cmd.Name, now)}, nil
+}
+
+func checkRegistration(registered, nameUsed bool) error {
+	if registered {
+		return ErrInvalidCardState
+	}
+	if nameUsed {
+		return ErrCardNameAlreadyRegistered
+	}
+	return nil
+}
+
+func nameRegistered(cardID ID, name Name, now time.Time) domain.Event {
+	return &CardNameRegisteredEvent{EventMeta: domain.NewEventMeta(now), Name: name, CardID: cardID}
 }
 
 // 公開・使用不可は性能を見ない。効果の無いスペル等が使えるかは、使うもの・選ぶものを決めるときに確かめる
 // （ライフサイクルの状態をほかの情報と依存させないため。2026-12-11 オーナー。core#223）
-func DecideCardPublish(state CardState, cmd CardPublishCommand, now time.Time) ([]domain.Event, error) {
-	c, ok := state.(CardLifecycle)
-	if !ok {
-		return nil, ErrInvalidCardState
-	}
-	_, changed, err := c.Status.Publish()
+func DecideCardPublish(state CardPublishState, cmd CardPublishCommand, now time.Time) ([]domain.Event, error) {
+	_, changed, err := state.Status.Publish()
 	if err != nil || !changed {
 		return nil, err
 	}
-	event := &CardPublishedEvent{EventMeta: domain.NewEventMeta(now), CardID: c.ID, PublishedByOperatorID: cmd.PublishedByOperatorID}
+	event := &CardPublishedEvent{EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, PublishedByOperatorID: cmd.PublishedByOperatorID}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardRetire(state CardState, cmd CardRetireCommand, now time.Time) ([]domain.Event, error) {
-	c, ok := state.(CardLifecycle)
-	if !ok {
-		return nil, ErrInvalidCardState
-	}
-	_, changed, err := c.Status.Retire()
+func DecideCardRetire(state CardRetireState, cmd CardRetireCommand, now time.Time) ([]domain.Event, error) {
+	_, changed, err := state.Status.Retire()
 	if err != nil || !changed {
 		return nil, err
 	}
-	event := &CardRetiredEvent{EventMeta: domain.NewEventMeta(now), CardID: c.ID, RetiredByOperatorID: cmd.RetiredByOperatorID}
+	event := &CardRetiredEvent{EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, RetiredByOperatorID: cmd.RetiredByOperatorID}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardChangeCost(state CardState, cmd CardChangeCostCommand, now time.Time) ([]domain.Event, error) {
-	c, err := registeredCard(state)
-	if err != nil || c.Cost == cmd.Cost {
-		return nil, err
+// 性能はどの状態でも変えられる（公開した後に直せるようにする。core#223）
+
+func DecideCardChangeCost(state CardChangeCostState, cmd CardChangeCostCommand, now time.Time) ([]domain.Event, error) {
+	if state.Cost == cmd.Cost {
+		return nil, nil
 	}
-	event := &CardCostChangedEvent{EventMeta: domain.NewEventMeta(now), CardID: c.ID, Cost: cmd.Cost, ChangedByOperatorID: cmd.ChangedByOperatorID}
+	event := &CardCostChangedEvent{EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, Cost: cmd.Cost, ChangedByOperatorID: cmd.ChangedByOperatorID}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardChangeRarity(state CardState, cmd CardChangeRarityCommand, now time.Time) ([]domain.Event, error) {
-	c, err := registeredCard(state)
-	if err != nil || c.Rarity == cmd.Rarity {
-		return nil, err
+func DecideCardChangeRarity(state CardChangeRarityState, cmd CardChangeRarityCommand, now time.Time) ([]domain.Event, error) {
+	if state.Rarity == cmd.Rarity {
+		return nil, nil
 	}
-	event := &CardRarityChangedEvent{EventMeta: domain.NewEventMeta(now), CardID: c.ID, Rarity: cmd.Rarity, ChangedByOperatorID: cmd.ChangedByOperatorID}
+	event := &CardRarityChangedEvent{EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, Rarity: cmd.Rarity, ChangedByOperatorID: cmd.ChangedByOperatorID}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardChangeCreatureElements(state CardState, cmd CardChangeCreatureElementsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := creatureCard(state)
-	if err != nil || spec.Elements.Equal(cmd.Elements) {
-		return nil, err
+func DecideCardChangeCreatureElements(state CardChangeCreatureElementsState, cmd CardChangeCreatureElementsCommand, now time.Time) ([]domain.Event, error) {
+	if !state.Creature {
+		return nil, ErrNotCreature
+	}
+	if state.Elements.Equal(cmd.Elements) {
+		return nil, nil
 	}
 	event := &CardCreatureElementsChangedEvent{
-		EventMeta: domain.NewEventMeta(now), CardID: c.ID, Elements: cmd.Elements, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, Elements: cmd.Elements, ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardChangeCreatureStats(state CardState, cmd CardChangeCreatureStatsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := creatureCard(state)
-	if err != nil || (spec.Attack == cmd.Attack && spec.HitPoints == cmd.HitPoints) {
-		return nil, err
+func DecideCardChangeCreatureStats(state CardChangeCreatureStatsState, cmd CardChangeCreatureStatsCommand, now time.Time) ([]domain.Event, error) {
+	if !state.Creature {
+		return nil, ErrNotCreature
+	}
+	if state.Attack == cmd.Attack && state.HitPoints == cmd.HitPoints {
+		return nil, nil
 	}
 	event := &CardCreatureStatsChangedEvent{
-		EventMeta: domain.NewEventMeta(now), CardID: c.ID, Attack: cmd.Attack, HitPoints: cmd.HitPoints, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, Attack: cmd.Attack, HitPoints: cmd.HitPoints, ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardChangeCreatureItemRestrictions(state CardState, cmd CardChangeCreatureItemRestrictionsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := creatureCard(state)
-	if err != nil || spec.ItemRestrictions.Equal(cmd.ItemRestrictions) {
-		return nil, err
+func DecideCardChangeCreatureItemRestrictions(state CardChangeCreatureItemRestrictionsState, cmd CardChangeCreatureItemRestrictionsCommand, now time.Time) ([]domain.Event, error) {
+	if !state.Creature {
+		return nil, ErrNotCreature
+	}
+	if state.ItemRestrictions.Equal(cmd.ItemRestrictions) {
+		return nil, nil
 	}
 	event := &CardCreatureItemRestrictionsChangedEvent{
-		EventMeta: domain.NewEventMeta(now), CardID: c.ID, ItemRestrictions: cmd.ItemRestrictions, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, ItemRestrictions: cmd.ItemRestrictions, ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardChangeCreaturePlacementRestrictions(state CardState, cmd CardChangeCreaturePlacementRestrictionsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := creatureCard(state)
-	if err != nil || spec.PlacementRestrictions.Equal(cmd.PlacementRestrictions) {
-		return nil, err
+func DecideCardChangeCreaturePlacementRestrictions(state CardChangeCreaturePlacementRestrictionsState, cmd CardChangeCreaturePlacementRestrictionsCommand, now time.Time) ([]domain.Event, error) {
+	if !state.Creature {
+		return nil, ErrNotCreature
+	}
+	if state.PlacementRestrictions.Equal(cmd.PlacementRestrictions) {
+		return nil, nil
 	}
 	event := &CardCreaturePlacementRestrictionsChangedEvent{
-		EventMeta: domain.NewEventMeta(now), CardID: c.ID, PlacementRestrictions: cmd.PlacementRestrictions, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, PlacementRestrictions: cmd.PlacementRestrictions, ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardChangeCreatureEffects(state CardState, cmd CardChangeCreatureEffectsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := creatureCard(state)
-	if err != nil || spec.Effects.Equal(cmd.Effects) {
-		return nil, err
+func DecideCardChangeCreatureEffects(state CardChangeCreatureEffectsState, cmd CardChangeCreatureEffectsCommand, now time.Time) ([]domain.Event, error) {
+	if !state.Creature {
+		return nil, ErrNotCreature
+	}
+	if state.Effects.Equal(cmd.Effects) {
+		return nil, nil
 	}
 	if err := checkCreatureEffects(cmd.Effects); err != nil {
 		return nil, err
 	}
 	event := &CardCreatureEffectsChangedEvent{
-		EventMeta: domain.NewEventMeta(now), CardID: c.ID, Effects: cmd.Effects, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, Effects: cmd.Effects, ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }
 
 // 今の効果を持てない分類には変えられない
-func DecideCardChangeItemCategory(state CardState, cmd CardChangeItemCategoryCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := itemCard(state)
-	if err != nil || spec.Category == cmd.Category {
-		return nil, err
+func DecideCardChangeItemCategory(state CardChangeItemCategoryState, cmd CardChangeItemCategoryCommand, now time.Time) ([]domain.Event, error) {
+	if !state.Item {
+		return nil, ErrNotItem
 	}
-	if _, found := spec.Effects.NotAllowed(itemAllowedEffectKinds[cmd.Category]); found {
+	if state.Category == cmd.Category {
+		return nil, nil
+	}
+	if _, found := state.Effects.NotAllowed(itemAllowedEffectKinds[cmd.Category]); found {
 		return nil, ErrItemEffectNotAllowed
 	}
 	event := &CardItemCategoryChangedEvent{
-		EventMeta: domain.NewEventMeta(now), CardID: c.ID, Category: cmd.Category, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, Category: cmd.Category, ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardChangeItemEffects(state CardState, cmd CardChangeItemEffectsCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := itemCard(state)
-	if err != nil || spec.Effects.Equal(cmd.Effects) {
-		return nil, err
+func DecideCardChangeItemEffects(state CardChangeItemEffectsState, cmd CardChangeItemEffectsCommand, now time.Time) ([]domain.Event, error) {
+	if !state.Item {
+		return nil, ErrNotItem
 	}
-	if _, found := cmd.Effects.NotAllowed(itemAllowedEffectKinds[spec.Category]); found {
+	if state.Effects.Equal(cmd.Effects) {
+		return nil, nil
+	}
+	if _, found := cmd.Effects.NotAllowed(itemAllowedEffectKinds[state.Category]); found {
 		return nil, ErrItemEffectNotAllowed
 	}
 	event := &CardItemEffectsChangedEvent{
-		EventMeta: domain.NewEventMeta(now), CardID: c.ID, Effects: cmd.Effects, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, Effects: cmd.Effects, ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }
 
-func DecideCardChangeSpellEffect(state CardState, cmd CardChangeSpellEffectCommand, now time.Time) ([]domain.Event, error) {
-	c, spec, err := spellCard(state)
-	if err != nil || spec.Effect.Equal(cmd.Effect) {
-		return nil, err
+func DecideCardChangeSpellEffect(state CardChangeSpellEffectState, cmd CardChangeSpellEffectCommand, now time.Time) ([]domain.Event, error) {
+	if !state.Spell {
+		return nil, ErrNotSpell
+	}
+	if state.Effect.Equal(cmd.Effect) {
+		return nil, nil
 	}
 	event := &CardSpellEffectChangedEvent{
-		EventMeta: domain.NewEventMeta(now), CardID: c.ID, Effect: cmd.Effect, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta: domain.NewEventMeta(now), CardID: cmd.CardID, Effect: cmd.Effect, ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
-}
-
-// 性能はどの状態でも変えられる（公開した後に直せるようにする。core#223）
-func registeredCard(state CardState) (Card, error) {
-	c, ok := state.(Card)
-	if !ok {
-		return Card{}, ErrInvalidCardState
-	}
-	return c, nil
-}
-
-func creatureCard(state CardState) (Card, CreatureSpec, error) {
-	c, ok := state.(Card)
-	if !ok {
-		return Card{}, CreatureSpec{}, ErrInvalidCardState
-	}
-	spec, ok := c.Spec.(CreatureSpec)
-	if !ok {
-		return Card{}, CreatureSpec{}, ErrNotCreature
-	}
-	return c, spec, nil
-}
-
-func itemCard(state CardState) (Card, ItemSpec, error) {
-	c, ok := state.(Card)
-	if !ok {
-		return Card{}, ItemSpec{}, ErrInvalidCardState
-	}
-	spec, ok := c.Spec.(ItemSpec)
-	if !ok {
-		return Card{}, ItemSpec{}, ErrNotItem
-	}
-	return c, spec, nil
-}
-
-func spellCard(state CardState) (Card, SpellSpec, error) {
-	c, ok := state.(Card)
-	if !ok {
-		return Card{}, SpellSpec{}, ErrInvalidCardState
-	}
-	spec, ok := c.Spec.(SpellSpec)
-	if !ok {
-		return Card{}, SpellSpec{}, ErrNotSpell
-	}
-	return c, spec, nil
 }

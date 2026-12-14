@@ -8,7 +8,7 @@ func EvolveOperatorRegister(operatorID ID, email Email, events []domain.Recorded
 	tag := OperatorLifecycleTag(operatorID)
 	var state OperatorRegisterState
 	for _, recorded := range events {
-		if !hasTag(recorded, tag) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
 		if _, ok := recorded.Event.(*OperatorRegisteredEvent); !ok || state.Registered {
