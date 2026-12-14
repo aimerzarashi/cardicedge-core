@@ -26,7 +26,13 @@ type GrantDeckHandler struct {
 	now      func() time.Time
 }
 
-func NewGrantDeckHandler(store domain.EventStore, identifier domain.Identifier[grantdeck.ID], cards domain.Identifier[card.ID], getRules GetGameRuleFunc, now func() time.Time) *GrantDeckHandler {
+func NewGrantDeckHandler(
+	store domain.EventStore,
+	identifier domain.Identifier[grantdeck.ID],
+	cards domain.Identifier[card.ID],
+	getRules GetGameRuleFunc,
+	now func() time.Time,
+) *GrantDeckHandler {
 	return &GrantDeckHandler{store: store, identifier: identifier, cards: cards, getRules: getRules, now: now}
 }
 
@@ -56,11 +62,17 @@ func (c *GrantDeckHandler) Register(ctx context.Context, nameValue string) (Chan
 			if err != nil {
 				return ChangedGrantDeck{}, err
 			}
-			saved, err := boundary.ExecuteOnce(ctx, c.store, grantdeck.GrantDeckRegisterBoundary(grantDeckID, name), func(state grantdeck.GrantDeckRegisterState) ([]domain.Event, error) {
-				return grantdeck.DecideGrantDeckRegister(state, grantdeck.GrantDeckRegisterCommand{
-					GrantDeckID: grantDeckID, PublicID: publicID, Name: name, RegisteredByOperatorID: operatorID,
-				}, c.now())
-			})
+			saved, err := boundary.ExecuteOnce(
+				ctx, c.store, grantdeck.GrantDeckRegisterBoundary(grantDeckID, name),
+				func(state grantdeck.GrantDeckRegisterState) ([]domain.Event, error) {
+					return grantdeck.DecideGrantDeckRegister(state, grantdeck.GrantDeckRegisterCommand{
+						GrantDeckID:            grantDeckID,
+						PublicID:               publicID,
+						Name:                   name,
+						RegisteredByOperatorID: operatorID,
+					}, c.now())
+				},
+			)
 			if err != nil {
 				return ChangedGrantDeck{}, err
 			}
@@ -79,22 +91,39 @@ func (c *GrantDeckHandler) Register(ctx context.Context, nameValue string) (Chan
 
 // 名前を変える。入力の誤りは input.Errors、ほかの配布デッキが使っている名前は ErrGrantDeckNameAlreadyInUse。
 // 書くのは名簿のタグだけなので、枚数・状態の変更とは衝突しない
-func (c *GrantDeckHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, nameValue string) (ChangedGrantDeck, error) {
+func (c *GrantDeckHandler) Rename(
+	ctx context.Context, id uuid.UUID, revision int64, nameValue string,
+) (ChangedGrantDeck, error) {
 	name, invalid := newGrantDeckName("name", nameValue)
 	if invalid != nil {
 		return ChangedGrantDeck{}, input.Errors{invalid}
 	}
-	return changeGrantDeck(ctx, c, id, revision, func(grantDeckID grantdeck.ID) domain.Boundary[grantdeck.GrantDeckRenameState] {
-		return grantdeck.GrantDeckRenameBoundary(grantDeckID, name)
-	}, func(state grantdeck.GrantDeckRenameState, grantDeckID grantdeck.ID, operatorID operator.ID) ([]domain.Event, error) {
-		return grantdeck.DecideGrantDeckRename(state, grantdeck.GrantDeckRenameCommand{GrantDeckID: grantDeckID, Name: name, ChangedByOperatorID: operatorID}, c.now())
-	})
+	operatorID, grantDeckID, err := c.prepare(ctx, id)
+	if err != nil {
+		return ChangedGrantDeck{}, err
+	}
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, grantdeck.GrantDeckRenameBoundary(grantDeckID, name), revision,
+		func(state grantdeck.GrantDeckRenameState) ([]domain.Event, error) {
+			return grantdeck.DecideGrantDeckRename(state, grantdeck.GrantDeckRenameCommand{
+				GrantDeckID:         grantDeckID,
+				Name:                name,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	if err != nil {
+		return ChangedGrantDeck{}, grantDeckError(err)
+	}
+	return ChangedGrantDeck{ID: id, Revision: next}, nil
 }
 
 // 入力の誤り（cards.N.cardId の重複・無いカード・新しく入れるカードで公開中でないもの、cards.N.count の範囲、一覧が長すぎる、
 // 変えた後の合計が決まりの枚数を超える）は input.Errors。ライフサイクルの状態によらず変えられる（core#223）。
 // 今入っているカードは使用不可になっていても残せる（2026-12-14 オーナー。core#228）
-func (c *GrantDeckHandler) SetCardCounts(ctx context.Context, id uuid.UUID, revision int64, cards []CardCountInput) (ChangedGrantDeck, error) {
+func (c *GrantDeckHandler) SetCardCounts(
+	ctx context.Context, id uuid.UUID, revision int64, cards []CardCountInput,
+) (ChangedGrantDeck, error) {
 	rules, err := c.getRules(ctx)
 	if err != nil {
 		return ChangedGrantDeck{}, err
@@ -103,67 +132,108 @@ func (c *GrantDeckHandler) SetCardCounts(ctx context.Context, id uuid.UUID, revi
 	if err != nil {
 		return ChangedGrantDeck{}, err
 	}
-	changed, err := changeGrantDeck(ctx, c, id, revision, func(grantDeckID grantdeck.ID) domain.Boundary[grantdeck.GrantDeckSetCardCountsState] {
-		return grantdeck.GrantDeckSetCardCountsBoundary(grantDeckID, requested.setCardIDs())
-	}, func(state grantdeck.GrantDeckSetCardCountsState, grantDeckID grantdeck.ID, operatorID operator.ID) ([]domain.Event, error) {
-		return grantdeck.DecideGrantDeckSetCardCounts(state, grantdeck.GrantDeckSetCardCountsCommand{
-			GrantDeckID: grantDeckID, Set: requested.set, Remove: requested.remove, MatchSpec: rules, ChangedByOperatorID: operatorID,
-		}, c.now())
-	})
+	operatorID, grantDeckID, err := c.prepare(ctx, id)
+	if err != nil {
+		return ChangedGrantDeck{}, err
+	}
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, grantdeck.GrantDeckSetCardCountsBoundary(grantDeckID, requested.setCardIDs()), revision,
+		func(state grantdeck.GrantDeckSetCardCountsState) ([]domain.Event, error) {
+			return grantdeck.DecideGrantDeckSetCardCounts(state, grantdeck.GrantDeckSetCardCountsCommand{
+				GrantDeckID:         grantDeckID,
+				Set:                 requested.set,
+				Remove:              requested.remove,
+				MatchSpec:           rules,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
 	if unavailable, ok := errors.AsType[*grantdeck.CardsUnavailableError](err); ok {
 		return ChangedGrantDeck{}, requested.unavailable(unavailable.CardIDs)
 	}
 	if errors.Is(err, grantdeck.ErrTotalCountTooLarge) {
 		return ChangedGrantDeck{}, input.Errors{&input.TotalTooLarge{Field: "cards", Max: rules.TotalCardCount.Int()}}
 	}
-	return changed, err
+	if err != nil {
+		return ChangedGrantDeck{}, grantDeckError(err)
+	}
+	return ChangedGrantDeck{ID: id, Revision: next}, nil
 }
 
 // 公開中にする（使用不可からの公開し直しも）。カードの構成は見ない（合計・入っているカードが使えるかは、スターターセットで選ぶとき等に
 // 確かめる。core#223）。公開中の数に上限は持たない（どれを配るかはスターターセットが決めるため）。すでに公開中なら変えずに成功する
 func (c *GrantDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedGrantDeck, error) {
-	return changeGrantDeck(ctx, c, id, revision, grantdeck.GrantDeckPublishBoundary, func(state grantdeck.GrantDeckPublishState, grantDeckID grantdeck.ID, operatorID operator.ID) ([]domain.Event, error) {
-		return grantdeck.DecideGrantDeckPublish(state, grantdeck.GrantDeckPublishCommand{GrantDeckID: grantDeckID, PublishedByOperatorID: operatorID}, c.now())
-	})
+	operatorID, grantDeckID, err := c.prepare(ctx, id)
+	if err != nil {
+		return ChangedGrantDeck{}, err
+	}
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, grantdeck.GrantDeckPublishBoundary(grantDeckID), revision,
+		func(state grantdeck.GrantDeckPublishState) ([]domain.Event, error) {
+			return grantdeck.DecideGrantDeckPublish(state, grantdeck.GrantDeckPublishCommand{
+				GrantDeckID:           grantDeckID,
+				PublishedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	if err != nil {
+		return ChangedGrantDeck{}, grantDeckError(err)
+	}
+	return ChangedGrantDeck{ID: id, Revision: next}, nil
 }
 
 // 使用不可にする。すでに使用不可なら変えずに成功する。準備中なら ErrInvalidGrantDeckStatusTransition
 func (c *GrantDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedGrantDeck, error) {
-	return changeGrantDeck(ctx, c, id, revision, grantdeck.GrantDeckRetireBoundary, func(state grantdeck.GrantDeckRetireState, grantDeckID grantdeck.ID, operatorID operator.ID) ([]domain.Event, error) {
-		return grantdeck.DecideGrantDeckRetire(state, grantdeck.GrantDeckRetireCommand{GrantDeckID: grantDeckID, RetiredByOperatorID: operatorID}, c.now())
-	})
+	operatorID, grantDeckID, err := c.prepare(ctx, id)
+	if err != nil {
+		return ChangedGrantDeck{}, err
+	}
+	next, err := boundary.ExecuteSince(
+		ctx, c.store, grantdeck.GrantDeckRetireBoundary(grantDeckID), revision,
+		func(state grantdeck.GrantDeckRetireState) ([]domain.Event, error) {
+			return grantdeck.DecideGrantDeckRetire(state, grantdeck.GrantDeckRetireCommand{
+				GrantDeckID:         grantDeckID,
+				RetiredByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	if err != nil {
+		return ChangedGrantDeck{}, grantDeckError(err)
+	}
+	return ChangedGrantDeck{ID: id, Revision: next}, nil
 }
 
 // 準備中のものだけ消せる（公開したものはスターターセットから使われうるため）。準備中でなければ ErrGrantDeckNotDraft。
 // 名前も手放す（後でほかの配布デッキが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）。
 // 性能・ライフサイクル・名前のどれかが画面の見た時点より後に変わっていれば断る（削除はすべての面を終えるため）
 func (c *GrantDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
-	_, err := changeGrantDeck(ctx, c, id, revision, grantdeck.GrantDeckDeleteBoundary, func(state grantdeck.GrantDeckDeleteState, grantDeckID grantdeck.ID, operatorID operator.ID) ([]domain.Event, error) {
-		return grantdeck.DecideGrantDeckDelete(state, grantdeck.GrantDeckDeleteCommand{GrantDeckID: grantDeckID, DeletedByOperatorID: operatorID}, c.now())
-	})
-	return err
+	operatorID, grantDeckID, err := c.prepare(ctx, id)
+	if err != nil {
+		return err
+	}
+	_, executed := boundary.ExecuteSince(
+		ctx, c.store, grantdeck.GrantDeckDeleteBoundary(grantDeckID), revision,
+		func(state grantdeck.GrantDeckDeleteState) ([]domain.Event, error) {
+			return grantdeck.DecideGrantDeckDelete(state, grantdeck.GrantDeckDeleteCommand{
+				GrantDeckID:         grantDeckID,
+				DeletedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	return grantDeckError(executed)
 }
 
-// 変える操作の流れ（CardHandler の change と同じ形。Go のメソッドは型の引数を持てないので関数にする）
-func changeGrantDeck[S any](
-	ctx context.Context, c *GrantDeckHandler, publicID uuid.UUID, revision int64,
-	boundaryOf func(grantdeck.ID) domain.Boundary[S], decide func(state S, grantDeckID grantdeck.ID, operatorID operator.ID) ([]domain.Event, error),
-) (ChangedGrantDeck, error) {
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
+func (c *GrantDeckHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, grantdeck.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {
-		return ChangedGrantDeck{}, ErrNotOperator
+		return 0, 0, ErrNotOperator
 	}
 	grantDeckID, err := c.resolve(ctx, publicID)
 	if err != nil {
-		return ChangedGrantDeck{}, err
+		return 0, 0, err
 	}
-	next, err := boundary.ExecuteSince(ctx, c.store, boundaryOf(grantDeckID), revision, func(state S) ([]domain.Event, error) {
-		return decide(state, grantDeckID, operatorID)
-	})
-	if err != nil {
-		return ChangedGrantDeck{}, grantDeckError(err)
-	}
-	return ChangedGrantDeck{ID: publicID, Revision: next}, nil
+	return operatorID, grantDeckID, nil
 }
 
 func (c *GrantDeckHandler) resolve(ctx context.Context, publicID uuid.UUID) (grantdeck.ID, error) {
