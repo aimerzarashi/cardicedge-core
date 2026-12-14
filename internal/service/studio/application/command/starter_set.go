@@ -223,15 +223,11 @@ func (c *StarterSetHandler) grantDeckAvailability(ctx context.Context, grantDeck
 	if err != nil {
 		return availability{}, err
 	}
-	state, err := grantdeck.EvolveGrantDeckLifecycle(grantdeck.GrantDeckLifecycleInitialState(grantDeckID), loaded)
+	status, exists, err := grantdeck.EvolveGrantDeckLifecycleStatus(grantDeckID, loaded)
 	if err != nil {
 		return availability{}, err
 	}
-	lifecycle, ok := state.(grantdeck.GrantDeckLifecycle)
-	if !ok {
-		return availability{}, nil
-	}
-	return availability{exists: true, published: lifecycle.Status == grantdeck.StatusPublished}, nil
+	return availability{exists: exists, published: exists && status == grantdeck.StatusPublished}, nil
 }
 
 // 1 つずつ読む理由は NPCAvatarHandler.npcDeckAvailability と同じ

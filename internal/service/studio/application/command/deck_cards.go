@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -14,8 +16,8 @@ import (
 )
 
 // 配布デッキと NPC のデッキの、カードの枚数の入力の確かめ方を共有する（デッキに入れるカードの決まりを 2 か所に書き写さないため）。
-// カードのライフサイクルの状態は読まない。デッキには状態によらずどのカードも入れられ、使えるかは選ぶときに確かめる
-// （ライフサイクルの状態をほかの情報と依存させないため。2026-12-11 オーナー。core#223）
+// カードのライフサイクルの状態はここでは読まない（新しく入れるカードが公開中かは、デッキの判断が読むタグで読んで決める。
+// 配布デッキは core#228 から。NPC のデッキは作り直すときにそろえる）
 
 // 変えるカードだけの、その枚数にする入力（変えないカードは含めなくてよい）
 type CardCountInput struct {
@@ -28,6 +30,22 @@ type CardCountInput struct {
 type cardCountRequest struct {
 	set    map[card.ID]card.DeckQuantity
 	remove []card.ID
+	// カードごとの入力の項目名（cards.<番号>.cardId）。判断がカードを断ったときに、入力の誤りに写すため
+	fields map[card.ID]string
+}
+
+// 枚数を決めるカード（カードの ID の順）
+func (r cardCountRequest) setCardIDs() []card.ID {
+	return slices.Sorted(maps.Keys(r.set))
+}
+
+// 判断が断ったカードを、それぞれの入力の項目の誤りにする
+func (r cardCountRequest) unavailable(cardIDs []card.ID) input.Errors {
+	invalid := make(input.Errors, 0, len(cardIDs))
+	for _, cardID := range cardIDs {
+		invalid = append(invalid, &input.Unavailable{Field: r.fields[cardID]})
+	}
+	return invalid
 }
 
 // 誤りは最初の 1 つで止めず、まとめて input.Errors で返す。項目名は cards.<番号>.cardId のように一覧の位置を含める。
@@ -48,6 +66,7 @@ func parseCardCounts(ctx context.Context, cards domain.Identifier[card.ID], matc
 	invalid := input.Errors{}
 	set := make(map[card.ID]card.DeckQuantity, len(inputs))
 	var remove []card.ID
+	fields := make(map[card.ID]string, len(inputs))
 	seen := make(map[uuid.UUID]bool, len(inputs))
 	for i, requested := range inputs {
 		cardField := fmt.Sprintf("cards.%d.cardId", i)
@@ -59,6 +78,7 @@ func parseCardCounts(ctx context.Context, cards domain.Identifier[card.ID], matc
 		if !found {
 			invalid = append(invalid, &input.NotFound{Field: cardField})
 		}
+		fields[cardID] = cardField
 		if requested.Count == 0 {
 			remove = append(remove, cardID)
 			continue
@@ -74,5 +94,5 @@ func parseCardCounts(ctx context.Context, cards domain.Identifier[card.ID], matc
 	if len(invalid) > 0 {
 		return cardCountRequest{}, invalid
 	}
-	return cardCountRequest{set: set, remove: remove}, nil
+	return cardCountRequest{set: set, remove: remove, fields: fields}, nil
 }

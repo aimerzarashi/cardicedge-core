@@ -7,139 +7,180 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 )
 
-// 初期状態にイベントを順に当て、当てたイベントのタグの版と位置を持たせる。渡した状態は書き換えない。
-// 性能のタグを持つイベントだけを当てる（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
-func EvolveGrantDeck(initial GrantDeckState, events []domain.RecordedEvent) (GrantDeckState, error) {
-	return evolve(initial, events, grantDeckSpecTagType, evolveGrantDeck)
+// コマンドごとの Evolve は、境界で読んだイベントから下の小さな部品で今の構成・状態・名前を組み立て、判断に要る値だけを State に写す
+
+func EvolveGrantDeckRegister(grantDeckID ID, name Name, events []domain.RecordedEvent) (GrantDeckRegisterState, error) {
+	_, registered, err := evolveCards(grantDeckID, events)
+	if err != nil {
+		return GrantDeckRegisterState{}, err
+	}
+	// 自分の ID で名前を使っているのは、登録が済んでいるとき（Registered で断る）だけなので、使っている配布デッキは見ない
+	_, used, err := evolveNameUse(name, events)
+	if err != nil {
+		return GrantDeckRegisterState{}, err
+	}
+	return GrantDeckRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-// EvolveGrantDeck と同じ形で、ライフサイクルの状態のタグを持つイベントだけを当てる
-func EvolveGrantDeckLifecycle(initial GrantDeckState, events []domain.RecordedEvent) (GrantDeckState, error) {
-	return evolve(initial, events, grantDeckLifecycleTagType, evolveGrantDeckLifecycle)
+// cardIDs は枚数を決めるカード（境界の読むタグ）
+func EvolveGrantDeckSetCardCounts(grantDeckID ID, cardIDs []card.ID, events []domain.RecordedEvent) (GrantDeckSetCardCountsState, error) {
+	cards, exists, err := evolveCards(grantDeckID, events)
+	if err != nil {
+		return GrantDeckSetCardCountsState{}, err
+	}
+	if !exists {
+		return GrantDeckSetCardCountsState{}, ErrGrantDeckNotFound
+	}
+	statuses := make(map[card.ID]card.Status, len(cardIDs))
+	for _, cardID := range cardIDs {
+		status, registered, statusErr := card.EvolveCardLifecycleStatus(cardID, events)
+		if statusErr != nil {
+			return GrantDeckSetCardCountsState{}, statusErr
+		}
+		if registered {
+			statuses[cardID] = status
+		}
+	}
+	return GrantDeckSetCardCountsState{Cards: cards, CardStatuses: statuses}, nil
 }
 
-func evolve(
-	initial GrantDeckState, events []domain.RecordedEvent, tagType domain.TagType, apply func(GrantDeckState, domain.Event) (GrantDeckState, error),
-) (GrantDeckState, error) {
-	state := initial
-	versions := initial.GetVersions()
-	position := positionOf(initial)
+func EvolveGrantDeckPublish(grantDeckID ID, events []domain.RecordedEvent) (GrantDeckPublishState, error) {
+	status, err := existingStatus(grantDeckID, events)
+	return GrantDeckPublishState{Status: status}, err
+}
+
+func EvolveGrantDeckRetire(grantDeckID ID, events []domain.RecordedEvent) (GrantDeckRetireState, error) {
+	status, err := existingStatus(grantDeckID, events)
+	return GrantDeckRetireState{Status: status}, err
+}
+
+func EvolveGrantDeckDelete(grantDeckID ID, events []domain.RecordedEvent) (GrantDeckDeleteState, error) {
+	status, err := existingStatus(grantDeckID, events)
+	if err != nil {
+		return GrantDeckDeleteState{}, err
+	}
+	current, registered, err := evolveCurrentName(grantDeckID, events)
+	if err != nil {
+		return GrantDeckDeleteState{}, err
+	}
+	// 登録は配布デッキと名前を 1 回で保存するので、配布デッキがあれば名前もある
+	if !registered {
+		return GrantDeckDeleteState{}, ErrInvalidGrantDeckNameState
+	}
+	return GrantDeckDeleteState{Status: status, Name: current}, nil
+}
+
+// ライフサイクルの状態。ほかのリソースの判断も、配布デッキが使えるかを読むのに使う（スターターセットに新しく割り当てる等）。
+// 登録していない・削除したなら exists が false
+func EvolveGrantDeckLifecycleStatus(grantDeckID ID, events []domain.RecordedEvent) (Status, bool, error) {
+	var status Status
+	registered, deleted := false, false
+	tag := GrantDeckLifecycleTag(grantDeckID)
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, tagType) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
-		next, err := apply(state, recorded.Event)
-		if err != nil {
-			return nil, err
+		if deleted {
+			return "", false, ErrInvalidGrantDeckState
 		}
-		state = next
-		versions = versions.Refresh(recorded.Tags)
-		position = recorded.Position
-	}
-	switch s := state.(type) {
-	case UnregisteredGrantDeck:
-		s.Versions = versions
-		return s, nil
-	case GrantDeck:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case GrantDeckLifecycle:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case DeletedGrantDeck:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	default:
-		return nil, ErrInvalidGrantDeckState
-	}
-}
-
-func positionOf(state GrantDeckState) int64 {
-	switch s := state.(type) {
-	case GrantDeck:
-		return s.Position
-	case GrantDeckLifecycle:
-		return s.Position
-	case DeletedGrantDeck:
-		return s.Position
-	default:
-		return 0
-	}
-}
-
-func evolveGrantDeck(state GrantDeckState, event domain.Event) (GrantDeckState, error) {
-	switch e := event.(type) {
-	case *GrantDeckRegisteredEvent:
-		if _, ok := state.(UnregisteredGrantDeck); !ok {
-			return nil, ErrInvalidGrantDeckState
-		}
-		return GrantDeck{ID: e.GrantDeckID, PublicID: e.PublicID, Cards: map[card.ID]card.DeckQuantity{}}, nil
-	case *GrantDeckCardCountsChangedEvent:
-		deck, ok := state.(GrantDeck)
-		if !ok {
-			return nil, ErrInvalidGrantDeckState
-		}
-		cards := maps.Clone(deck.Cards)
-		for _, change := range e.Changes {
-			next, remains, err := cards[change.CardID].Add(change.Delta)
+		switch recorded.Event.(type) {
+		case *GrantDeckRegisteredEvent:
+			if registered {
+				return "", false, ErrInvalidGrantDeckState
+			}
+			status, registered = StatusDraft, true
+		case *GrantDeckPublishedEvent:
+			if !registered {
+				return "", false, ErrInvalidGrantDeckState
+			}
+			next, _, err := status.Publish()
 			if err != nil {
-				return nil, err
+				return "", false, err
 			}
-			if remains {
-				cards[change.CardID] = next
-			} else {
-				delete(cards, change.CardID)
+			status = next
+		case *GrantDeckRetiredEvent:
+			if !registered {
+				return "", false, ErrInvalidGrantDeckState
 			}
+			next, _, err := status.Retire()
+			if err != nil {
+				return "", false, err
+			}
+			status = next
+		case *GrantDeckDeletedEvent:
+			if !registered {
+				return "", false, ErrInvalidGrantDeckState
+			}
+			deleted = true
+		default:
+			return "", false, ErrInvalidGrantDeckState
 		}
-		deck.Cards = cards
-		return deck, nil
-	case *GrantDeckDeletedEvent:
-		deck, ok := state.(GrantDeck)
-		if !ok {
-			return nil, ErrInvalidGrantDeckState
-		}
-		return DeletedGrantDeck{ID: deck.ID}, nil
-	default:
-		return nil, ErrInvalidGrantDeckState
 	}
+	return status, registered && !deleted, nil
 }
 
-func evolveGrantDeckLifecycle(state GrantDeckState, event domain.Event) (GrantDeckState, error) {
-	switch e := event.(type) {
-	case *GrantDeckRegisteredEvent:
-		if _, ok := state.(UnregisteredGrantDeck); !ok {
-			return nil, ErrInvalidGrantDeckState
-		}
-		return GrantDeckLifecycle{ID: e.GrantDeckID, Status: StatusDraft}, nil
-	case *GrantDeckPublishedEvent:
-		deck, ok := state.(GrantDeckLifecycle)
-		if !ok {
-			return nil, ErrInvalidGrantDeckState
-		}
-		status, _, err := deck.Status.Publish()
-		if err != nil {
-			return nil, err
-		}
-		deck.Status = status
-		return deck, nil
-	case *GrantDeckRetiredEvent:
-		deck, ok := state.(GrantDeckLifecycle)
-		if !ok {
-			return nil, ErrInvalidGrantDeckState
-		}
-		status, _, err := deck.Status.Retire()
-		if err != nil {
-			return nil, err
-		}
-		deck.Status = status
-		return deck, nil
-	case *GrantDeckDeletedEvent:
-		deck, ok := state.(GrantDeckLifecycle)
-		if !ok {
-			return nil, ErrInvalidGrantDeckState
-		}
-		return DeletedGrantDeck{ID: deck.ID}, nil
-	default:
-		return nil, ErrInvalidGrantDeckState
+func existingStatus(grantDeckID ID, events []domain.RecordedEvent) (Status, error) {
+	status, exists, err := EvolveGrantDeckLifecycleStatus(grantDeckID, events)
+	if err != nil {
+		return "", err
 	}
+	if !exists {
+		return "", ErrGrantDeckNotFound
+	}
+	return status, nil
+}
+
+// 性能のタグを持つイベントを順に当てて、今のカードの構成を作る。登録していない・削除したなら exists が false
+func evolveCards(grantDeckID ID, events []domain.RecordedEvent) (map[card.ID]card.DeckQuantity, bool, error) {
+	var cards map[card.ID]card.DeckQuantity
+	registered, deleted := false, false
+	tag := GrantDeckSpecTag(grantDeckID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		if deleted {
+			return nil, false, ErrInvalidGrantDeckState
+		}
+		switch e := recorded.Event.(type) {
+		case *GrantDeckRegisteredEvent:
+			if registered {
+				return nil, false, ErrInvalidGrantDeckState
+			}
+			cards, registered = map[card.ID]card.DeckQuantity{}, true
+		case *GrantDeckCardCountsChangedEvent:
+			if !registered {
+				return nil, false, ErrInvalidGrantDeckState
+			}
+			next, err := changedCards(cards, e.Changes)
+			if err != nil {
+				return nil, false, err
+			}
+			cards = next
+		case *GrantDeckDeletedEvent:
+			if !registered {
+				return nil, false, ErrInvalidGrantDeckState
+			}
+			deleted = true
+		default:
+			return nil, false, ErrInvalidGrantDeckState
+		}
+	}
+	return cards, registered && !deleted, nil
+}
+
+func changedCards(current map[card.ID]card.DeckQuantity, changes []GrantDeckCardCountChange) (map[card.ID]card.DeckQuantity, error) {
+	cards := maps.Clone(current)
+	for _, change := range changes {
+		next, remains, err := cards[change.CardID].Add(change.Delta)
+		if err != nil {
+			return nil, err
+		}
+		if remains {
+			cards[change.CardID] = next
+		} else {
+			delete(cards, change.CardID)
+		}
+	}
+	return cards, nil
 }

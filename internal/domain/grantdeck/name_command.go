@@ -4,12 +4,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-type GrantDeckNameRegisterCommand struct {
-	GrantDeckID ID
-	Name        Name
-}
-
-type GrantDeckNameChangeCommand struct {
+type GrantDeckRenameCommand struct {
 	GrantDeckID         ID
 	Name                Name
 	ChangedByOperatorID operator.ID
