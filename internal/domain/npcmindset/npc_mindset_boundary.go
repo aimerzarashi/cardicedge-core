@@ -10,8 +10,11 @@ import (
 // ID は識別子を発行してから決まるので、登録は ID を発行した後に境界を作る
 func NPCMindsetRegisterBoundary(npcMindsetID ID, name Name) domain.Boundary[NPCMindsetRegisterState] {
 	writeTags := []domain.Tag{
-		NPCMindsetActionWeightsSpecTag(npcMindsetID), NPCMindsetCriterionWeightsSpecTag(npcMindsetID), NPCMindsetLifecycleTag(npcMindsetID),
-		NPCMindsetNameTag(name), NPCMindsetNameOwnerTag(npcMindsetID),
+		NPCMindsetActionWeightsSpecTag(npcMindsetID),
+		NPCMindsetCriterionWeightsSpecTag(npcMindsetID),
+		NPCMindsetLifecycleTag(npcMindsetID),
+		NPCMindsetNameTag(name),
+		NPCMindsetNameOwnerTag(npcMindsetID),
 	}
 	return domain.NewBoundary(writeTags, nil, func(events []domain.RecordedEvent) (NPCMindsetRegisterState, error) {
 		return EvolveNPCMindsetRegister(npcMindsetID, name, events)
@@ -39,22 +42,30 @@ func NPCMindsetSetCriterionWeightsBoundary(npcMindsetID ID) domain.Boundary[NPCM
 }
 
 func NPCMindsetPublishBoundary(npcMindsetID ID) domain.Boundary[NPCMindsetPublishState] {
-	return domain.NewBoundary([]domain.Tag{NPCMindsetLifecycleTag(npcMindsetID)}, nil, func(events []domain.RecordedEvent) (NPCMindsetPublishState, error) {
-		return EvolveNPCMindsetPublish(npcMindsetID, events)
-	})
+	return domain.NewBoundary(
+		[]domain.Tag{NPCMindsetLifecycleTag(npcMindsetID)}, nil,
+		func(events []domain.RecordedEvent) (NPCMindsetPublishState, error) {
+			return EvolveNPCMindsetPublish(npcMindsetID, events)
+		},
+	)
 }
 
 func NPCMindsetRetireBoundary(npcMindsetID ID) domain.Boundary[NPCMindsetRetireState] {
-	return domain.NewBoundary([]domain.Tag{NPCMindsetLifecycleTag(npcMindsetID)}, nil, func(events []domain.RecordedEvent) (NPCMindsetRetireState, error) {
-		return EvolveNPCMindsetRetire(npcMindsetID, events)
-	})
+	return domain.NewBoundary(
+		[]domain.Tag{NPCMindsetLifecycleTag(npcMindsetID)}, nil,
+		func(events []domain.RecordedEvent) (NPCMindsetRetireState, error) {
+			return EvolveNPCMindsetRetire(npcMindsetID, events)
+		},
+	)
 }
 
 // 削除はすべての面を終えるので、2 つの重み・ライフサイクルの状態・名前の持ち主のタグに書き、どれかが画面の見た時点より後に
 // 変わっていれば断る。今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版から書く（domain.WriteVersions）
 func NPCMindsetDeleteBoundary(npcMindsetID ID) domain.Boundary[NPCMindsetDeleteState] {
 	writeTags := []domain.Tag{
-		NPCMindsetActionWeightsSpecTag(npcMindsetID), NPCMindsetCriterionWeightsSpecTag(npcMindsetID), NPCMindsetLifecycleTag(npcMindsetID),
+		NPCMindsetActionWeightsSpecTag(npcMindsetID),
+		NPCMindsetCriterionWeightsSpecTag(npcMindsetID),
+		NPCMindsetLifecycleTag(npcMindsetID),
 		NPCMindsetNameOwnerTag(npcMindsetID),
 	}
 	return domain.NewBoundary(writeTags, nil, func(events []domain.RecordedEvent) (NPCMindsetDeleteState, error) {

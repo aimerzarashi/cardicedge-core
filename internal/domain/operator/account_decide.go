@@ -7,7 +7,9 @@ import (
 )
 
 // 紐づけのイベントは 2 つの名簿のタグを持つ。アドレスが 1 回だけ紐づけられることは、メールアドレスの名簿の版で守る
-func DecideOperatorAccountLink(state OperatorAccountLinkState, cmd OperatorAccountLinkCommand, now time.Time) ([]domain.Event, error) {
+func DecideOperatorAccountLink(
+	state OperatorAccountLinkState, cmd OperatorAccountLinkCommand, now time.Time,
+) ([]domain.Event, error) {
 	if state.Account.Linked {
 		return nil, ErrOperatorAccountAlreadyLinked
 	}

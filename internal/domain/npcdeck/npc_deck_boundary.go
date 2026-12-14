@@ -10,7 +10,12 @@ import (
 // 登録の境界。書くタグは、発行した ID の性能・ライフサイクル・名前の持ち主のタグと、名前のタグ。
 // ID は識別子を発行してから決まるので、登録は ID を発行した後に境界を作る
 func NPCDeckRegisterBoundary(npcDeckID ID, name Name) domain.Boundary[NPCDeckRegisterState] {
-	writeTags := []domain.Tag{NPCDeckSpecTag(npcDeckID), NPCDeckLifecycleTag(npcDeckID), NPCDeckNameTag(name), NPCDeckNameOwnerTag(npcDeckID)}
+	writeTags := []domain.Tag{
+		NPCDeckSpecTag(npcDeckID),
+		NPCDeckLifecycleTag(npcDeckID),
+		NPCDeckNameTag(name),
+		NPCDeckNameOwnerTag(npcDeckID),
+	}
 	return domain.NewBoundary(writeTags, nil, func(events []domain.RecordedEvent) (NPCDeckRegisterState, error) {
 		return EvolveNPCDeckRegister(npcDeckID, name, events)
 	})
@@ -26,23 +31,32 @@ func NPCDeckSetCardCountsBoundary(npcDeckID ID, cardIDs []card.ID) domain.Bounda
 	for _, cardID := range cardIDs {
 		readTags = append(readTags, card.CardLifecycleTag(cardID))
 	}
-	return domain.NewBoundary([]domain.Tag{NPCDeckSpecTag(npcDeckID)}, readTags, func(events []domain.RecordedEvent) (NPCDeckSetCardCountsState, error) {
-		return EvolveNPCDeckSetCardCounts(npcDeckID, cardIDs, events)
-	})
+	return domain.NewBoundary(
+		[]domain.Tag{NPCDeckSpecTag(npcDeckID)}, readTags,
+		func(events []domain.RecordedEvent) (NPCDeckSetCardCountsState, error) {
+			return EvolveNPCDeckSetCardCounts(npcDeckID, cardIDs, events)
+		},
+	)
 }
 
 // 公開・使用不可はライフサイクルのタグだけに書く（枚数の変更と衝突させず、互いの revision も古くしない）
 
 func NPCDeckPublishBoundary(npcDeckID ID) domain.Boundary[NPCDeckPublishState] {
-	return domain.NewBoundary([]domain.Tag{NPCDeckLifecycleTag(npcDeckID)}, nil, func(events []domain.RecordedEvent) (NPCDeckPublishState, error) {
-		return EvolveNPCDeckPublish(npcDeckID, events)
-	})
+	return domain.NewBoundary(
+		[]domain.Tag{NPCDeckLifecycleTag(npcDeckID)}, nil,
+		func(events []domain.RecordedEvent) (NPCDeckPublishState, error) {
+			return EvolveNPCDeckPublish(npcDeckID, events)
+		},
+	)
 }
 
 func NPCDeckRetireBoundary(npcDeckID ID) domain.Boundary[NPCDeckRetireState] {
-	return domain.NewBoundary([]domain.Tag{NPCDeckLifecycleTag(npcDeckID)}, nil, func(events []domain.RecordedEvent) (NPCDeckRetireState, error) {
-		return EvolveNPCDeckRetire(npcDeckID, events)
-	})
+	return domain.NewBoundary(
+		[]domain.Tag{NPCDeckLifecycleTag(npcDeckID)}, nil,
+		func(events []domain.RecordedEvent) (NPCDeckRetireState, error) {
+			return EvolveNPCDeckRetire(npcDeckID, events)
+		},
+	)
 }
 
 // 削除はすべての面を終えるので、性能・ライフサイクル・名前の持ち主のタグに書き、どれかが画面の見た時点より後に変わっていれば断る。

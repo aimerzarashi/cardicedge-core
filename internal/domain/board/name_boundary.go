@@ -9,9 +9,12 @@ import (
 // 画面の revision と比べるのは、このボードの名前のイベントだけ（新しい名前のタグには、ほかのボードのイベントも並ぶため）
 func BoardRenameBoundary(boardID ID, name Name) domain.Boundary[BoardRenameState] {
 	owner := []domain.Tag{BoardNameOwnerTag(boardID)}
-	return domain.NewBoundary([]domain.Tag{owner[0], BoardNameTag(name)}, nil, func(events []domain.RecordedEvent) (BoardRenameState, error) {
-		return EvolveBoardRename(boardID, name, events)
-	}).WithPosition(func(events []domain.RecordedEvent) int64 {
+	return domain.NewBoundary(
+		[]domain.Tag{owner[0], BoardNameTag(name)}, nil,
+		func(events []domain.RecordedEvent) (BoardRenameState, error) {
+			return EvolveBoardRename(boardID, name, events)
+		},
+	).WithPosition(func(events []domain.RecordedEvent) int64 {
 		return domain.LastPositionOf(owner, events)
 	})
 }

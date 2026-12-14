@@ -9,9 +9,12 @@ import (
 // 画面の revision と比べるのは、この思考パターンの名前のイベントだけ（新しい名前のタグには、ほかの思考パターンのイベントも並ぶため）
 func NPCMindsetRenameBoundary(npcMindsetID ID, name Name) domain.Boundary[NPCMindsetRenameState] {
 	owner := []domain.Tag{NPCMindsetNameOwnerTag(npcMindsetID)}
-	return domain.NewBoundary([]domain.Tag{owner[0], NPCMindsetNameTag(name)}, nil, func(events []domain.RecordedEvent) (NPCMindsetRenameState, error) {
-		return EvolveNPCMindsetRename(npcMindsetID, name, events)
-	}).WithPosition(func(events []domain.RecordedEvent) int64 {
+	return domain.NewBoundary(
+		[]domain.Tag{owner[0], NPCMindsetNameTag(name)}, nil,
+		func(events []domain.RecordedEvent) (NPCMindsetRenameState, error) {
+			return EvolveNPCMindsetRename(npcMindsetID, name, events)
+		},
+	).WithPosition(func(events []domain.RecordedEvent) int64 {
 		return domain.LastPositionOf(owner, events)
 	})
 }

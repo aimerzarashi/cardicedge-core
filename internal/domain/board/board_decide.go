@@ -9,7 +9,9 @@ import (
 // 変えても同じになる操作（同じレイアウト・同じ既定のルール・公開中にもう一度公開する等）は、イベントを作らない（画面の revision を古くしないため）
 
 // 登録は、ボードの登録と名前の登録の 2 つのイベントを返す（1 つの事実なので 1 つの Decide にする）
-func DecideBoardRegister(state BoardRegisterState, cmd BoardRegisterCommand, now time.Time) ([]domain.Event, error) {
+func DecideBoardRegister(
+	state BoardRegisterState, cmd BoardRegisterCommand, now time.Time,
+) ([]domain.Event, error) {
 	if state.Registered {
 		return nil, ErrInvalidBoardState
 	}
@@ -26,60 +28,97 @@ func DecideBoardRegister(state BoardRegisterState, cmd BoardRegisterCommand, now
 	}
 	return []domain.Event{
 		&BoardRegisteredEvent{
-			EventMeta: domain.NewEventMeta(now), BoardID: cmd.BoardID, PublicID: cmd.PublicID, Width: width, Height: height,
-			DefaultRules: InitialDefaultRules(), RegisteredByOperatorID: cmd.RegisteredByOperatorID,
+			EventMeta:              domain.NewEventMeta(now),
+			BoardID:                cmd.BoardID,
+			PublicID:               cmd.PublicID,
+			Width:                  width,
+			Height:                 height,
+			DefaultRules:           InitialDefaultRules(),
+			RegisteredByOperatorID: cmd.RegisteredByOperatorID,
 		},
-		&BoardNameRegisteredEvent{EventMeta: domain.NewEventMeta(now), Name: cmd.Name, BoardID: cmd.BoardID},
+		&BoardNameRegisteredEvent{
+			EventMeta: domain.NewEventMeta(now),
+			Name:      cmd.Name,
+			BoardID:   cmd.BoardID,
+		},
 	}, nil
 }
 
 // ライフサイクルの状態によらず変えられ、状態を見ない（状態をほかの情報と依存させないため。公開できるかは、使うもの・選ぶものを
 // 決めるときに確かめる。2026-12-12 オーナー。core#226）
-func DecideBoardChangeLayout(state BoardChangeLayoutState, cmd BoardChangeLayoutCommand, now time.Time) ([]domain.Event, error) {
+func DecideBoardChangeLayout(
+	state BoardChangeLayoutState, cmd BoardChangeLayoutCommand, now time.Time,
+) ([]domain.Event, error) {
 	event := diffLayout(state.Layout, cmd.Layout)
 	if event == nil {
 		return nil, nil
 	}
-	event.EventMeta, event.BoardID, event.ChangedByOperatorID = domain.NewEventMeta(now), cmd.BoardID, cmd.ChangedByOperatorID
+	event.EventMeta = domain.NewEventMeta(now)
+	event.BoardID = cmd.BoardID
+	event.ChangedByOperatorID = cmd.ChangedByOperatorID
 	return []domain.Event{event}, nil
 }
 
 // 状態を見ない理由は DecideBoardChangeLayout と同じ
-func DecideBoardChangeDefaultRules(state BoardChangeDefaultRulesState, cmd BoardChangeDefaultRulesCommand, now time.Time) ([]domain.Event, error) {
+func DecideBoardChangeDefaultRules(
+	state BoardChangeDefaultRulesState, cmd BoardChangeDefaultRulesCommand, now time.Time,
+) ([]domain.Event, error) {
 	if state.DefaultRules == cmd.DefaultRules {
 		return nil, nil
 	}
 	event := &BoardDefaultRulesChangedEvent{
-		EventMeta: domain.NewEventMeta(now), BoardID: cmd.BoardID, DefaultRules: cmd.DefaultRules, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta:           domain.NewEventMeta(now),
+		BoardID:             cmd.BoardID,
+		DefaultRules:        cmd.DefaultRules,
+		ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }
 
 // 公開・使用不可はレイアウトを見ない（拠点・チェックポイント等の条件は、使うとき・選ぶときに確かめる。2026-12-12 オーナー。core#226）
-func DecideBoardPublish(state BoardPublishState, cmd BoardPublishCommand, now time.Time) ([]domain.Event, error) {
+func DecideBoardPublish(
+	state BoardPublishState, cmd BoardPublishCommand, now time.Time,
+) ([]domain.Event, error) {
 	_, changed, err := state.Status.Publish()
 	if err != nil || !changed {
 		return nil, err
 	}
-	event := &BoardPublishedEvent{EventMeta: domain.NewEventMeta(now), BoardID: cmd.BoardID, PublishedByOperatorID: cmd.PublishedByOperatorID}
+	event := &BoardPublishedEvent{
+		EventMeta:             domain.NewEventMeta(now),
+		BoardID:               cmd.BoardID,
+		PublishedByOperatorID: cmd.PublishedByOperatorID,
+	}
 	return []domain.Event{event}, nil
 }
 
-func DecideBoardRetire(state BoardRetireState, cmd BoardRetireCommand, now time.Time) ([]domain.Event, error) {
+func DecideBoardRetire(
+	state BoardRetireState, cmd BoardRetireCommand, now time.Time,
+) ([]domain.Event, error) {
 	_, changed, err := state.Status.Retire()
 	if err != nil || !changed {
 		return nil, err
 	}
-	event := &BoardRetiredEvent{EventMeta: domain.NewEventMeta(now), BoardID: cmd.BoardID, RetiredByOperatorID: cmd.RetiredByOperatorID}
+	event := &BoardRetiredEvent{
+		EventMeta:           domain.NewEventMeta(now),
+		BoardID:             cmd.BoardID,
+		RetiredByOperatorID: cmd.RetiredByOperatorID,
+	}
 	return []domain.Event{event}, nil
 }
 
 // 準備中だけ消せる（公開したものはスターターセット・部屋から使われうるため）。名前も手放す
-func DecideBoardDelete(state BoardDeleteState, cmd BoardDeleteCommand, now time.Time) ([]domain.Event, error) {
+func DecideBoardDelete(
+	state BoardDeleteState, cmd BoardDeleteCommand, now time.Time,
+) ([]domain.Event, error) {
 	if state.Status != StatusDraft {
 		return nil, ErrNotDraft
 	}
-	event := &BoardDeletedEvent{EventMeta: domain.NewEventMeta(now), BoardID: cmd.BoardID, Name: state.Name, DeletedByOperatorID: cmd.DeletedByOperatorID}
+	event := &BoardDeletedEvent{
+		EventMeta:           domain.NewEventMeta(now),
+		BoardID:             cmd.BoardID,
+		Name:                state.Name,
+		DeletedByOperatorID: cmd.DeletedByOperatorID,
+	}
 	return []domain.Event{event}, nil
 }
 
@@ -124,8 +163,10 @@ func diffLayout(before, after Layout) *BoardLayoutChangedEvent {
 			event.Unpaired = append(event.Unpaired, pair)
 		}
 	}
-	if before.size == after.size && len(event.PlacedTiles) == 0 && len(event.RemovedTiles) == 0 && len(event.ChangedTiles) == 0 &&
-		len(event.Connected) == 0 && len(event.Disconnected) == 0 && len(event.Paired) == 0 && len(event.Unpaired) == 0 {
+	if before.size == after.size &&
+		len(event.PlacedTiles) == 0 && len(event.RemovedTiles) == 0 && len(event.ChangedTiles) == 0 &&
+		len(event.Connected) == 0 && len(event.Disconnected) == 0 &&
+		len(event.Paired) == 0 && len(event.Unpaired) == 0 {
 		return nil
 	}
 	return event

@@ -37,7 +37,14 @@ func NewStarterSetHandler(
 	npcAvatars domain.Identifier[npcavatar.ID],
 	now func() time.Time,
 ) *StarterSetHandler {
-	return &StarterSetHandler{store: store, identifier: identifier, grantDecks: grantDecks, boards: boards, npcAvatars: npcAvatars, now: now}
+	return &StarterSetHandler{
+		store:      store,
+		identifier: identifier,
+		grantDecks: grantDecks,
+		boards:     boards,
+		npcAvatars: npcAvatars,
+		now:        now,
+	}
 }
 
 // 操作の結果は、公開 ID と新しい revision だけにする（理由は ChangedNPCDeck と同じ）
@@ -95,7 +102,9 @@ func (c *StarterSetHandler) Register(ctx context.Context, nameValue string) (Cha
 
 // 名前を変える。入力の誤りは input.Errors、ほかのスターターセットが使っている名前は ErrStarterSetNameAlreadyInUse。
 // 書くのは名簿のタグだけなので、割り当て・状態の変更とは衝突しない
-func (c *StarterSetHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, nameValue string) (ChangedStarterSet, error) {
+func (c *StarterSetHandler) Rename(
+	ctx context.Context, id uuid.UUID, revision int64, nameValue string,
+) (ChangedStarterSet, error) {
 	name, invalid := newStarterSetName("name", nameValue)
 	if invalid != nil {
 		return ChangedStarterSet{}, input.Errors{invalid}
@@ -126,7 +135,9 @@ func (c *StarterSetHandler) Rename(ctx context.Context, id uuid.UUID, revision i
 // 新しく割り当てるもので公開中でないものは input.Unavailable）。同じデッキの集まりなら（順番だけ違っても）変えずに成功する。
 // 新しく割り当てるデッキのライフサイクルのタグを読むタグで読み、保存までに使用不可になれば衝突して読み直す（2026-12-14 オーナー。core#228）。
 // 書くのは配るデッキのタグだけなので、ほかの割り当て・名前・状態の変更とは衝突しない
-func (c *StarterSetHandler) SetGrantDecks(ctx context.Context, id uuid.UUID, revision int64, grantDeckIDs []uuid.UUID) (ChangedStarterSet, error) {
+func (c *StarterSetHandler) SetGrantDecks(
+	ctx context.Context, id uuid.UUID, revision int64, grantDeckIDs []uuid.UUID,
+) (ChangedStarterSet, error) {
 	ids, err := parseAssignments(ctx, "grantDeckIds", c.grantDecks, grantDeckIDs)
 	if err != nil {
 		return ChangedStarterSet{}, err
@@ -146,7 +157,9 @@ func (c *StarterSetHandler) SetGrantDecks(ctx context.Context, id uuid.UUID, rev
 		},
 	)
 	if unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[grantdeck.ID]](err); ok {
-		return ChangedStarterSet{}, unavailableAssignments("grantDeckIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs)
+		return ChangedStarterSet{}, unavailableAssignments(
+			"grantDeckIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
+		)
 	}
 	if err != nil {
 		return ChangedStarterSet{}, starterSetError(err)
@@ -155,7 +168,9 @@ func (c *StarterSetHandler) SetGrantDecks(ctx context.Context, id uuid.UUID, rev
 }
 
 // 解放するボードの一覧を boardIDs（ボードの公開 ID）に置き換える。作りと誤りは SetGrantDecks と同じで、項目名は unlockBoardIds.<番号>
-func (c *StarterSetHandler) SetUnlockBoards(ctx context.Context, id uuid.UUID, revision int64, boardIDs []uuid.UUID) (ChangedStarterSet, error) {
+func (c *StarterSetHandler) SetUnlockBoards(
+	ctx context.Context, id uuid.UUID, revision int64, boardIDs []uuid.UUID,
+) (ChangedStarterSet, error) {
 	ids, err := parseAssignments(ctx, "unlockBoardIds", c.boards, boardIDs)
 	if err != nil {
 		return ChangedStarterSet{}, err
@@ -175,7 +190,9 @@ func (c *StarterSetHandler) SetUnlockBoards(ctx context.Context, id uuid.UUID, r
 		},
 	)
 	if unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[board.ID]](err); ok {
-		return ChangedStarterSet{}, unavailableAssignments("unlockBoardIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs)
+		return ChangedStarterSet{}, unavailableAssignments(
+			"unlockBoardIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
+		)
 	}
 	if err != nil {
 		return ChangedStarterSet{}, starterSetError(err)
@@ -185,7 +202,9 @@ func (c *StarterSetHandler) SetUnlockBoards(ctx context.Context, id uuid.UUID, r
 
 // 解放する NPC のアバターの一覧を npcAvatarIDs（NPC のアバターの公開 ID）に置き換える。作りと誤りは SetGrantDecks と同じで、
 // 項目名は unlockNpcAvatarIds.<番号>
-func (c *StarterSetHandler) SetUnlockNPCAvatars(ctx context.Context, id uuid.UUID, revision int64, npcAvatarIDs []uuid.UUID) (ChangedStarterSet, error) {
+func (c *StarterSetHandler) SetUnlockNPCAvatars(
+	ctx context.Context, id uuid.UUID, revision int64, npcAvatarIDs []uuid.UUID,
+) (ChangedStarterSet, error) {
 	ids, err := parseAssignments(ctx, "unlockNpcAvatarIds", c.npcAvatars, npcAvatarIDs)
 	if err != nil {
 		return ChangedStarterSet{}, err
@@ -197,15 +216,21 @@ func (c *StarterSetHandler) SetUnlockNPCAvatars(ctx context.Context, id uuid.UUI
 	next, err := boundary.ExecuteSince(
 		ctx, c.store, starterset.StarterSetSetUnlockNPCAvatarsBoundary(starterSetID, ids), revision,
 		func(state starterset.StarterSetSetUnlockNPCAvatarsState) ([]domain.Event, error) {
-			return starterset.DecideStarterSetSetUnlockNPCAvatars(state, starterset.StarterSetSetUnlockNPCAvatarsCommand{
-				StarterSetID:        starterSetID,
-				NPCAvatarIDs:        ids,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
+			return starterset.DecideStarterSetSetUnlockNPCAvatars(
+				state,
+				starterset.StarterSetSetUnlockNPCAvatarsCommand{
+					StarterSetID:        starterSetID,
+					NPCAvatarIDs:        ids,
+					ChangedByOperatorID: operatorID,
+				},
+				c.now(),
+			)
 		},
 	)
 	if unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[npcavatar.ID]](err); ok {
-		return ChangedStarterSet{}, unavailableAssignments("unlockNpcAvatarIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs)
+		return ChangedStarterSet{}, unavailableAssignments(
+			"unlockNpcAvatarIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
+		)
 	}
 	if err != nil {
 		return ChangedStarterSet{}, starterSetError(err)

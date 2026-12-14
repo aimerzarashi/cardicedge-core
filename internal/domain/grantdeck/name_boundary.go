@@ -9,9 +9,12 @@ import (
 // 画面の revision と比べるのは、この配布デッキの名前のイベントだけ（新しい名前のタグには、ほかの配布デッキのイベントも並ぶため）
 func GrantDeckRenameBoundary(grantDeckID ID, name Name) domain.Boundary[GrantDeckRenameState] {
 	owner := []domain.Tag{GrantDeckNameOwnerTag(grantDeckID)}
-	return domain.NewBoundary([]domain.Tag{owner[0], GrantDeckNameTag(name)}, nil, func(events []domain.RecordedEvent) (GrantDeckRenameState, error) {
-		return EvolveGrantDeckRename(grantDeckID, name, events)
-	}).WithPosition(func(events []domain.RecordedEvent) int64 {
+	return domain.NewBoundary(
+		[]domain.Tag{owner[0], GrantDeckNameTag(name)}, nil,
+		func(events []domain.RecordedEvent) (GrantDeckRenameState, error) {
+			return EvolveGrantDeckRename(grantDeckID, name, events)
+		},
+	).WithPosition(func(events []domain.RecordedEvent) int64 {
 		return domain.LastPositionOf(owner, events)
 	})
 }

@@ -19,7 +19,9 @@ type OperatorHandler struct {
 	now        func() time.Time
 }
 
-func NewOperatorHandler(store domain.EventStore, identifier domain.Identifier[operator.ID], now func() time.Time) *OperatorHandler {
+func NewOperatorHandler(
+	store domain.EventStore, identifier domain.Identifier[operator.ID], now func() time.Time,
+) *OperatorHandler {
 	return &OperatorHandler{store: store, identifier: identifier, now: now}
 }
 
@@ -85,7 +87,9 @@ func (c *OperatorHandler) register(ctx context.Context, email operator.Email) er
 // まだ紐づいていなければ、確認済みのメールアドレス（emailVerified が true のときの emailValue）で名簿に載ったオペレーターを引いて紐づける。
 // どちらでもなければ、オペレーターを載せずに返す（入口では拒否せず、操作ごとの認可で断る）。
 // iss・sub の形が正しくなければ ErrInvalidCredentials
-func (c *OperatorHandler) Authenticate(ctx context.Context, issuerValue, subjectValue, emailValue string, emailVerified bool) (context.Context, error) {
+func (c *OperatorHandler) Authenticate(
+	ctx context.Context, issuerValue, subjectValue, emailValue string, emailVerified bool,
+) (context.Context, error) {
 	issuer, err := operator.NewIssuer(issuerValue)
 	if err != nil {
 		return ctx, ErrInvalidCredentials
@@ -122,9 +126,12 @@ func (c *OperatorHandler) Authenticate(ctx context.Context, issuerValue, subject
 				linked = &state.Account.Operator
 				return nil, nil
 			}
-			events, err := operator.DecideOperatorAccountLink(state, operator.OperatorAccountLinkCommand{Account: account, Email: email}, c.now())
+			events, err := operator.DecideOperatorAccountLink(
+				state, operator.OperatorAccountLinkCommand{Account: account, Email: email}, c.now(),
+			)
 			// 名簿に無いアドレスと、前のアカウントで紐づけ済みのアドレス（DB の作り直し・iss の変更の後）は、オペレーターではない
-			if errors.Is(err, operator.ErrOperatorEmailNotRegistered) || errors.Is(err, operator.ErrOperatorEmailAlreadyLinked) {
+			if errors.Is(err, operator.ErrOperatorEmailNotRegistered) ||
+				errors.Is(err, operator.ErrOperatorEmailAlreadyLinked) {
 				return nil, nil
 			}
 			if err != nil {

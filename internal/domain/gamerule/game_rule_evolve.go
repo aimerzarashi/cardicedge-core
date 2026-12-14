@@ -21,7 +21,9 @@ func EvolveGameRuleRegister(gameRuleID ID, name Name, events []domain.RecordedEv
 	return GameRuleRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-func EvolveGameRuleChangePlayerSpec(gameRuleID ID, events []domain.RecordedEvent) (GameRuleChangePlayerSpecState, error) {
+func EvolveGameRuleChangePlayerSpec(
+	gameRuleID ID, events []domain.RecordedEvent,
+) (GameRuleChangePlayerSpecState, error) {
 	spec, registered, err := evolvePlayerSpec(gameRuleID, events)
 	if err != nil {
 		return GameRuleChangePlayerSpecState{}, err

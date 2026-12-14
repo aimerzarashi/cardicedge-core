@@ -9,9 +9,12 @@ import (
 // 画面の revision と比べるのは、この NPC のデッキの名前のイベントだけ（新しい名前のタグには、ほかの NPC のデッキのイベントも並ぶため）
 func NPCDeckRenameBoundary(npcDeckID ID, name Name) domain.Boundary[NPCDeckRenameState] {
 	owner := []domain.Tag{NPCDeckNameOwnerTag(npcDeckID)}
-	return domain.NewBoundary([]domain.Tag{owner[0], NPCDeckNameTag(name)}, nil, func(events []domain.RecordedEvent) (NPCDeckRenameState, error) {
-		return EvolveNPCDeckRename(npcDeckID, name, events)
-	}).WithPosition(func(events []domain.RecordedEvent) int64 {
+	return domain.NewBoundary(
+		[]domain.Tag{owner[0], NPCDeckNameTag(name)}, nil,
+		func(events []domain.RecordedEvent) (NPCDeckRenameState, error) {
+			return EvolveNPCDeckRename(npcDeckID, name, events)
+		},
+	).WithPosition(func(events []domain.RecordedEvent) int64 {
 		return domain.LastPositionOf(owner, events)
 	})
 }

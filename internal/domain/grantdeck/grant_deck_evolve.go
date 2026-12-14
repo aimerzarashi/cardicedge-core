@@ -23,7 +23,9 @@ func EvolveGrantDeckRegister(grantDeckID ID, name Name, events []domain.Recorded
 }
 
 // cardIDs は枚数を決めるカード（境界の読むタグ）
-func EvolveGrantDeckSetCardCounts(grantDeckID ID, cardIDs []card.ID, events []domain.RecordedEvent) (GrantDeckSetCardCountsState, error) {
+func EvolveGrantDeckSetCardCounts(
+	grantDeckID ID, cardIDs []card.ID, events []domain.RecordedEvent,
+) (GrantDeckSetCardCountsState, error) {
 	cards, exists, err := evolveCards(grantDeckID, events)
 	if err != nil {
 		return GrantDeckSetCardCountsState{}, err
@@ -169,7 +171,9 @@ func evolveCards(grantDeckID ID, events []domain.RecordedEvent) (map[card.ID]car
 	return cards, registered && !deleted, nil
 }
 
-func changedCards(current map[card.ID]card.DeckQuantity, changes []GrantDeckCardCountChange) (map[card.ID]card.DeckQuantity, error) {
+func changedCards(
+	current map[card.ID]card.DeckQuantity, changes []GrantDeckCardCountChange,
+) (map[card.ID]card.DeckQuantity, error) {
 	cards := maps.Clone(current)
 	for _, change := range changes {
 		next, remains, err := cards[change.CardID].Add(change.Delta)

@@ -13,8 +13,12 @@ import (
 // ID は識別子を発行してから決まるので、登録は ID を発行した後に境界を作る
 func StarterSetRegisterBoundary(starterSetID ID, name Name) domain.Boundary[StarterSetRegisterState] {
 	writeTags := []domain.Tag{
-		StarterSetGrantDecksSpecTag(starterSetID), StarterSetUnlockBoardsSpecTag(starterSetID), StarterSetUnlockNPCAvatarsSpecTag(starterSetID),
-		StarterSetLifecycleTag(starterSetID), StarterSetNameTag(name), StarterSetNameOwnerTag(starterSetID),
+		StarterSetGrantDecksSpecTag(starterSetID),
+		StarterSetUnlockBoardsSpecTag(starterSetID),
+		StarterSetUnlockNPCAvatarsSpecTag(starterSetID),
+		StarterSetLifecycleTag(starterSetID),
+		StarterSetNameTag(name),
+		StarterSetNameOwnerTag(starterSetID),
 	}
 	return domain.NewBoundary(writeTags, nil, func(events []domain.RecordedEvent) (StarterSetRegisterState, error) {
 		return EvolveStarterSetRegister(starterSetID, name, events)
@@ -26,7 +30,9 @@ func StarterSetRegisterBoundary(starterSetID ID, name Name) domain.Boundary[Star
 // （読んでから保存するまでの間に使用不可にされたら、読み直して判断し直す）。相手の側はスターターセットのタグを読まないので、
 // 相手の公開・使用不可はこの操作を待たない。どれが新しいかは読むまで分からないので、割り当てるものをすべて読む。
 // core#227 の決定 G（読むが衝突の条件に入れない）を、2026-12-14 に読むタグで保存の衝突に入れる形へ変えた
-func StarterSetSetGrantDecksBoundary(starterSetID ID, grantDeckIDs []grantdeck.ID) domain.Boundary[StarterSetSetGrantDecksState] {
+func StarterSetSetGrantDecksBoundary(
+	starterSetID ID, grantDeckIDs []grantdeck.ID,
+) domain.Boundary[StarterSetSetGrantDecksState] {
 	readTags := make([]domain.Tag, 0, len(grantDeckIDs))
 	for _, grantDeckID := range grantDeckIDs {
 		readTags = append(readTags, grantdeck.GrantDeckLifecycleTag(grantDeckID))
@@ -40,7 +46,9 @@ func StarterSetSetGrantDecksBoundary(starterSetID ID, grantDeckIDs []grantdeck.I
 }
 
 // 解放するボードの割り当ての境界。StarterSetSetGrantDecksBoundary と同じ形
-func StarterSetSetUnlockBoardsBoundary(starterSetID ID, boardIDs []board.ID) domain.Boundary[StarterSetSetUnlockBoardsState] {
+func StarterSetSetUnlockBoardsBoundary(
+	starterSetID ID, boardIDs []board.ID,
+) domain.Boundary[StarterSetSetUnlockBoardsState] {
 	readTags := make([]domain.Tag, 0, len(boardIDs))
 	for _, boardID := range boardIDs {
 		readTags = append(readTags, board.BoardLifecycleTag(boardID))
@@ -54,7 +62,9 @@ func StarterSetSetUnlockBoardsBoundary(starterSetID ID, boardIDs []board.ID) dom
 }
 
 // 解放する NPC のアバターの割り当ての境界。StarterSetSetGrantDecksBoundary と同じ形
-func StarterSetSetUnlockNPCAvatarsBoundary(starterSetID ID, npcAvatarIDs []npcavatar.ID) domain.Boundary[StarterSetSetUnlockNPCAvatarsState] {
+func StarterSetSetUnlockNPCAvatarsBoundary(
+	starterSetID ID, npcAvatarIDs []npcavatar.ID,
+) domain.Boundary[StarterSetSetUnlockNPCAvatarsState] {
 	readTags := make([]domain.Tag, 0, len(npcAvatarIDs))
 	for _, npcAvatarID := range npcAvatarIDs {
 		readTags = append(readTags, npcavatar.NPCAvatarLifecycleTag(npcAvatarID))
@@ -101,8 +111,11 @@ func StarterSetRetireBoundary(starterSetID ID) domain.Boundary[StarterSetRetireS
 // 持ち主のタグで読んだ名前のイベントに付いた版から書く（domain.WriteVersions）
 func StarterSetDeleteBoundary(starterSetID ID) domain.Boundary[StarterSetDeleteState] {
 	writeTags := []domain.Tag{
-		StarterSetGrantDecksSpecTag(starterSetID), StarterSetUnlockBoardsSpecTag(starterSetID), StarterSetUnlockNPCAvatarsSpecTag(starterSetID),
-		StarterSetLifecycleTag(starterSetID), StarterSetNameOwnerTag(starterSetID),
+		StarterSetGrantDecksSpecTag(starterSetID),
+		StarterSetUnlockBoardsSpecTag(starterSetID),
+		StarterSetUnlockNPCAvatarsSpecTag(starterSetID),
+		StarterSetLifecycleTag(starterSetID),
+		StarterSetNameOwnerTag(starterSetID),
 	}
 	return domain.NewBoundary(writeTags, nil, func(events []domain.RecordedEvent) (StarterSetDeleteState, error) {
 		return EvolveStarterSetDelete(starterSetID, events)

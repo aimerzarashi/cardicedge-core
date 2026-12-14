@@ -6,7 +6,9 @@ import "gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
-		TagTypes:    []domain.TagType{grantDeckSpecTagType, grantDeckLifecycleTagType, grantDeckNameTagType, grantDeckNameOwnerTagType},
+		TagTypes: []domain.TagType{
+			grantDeckSpecTagType, grantDeckLifecycleTagType, grantDeckNameTagType, grantDeckNameOwnerTagType,
+		},
 		EventTypes: []domain.EventTypeDef{
 			{Name: grantDeckRegisteredEventName, Decode: decodeGrantDeckRegisteredEvent},
 			{Name: grantDeckCardCountsChangedEventName, Decode: decodeGrantDeckCardCountsChangedEvent},

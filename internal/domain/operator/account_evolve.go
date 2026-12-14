@@ -26,7 +26,9 @@ func EvolveOperatorAccount(account Account, events []domain.RecordedEvent) (Oper
 	return state, nil
 }
 
-func EvolveOperatorAccountLink(account Account, email Email, events []domain.RecordedEvent) (OperatorAccountLinkState, error) {
+func EvolveOperatorAccountLink(
+	account Account, email Email, events []domain.RecordedEvent,
+) (OperatorAccountLinkState, error) {
 	accountState, err := EvolveOperatorAccount(account, events)
 	if err != nil {
 		return OperatorAccountLinkState{}, err

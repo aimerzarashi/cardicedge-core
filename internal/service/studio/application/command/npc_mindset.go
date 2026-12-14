@@ -24,7 +24,9 @@ type NPCMindsetHandler struct {
 	now        func() time.Time
 }
 
-func NewNPCMindsetHandler(store domain.EventStore, identifier domain.Identifier[npcmindset.ID], now func() time.Time) *NPCMindsetHandler {
+func NewNPCMindsetHandler(
+	store domain.EventStore, identifier domain.Identifier[npcmindset.ID], now func() time.Time,
+) *NPCMindsetHandler {
 	return &NPCMindsetHandler{store: store, identifier: identifier, now: now}
 }
 
@@ -165,11 +167,15 @@ func (c *NPCMindsetHandler) SetCriterionWeights(
 	next, err := boundary.ExecuteSince(
 		ctx, c.store, npcmindset.NPCMindsetSetCriterionWeightsBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetSetCriterionWeightsState) ([]domain.Event, error) {
-			return npcmindset.DecideNPCMindsetSetCriterionWeights(state, npcmindset.NPCMindsetSetCriterionWeightsCommand{
-				NPCMindsetID:        npcMindsetID,
-				CriterionWeights:    criterionWeights,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
+			return npcmindset.DecideNPCMindsetSetCriterionWeights(
+				state,
+				npcmindset.NPCMindsetSetCriterionWeightsCommand{
+					NPCMindsetID:        npcMindsetID,
+					CriterionWeights:    criterionWeights,
+					ChangedByOperatorID: operatorID,
+				},
+				c.now(),
+			)
 		},
 	)
 	if err != nil {
@@ -205,7 +211,11 @@ func parseActionWeights(inputs []ActionWeightInput) (npcmindset.ActionWeights, e
 		}
 		weight, err := npcmindset.NewWeight(in.Weight)
 		if err != nil {
-			invalid = append(invalid, &input.OutOfRange{Field: field + ".weight", Min: npcmindset.MinWeight, Max: npcmindset.MaxWeight})
+			invalid = append(invalid, &input.OutOfRange{
+				Field: field + ".weight",
+				Min:   npcmindset.MinWeight,
+				Max:   npcmindset.MaxWeight,
+			})
 			// 重みの誤りでも種類は使ったことにする（同じ種類の重複と、足りない種類を二重に報告しないため）
 			weights[action] = 0
 			continue
@@ -237,7 +247,11 @@ func parseCriterionWeights(inputs []CriterionWeightInput) (npcmindset.CriterionW
 		}
 		weight, err := npcmindset.NewWeight(in.Weight)
 		if err != nil {
-			invalid = append(invalid, &input.OutOfRange{Field: field + ".weight", Min: npcmindset.MinWeight, Max: npcmindset.MaxWeight})
+			invalid = append(invalid, &input.OutOfRange{
+				Field: field + ".weight",
+				Min:   npcmindset.MinWeight,
+				Max:   npcmindset.MaxWeight,
+			})
 			weights[criterion] = 0
 			continue
 		}

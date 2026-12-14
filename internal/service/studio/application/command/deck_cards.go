@@ -51,9 +51,15 @@ func (r cardCountRequest) unavailable(cardIDs []card.ID) input.Errors {
 // 誤りは最初の 1 つで止めず、まとめて input.Errors で返す。項目名は cards.<番号>.cardId のように一覧の位置を含める。
 // 一覧が長すぎるときは、1 件ずつの確かめをせずに返す（存在しない ID を大量に送られても、その数だけ処理しないため）。
 // カードがあるかは識別子で確かめる（カードは消せないので、確かめた後に無くならない）
-func parseCardCounts(ctx context.Context, cards domain.Identifier[card.ID], matchSpec gamerule.MatchSpec, inputs []CardCountInput) (cardCountRequest, error) {
+func parseCardCounts(
+	ctx context.Context, cards domain.Identifier[card.ID], matchSpec gamerule.MatchSpec, inputs []CardCountInput,
+) (cardCountRequest, error) {
 	if len(inputs) > matchSpec.TotalCardCount.Int() {
-		return cardCountRequest{}, input.Errors{&input.OutOfRange{Field: "cards", Min: 0, Max: matchSpec.TotalCardCount.Int()}}
+		return cardCountRequest{}, input.Errors{&input.OutOfRange{
+			Field: "cards",
+			Min:   0,
+			Max:   matchSpec.TotalCardCount.Int(),
+		}}
 	}
 	publicIDs := make([]uuid.UUID, 0, len(inputs))
 	for _, requested := range inputs {
@@ -85,7 +91,11 @@ func parseCardCounts(ctx context.Context, cards domain.Identifier[card.ID], matc
 		}
 		quantity, err := card.NewDeckQuantity(requested.Count, matchSpec.MaxCardDuplicates)
 		if errors.Is(err, card.ErrQuantityNotPositive) || errors.Is(err, card.ErrDeckQuantityOverMax) {
-			invalid = append(invalid, &input.OutOfRange{Field: fmt.Sprintf("cards.%d.count", i), Min: 0, Max: matchSpec.MaxCardDuplicates.Int()})
+			invalid = append(invalid, &input.OutOfRange{
+				Field: fmt.Sprintf("cards.%d.count", i),
+				Min:   0,
+				Max:   matchSpec.MaxCardDuplicates.Int(),
+			})
 		} else if err != nil {
 			return cardCountRequest{}, err
 		}

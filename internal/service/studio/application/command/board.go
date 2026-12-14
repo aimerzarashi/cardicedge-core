@@ -25,7 +25,9 @@ type BoardHandler struct {
 	now        func() time.Time
 }
 
-func NewBoardHandler(store domain.EventStore, identifier domain.Identifier[board.ID], getRules GetStudioRuleFunc, now func() time.Time) *BoardHandler {
+func NewBoardHandler(
+	store domain.EventStore, identifier domain.Identifier[board.ID], getRules GetStudioRuleFunc, now func() time.Time,
+) *BoardHandler {
 	return &BoardHandler{store: store, identifier: identifier, getRules: getRules, now: now}
 }
 
@@ -89,10 +91,20 @@ type BoardDefaultRulesInput struct {
 	LapBonusPerTerritory int
 }
 
-func NewBoardDefaultRulesInput(targetMagic, startingMagic, lapBonus, checkpointBonus, roundLimit, diceMin, diceMax, baseLandValue, lapBonusPerTerritory int) BoardDefaultRulesInput {
+func NewBoardDefaultRulesInput(
+	targetMagic, startingMagic, lapBonus, checkpointBonus, roundLimit,
+	diceMin, diceMax, baseLandValue, lapBonusPerTerritory int,
+) BoardDefaultRulesInput {
 	return BoardDefaultRulesInput{
-		TargetMagic: targetMagic, StartingMagic: startingMagic, LapBonus: lapBonus, CheckpointBonus: checkpointBonus,
-		RoundLimit: roundLimit, DiceMin: diceMin, DiceMax: diceMax, BaseLandValue: baseLandValue, LapBonusPerTerritory: lapBonusPerTerritory,
+		TargetMagic:          targetMagic,
+		StartingMagic:        startingMagic,
+		LapBonus:             lapBonus,
+		CheckpointBonus:      checkpointBonus,
+		RoundLimit:           roundLimit,
+		DiceMin:              diceMin,
+		DiceMax:              diceMax,
+		BaseLandValue:        baseLandValue,
+		LapBonusPerTerritory: lapBonusPerTerritory,
 	}
 }
 
@@ -402,14 +414,22 @@ func newLayout(sizeRange board.SizeRange, layoutInput BoardLayoutInput) (board.L
 	width, err := board.NewWidth(layoutInput.Width, sizeRange)
 	switch {
 	case errors.Is(err, board.ErrSizeOutOfRange):
-		invalid = append(invalid, &input.OutOfRange{Field: "width", Min: sizeRange.MinSize.Int(), Max: sizeRange.MaxSize.Int()})
+		invalid = append(invalid, &input.OutOfRange{
+			Field: "width",
+			Min:   sizeRange.MinSize.Int(),
+			Max:   sizeRange.MaxSize.Int(),
+		})
 	case err != nil:
 		return board.Layout{}, err
 	}
 	height, err := board.NewHeight(layoutInput.Height, sizeRange)
 	switch {
 	case errors.Is(err, board.ErrSizeOutOfRange):
-		invalid = append(invalid, &input.OutOfRange{Field: "height", Min: sizeRange.MinSize.Int(), Max: sizeRange.MaxSize.Int()})
+		invalid = append(invalid, &input.OutOfRange{
+			Field: "height",
+			Min:   sizeRange.MinSize.Int(),
+			Max:   sizeRange.MaxSize.Int(),
+		})
 	case err != nil:
 		return board.Layout{}, err
 	}
@@ -469,8 +489,17 @@ func newLayout(sizeRange board.SizeRange, layoutInput BoardLayoutInput) (board.L
 
 // 決まりは board.NewDefaultRules にあり、ここは違反を入力の項目のパスに写すだけ。誤りはまとめて input.Errors で返す
 func newBoardDefaultRules(rulesInput BoardDefaultRulesInput) (board.DefaultRules, error) {
-	defaultRules, err := board.NewDefaultRules(rulesInput.TargetMagic, rulesInput.StartingMagic, rulesInput.LapBonus, rulesInput.CheckpointBonus,
-		rulesInput.RoundLimit, rulesInput.DiceMin, rulesInput.DiceMax, rulesInput.BaseLandValue, rulesInput.LapBonusPerTerritory)
+	defaultRules, err := board.NewDefaultRules(
+		rulesInput.TargetMagic,
+		rulesInput.StartingMagic,
+		rulesInput.LapBonus,
+		rulesInput.CheckpointBonus,
+		rulesInput.RoundLimit,
+		rulesInput.DiceMin,
+		rulesInput.DiceMax,
+		rulesInput.BaseLandValue,
+		rulesInput.LapBonusPerTerritory,
+	)
 	if err == nil {
 		return defaultRules, nil
 	}
@@ -512,7 +541,9 @@ func newBoardDefaultRules(rulesInput BoardDefaultRulesInput) (board.DefaultRules
 	return board.DefaultRules{}, invalid
 }
 
-func layoutViolationToInput(violation board.LayoutViolation, size board.Size, layoutInput BoardLayoutInput) (input.Error, error) {
+func layoutViolationToInput(
+	violation board.LayoutViolation, size board.Size, layoutInput BoardLayoutInput,
+) (input.Error, error) {
 	switch violation.Subject {
 	case board.SubjectTile:
 		field := fmt.Sprintf("tiles.%d", violation.Index)
@@ -534,7 +565,8 @@ func layoutViolationToInput(violation board.LayoutViolation, size board.Size, la
 		field := fmt.Sprintf("connections.%d", violation.Index)
 		switch violation.Reason {
 		case board.ReasonTileNotFound:
-			return &input.NotFound{Field: field + "." + string(inputEnd(violation.Part, layoutInput.Connections[violation.Index]))}, nil
+			end := inputEnd(violation.Part, layoutInput.Connections[violation.Index])
+			return &input.NotFound{Field: field + "." + string(end)}, nil
 		case board.ReasonNotAdjacent:
 			return &input.NotAdjacent{Field: field}, nil
 		case board.ReasonDuplicatedConnection:
@@ -544,11 +576,14 @@ func layoutViolationToInput(violation board.LayoutViolation, size board.Size, la
 		field := fmt.Sprintf("pairs.%d", violation.Index)
 		switch violation.Reason {
 		case board.ReasonTileNotFound:
-			return &input.NotFound{Field: field + "." + string(inputPairEnd(violation.Part, layoutInput.Pairs[violation.Index]))}, nil
+			end := inputPairEnd(violation.Part, layoutInput.Pairs[violation.Index])
+			return &input.NotFound{Field: field + "." + string(end)}, nil
 		case board.ReasonNotPairableTile:
-			return &input.NotPairable{Field: field + "." + string(inputPairEnd(violation.Part, layoutInput.Pairs[violation.Index]))}, nil
+			end := inputPairEnd(violation.Part, layoutInput.Pairs[violation.Index])
+			return &input.NotPairable{Field: field + "." + string(end)}, nil
 		case board.ReasonTileAlreadyPaired:
-			return &input.Duplicated{Field: field + "." + string(inputPairEnd(violation.Part, layoutInput.Pairs[violation.Index]))}, nil
+			end := inputPairEnd(violation.Part, layoutInput.Pairs[violation.Index])
+			return &input.Duplicated{Field: field + "." + string(end)}, nil
 		case board.ReasonMixedPairKinds:
 			return &input.PairKindMismatch{Field: field}, nil
 		case board.ReasonPairedWithSelf:

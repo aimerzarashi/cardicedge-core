@@ -39,7 +39,9 @@ func NPCAvatarSetDecksBoundary(npcAvatarID ID, npcDeckIDs []npcdeck.ID) domain.B
 }
 
 // 思考パターンの割り当ての境界。NPCAvatarSetDecksBoundary と同じ形
-func NPCAvatarSetMindsetsBoundary(npcAvatarID ID, npcMindsetIDs []npcmindset.ID) domain.Boundary[NPCAvatarSetMindsetsState] {
+func NPCAvatarSetMindsetsBoundary(
+	npcAvatarID ID, npcMindsetIDs []npcmindset.ID,
+) domain.Boundary[NPCAvatarSetMindsetsState] {
 	readTags := make([]domain.Tag, 0, len(npcMindsetIDs))
 	for _, npcMindsetID := range npcMindsetIDs {
 		readTags = append(readTags, npcmindset.NPCMindsetLifecycleTag(npcMindsetID))

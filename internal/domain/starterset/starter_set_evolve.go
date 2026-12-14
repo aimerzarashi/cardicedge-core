@@ -11,7 +11,9 @@ import (
 
 // コマンドごとの Evolve は、境界で読んだイベントから下の小さな部品で今の割り当て・状態・名前を組み立て、判断に要る値だけを State に写す
 
-func EvolveStarterSetRegister(starterSetID ID, name Name, events []domain.RecordedEvent) (StarterSetRegisterState, error) {
+func EvolveStarterSetRegister(
+	starterSetID ID, name Name, events []domain.RecordedEvent,
+) (StarterSetRegisterState, error) {
 	_, registered, err := EvolveStarterSetLifecycleStatus(starterSetID, events)
 	if err != nil {
 		return StarterSetRegisterState{}, err
@@ -49,7 +51,9 @@ func EvolveStarterSetSetGrantDecks(
 }
 
 // boardIDs は割り当てるボード（境界の読むタグ）
-func EvolveStarterSetSetUnlockBoards(starterSetID ID, boardIDs []board.ID, events []domain.RecordedEvent) (StarterSetSetUnlockBoardsState, error) {
+func EvolveStarterSetSetUnlockBoards(
+	starterSetID ID, boardIDs []board.ID, events []domain.RecordedEvent,
+) (StarterSetSetUnlockBoardsState, error) {
 	assigned, exists, err := evolveUnlockBoards(starterSetID, events)
 	if err != nil {
 		return StarterSetSetUnlockBoardsState{}, err
@@ -196,7 +200,10 @@ func evolveGrantDecks(starterSetID ID, events []domain.RecordedEvent) ([]grantde
 			if !registered {
 				return nil, false, ErrInvalidStarterSetState
 			}
-			assigned = slices.DeleteFunc(slices.Clone(assigned), func(id grantdeck.ID) bool { return slices.Contains(e.GrantDeckIDs, id) })
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id grantdeck.ID) bool { return slices.Contains(e.GrantDeckIDs, id) },
+			)
 		case *StarterSetGrantDecksAssignedEvent:
 			if !registered {
 				return nil, false, ErrInvalidStarterSetState
@@ -236,7 +243,10 @@ func evolveUnlockBoards(starterSetID ID, events []domain.RecordedEvent) ([]board
 			if !registered {
 				return nil, false, ErrInvalidStarterSetState
 			}
-			assigned = slices.DeleteFunc(slices.Clone(assigned), func(id board.ID) bool { return slices.Contains(e.BoardIDs, id) })
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id board.ID) bool { return slices.Contains(e.BoardIDs, id) },
+			)
 		case *StarterSetUnlockBoardsAssignedEvent:
 			if !registered {
 				return nil, false, ErrInvalidStarterSetState
@@ -276,7 +286,10 @@ func evolveUnlockNPCAvatars(starterSetID ID, events []domain.RecordedEvent) ([]n
 			if !registered {
 				return nil, false, ErrInvalidStarterSetState
 			}
-			assigned = slices.DeleteFunc(slices.Clone(assigned), func(id npcavatar.ID) bool { return slices.Contains(e.NPCAvatarIDs, id) })
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id npcavatar.ID) bool { return slices.Contains(e.NPCAvatarIDs, id) },
+			)
 		case *StarterSetUnlockNPCAvatarsAssignedEvent:
 			if !registered {
 				return nil, false, ErrInvalidStarterSetState

@@ -6,7 +6,9 @@ import (
 
 // コマンドごとの Evolve は、境界で読んだイベントから、下の小さな部品で今の性能・状態を組み立て、判断に要る値だけを State に写す
 
-func EvolveCardRegisterCreature(cardID ID, name Name, events []domain.RecordedEvent) (CardRegisterCreatureState, error) {
+func EvolveCardRegisterCreature(
+	cardID ID, name Name, events []domain.RecordedEvent,
+) (CardRegisterCreatureState, error) {
 	registered, nameUsed, err := evolveRegistration(cardID, name, events)
 	return CardRegisterCreatureState{Registered: registered, NameUsed: nameUsed}, err
 }
@@ -54,27 +56,43 @@ func EvolveCardChangeRarity(cardID ID, events []domain.RecordedEvent) (CardChang
 	return CardChangeRarityState{Rarity: current.rarity}, err
 }
 
-func EvolveCardChangeCreatureElements(cardID ID, events []domain.RecordedEvent) (CardChangeCreatureElementsState, error) {
+func EvolveCardChangeCreatureElements(
+	cardID ID, events []domain.RecordedEvent,
+) (CardChangeCreatureElementsState, error) {
 	spec, creature, err := existingCreature(cardID, events)
 	return CardChangeCreatureElementsState{Creature: creature, Elements: spec.Elements}, err
 }
 
-func EvolveCardChangeCreatureStats(cardID ID, events []domain.RecordedEvent) (CardChangeCreatureStatsState, error) {
+func EvolveCardChangeCreatureStats(
+	cardID ID, events []domain.RecordedEvent,
+) (CardChangeCreatureStatsState, error) {
 	spec, creature, err := existingCreature(cardID, events)
 	return CardChangeCreatureStatsState{Creature: creature, Attack: spec.Attack, HitPoints: spec.HitPoints}, err
 }
 
-func EvolveCardChangeCreatureItemRestrictions(cardID ID, events []domain.RecordedEvent) (CardChangeCreatureItemRestrictionsState, error) {
+func EvolveCardChangeCreatureItemRestrictions(
+	cardID ID, events []domain.RecordedEvent,
+) (CardChangeCreatureItemRestrictionsState, error) {
 	spec, creature, err := existingCreature(cardID, events)
-	return CardChangeCreatureItemRestrictionsState{Creature: creature, ItemRestrictions: spec.ItemRestrictions}, err
+	return CardChangeCreatureItemRestrictionsState{
+		Creature:         creature,
+		ItemRestrictions: spec.ItemRestrictions,
+	}, err
 }
 
-func EvolveCardChangeCreaturePlacementRestrictions(cardID ID, events []domain.RecordedEvent) (CardChangeCreaturePlacementRestrictionsState, error) {
+func EvolveCardChangeCreaturePlacementRestrictions(
+	cardID ID, events []domain.RecordedEvent,
+) (CardChangeCreaturePlacementRestrictionsState, error) {
 	spec, creature, err := existingCreature(cardID, events)
-	return CardChangeCreaturePlacementRestrictionsState{Creature: creature, PlacementRestrictions: spec.PlacementRestrictions}, err
+	return CardChangeCreaturePlacementRestrictionsState{
+		Creature:              creature,
+		PlacementRestrictions: spec.PlacementRestrictions,
+	}, err
 }
 
-func EvolveCardChangeCreatureEffects(cardID ID, events []domain.RecordedEvent) (CardChangeCreatureEffectsState, error) {
+func EvolveCardChangeCreatureEffects(
+	cardID ID, events []domain.RecordedEvent,
+) (CardChangeCreatureEffectsState, error) {
 	spec, creature, err := existingCreature(cardID, events)
 	return CardChangeCreatureEffectsState{Creature: creature, Effects: spec.Effects}, err
 }
@@ -226,7 +244,11 @@ func registeredSpec(event domain.Event) (currentSpec, bool) {
 			Effects:               e.Effects,
 		}}, true
 	case *CardItemRegisteredEvent:
-		return currentSpec{cost: e.Cost, rarity: e.Rarity, spec: ItemSpec{Category: e.Category, Effects: e.Effects}}, true
+		return currentSpec{
+			cost:   e.Cost,
+			rarity: e.Rarity,
+			spec:   ItemSpec{Category: e.Category, Effects: e.Effects},
+		}, true
 	case *CardSpellRegisteredEvent:
 		return currentSpec{cost: e.Cost, rarity: e.Rarity, spec: SpellSpec{Effect: e.Effect}}, true
 	default:

@@ -9,9 +9,12 @@ import (
 // 比べる位置は、このカードの名前のイベントだけ（新しい名前のタグには、ほかのカードのイベントも載るため）
 func CardRenameBoundary(cardID ID, name Name) domain.Boundary[CardRenameState] {
 	owner := CardNameOwnerTag(cardID)
-	return domain.NewBoundary([]domain.Tag{owner, CardNameTag(name)}, nil, func(events []domain.RecordedEvent) (CardRenameState, error) {
-		return EvolveCardRename(cardID, name, events)
-	}).WithPosition(func(events []domain.RecordedEvent) int64 {
+	return domain.NewBoundary(
+		[]domain.Tag{owner, CardNameTag(name)}, nil,
+		func(events []domain.RecordedEvent) (CardRenameState, error) {
+			return EvolveCardRename(cardID, name, events)
+		},
+	).WithPosition(func(events []domain.RecordedEvent) int64 {
 		return domain.LastPositionOf([]domain.Tag{owner}, events)
 	})
 }

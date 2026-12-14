@@ -8,7 +8,9 @@ import (
 
 // 登録は、ルールの登録と名前の登録の 2 つのイベントを返す（1 つの事実なので 1 つの Decide にする）。
 // ルールのイベントは既定の spec を明示して持つ（既定の値を後で変えても、登録したルールの値が変わらないため）
-func DecideGameRuleRegister(state GameRuleRegisterState, cmd GameRuleRegisterCommand, now time.Time) ([]domain.Event, error) {
+func DecideGameRuleRegister(
+	state GameRuleRegisterState, cmd GameRuleRegisterCommand, now time.Time,
+) ([]domain.Event, error) {
 	if state.Registered {
 		return nil, ErrInvalidGameRuleState
 	}
@@ -23,7 +25,11 @@ func DecideGameRuleRegister(state GameRuleRegisterState, cmd GameRuleRegisterCom
 			PlayerSpec: DefaultPlayerSpec(),
 			MatchSpec:  DefaultMatchSpec(),
 		},
-		&GameRuleNameRegisteredEvent{EventMeta: domain.NewEventMeta(now), Name: cmd.Name, GameRuleID: cmd.GameRuleID},
+		&GameRuleNameRegisteredEvent{
+			EventMeta:  domain.NewEventMeta(now),
+			Name:       cmd.Name,
+			GameRuleID: cmd.GameRuleID,
+		},
 	}, nil
 }
 
@@ -35,7 +41,10 @@ func DecideGameRuleChangePlayerSpec(
 		return nil, nil
 	}
 	event := &GameRulePlayerSpecChangedEvent{
-		EventMeta: domain.NewEventMeta(now), GameRuleID: cmd.GameRuleID, PlayerSpec: cmd.Spec, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta:           domain.NewEventMeta(now),
+		GameRuleID:          cmd.GameRuleID,
+		PlayerSpec:          cmd.Spec,
+		ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }
@@ -48,7 +57,10 @@ func DecideGameRuleChangeMatchSpec(
 		return nil, nil
 	}
 	event := &GameRuleMatchSpecChangedEvent{
-		EventMeta: domain.NewEventMeta(now), GameRuleID: cmd.GameRuleID, MatchSpec: cmd.Spec, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta:           domain.NewEventMeta(now),
+		GameRuleID:          cmd.GameRuleID,
+		MatchSpec:           cmd.Spec,
+		ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }

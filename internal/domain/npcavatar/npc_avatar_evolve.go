@@ -24,7 +24,9 @@ func EvolveNPCAvatarRegister(npcAvatarID ID, name Name, events []domain.Recorded
 }
 
 // npcDeckIDs は割り当てるデッキ（境界の読むタグ）
-func EvolveNPCAvatarSetDecks(npcAvatarID ID, npcDeckIDs []npcdeck.ID, events []domain.RecordedEvent) (NPCAvatarSetDecksState, error) {
+func EvolveNPCAvatarSetDecks(
+	npcAvatarID ID, npcDeckIDs []npcdeck.ID, events []domain.RecordedEvent,
+) (NPCAvatarSetDecksState, error) {
 	assigned, exists, err := evolveDecks(npcAvatarID, events)
 	if err != nil {
 		return NPCAvatarSetDecksState{}, err
@@ -178,7 +180,10 @@ func evolveDecks(npcAvatarID ID, events []domain.RecordedEvent) ([]npcdeck.ID, b
 			if !registered {
 				return nil, false, ErrInvalidNPCAvatarState
 			}
-			assigned = slices.DeleteFunc(slices.Clone(assigned), func(id npcdeck.ID) bool { return slices.Contains(e.NPCDeckIDs, id) })
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id npcdeck.ID) bool { return slices.Contains(e.NPCDeckIDs, id) },
+			)
 		case *NPCAvatarDecksAssignedEvent:
 			if !registered {
 				return nil, false, ErrInvalidNPCAvatarState
@@ -218,7 +223,10 @@ func evolveMindsets(npcAvatarID ID, events []domain.RecordedEvent) ([]npcmindset
 			if !registered {
 				return nil, false, ErrInvalidNPCAvatarState
 			}
-			assigned = slices.DeleteFunc(slices.Clone(assigned), func(id npcmindset.ID) bool { return slices.Contains(e.NPCMindsetIDs, id) })
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id npcmindset.ID) bool { return slices.Contains(e.NPCMindsetIDs, id) },
+			)
 		case *NPCAvatarMindsetsAssignedEvent:
 			if !registered {
 				return nil, false, ErrInvalidNPCAvatarState

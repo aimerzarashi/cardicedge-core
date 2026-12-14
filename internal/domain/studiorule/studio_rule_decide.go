@@ -19,9 +19,16 @@ func DecideStudioRuleRegister(
 	}
 	return []domain.Event{
 		&StudioRuleRegisteredEvent{
-			EventMeta: domain.NewEventMeta(now), StudioRuleID: cmd.StudioRuleID, PublicID: cmd.PublicID, BoardSpec: DefaultBoardSpec(),
+			EventMeta:    domain.NewEventMeta(now),
+			StudioRuleID: cmd.StudioRuleID,
+			PublicID:     cmd.PublicID,
+			BoardSpec:    DefaultBoardSpec(),
 		},
-		&StudioRuleNameRegisteredEvent{EventMeta: domain.NewEventMeta(now), Name: cmd.Name, StudioRuleID: cmd.StudioRuleID},
+		&StudioRuleNameRegisteredEvent{
+			EventMeta:    domain.NewEventMeta(now),
+			Name:         cmd.Name,
+			StudioRuleID: cmd.StudioRuleID,
+		},
 	}, nil
 }
 
@@ -33,7 +40,10 @@ func DecideStudioRuleChangeBoardSpec(
 		return nil, nil
 	}
 	event := &StudioRuleBoardSpecChangedEvent{
-		EventMeta: domain.NewEventMeta(now), StudioRuleID: cmd.StudioRuleID, BoardSpec: cmd.Spec, ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta:           domain.NewEventMeta(now),
+		StudioRuleID:        cmd.StudioRuleID,
+		BoardSpec:           cmd.Spec,
+		ChangedByOperatorID: cmd.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }

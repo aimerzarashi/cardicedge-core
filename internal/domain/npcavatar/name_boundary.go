@@ -9,9 +9,12 @@ import (
 // 画面の revision と比べるのは、この NPC のアバターの名前のイベントだけ（新しい名前のタグには、ほかの NPC のアバターのイベントも並ぶため）
 func NPCAvatarRenameBoundary(npcAvatarID ID, name Name) domain.Boundary[NPCAvatarRenameState] {
 	owner := []domain.Tag{NPCAvatarNameOwnerTag(npcAvatarID)}
-	return domain.NewBoundary([]domain.Tag{owner[0], NPCAvatarNameTag(name)}, nil, func(events []domain.RecordedEvent) (NPCAvatarRenameState, error) {
-		return EvolveNPCAvatarRename(npcAvatarID, name, events)
-	}).WithPosition(func(events []domain.RecordedEvent) int64 {
+	return domain.NewBoundary(
+		[]domain.Tag{owner[0], NPCAvatarNameTag(name)}, nil,
+		func(events []domain.RecordedEvent) (NPCAvatarRenameState, error) {
+			return EvolveNPCAvatarRename(npcAvatarID, name, events)
+		},
+	).WithPosition(func(events []domain.RecordedEvent) int64 {
 		return domain.LastPositionOf(owner, events)
 	})
 }

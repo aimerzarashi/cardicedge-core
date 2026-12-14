@@ -9,25 +9,36 @@ import (
 // 登録の境界。書くタグは、発行した ID の性能・ライフサイクル・名前の持ち主のタグと、名前のタグ。
 // ID は識別子を発行してから決まるので、登録は ID を発行した後に境界を作る
 func CardRegisterCreatureBoundary(cardID ID, name Name) domain.Boundary[CardRegisterCreatureState] {
-	return domain.NewBoundary(registrationTags(cardID, name), nil, func(events []domain.RecordedEvent) (CardRegisterCreatureState, error) {
-		return EvolveCardRegisterCreature(cardID, name, events)
-	})
+	return domain.NewBoundary(
+		registrationTags(cardID, name), nil,
+		func(events []domain.RecordedEvent) (CardRegisterCreatureState, error) {
+			return EvolveCardRegisterCreature(cardID, name, events)
+		},
+	)
 }
 
 func CardRegisterItemBoundary(cardID ID, name Name) domain.Boundary[CardRegisterItemState] {
-	return domain.NewBoundary(registrationTags(cardID, name), nil, func(events []domain.RecordedEvent) (CardRegisterItemState, error) {
-		return EvolveCardRegisterItem(cardID, name, events)
-	})
+	return domain.NewBoundary(
+		registrationTags(cardID, name), nil,
+		func(events []domain.RecordedEvent) (CardRegisterItemState, error) {
+			return EvolveCardRegisterItem(cardID, name, events)
+		},
+	)
 }
 
 func CardRegisterSpellBoundary(cardID ID, name Name) domain.Boundary[CardRegisterSpellState] {
-	return domain.NewBoundary(registrationTags(cardID, name), nil, func(events []domain.RecordedEvent) (CardRegisterSpellState, error) {
-		return EvolveCardRegisterSpell(cardID, name, events)
-	})
+	return domain.NewBoundary(
+		registrationTags(cardID, name), nil,
+		func(events []domain.RecordedEvent) (CardRegisterSpellState, error) {
+			return EvolveCardRegisterSpell(cardID, name, events)
+		},
+	)
 }
 
 func registrationTags(cardID ID, name Name) []domain.Tag {
-	return []domain.Tag{CardSpecTag(cardID), CardLifecycleTag(cardID), CardNameTag(name), CardNameOwnerTag(cardID)}
+	return []domain.Tag{
+		CardSpecTag(cardID), CardLifecycleTag(cardID), CardNameTag(name), CardNameOwnerTag(cardID),
+	}
 }
 
 // 公開・使用不可はライフサイクルのタグだけに書く（性能の変更と衝突させず、互いの revision も古くしない。core#223）
@@ -62,7 +73,9 @@ func CardChangeCreatureItemRestrictionsBoundary(cardID ID) domain.Boundary[CardC
 	return specBoundary(cardID, EvolveCardChangeCreatureItemRestrictions)
 }
 
-func CardChangeCreaturePlacementRestrictionsBoundary(cardID ID) domain.Boundary[CardChangeCreaturePlacementRestrictionsState] {
+func CardChangeCreaturePlacementRestrictionsBoundary(
+	cardID ID,
+) domain.Boundary[CardChangeCreaturePlacementRestrictionsState] {
 	return specBoundary(cardID, EvolveCardChangeCreaturePlacementRestrictions)
 }
 
@@ -82,14 +95,24 @@ func CardChangeSpellEffectBoundary(cardID ID) domain.Boundary[CardChangeSpellEff
 	return specBoundary(cardID, EvolveCardChangeSpellEffect)
 }
 
-func lifecycleBoundary[S any](cardID ID, evolve func(ID, []domain.RecordedEvent) (S, error)) domain.Boundary[S] {
-	return domain.NewBoundary([]domain.Tag{CardLifecycleTag(cardID)}, nil, func(events []domain.RecordedEvent) (S, error) {
-		return evolve(cardID, events)
-	})
+func lifecycleBoundary[S any](
+	cardID ID, evolve func(ID, []domain.RecordedEvent) (S, error),
+) domain.Boundary[S] {
+	return domain.NewBoundary(
+		[]domain.Tag{CardLifecycleTag(cardID)}, nil,
+		func(events []domain.RecordedEvent) (S, error) {
+			return evolve(cardID, events)
+		},
+	)
 }
 
-func specBoundary[S any](cardID ID, evolve func(ID, []domain.RecordedEvent) (S, error)) domain.Boundary[S] {
-	return domain.NewBoundary([]domain.Tag{CardSpecTag(cardID)}, nil, func(events []domain.RecordedEvent) (S, error) {
-		return evolve(cardID, events)
-	})
+func specBoundary[S any](
+	cardID ID, evolve func(ID, []domain.RecordedEvent) (S, error),
+) domain.Boundary[S] {
+	return domain.NewBoundary(
+		[]domain.Tag{CardSpecTag(cardID)}, nil,
+		func(events []domain.RecordedEvent) (S, error) {
+			return evolve(cardID, events)
+		},
+	)
 }

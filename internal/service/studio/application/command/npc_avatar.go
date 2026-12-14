@@ -36,7 +36,13 @@ func NewNPCAvatarHandler(
 	npcMindsets domain.Identifier[npcmindset.ID],
 	now func() time.Time,
 ) *NPCAvatarHandler {
-	return &NPCAvatarHandler{store: store, identifier: identifier, npcDecks: npcDecks, npcMindsets: npcMindsets, now: now}
+	return &NPCAvatarHandler{
+		store:       store,
+		identifier:  identifier,
+		npcDecks:    npcDecks,
+		npcMindsets: npcMindsets,
+		now:         now,
+	}
 }
 
 // 操作の結果は、公開 ID と新しい revision だけにする（理由は ChangedNPCDeck と同じ）
@@ -94,7 +100,9 @@ func (c *NPCAvatarHandler) Register(ctx context.Context, nameValue string) (Chan
 
 // 名前を変える。入力の誤りは input.Errors、ほかの NPC のアバターが使っている名前は ErrNPCAvatarNameAlreadyInUse。
 // 書くのは名簿のタグだけなので、割り当て・状態の変更とは衝突しない
-func (c *NPCAvatarHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, nameValue string) (ChangedNPCAvatar, error) {
+func (c *NPCAvatarHandler) Rename(
+	ctx context.Context, id uuid.UUID, revision int64, nameValue string,
+) (ChangedNPCAvatar, error) {
 	name, invalid := newNPCAvatarName("name", nameValue)
 	if invalid != nil {
 		return ChangedNPCAvatar{}, input.Errors{invalid}
@@ -125,7 +133,9 @@ func (c *NPCAvatarHandler) Rename(ctx context.Context, id uuid.UUID, revision in
 // 公開中でないものは input.Unavailable）。同じデッキの集まりなら（順番だけ違っても）変えずに成功する。
 // 新しく割り当てるデッキのライフサイクルのタグを読むタグで読み、保存までに使用不可になれば衝突して読み直す（2026-12-14 オーナー。core#228）。
 // 書くのは使うデッキのタグだけなので、思考パターン・名前・状態の変更とは衝突しない
-func (c *NPCAvatarHandler) SetDecks(ctx context.Context, id uuid.UUID, revision int64, deckIDs []uuid.UUID) (ChangedNPCAvatar, error) {
+func (c *NPCAvatarHandler) SetDecks(
+	ctx context.Context, id uuid.UUID, revision int64, deckIDs []uuid.UUID,
+) (ChangedNPCAvatar, error) {
 	npcDeckIDs, err := parseAssignments(ctx, "deckIds", c.npcDecks, deckIDs)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
@@ -145,7 +155,9 @@ func (c *NPCAvatarHandler) SetDecks(ctx context.Context, id uuid.UUID, revision 
 		},
 	)
 	if unavailable, ok := errors.AsType[*npcavatar.AssignmentUnavailableError[npcdeck.ID]](err); ok {
-		return ChangedNPCAvatar{}, unavailableAssignments("deckIds", npcDeckIDs, unavailable.NotFoundIDs, unavailable.UnavailableIDs)
+		return ChangedNPCAvatar{}, unavailableAssignments(
+			"deckIds", npcDeckIDs, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
+		)
 	}
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
@@ -155,7 +167,9 @@ func (c *NPCAvatarHandler) SetDecks(ctx context.Context, id uuid.UUID, revision 
 
 // 使う思考パターンの一覧を mindsetIDs（NPC の思考パターンの公開 ID）に置き換える。作りと誤りは SetDecks と同じで、項目名は mindsetIds.<番号>。
 // 書くのは使う思考パターンのタグだけなので、デッキ・名前・状態の変更とは衝突しない
-func (c *NPCAvatarHandler) SetMindsets(ctx context.Context, id uuid.UUID, revision int64, mindsetIDs []uuid.UUID) (ChangedNPCAvatar, error) {
+func (c *NPCAvatarHandler) SetMindsets(
+	ctx context.Context, id uuid.UUID, revision int64, mindsetIDs []uuid.UUID,
+) (ChangedNPCAvatar, error) {
 	npcMindsetIDs, err := parseAssignments(ctx, "mindsetIds", c.npcMindsets, mindsetIDs)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
@@ -175,7 +189,9 @@ func (c *NPCAvatarHandler) SetMindsets(ctx context.Context, id uuid.UUID, revisi
 		},
 	)
 	if unavailable, ok := errors.AsType[*npcavatar.AssignmentUnavailableError[npcmindset.ID]](err); ok {
-		return ChangedNPCAvatar{}, unavailableAssignments("mindsetIds", npcMindsetIDs, unavailable.NotFoundIDs, unavailable.UnavailableIDs)
+		return ChangedNPCAvatar{}, unavailableAssignments(
+			"mindsetIds", npcMindsetIDs, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
+		)
 	}
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
@@ -185,7 +201,9 @@ func (c *NPCAvatarHandler) SetMindsets(ctx context.Context, id uuid.UUID, revisi
 
 // 公開 ID を内部 ID にする。誤りは最初の 1 つで止めず、まとめて返す（parseCardCounts と同じ）。
 // 削除したものも識別子は残るので、ここでは引ける（削除したかは Decide が、境界が読んだライフサイクルで見分ける）
-func parseAssignments[I domain.ID](ctx context.Context, field string, identifier domain.Identifier[I], publicIDs []uuid.UUID) ([]I, error) {
+func parseAssignments[I domain.ID](
+	ctx context.Context, field string, identifier domain.Identifier[I], publicIDs []uuid.UUID,
+) ([]I, error) {
 	resolved, err := identifier.ResolveAll(ctx, publicIDs)
 	if err != nil {
 		return nil, err

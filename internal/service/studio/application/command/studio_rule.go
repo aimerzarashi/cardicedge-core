@@ -29,7 +29,9 @@ type StudioRuleHandler struct {
 	now        func() time.Time
 }
 
-func NewStudioRuleHandler(store domain.EventStore, identifier domain.Identifier[studiorule.ID], now func() time.Time) *StudioRuleHandler {
+func NewStudioRuleHandler(
+	store domain.EventStore, identifier domain.Identifier[studiorule.ID], now func() time.Time,
+) *StudioRuleHandler {
 	return &StudioRuleHandler{store: store, identifier: identifier, now: now}
 }
 

@@ -23,7 +23,9 @@ func EvolveNPCDeckRegister(npcDeckID ID, name Name, events []domain.RecordedEven
 }
 
 // cardIDs は枚数を決めるカード（境界の読むタグ）
-func EvolveNPCDeckSetCardCounts(npcDeckID ID, cardIDs []card.ID, events []domain.RecordedEvent) (NPCDeckSetCardCountsState, error) {
+func EvolveNPCDeckSetCardCounts(
+	npcDeckID ID, cardIDs []card.ID, events []domain.RecordedEvent,
+) (NPCDeckSetCardCountsState, error) {
 	cards, exists, err := evolveCards(npcDeckID, events)
 	if err != nil {
 		return NPCDeckSetCardCountsState{}, err
@@ -169,7 +171,9 @@ func evolveCards(npcDeckID ID, events []domain.RecordedEvent) (map[card.ID]card.
 	return cards, registered && !deleted, nil
 }
 
-func changedCards(current map[card.ID]card.DeckQuantity, changes []NPCDeckCardCountChange) (map[card.ID]card.DeckQuantity, error) {
+func changedCards(
+	current map[card.ID]card.DeckQuantity, changes []NPCDeckCardCountChange,
+) (map[card.ID]card.DeckQuantity, error) {
 	cards := maps.Clone(current)
 	for _, change := range changes {
 		next, remains, err := cards[change.CardID].Add(change.Delta)

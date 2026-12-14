@@ -10,11 +10,17 @@ import (
 // ID は識別子を発行してから決まるので、登録は ID を発行した後に境界を作る
 func GameRuleRegisterBoundary(gameRuleID ID, name Name) domain.Boundary[GameRuleRegisterState] {
 	writeTags := []domain.Tag{
-		GameRuleLifecycleTag(gameRuleID), GameRulePlayerSpecTag(gameRuleID), GameRuleMatchSpecTag(gameRuleID), GameRuleNameTag(name),
+		GameRuleLifecycleTag(gameRuleID),
+		GameRulePlayerSpecTag(gameRuleID),
+		GameRuleMatchSpecTag(gameRuleID),
+		GameRuleNameTag(name),
 	}
-	return domain.NewBoundary(writeTags, nil, func(events []domain.RecordedEvent) (GameRuleRegisterState, error) {
-		return EvolveGameRuleRegister(gameRuleID, name, events)
-	})
+	return domain.NewBoundary(
+		writeTags, nil,
+		func(events []domain.RecordedEvent) (GameRuleRegisterState, error) {
+			return EvolveGameRuleRegister(gameRuleID, name, events)
+		},
+	)
 }
 
 // spec ごとに書くタグを分ける（互いに衝突せず、互いの revision を古くしない）

@@ -9,9 +9,12 @@ import (
 // 画面の revision と比べるのは、このスターターセットの名前のイベントだけ（新しい名前のタグには、ほかのスターターセットのイベントも並ぶため）
 func StarterSetRenameBoundary(starterSetID ID, name Name) domain.Boundary[StarterSetRenameState] {
 	owner := []domain.Tag{StarterSetNameOwnerTag(starterSetID)}
-	return domain.NewBoundary([]domain.Tag{owner[0], StarterSetNameTag(name)}, nil, func(events []domain.RecordedEvent) (StarterSetRenameState, error) {
-		return EvolveStarterSetRename(starterSetID, name, events)
-	}).WithPosition(func(events []domain.RecordedEvent) int64 {
+	return domain.NewBoundary(
+		[]domain.Tag{owner[0], StarterSetNameTag(name)}, nil,
+		func(events []domain.RecordedEvent) (StarterSetRenameState, error) {
+			return EvolveStarterSetRename(starterSetID, name, events)
+		},
+	).WithPosition(func(events []domain.RecordedEvent) int64 {
 		return domain.LastPositionOf(owner, events)
 	})
 }

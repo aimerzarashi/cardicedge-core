@@ -8,7 +8,9 @@ import (
 // 複数のタグを 1 回で読むと、ほかのルールのイベントも並ぶので、部品は対象のタグを持つイベントだけを当てる
 
 // name は登録する名前（名前のタグを読むため）
-func EvolveStudioRuleRegister(studioRuleID ID, name Name, events []domain.RecordedEvent) (StudioRuleRegisterState, error) {
+func EvolveStudioRuleRegister(
+	studioRuleID ID, name Name, events []domain.RecordedEvent,
+) (StudioRuleRegisterState, error) {
 	registered, err := evolveRegistered(studioRuleID, events)
 	if err != nil {
 		return StudioRuleRegisterState{}, err
@@ -21,7 +23,9 @@ func EvolveStudioRuleRegister(studioRuleID ID, name Name, events []domain.Record
 	return StudioRuleRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-func EvolveStudioRuleChangeBoardSpec(studioRuleID ID, events []domain.RecordedEvent) (StudioRuleChangeBoardSpecState, error) {
+func EvolveStudioRuleChangeBoardSpec(
+	studioRuleID ID, events []domain.RecordedEvent,
+) (StudioRuleChangeBoardSpecState, error) {
 	spec, registered, err := evolveBoardSpec(studioRuleID, events)
 	if err != nil {
 		return StudioRuleChangeBoardSpecState{}, err
@@ -32,7 +36,9 @@ func EvolveStudioRuleChangeBoardSpec(studioRuleID ID, events []domain.RecordedEv
 	return StudioRuleChangeBoardSpecState{Spec: spec}, nil
 }
 
-func EvolveStudioRuleBoardSpecRead(studioRuleID ID, events []domain.RecordedEvent) (StudioRuleBoardSpecReadState, error) {
+func EvolveStudioRuleBoardSpecRead(
+	studioRuleID ID, events []domain.RecordedEvent,
+) (StudioRuleBoardSpecReadState, error) {
 	spec, registered, err := evolveBoardSpec(studioRuleID, events)
 	if err != nil {
 		return StudioRuleBoardSpecReadState{}, err

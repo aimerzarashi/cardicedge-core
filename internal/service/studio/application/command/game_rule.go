@@ -51,7 +51,9 @@ type GameRuleHandler struct {
 	now        func() time.Time
 }
 
-func NewGameRuleHandler(store domain.EventStore, identifier domain.Identifier[gamerule.ID], now func() time.Time) *GameRuleHandler {
+func NewGameRuleHandler(
+	store domain.EventStore, identifier domain.Identifier[gamerule.ID], now func() time.Time,
+) *GameRuleHandler {
 	return &GameRuleHandler{store: store, identifier: identifier, now: now}
 }
 
@@ -276,22 +278,54 @@ func newGameRulePlayerSpec(values GameRulePlayerSpecInput) (gamerule.PlayerSpec,
 func newGameRuleMatchSpec(values GameRuleMatchSpecInput) (gamerule.MatchSpec, error) {
 	v := gameRuleValueBuilder{}
 	spec := gamerule.MatchSpec{
-		TotalCardCount:                   buildValue(&v, "totalCardCount", values.TotalCardCount, card.NewDeckTotalCount),
-		MaxCardDuplicates:                buildValue(&v, "maxCardDuplicates", values.MaxCardDuplicates, card.NewMaxDeckQuantity),
-		MinPlayers:                       buildValue(&v, "minPlayers", values.MinPlayers, gamerule.NewMinPlayers),
-		MaxPlayers:                       buildValue(&v, "maxPlayers", values.MaxPlayers, gamerule.NewMaxPlayers),
-		MaxHandCards:                     buildValue(&v, "maxHandCards", values.MaxHandCards, gamerule.NewMaxHandCards),
-		StartingHandCards:                buildValue(&v, "startingHandCards", values.StartingHandCards, gamerule.NewStartingHandCards),
-		RewardCardsByRank:                buildList(&v, "rewardCardsByRank", values.RewardCardsByRank, gamerule.NewRewardCardsByRank),
-		LandLevelMultipliers:             buildList(&v, "landLevelMultipliers", values.LandLevelMultipliers, gamerule.NewLandLevelMultipliers),
-		ChainMultipliers:                 buildList(&v, "chainMultipliers", values.ChainMultipliers, gamerule.NewChainMultipliers),
-		TollPercentage:                   buildValue(&v, "tollPercentage", values.TollPercentage, gamerule.NewTollPercentage),
-		RelinquishPercentage:             buildValue(&v, "relinquishPercentage", values.RelinquishPercentage, gamerule.NewRelinquishPercentage),
-		TerrainBonusPerLevel:             buildValue(&v, "terrainBonusPerLevel", values.TerrainBonusPerLevel, gamerule.NewTerrainBonusPerLevel),
-		AdjacentTerritoryBonus:           buildValue(&v, "adjacentTerritoryBonus", values.AdjacentTerritoryBonus, gamerule.NewAdjacentTerritoryBonus),
-		LapHitPointsRecovery:             buildValue(&v, "lapHitPointsRecovery", values.LapHitPointsRecovery, gamerule.NewLapHitPointsRecovery),
-		LandElementChangeMultiplier:      buildValue(&v, "landElementChangeMultiplier", values.LandElementChangeMultiplier, gamerule.NewLandElementChangeMultiplier),
-		MultiLandElementChangeMultiplier: buildValue(&v, "multiLandElementChangeMultiplier", values.MultiLandElementChangeMultiplier, gamerule.NewLandElementChangeMultiplier),
+		TotalCardCount: buildValue(
+			&v, "totalCardCount", values.TotalCardCount, card.NewDeckTotalCount,
+		),
+		MaxCardDuplicates: buildValue(
+			&v, "maxCardDuplicates", values.MaxCardDuplicates, card.NewMaxDeckQuantity,
+		),
+		MinPlayers:   buildValue(&v, "minPlayers", values.MinPlayers, gamerule.NewMinPlayers),
+		MaxPlayers:   buildValue(&v, "maxPlayers", values.MaxPlayers, gamerule.NewMaxPlayers),
+		MaxHandCards: buildValue(&v, "maxHandCards", values.MaxHandCards, gamerule.NewMaxHandCards),
+		StartingHandCards: buildValue(
+			&v, "startingHandCards", values.StartingHandCards, gamerule.NewStartingHandCards,
+		),
+		RewardCardsByRank: buildList(
+			&v, "rewardCardsByRank", values.RewardCardsByRank, gamerule.NewRewardCardsByRank,
+		),
+		LandLevelMultipliers: buildList(
+			&v, "landLevelMultipliers", values.LandLevelMultipliers, gamerule.NewLandLevelMultipliers,
+		),
+		ChainMultipliers: buildList(
+			&v, "chainMultipliers", values.ChainMultipliers, gamerule.NewChainMultipliers,
+		),
+		TollPercentage: buildValue(
+			&v, "tollPercentage", values.TollPercentage, gamerule.NewTollPercentage,
+		),
+		RelinquishPercentage: buildValue(
+			&v, "relinquishPercentage", values.RelinquishPercentage, gamerule.NewRelinquishPercentage,
+		),
+		TerrainBonusPerLevel: buildValue(
+			&v, "terrainBonusPerLevel", values.TerrainBonusPerLevel, gamerule.NewTerrainBonusPerLevel,
+		),
+		AdjacentTerritoryBonus: buildValue(
+			&v, "adjacentTerritoryBonus", values.AdjacentTerritoryBonus, gamerule.NewAdjacentTerritoryBonus,
+		),
+		LapHitPointsRecovery: buildValue(
+			&v, "lapHitPointsRecovery", values.LapHitPointsRecovery, gamerule.NewLapHitPointsRecovery,
+		),
+		LandElementChangeMultiplier: buildValue(
+			&v,
+			"landElementChangeMultiplier",
+			values.LandElementChangeMultiplier,
+			gamerule.NewLandElementChangeMultiplier,
+		),
+		MultiLandElementChangeMultiplier: buildValue(
+			&v,
+			"multiLandElementChangeMultiplier",
+			values.MultiLandElementChangeMultiplier,
+			gamerule.NewLandElementChangeMultiplier,
+		),
 	}
 	if len(v.invalid) > 0 {
 		return gamerule.MatchSpec{}, v.invalid

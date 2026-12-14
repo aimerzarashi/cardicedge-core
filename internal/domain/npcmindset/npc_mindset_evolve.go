@@ -8,7 +8,9 @@ import (
 
 // コマンドごとの Evolve は、境界で読んだイベントから下の小さな部品で今の重み・状態・名前を組み立て、判断に要る値だけを State に写す
 
-func EvolveNPCMindsetRegister(npcMindsetID ID, name Name, events []domain.RecordedEvent) (NPCMindsetRegisterState, error) {
+func EvolveNPCMindsetRegister(
+	npcMindsetID ID, name Name, events []domain.RecordedEvent,
+) (NPCMindsetRegisterState, error) {
 	_, registered, err := evolveActionWeights(npcMindsetID, events)
 	if err != nil {
 		return NPCMindsetRegisterState{}, err
@@ -21,7 +23,9 @@ func EvolveNPCMindsetRegister(npcMindsetID ID, name Name, events []domain.Record
 	return NPCMindsetRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-func EvolveNPCMindsetSetActionWeights(npcMindsetID ID, events []domain.RecordedEvent) (NPCMindsetSetActionWeightsState, error) {
+func EvolveNPCMindsetSetActionWeights(
+	npcMindsetID ID, events []domain.RecordedEvent,
+) (NPCMindsetSetActionWeightsState, error) {
 	weights, exists, err := evolveActionWeights(npcMindsetID, events)
 	if err != nil {
 		return NPCMindsetSetActionWeightsState{}, err
@@ -32,7 +36,9 @@ func EvolveNPCMindsetSetActionWeights(npcMindsetID ID, events []domain.RecordedE
 	return NPCMindsetSetActionWeightsState{ActionWeights: weights}, nil
 }
 
-func EvolveNPCMindsetSetCriterionWeights(npcMindsetID ID, events []domain.RecordedEvent) (NPCMindsetSetCriterionWeightsState, error) {
+func EvolveNPCMindsetSetCriterionWeights(
+	npcMindsetID ID, events []domain.RecordedEvent,
+) (NPCMindsetSetCriterionWeightsState, error) {
 	weights, exists, err := evolveCriterionWeights(npcMindsetID, events)
 	if err != nil {
 		return NPCMindsetSetCriterionWeightsState{}, err
