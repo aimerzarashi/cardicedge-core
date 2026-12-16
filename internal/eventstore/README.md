@@ -106,7 +106,7 @@ DDL と、人が調べるための view（`domain_events_view` 等。タグを `
 
 core#228 で、すべてのリソースをこの形に移した。
 
-- コマンドと境界・State・Evolve・Decide は 1 対 1 対 1。境界 `domain.Boundary[S]` は、コマンドごとにドメインのパッケージの `<リソース>_boundary.go` に、State・Evolve・Decide と並べて置く（`operator.OperatorRegisterBoundary`・`card.CardPublishBoundary`・`grantdeck.GrantDeckSetCardCountsBoundary` 等）
+- コマンドと境界・State・Evolve・Decide は 1 対 1 対 1。境界 `domain.Boundary[S]` は、コマンドごとにドメインのパッケージの `dcb_<コマンド>.go` に、State・Evolve・Decide と並べて置く（移している途中のパッケージは `<リソース>_boundary.go`。core#229。ファイルの分け方は [domain の README](../domain/README.md) の「パッケージの中のファイル」）（`operator.OperatorRegisterBoundary`・`card.CardPublishBoundary`・`grantdeck.GrantDeckSetCardCountsBoundary` 等）
 - 境界は、書くタグ（そのコマンドのイベントが付けるタグ。保存で版を進める）と読むタグ（判断に読むが書かないタグ。下の「読むタグ」）と、読んだイベントから State を作る Evolve を持つ
 - State は判断の材料だけを持ち、版・位置を持たない。保存の条件 `domain.SaveCondition{Write, Read}` は、境界が読んだイベントのタグから作る（`Boundary.Condition`）。書く版は、書くタグを版 0 にし、読んだイベントが持つタグ（読むタグを除く）の最後の版で上書きする（名前の変更の古い名前のように、読んだイベントが持つほかのタグも書く版に入る）。読む版は、読むタグの最後の版
 - 判定の材料は、すべて Load → Evolve の状態にする。application 層で判定の材料を作らない
@@ -137,7 +137,7 @@ _, err := domain.RetryOnConflict(ctx, func() (struct{}, error) {
 | 部品 | 置き場所 | 役目 |
 |---|---|---|
 | `Store.Load(ctx, tags...)` | eventstore | タグの付いたイベントを id の順に読み、イベントごとに位置と、付いたすべてのタグ（読んでいないタグも）の版を添えて返す（`[]domain.RecordedEvent`） |
-| `<コマンド>Boundary(...)` | モジュール（`<リソース>_boundary.go`） | コマンドの境界（`domain.Boundary`）。書くタグ・読むタグ・Evolve を持ち、読むタグ（`Tags`）・保存の条件（`Condition`）・画面と比べる位置（`Position`）を答える |
+| `<コマンド>Boundary(...)` | モジュール（`dcb_<コマンド>.go`） | コマンドの境界（`domain.Boundary`）。書くタグ・読むタグ・Evolve を持ち、読むタグ（`Tags`）・保存の条件（`Condition`）・画面と比べる位置（`Position`）を答える |
 | `Evolve<コマンド>` | モジュール | 読んだイベントのうち、境界の値のタグを持つものを順に当て、判断の材料を状態に持たせる（版は持たない） |
 | `Decide<コマンド>` | モジュール | 自分のリソースの決まりで判定し、イベントを作る。版は付けない |
 | イベントの型 | モジュール | `Tags()` で付けるタグを決める |

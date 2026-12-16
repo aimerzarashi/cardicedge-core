@@ -11,6 +11,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -159,4 +160,11 @@ func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []do
 // 判断して、出たイベントを記録の後ろに足す
 func then(history []domain.Event, events []domain.Event) []domain.Event {
 	return append(slices.Clone(history), events...)
+}
+
+func drawCards(t *testing.T, count int) effect.SpellEffect {
+	t.Helper()
+	value, err := effect.NewDrawCount(count)
+	require.NoError(t, err)
+	return effect.NewDrawCardsSpellEffect(value)
 }
