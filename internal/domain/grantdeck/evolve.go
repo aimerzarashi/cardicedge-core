@@ -9,10 +9,10 @@ import (
 
 // ライフサイクルの状態。ほかのリソースの判断も、配布デッキが使えるかを読むのに使う（スターターセットに新しく割り当てる等）。
 // 登録していない・削除したなら exists が false
-func EvolveGrantDeckLifecycleStatus(grantDeckID ID, events []domain.RecordedEvent) (Status, bool, error) {
+func EvolveLifecycleStatus(grantDeckID ID, events []domain.RecordedEvent) (Status, bool, error) {
 	var status Status
 	registered, deleted := false, false
-	tag := GrantDeckLifecycleTag(grantDeckID)
+	tag := LifecycleTag(grantDeckID)
 	for _, recorded := range events {
 		if !recorded.HasTag(tag) {
 			continue
@@ -21,12 +21,12 @@ func EvolveGrantDeckLifecycleStatus(grantDeckID ID, events []domain.RecordedEven
 			return "", false, ErrInvalidGrantDeckState
 		}
 		switch recorded.Event.(type) {
-		case *GrantDeckRegisteredEvent:
+		case *RegisteredEvent:
 			if registered {
 				return "", false, ErrInvalidGrantDeckState
 			}
 			status, registered = StatusDraft, true
-		case *GrantDeckPublishedEvent:
+		case *PublishedEvent:
 			if !registered {
 				return "", false, ErrInvalidGrantDeckState
 			}
@@ -35,7 +35,7 @@ func EvolveGrantDeckLifecycleStatus(grantDeckID ID, events []domain.RecordedEven
 				return "", false, err
 			}
 			status = next
-		case *GrantDeckRetiredEvent:
+		case *RetiredEvent:
 			if !registered {
 				return "", false, ErrInvalidGrantDeckState
 			}
@@ -44,7 +44,7 @@ func EvolveGrantDeckLifecycleStatus(grantDeckID ID, events []domain.RecordedEven
 				return "", false, err
 			}
 			status = next
-		case *GrantDeckDeletedEvent:
+		case *DeletedEvent:
 			if !registered {
 				return "", false, ErrInvalidGrantDeckState
 			}
@@ -57,7 +57,7 @@ func EvolveGrantDeckLifecycleStatus(grantDeckID ID, events []domain.RecordedEven
 }
 
 func existingStatus(grantDeckID ID, events []domain.RecordedEvent) (Status, error) {
-	status, exists, err := EvolveGrantDeckLifecycleStatus(grantDeckID, events)
+	status, exists, err := EvolveLifecycleStatus(grantDeckID, events)
 	if err != nil {
 		return "", err
 	}
@@ -71,7 +71,7 @@ func existingStatus(grantDeckID ID, events []domain.RecordedEvent) (Status, erro
 func evolveCards(grantDeckID ID, events []domain.RecordedEvent) (map[card.ID]card.DeckQuantity, bool, error) {
 	var cards map[card.ID]card.DeckQuantity
 	registered, deleted := false, false
-	tag := GrantDeckSpecTag(grantDeckID)
+	tag := SpecTag(grantDeckID)
 	for _, recorded := range events {
 		if !recorded.HasTag(tag) {
 			continue
@@ -80,12 +80,12 @@ func evolveCards(grantDeckID ID, events []domain.RecordedEvent) (map[card.ID]car
 			return nil, false, ErrInvalidGrantDeckState
 		}
 		switch e := recorded.Event.(type) {
-		case *GrantDeckRegisteredEvent:
+		case *RegisteredEvent:
 			if registered {
 				return nil, false, ErrInvalidGrantDeckState
 			}
 			cards, registered = map[card.ID]card.DeckQuantity{}, true
-		case *GrantDeckCardCountsChangedEvent:
+		case *CardCountsChangedEvent:
 			if !registered {
 				return nil, false, ErrInvalidGrantDeckState
 			}
@@ -94,7 +94,7 @@ func evolveCards(grantDeckID ID, events []domain.RecordedEvent) (map[card.ID]car
 				return nil, false, err
 			}
 			cards = next
-		case *GrantDeckDeletedEvent:
+		case *DeletedEvent:
 			if !registered {
 				return nil, false, ErrInvalidGrantDeckState
 			}
@@ -107,7 +107,7 @@ func evolveCards(grantDeckID ID, events []domain.RecordedEvent) (map[card.ID]car
 }
 
 func changedCards(
-	current map[card.ID]card.DeckQuantity, changes []GrantDeckCardCountChange,
+	current map[card.ID]card.DeckQuantity, changes []CardCountChange,
 ) (map[card.ID]card.DeckQuantity, error) {
 	cards := maps.Clone(current)
 	for _, change := range changes {
@@ -128,7 +128,7 @@ func changedCards(
 func evolveCurrentName(grantDeckID ID, events []domain.RecordedEvent) (Name, bool, error) {
 	var current Name
 	registered, deleted := false, false
-	tag := GrantDeckNameOwnerTag(grantDeckID)
+	tag := NameOwnerTag(grantDeckID)
 	for _, recorded := range events {
 		if !recorded.HasTag(tag) {
 			continue
@@ -137,18 +137,18 @@ func evolveCurrentName(grantDeckID ID, events []domain.RecordedEvent) (Name, boo
 			return "", false, ErrInvalidGrantDeckNameState
 		}
 		switch e := recorded.Event.(type) {
-		case *GrantDeckNameRegisteredEvent:
+		case *NameRegisteredEvent:
 			// 1 つに名前の登録は 1 回だけ
 			if registered {
 				return "", false, ErrInvalidGrantDeckNameState
 			}
 			current, registered = e.Name, true
-		case *GrantDeckNameChangedEvent:
+		case *NameChangedEvent:
 			if !registered {
 				return "", false, ErrInvalidGrantDeckNameState
 			}
 			current = e.Name
-		case *GrantDeckDeletedEvent:
+		case *DeletedEvent:
 			if !registered {
 				return "", false, ErrInvalidGrantDeckNameState
 			}
@@ -164,7 +164,7 @@ func evolveCurrentName(grantDeckID ID, events []domain.RecordedEvent) (Name, boo
 func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
 	var user ID
 	used := false
-	tag := GrantDeckNameTag(name)
+	tag := NameTag(name)
 	use := func(grantDeckID ID) error {
 		// 名簿の判定を通らずに、ほかの配布デッキが使っている名前が入るのは、壊れた記録
 		if used && user != grantDeckID {
@@ -183,21 +183,21 @@ func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
-		case *GrantDeckNameRegisteredEvent:
+		case *NameRegisteredEvent:
 			if err := use(e.GrantDeckID); err != nil {
 				return user, false, err
 			}
-		case *GrantDeckNameChangedEvent:
+		case *NameChangedEvent:
 			// 書き方だけを変えた（同じタグの）変更は、使っている配布デッキが変わらない
-			if GrantDeckNameTag(e.PreviousName) == tag {
+			if NameTag(e.PreviousName) == tag {
 				release(e.GrantDeckID)
 			}
-			if GrantDeckNameTag(e.Name) == tag {
+			if NameTag(e.Name) == tag {
 				if err := use(e.GrantDeckID); err != nil {
 					return user, false, err
 				}
 			}
-		case *GrantDeckDeletedEvent:
+		case *DeletedEvent:
 			release(e.GrantDeckID)
 		default:
 			return user, false, ErrInvalidGrantDeckNameState

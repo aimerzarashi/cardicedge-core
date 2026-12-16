@@ -7,17 +7,17 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// カードのイベントは、変える面のタグを付ける。登録は性能とライフサイクルの状態の両方（CardSpecTag・CardLifecycleTag）、
-// 公開・使用不可はライフサイクルの状態だけ、性能の変更は性能だけ。名前は名簿の事実（CardNameRegisteredEvent）なので持たない。
+// カードのイベントは、変える面のタグを付ける。登録は性能とライフサイクルの状態の両方（SpecTag・LifecycleTag）、
+// 公開・使用不可はライフサイクルの状態だけ、性能の変更は性能だけ。名前は名簿の事実（NameRegisteredEvent）なので持たない。
 // カードの ID を payload に持つのは、タグを中身から決めるため（domain_events は entity の ID を持たない）。
 // 登録は種類ごとに分け（初めの性能の形が違うため）、状態・コスト・希少度は種類を問わない 1 つにする（決まりが 3 種類で同じため）
-type CardEvent interface {
+type Event interface {
 	domain.Event
 	isCardEvent()
 }
 
 // 性能は登録の直後の値を明示して持つ（既定の値を変えても、過去のカードの意味が変わらないため）
-type CardCreatureRegisteredEvent struct {
+type CreatureRegisteredEvent struct {
 	domain.EventMeta
 	CardID                 ID
 	PublicID               uuid.UUID
@@ -32,32 +32,32 @@ type CardCreatureRegisteredEvent struct {
 	RegisteredByOperatorID operator.ID
 }
 
-func (*CardCreatureRegisteredEvent) isCardEvent() {}
+func (*CreatureRegisteredEvent) isCardEvent() {}
 
-func (e *CardCreatureRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID), CardLifecycleTag(e.CardID)}
+func (e *CreatureRegisteredEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID), LifecycleTag(e.CardID)}
 }
 
-func (*CardCreatureRegisteredEvent) EventType() domain.EventName {
-	return cardCreatureRegisteredEventName
+func (*CreatureRegisteredEvent) EventType() domain.EventName {
+	return creatureRegisteredEventName
 }
 
-func (*CardCreatureRegisteredEvent) SchemaVersion() int {
+func (*CreatureRegisteredEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardCreatureRegisteredEventName = domain.NewEventName("CardCreatureRegisteredEvent")
+var creatureRegisteredEventName = domain.NewEventName("CardCreatureRegisteredEvent")
 
 // payload の形を変えるときは SchemaVersion を上げ、ここで古い版を読み替える（1.0.0 までは版を上げずに書き直す）
 func decodeCardCreatureRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardCreatureRegisteredEvent{EventMeta: meta}
+	event := &CreatureRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardItemRegisteredEvent struct {
+type ItemRegisteredEvent struct {
 	domain.EventMeta
 	CardID                 ID
 	PublicID               uuid.UUID
@@ -68,31 +68,31 @@ type CardItemRegisteredEvent struct {
 	RegisteredByOperatorID operator.ID
 }
 
-func (*CardItemRegisteredEvent) isCardEvent() {}
+func (*ItemRegisteredEvent) isCardEvent() {}
 
-func (e *CardItemRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID), CardLifecycleTag(e.CardID)}
+func (e *ItemRegisteredEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID), LifecycleTag(e.CardID)}
 }
 
-func (*CardItemRegisteredEvent) EventType() domain.EventName {
-	return cardItemRegisteredEventName
+func (*ItemRegisteredEvent) EventType() domain.EventName {
+	return itemRegisteredEventName
 }
 
-func (*CardItemRegisteredEvent) SchemaVersion() int {
+func (*ItemRegisteredEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardItemRegisteredEventName = domain.NewEventName("CardItemRegisteredEvent")
+var itemRegisteredEventName = domain.NewEventName("CardItemRegisteredEvent")
 
 func decodeCardItemRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardItemRegisteredEvent{EventMeta: meta}
+	event := &ItemRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardSpellRegisteredEvent struct {
+type SpellRegisteredEvent struct {
 	domain.EventMeta
 	CardID                 ID
 	PublicID               uuid.UUID
@@ -102,24 +102,24 @@ type CardSpellRegisteredEvent struct {
 	RegisteredByOperatorID operator.ID
 }
 
-func (*CardSpellRegisteredEvent) isCardEvent() {}
+func (*SpellRegisteredEvent) isCardEvent() {}
 
-func (e *CardSpellRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID), CardLifecycleTag(e.CardID)}
+func (e *SpellRegisteredEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID), LifecycleTag(e.CardID)}
 }
 
-func (*CardSpellRegisteredEvent) EventType() domain.EventName {
-	return cardSpellRegisteredEventName
+func (*SpellRegisteredEvent) EventType() domain.EventName {
+	return spellRegisteredEventName
 }
 
-func (*CardSpellRegisteredEvent) SchemaVersion() int {
+func (*SpellRegisteredEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardSpellRegisteredEventName = domain.NewEventName("CardSpellRegisteredEvent")
+var spellRegisteredEventName = domain.NewEventName("CardSpellRegisteredEvent")
 
 func decodeCardSpellRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardSpellRegisteredEvent{EventMeta: meta}
+	event := &SpellRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
@@ -127,30 +127,30 @@ func decodeCardSpellRegisteredEvent(meta domain.EventMeta, _ int, payload []byte
 }
 
 // 準備中・使用不可から公開中にした
-type CardPublishedEvent struct {
+type PublishedEvent struct {
 	domain.EventMeta
 	CardID                ID
 	PublishedByOperatorID operator.ID
 }
 
-func (*CardPublishedEvent) isCardEvent() {}
+func (*PublishedEvent) isCardEvent() {}
 
-func (e *CardPublishedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardLifecycleTag(e.CardID)}
+func (e *PublishedEvent) Tags() []domain.Tag {
+	return []domain.Tag{LifecycleTag(e.CardID)}
 }
 
-func (*CardPublishedEvent) EventType() domain.EventName {
-	return cardPublishedEventName
+func (*PublishedEvent) EventType() domain.EventName {
+	return publishedEventName
 }
 
-func (*CardPublishedEvent) SchemaVersion() int {
+func (*PublishedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardPublishedEventName = domain.NewEventName("CardPublishedEvent")
+var publishedEventName = domain.NewEventName("CardPublishedEvent")
 
 func decodeCardPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardPublishedEvent{EventMeta: meta}
+	event := &PublishedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
@@ -158,30 +158,30 @@ func decodeCardPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (dom
 }
 
 // 公開中から使用不可にした
-type CardRetiredEvent struct {
+type RetiredEvent struct {
 	domain.EventMeta
 	CardID              ID
 	RetiredByOperatorID operator.ID
 }
 
-func (*CardRetiredEvent) isCardEvent() {}
+func (*RetiredEvent) isCardEvent() {}
 
-func (e *CardRetiredEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardLifecycleTag(e.CardID)}
+func (e *RetiredEvent) Tags() []domain.Tag {
+	return []domain.Tag{LifecycleTag(e.CardID)}
 }
 
-func (*CardRetiredEvent) EventType() domain.EventName {
-	return cardRetiredEventName
+func (*RetiredEvent) EventType() domain.EventName {
+	return retiredEventName
 }
 
-func (*CardRetiredEvent) SchemaVersion() int {
+func (*RetiredEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardRetiredEventName = domain.NewEventName("CardRetiredEvent")
+var retiredEventName = domain.NewEventName("CardRetiredEvent")
 
 func decodeCardRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardRetiredEvent{EventMeta: meta}
+	event := &RetiredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
@@ -189,93 +189,93 @@ func decodeCardRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domai
 }
 
 // 変えた後の値を持つ（ほかの変更のイベントも同じ）
-type CardCostChangedEvent struct {
+type CostChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
 	Cost                Cost
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardCostChangedEvent) isCardEvent() {}
+func (*CostChangedEvent) isCardEvent() {}
 
-func (e *CardCostChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *CostChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardCostChangedEvent) EventType() domain.EventName {
-	return cardCostChangedEventName
+func (*CostChangedEvent) EventType() domain.EventName {
+	return costChangedEventName
 }
 
-func (*CardCostChangedEvent) SchemaVersion() int {
+func (*CostChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardCostChangedEventName = domain.NewEventName("CardCostChangedEvent")
+var costChangedEventName = domain.NewEventName("CardCostChangedEvent")
 
 func decodeCardCostChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardCostChangedEvent{EventMeta: meta}
+	event := &CostChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardRarityChangedEvent struct {
+type RarityChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
 	Rarity              Rarity
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardRarityChangedEvent) isCardEvent() {}
+func (*RarityChangedEvent) isCardEvent() {}
 
-func (e *CardRarityChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *RarityChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardRarityChangedEvent) EventType() domain.EventName {
-	return cardRarityChangedEventName
+func (*RarityChangedEvent) EventType() domain.EventName {
+	return rarityChangedEventName
 }
 
-func (*CardRarityChangedEvent) SchemaVersion() int {
+func (*RarityChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardRarityChangedEventName = domain.NewEventName("CardRarityChangedEvent")
+var rarityChangedEventName = domain.NewEventName("CardRarityChangedEvent")
 
 func decodeCardRarityChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardRarityChangedEvent{EventMeta: meta}
+	event := &RarityChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardCreatureElementsChangedEvent struct {
+type CreatureElementsChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
 	Elements            CreatureElements
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardCreatureElementsChangedEvent) isCardEvent() {}
+func (*CreatureElementsChangedEvent) isCardEvent() {}
 
-func (e *CardCreatureElementsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *CreatureElementsChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardCreatureElementsChangedEvent) EventType() domain.EventName {
-	return cardCreatureElementsChangedEventName
+func (*CreatureElementsChangedEvent) EventType() domain.EventName {
+	return creatureElementsChangedEventName
 }
 
-func (*CardCreatureElementsChangedEvent) SchemaVersion() int {
+func (*CreatureElementsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardCreatureElementsChangedEventName = domain.NewEventName("CardCreatureElementsChangedEvent")
+var creatureElementsChangedEventName = domain.NewEventName("CardCreatureElementsChangedEvent")
 
 func decodeCardCreatureElementsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardCreatureElementsChangedEvent{EventMeta: meta}
+	event := &CreatureElementsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
@@ -283,7 +283,7 @@ func decodeCardCreatureElementsChangedEvent(meta domain.EventMeta, _ int, payloa
 }
 
 // 片方だけ変わるときも両方を持つ（画面で 2 つを並べて直す 1 つの操作のため）
-type CardCreatureStatsChangedEvent struct {
+type CreatureStatsChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
 	Attack              Attack
@@ -291,216 +291,216 @@ type CardCreatureStatsChangedEvent struct {
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardCreatureStatsChangedEvent) isCardEvent() {}
+func (*CreatureStatsChangedEvent) isCardEvent() {}
 
-func (e *CardCreatureStatsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *CreatureStatsChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardCreatureStatsChangedEvent) EventType() domain.EventName {
-	return cardCreatureStatsChangedEventName
+func (*CreatureStatsChangedEvent) EventType() domain.EventName {
+	return creatureStatsChangedEventName
 }
 
-func (*CardCreatureStatsChangedEvent) SchemaVersion() int {
+func (*CreatureStatsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardCreatureStatsChangedEventName = domain.NewEventName("CardCreatureStatsChangedEvent")
+var creatureStatsChangedEventName = domain.NewEventName("CardCreatureStatsChangedEvent")
 
 func decodeCardCreatureStatsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardCreatureStatsChangedEvent{EventMeta: meta}
+	event := &CreatureStatsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardCreatureItemRestrictionsChangedEvent struct {
+type CreatureItemRestrictionsChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
 	ItemRestrictions    ItemRestrictions
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardCreatureItemRestrictionsChangedEvent) isCardEvent() {}
+func (*CreatureItemRestrictionsChangedEvent) isCardEvent() {}
 
-func (e *CardCreatureItemRestrictionsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *CreatureItemRestrictionsChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardCreatureItemRestrictionsChangedEvent) EventType() domain.EventName {
-	return cardCreatureItemRestrictionsChangedEventName
+func (*CreatureItemRestrictionsChangedEvent) EventType() domain.EventName {
+	return creatureItemRestrictionsChangedEventName
 }
 
-func (*CardCreatureItemRestrictionsChangedEvent) SchemaVersion() int {
+func (*CreatureItemRestrictionsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardCreatureItemRestrictionsChangedEventName = domain.NewEventName("CardCreatureItemRestrictionsChangedEvent")
+var creatureItemRestrictionsChangedEventName = domain.NewEventName("CardCreatureItemRestrictionsChangedEvent")
 
 func decodeCardCreatureItemRestrictionsChangedEvent(
 	meta domain.EventMeta, _ int, payload []byte,
 ) (domain.Event, error) {
-	event := &CardCreatureItemRestrictionsChangedEvent{EventMeta: meta}
+	event := &CreatureItemRestrictionsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardCreaturePlacementRestrictionsChangedEvent struct {
+type CreaturePlacementRestrictionsChangedEvent struct {
 	domain.EventMeta
 	CardID                ID
 	PlacementRestrictions PlacementRestrictions
 	ChangedByOperatorID   operator.ID
 }
 
-func (*CardCreaturePlacementRestrictionsChangedEvent) isCardEvent() {}
+func (*CreaturePlacementRestrictionsChangedEvent) isCardEvent() {}
 
-func (e *CardCreaturePlacementRestrictionsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *CreaturePlacementRestrictionsChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardCreaturePlacementRestrictionsChangedEvent) EventType() domain.EventName {
-	return cardCreaturePlacementRestrictionsChangedEventName
+func (*CreaturePlacementRestrictionsChangedEvent) EventType() domain.EventName {
+	return creaturePlacementRestrictionsChangedEventName
 }
 
-func (*CardCreaturePlacementRestrictionsChangedEvent) SchemaVersion() int {
+func (*CreaturePlacementRestrictionsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardCreaturePlacementRestrictionsChangedEventName = domain.NewEventName(
+var creaturePlacementRestrictionsChangedEventName = domain.NewEventName(
 	"CardCreaturePlacementRestrictionsChangedEvent",
 )
 
 func decodeCardCreaturePlacementRestrictionsChangedEvent(
 	meta domain.EventMeta, _ int, payload []byte,
 ) (domain.Event, error) {
-	event := &CardCreaturePlacementRestrictionsChangedEvent{EventMeta: meta}
+	event := &CreaturePlacementRestrictionsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardCreatureEffectsChangedEvent struct {
+type CreatureEffectsChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
 	Effects             effect.Effects
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardCreatureEffectsChangedEvent) isCardEvent() {}
+func (*CreatureEffectsChangedEvent) isCardEvent() {}
 
-func (e *CardCreatureEffectsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *CreatureEffectsChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardCreatureEffectsChangedEvent) EventType() domain.EventName {
-	return cardCreatureEffectsChangedEventName
+func (*CreatureEffectsChangedEvent) EventType() domain.EventName {
+	return creatureEffectsChangedEventName
 }
 
-func (*CardCreatureEffectsChangedEvent) SchemaVersion() int {
+func (*CreatureEffectsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardCreatureEffectsChangedEventName = domain.NewEventName("CardCreatureEffectsChangedEvent")
+var creatureEffectsChangedEventName = domain.NewEventName("CardCreatureEffectsChangedEvent")
 
 func decodeCardCreatureEffectsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardCreatureEffectsChangedEvent{EventMeta: meta}
+	event := &CreatureEffectsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardItemCategoryChangedEvent struct {
+type ItemCategoryChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
 	Category            ItemCategory
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardItemCategoryChangedEvent) isCardEvent() {}
+func (*ItemCategoryChangedEvent) isCardEvent() {}
 
-func (e *CardItemCategoryChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *ItemCategoryChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardItemCategoryChangedEvent) EventType() domain.EventName {
-	return cardItemCategoryChangedEventName
+func (*ItemCategoryChangedEvent) EventType() domain.EventName {
+	return itemCategoryChangedEventName
 }
 
-func (*CardItemCategoryChangedEvent) SchemaVersion() int {
+func (*ItemCategoryChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardItemCategoryChangedEventName = domain.NewEventName("CardItemCategoryChangedEvent")
+var itemCategoryChangedEventName = domain.NewEventName("CardItemCategoryChangedEvent")
 
 func decodeCardItemCategoryChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardItemCategoryChangedEvent{EventMeta: meta}
+	event := &ItemCategoryChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardItemEffectsChangedEvent struct {
+type ItemEffectsChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
 	Effects             effect.Effects
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardItemEffectsChangedEvent) isCardEvent() {}
+func (*ItemEffectsChangedEvent) isCardEvent() {}
 
-func (e *CardItemEffectsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *ItemEffectsChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardItemEffectsChangedEvent) EventType() domain.EventName {
-	return cardItemEffectsChangedEventName
+func (*ItemEffectsChangedEvent) EventType() domain.EventName {
+	return itemEffectsChangedEventName
 }
 
-func (*CardItemEffectsChangedEvent) SchemaVersion() int {
+func (*ItemEffectsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardItemEffectsChangedEventName = domain.NewEventName("CardItemEffectsChangedEvent")
+var itemEffectsChangedEventName = domain.NewEventName("CardItemEffectsChangedEvent")
 
 func decodeCardItemEffectsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardItemEffectsChangedEvent{EventMeta: meta}
+	event := &ItemEffectsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-type CardSpellEffectChangedEvent struct {
+type SpellEffectChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
 	Effect              effect.SpellEffect
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardSpellEffectChangedEvent) isCardEvent() {}
+func (*SpellEffectChangedEvent) isCardEvent() {}
 
-func (e *CardSpellEffectChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardSpecTag(e.CardID)}
+func (e *SpellEffectChangedEvent) Tags() []domain.Tag {
+	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CardSpellEffectChangedEvent) EventType() domain.EventName {
-	return cardSpellEffectChangedEventName
+func (*SpellEffectChangedEvent) EventType() domain.EventName {
+	return spellEffectChangedEventName
 }
 
-func (*CardSpellEffectChangedEvent) SchemaVersion() int {
+func (*SpellEffectChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardSpellEffectChangedEventName = domain.NewEventName("CardSpellEffectChangedEvent")
+var spellEffectChangedEventName = domain.NewEventName("CardSpellEffectChangedEvent")
 
 func decodeCardSpellEffectChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardSpellEffectChangedEvent{EventMeta: meta}
+	event := &SpellEffectChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
@@ -508,31 +508,31 @@ func decodeCardSpellEffectChangedEvent(meta domain.EventMeta, _ int, payload []b
 }
 
 // 名前の名簿に、この名前をこのカードが使うと載せた事実。種類（クリーチャー・アイテム・スペル）によらない 1 つの名簿
-type CardNameRegisteredEvent struct {
+type NameRegisteredEvent struct {
 	domain.EventMeta
 	Name   Name
 	CardID ID
 }
 
-func (*CardNameRegisteredEvent) isCardEvent() {}
+func (*NameRegisteredEvent) isCardEvent() {}
 
 // カードのタグを付けないのは、カードの判断が名前を使わず、名簿の操作とカードの操作を衝突させないため
-func (e *CardNameRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{CardNameTag(e.Name), CardNameOwnerTag(e.CardID)}
+func (e *NameRegisteredEvent) Tags() []domain.Tag {
+	return []domain.Tag{NameTag(e.Name), NameOwnerTag(e.CardID)}
 }
 
-func (*CardNameRegisteredEvent) EventType() domain.EventName {
-	return cardNameRegisteredEventName
+func (*NameRegisteredEvent) EventType() domain.EventName {
+	return nameRegisteredEventName
 }
 
-func (*CardNameRegisteredEvent) SchemaVersion() int {
+func (*NameRegisteredEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardNameRegisteredEventName = domain.NewEventName("CardNameRegisteredEvent")
+var nameRegisteredEventName = domain.NewEventName("CardNameRegisteredEvent")
 
 func decodeCardNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardNameRegisteredEvent{EventMeta: meta}
+	event := &NameRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
@@ -541,7 +541,7 @@ func decodeCardNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte)
 
 // 名簿の上で、このカードの名前を変えた事実。前の名前は手放され、ほかのカードが使える。
 // 前の名前を持つのは、手放したことを前の名前のタグにも残すため（後でその名前を登録する操作は、前の名前のタグだけを読む）
-type CardNameChangedEvent struct {
+type NameChangedEvent struct {
 	domain.EventMeta
 	PreviousName        Name
 	Name                Name
@@ -549,30 +549,30 @@ type CardNameChangedEvent struct {
 	ChangedByOperatorID operator.ID
 }
 
-func (*CardNameChangedEvent) isCardEvent() {}
+func (*NameChangedEvent) isCardEvent() {}
 
-// カードのタグを付けない理由は CardNameRegisteredEvent と同じ（性能の変更と衝突させない）。
+// カードのタグを付けない理由は NameRegisteredEvent と同じ（性能の変更と衝突させない）。
 // 比べ方をそろえると同じ名前への変更（書き方だけを直す）は、名前のタグを 1 つにする（同じタグを 1 つのイベントに 2 度書かないため）
-func (e *CardNameChangedEvent) Tags() []domain.Tag {
-	previous, next := CardNameTag(e.PreviousName), CardNameTag(e.Name)
+func (e *NameChangedEvent) Tags() []domain.Tag {
+	previous, next := NameTag(e.PreviousName), NameTag(e.Name)
 	if previous == next {
-		return []domain.Tag{next, CardNameOwnerTag(e.CardID)}
+		return []domain.Tag{next, NameOwnerTag(e.CardID)}
 	}
-	return []domain.Tag{previous, next, CardNameOwnerTag(e.CardID)}
+	return []domain.Tag{previous, next, NameOwnerTag(e.CardID)}
 }
 
-func (*CardNameChangedEvent) EventType() domain.EventName {
-	return cardNameChangedEventName
+func (*NameChangedEvent) EventType() domain.EventName {
+	return nameChangedEventName
 }
 
-func (*CardNameChangedEvent) SchemaVersion() int {
+func (*NameChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var cardNameChangedEventName = domain.NewEventName("CardNameChangedEvent")
+var nameChangedEventName = domain.NewEventName("CardNameChangedEvent")
 
 func decodeCardNameChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &CardNameChangedEvent{EventMeta: meta}
+	event := &NameChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

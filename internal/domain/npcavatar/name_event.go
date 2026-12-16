@@ -37,7 +37,7 @@ func decodeNPCAvatarNameRegisteredEvent(meta domain.EventMeta, _ int, payload []
 	return event, nil
 }
 
-// 名簿の上で、この NPC のアバターの名前を変えた事実。前の名前を持つ理由は card.CardNameChangedEvent と同じ
+// 名簿の上で、この NPC のアバターの名前を変えた事実。前の名前を持つ理由は card.NameChangedEvent と同じ
 type NPCAvatarNameChangedEvent struct {
 	domain.EventMeta
 	PreviousName        Name

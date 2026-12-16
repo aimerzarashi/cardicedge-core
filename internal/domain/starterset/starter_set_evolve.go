@@ -39,7 +39,7 @@ func EvolveStarterSetSetGrantDecks(
 	}
 	statuses := make(map[grantdeck.ID]grantdeck.Status, len(grantDeckIDs))
 	for _, grantDeckID := range grantDeckIDs {
-		status, registered, statusErr := grantdeck.EvolveGrantDeckLifecycleStatus(grantDeckID, events)
+		status, registered, statusErr := grantdeck.EvolveLifecycleStatus(grantDeckID, events)
 		if statusErr != nil {
 			return StarterSetSetGrantDecksState{}, statusErr
 		}

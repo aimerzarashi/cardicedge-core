@@ -7,33 +7,33 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func CardRetireBoundary(cardID ID) domain.Boundary[CardRetireState] {
-	return lifecycleBoundary(cardID, EvolveCardRetire)
+func RetireBoundary(cardID ID) domain.Boundary[RetireState] {
+	return lifecycleBoundary(cardID, EvolveRetire)
 }
 
 // 使用不可にする（公開中から）。使用不可なら何も変えない。準備中からはできない
-type CardRetireCommand struct {
+type RetireCommand struct {
 	CardID              ID
 	RetiredByOperatorID operator.ID
 }
 
-type CardRetireState struct {
+type RetireState struct {
 	Status Status
 }
 
-func EvolveCardRetire(cardID ID, events []domain.RecordedEvent) (CardRetireState, error) {
+func EvolveRetire(cardID ID, events []domain.RecordedEvent) (RetireState, error) {
 	status, err := existingStatus(cardID, events)
-	return CardRetireState{Status: status}, err
+	return RetireState{Status: status}, err
 }
 
-func DecideCardRetire(
-	state CardRetireState, cmd CardRetireCommand, now time.Time,
+func DecideRetire(
+	state RetireState, cmd RetireCommand, now time.Time,
 ) ([]domain.Event, error) {
 	_, changed, err := state.Status.Retire()
 	if err != nil || !changed {
 		return nil, err
 	}
-	event := &CardRetiredEvent{
+	event := &RetiredEvent{
 		EventMeta:           domain.NewEventMeta(now),
 		CardID:              cmd.CardID,
 		RetiredByOperatorID: cmd.RetiredByOperatorID,

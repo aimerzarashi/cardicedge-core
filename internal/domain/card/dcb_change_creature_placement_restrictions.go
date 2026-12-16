@@ -7,36 +7,36 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func CardChangeCreaturePlacementRestrictionsBoundary(
+func ChangeCreaturePlacementRestrictionsBoundary(
 	cardID ID,
-) domain.Boundary[CardChangeCreaturePlacementRestrictionsState] {
-	return specBoundary(cardID, EvolveCardChangeCreaturePlacementRestrictions)
+) domain.Boundary[ChangeCreaturePlacementRestrictionsState] {
+	return specBoundary(cardID, EvolveChangeCreaturePlacementRestrictions)
 }
 
-type CardChangeCreaturePlacementRestrictionsCommand struct {
+type ChangeCreaturePlacementRestrictionsCommand struct {
 	CardID                ID
 	PlacementRestrictions PlacementRestrictions
 	ChangedByOperatorID   operator.ID
 }
 
-type CardChangeCreaturePlacementRestrictionsState struct {
+type ChangeCreaturePlacementRestrictionsState struct {
 	Creature              bool
 	PlacementRestrictions PlacementRestrictions
 }
 
-func EvolveCardChangeCreaturePlacementRestrictions(
+func EvolveChangeCreaturePlacementRestrictions(
 	cardID ID, events []domain.RecordedEvent,
-) (CardChangeCreaturePlacementRestrictionsState, error) {
+) (ChangeCreaturePlacementRestrictionsState, error) {
 	spec, creature, err := existingCreature(cardID, events)
-	return CardChangeCreaturePlacementRestrictionsState{
+	return ChangeCreaturePlacementRestrictionsState{
 		Creature:              creature,
 		PlacementRestrictions: spec.PlacementRestrictions,
 	}, err
 }
 
-func DecideCardChangeCreaturePlacementRestrictions(
-	state CardChangeCreaturePlacementRestrictionsState,
-	cmd CardChangeCreaturePlacementRestrictionsCommand,
+func DecideChangeCreaturePlacementRestrictions(
+	state ChangeCreaturePlacementRestrictionsState,
+	cmd ChangeCreaturePlacementRestrictionsCommand,
 	now time.Time,
 ) ([]domain.Event, error) {
 	if !state.Creature {
@@ -45,7 +45,7 @@ func DecideCardChangeCreaturePlacementRestrictions(
 	if state.PlacementRestrictions.Equal(cmd.PlacementRestrictions) {
 		return nil, nil
 	}
-	event := &CardCreaturePlacementRestrictionsChangedEvent{
+	event := &CreaturePlacementRestrictionsChangedEvent{
 		EventMeta:             domain.NewEventMeta(now),
 		CardID:                cmd.CardID,
 		PlacementRestrictions: cmd.PlacementRestrictions,

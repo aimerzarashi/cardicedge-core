@@ -192,8 +192,8 @@ func TestNPCDeckSetCardCountsBoundary_ReadsTheCardLifecycleWithoutWritingOrCompa
 
 	loaded := load(b, history...)
 
-	require.Equal(t, domain.Versions{card.CardLifecycleTag(cardtest.ID(t, 1)): 2}, b.Condition(loaded).Read)
-	require.NotContains(t, b.Condition(loaded).Write, card.CardLifecycleTag(cardtest.ID(t, 1)))
+	require.Equal(t, domain.Versions{card.LifecycleTag(cardtest.ID(t, 1)): 2}, b.Condition(loaded).Read)
+	require.NotContains(t, b.Condition(loaded).Write, card.LifecycleTag(cardtest.ID(t, 1)))
 	require.Equal(t, int64(1), b.Condition(loaded).Write[npcdeck.NPCDeckSpecTag(f.id)])
 	require.Equal(t, int64(1), b.Position(loaded))
 }

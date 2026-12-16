@@ -33,7 +33,7 @@ type SpellSpec struct {
 
 func (SpellSpec) isSpec() {}
 
-// 名前の名簿を、1 枚のカード（CardNameOwnerTag）と 1 つの名前（CardNameTag）のタグで読んだイベントから集め直したもの。
+// 名前の名簿を、1 枚のカード（NameOwnerTag）と 1 つの名前（NameTag）のタグで読んだイベントから集め直したもの。
 // entity と違い、始まりも自分のイベントも持たない。読んだタグの分だけが正しい（ほかのカード・名前のイベントは一部しか読んでいない）
 type nameRoster struct {
 	// 読んだカードの今の名前。名簿に載っていなければ registered が false

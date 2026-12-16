@@ -8,38 +8,38 @@ import (
 )
 
 // 公開はライフサイクルのタグだけに書く（枚数の変更と衝突させず、互いの revision も古くしない）
-func GrantDeckPublishBoundary(grantDeckID ID) domain.Boundary[GrantDeckPublishState] {
+func PublishBoundary(grantDeckID ID) domain.Boundary[PublishState] {
 	return domain.NewBoundary(
-		[]domain.Tag{GrantDeckLifecycleTag(grantDeckID)}, nil,
-		func(events []domain.RecordedEvent) (GrantDeckPublishState, error) {
-			return EvolveGrantDeckPublish(grantDeckID, events)
+		[]domain.Tag{LifecycleTag(grantDeckID)}, nil,
+		func(events []domain.RecordedEvent) (PublishState, error) {
+			return EvolvePublish(grantDeckID, events)
 		},
 	)
 }
 
-type GrantDeckPublishCommand struct {
+type PublishCommand struct {
 	GrantDeckID           ID
 	PublishedByOperatorID operator.ID
 }
 
-type GrantDeckPublishState struct {
+type PublishState struct {
 	Status Status
 }
 
-func EvolveGrantDeckPublish(grantDeckID ID, events []domain.RecordedEvent) (GrantDeckPublishState, error) {
+func EvolvePublish(grantDeckID ID, events []domain.RecordedEvent) (PublishState, error) {
 	status, err := existingStatus(grantDeckID, events)
-	return GrantDeckPublishState{Status: status}, err
+	return PublishState{Status: status}, err
 }
 
-// 公開・使用不可はカードの構成を見ない（card.DecideCardPublish と同じ）
-func DecideGrantDeckPublish(
-	state GrantDeckPublishState, cmd GrantDeckPublishCommand, now time.Time,
+// 公開・使用不可はカードの構成を見ない（card.DecidePublish と同じ）
+func DecidePublish(
+	state PublishState, cmd PublishCommand, now time.Time,
 ) ([]domain.Event, error) {
 	_, changed, err := state.Status.Publish()
 	if err != nil || !changed {
 		return nil, err
 	}
-	event := &GrantDeckPublishedEvent{
+	event := &PublishedEvent{
 		EventMeta:             domain.NewEventMeta(now),
 		GrantDeckID:           cmd.GrantDeckID,
 		PublishedByOperatorID: cmd.PublishedByOperatorID,

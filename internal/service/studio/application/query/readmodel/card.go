@@ -287,75 +287,75 @@ func spellEffectMetadata(effect effect.SpellEffect) SpellEffectMetadata {
 func (state Card) Evolve(position int64, event domain.Event) Card {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *card.CardCreatureRegisteredEvent:
+	case *card.CreatureRegisteredEvent:
 		state = registeredCard(e.PublicID, CardTypeCreature, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
 		state.Metadata.Creature = &CreatureMetadata{
 			Elements: e.Elements.Strings(), Attack: e.Attack.Int(), HitPoints: e.HitPoints.Int(),
 			ItemRestrictions: e.ItemRestrictions.Strings(), PlacementRestrictions: e.PlacementRestrictions.Strings(), Effects: effectsMetadata(e.Effects),
 		}
-	case *card.CardItemRegisteredEvent:
+	case *card.ItemRegisteredEvent:
 		state = registeredCard(e.PublicID, CardTypeItem, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
 		state.Metadata.Item = &ItemMetadata{Category: e.Category.String(), Effects: effectsMetadata(e.Effects)}
-	case *card.CardSpellRegisteredEvent:
+	case *card.SpellRegisteredEvent:
 		state = registeredCard(e.PublicID, CardTypeSpell, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
 		state.Metadata.Spell = &SpellMetadata{Effect: spellEffectMetadata(e.Effect)}
-	case *card.CardNameRegisteredEvent:
+	case *card.NameRegisteredEvent:
 		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが、
 		// このカードの名前のイベントの位置を画面が見た時点と比べるため。進め忘れると、名前を見た画面がいつまでも断られる）
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state.Metadata.Revision = position
-	case *card.CardNameChangedEvent:
+	case *card.NameChangedEvent:
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardPublishedEvent:
+	case *card.PublishedEvent:
 		state = state.changeStatus(CardStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *card.CardRetiredEvent:
+	case *card.RetiredEvent:
 		state = state.changeStatus(CardStatusRetired, position, occurredAt, e.RetiredByOperatorID)
-	case *card.CardCostChangedEvent:
+	case *card.CostChangedEvent:
 		state.Metadata.Cost = e.Cost.Int()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardRarityChangedEvent:
+	case *card.RarityChangedEvent:
 		state.Metadata.Rarity = e.Rarity.String()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardCreatureElementsChangedEvent:
+	case *card.CreatureElementsChangedEvent:
 		changed := *state.Metadata.Creature
 		changed.Elements = e.Elements.Strings()
 		state.Metadata.Creature = &changed
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardCreatureStatsChangedEvent:
+	case *card.CreatureStatsChangedEvent:
 		changed := *state.Metadata.Creature
 		changed.Attack = e.Attack.Int()
 		changed.HitPoints = e.HitPoints.Int()
 		state.Metadata.Creature = &changed
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardCreatureItemRestrictionsChangedEvent:
+	case *card.CreatureItemRestrictionsChangedEvent:
 		changed := *state.Metadata.Creature
 		changed.ItemRestrictions = e.ItemRestrictions.Strings()
 		state.Metadata.Creature = &changed
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardCreaturePlacementRestrictionsChangedEvent:
+	case *card.CreaturePlacementRestrictionsChangedEvent:
 		changed := *state.Metadata.Creature
 		changed.PlacementRestrictions = e.PlacementRestrictions.Strings()
 		state.Metadata.Creature = &changed
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardCreatureEffectsChangedEvent:
+	case *card.CreatureEffectsChangedEvent:
 		changed := *state.Metadata.Creature
 		changed.Effects = effectsMetadata(e.Effects)
 		state.Metadata.Creature = &changed
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardItemCategoryChangedEvent:
+	case *card.ItemCategoryChangedEvent:
 		changed := *state.Metadata.Item
 		changed.Category = e.Category.String()
 		state.Metadata.Item = &changed
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardItemEffectsChangedEvent:
+	case *card.ItemEffectsChangedEvent:
 		changed := *state.Metadata.Item
 		changed.Effects = effectsMetadata(e.Effects)
 		state.Metadata.Item = &changed
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CardSpellEffectChangedEvent:
+	case *card.SpellEffectChangedEvent:
 		state.Metadata.Spell = &SpellMetadata{Effect: spellEffectMetadata(e.Effect)}
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
 	}

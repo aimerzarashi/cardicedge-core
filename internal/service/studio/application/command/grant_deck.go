@@ -62,9 +62,9 @@ func (c *GrantDeckHandler) Register(ctx context.Context, nameValue string) (Chan
 				return ChangedGrantDeck{}, err
 			}
 			saved, err := domain.ExecuteOnce(
-				ctx, c.store, grantdeck.GrantDeckRegisterBoundary(grantDeckID, name),
-				func(state grantdeck.GrantDeckRegisterState) ([]domain.Event, error) {
-					return grantdeck.DecideGrantDeckRegister(state, grantdeck.GrantDeckRegisterCommand{
+				ctx, c.store, grantdeck.RegisterBoundary(grantDeckID, name),
+				func(state grantdeck.RegisterState) ([]domain.Event, error) {
+					return grantdeck.DecideRegister(state, grantdeck.RegisterCommand{
 						GrantDeckID:            grantDeckID,
 						PublicID:               publicID,
 						Name:                   name,
@@ -102,9 +102,9 @@ func (c *GrantDeckHandler) Rename(
 		return ChangedGrantDeck{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckRenameBoundary(grantDeckID, name), revision,
-		func(state grantdeck.GrantDeckRenameState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckRename(state, grantdeck.GrantDeckRenameCommand{
+		ctx, c.store, grantdeck.RenameBoundary(grantDeckID, name), revision,
+		func(state grantdeck.RenameState) ([]domain.Event, error) {
+			return grantdeck.DecideRename(state, grantdeck.RenameCommand{
 				GrantDeckID:         grantDeckID,
 				Name:                name,
 				ChangedByOperatorID: operatorID,
@@ -136,9 +136,9 @@ func (c *GrantDeckHandler) SetCardCounts(
 		return ChangedGrantDeck{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckSetCardCountsBoundary(grantDeckID, requested.setCardIDs()), revision,
-		func(state grantdeck.GrantDeckSetCardCountsState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckSetCardCounts(state, grantdeck.GrantDeckSetCardCountsCommand{
+		ctx, c.store, grantdeck.SetCardCountsBoundary(grantDeckID, requested.setCardIDs()), revision,
+		func(state grantdeck.SetCardCountsState) ([]domain.Event, error) {
+			return grantdeck.DecideSetCardCounts(state, grantdeck.SetCardCountsCommand{
 				GrantDeckID:         grantDeckID,
 				Set:                 requested.set,
 				Remove:              requested.remove,
@@ -167,9 +167,9 @@ func (c *GrantDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision i
 		return ChangedGrantDeck{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckPublishBoundary(grantDeckID), revision,
-		func(state grantdeck.GrantDeckPublishState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckPublish(state, grantdeck.GrantDeckPublishCommand{
+		ctx, c.store, grantdeck.PublishBoundary(grantDeckID), revision,
+		func(state grantdeck.PublishState) ([]domain.Event, error) {
+			return grantdeck.DecidePublish(state, grantdeck.PublishCommand{
 				GrantDeckID:           grantDeckID,
 				PublishedByOperatorID: operatorID,
 			}, c.now())
@@ -188,9 +188,9 @@ func (c *GrantDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision in
 		return ChangedGrantDeck{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckRetireBoundary(grantDeckID), revision,
-		func(state grantdeck.GrantDeckRetireState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckRetire(state, grantdeck.GrantDeckRetireCommand{
+		ctx, c.store, grantdeck.RetireBoundary(grantDeckID), revision,
+		func(state grantdeck.RetireState) ([]domain.Event, error) {
+			return grantdeck.DecideRetire(state, grantdeck.RetireCommand{
 				GrantDeckID:         grantDeckID,
 				RetiredByOperatorID: operatorID,
 			}, c.now())
@@ -211,9 +211,9 @@ func (c *GrantDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision in
 		return err
 	}
 	_, executed := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckDeleteBoundary(grantDeckID), revision,
-		func(state grantdeck.GrantDeckDeleteState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckDelete(state, grantdeck.GrantDeckDeleteCommand{
+		ctx, c.store, grantdeck.DeleteBoundary(grantDeckID), revision,
+		func(state grantdeck.DeleteState) ([]domain.Event, error) {
+			return grantdeck.DecideDelete(state, grantdeck.DeleteCommand{
 				GrantDeckID:         grantDeckID,
 				DeletedByOperatorID: operatorID,
 			}, c.now())

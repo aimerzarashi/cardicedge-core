@@ -8,7 +8,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 )
 
-func TestDecideGrantDeckStatus_MovesAndIgnoresTheSameStatus(t *testing.T) {
+func TestDecideStatus_MovesAndIgnoresTheSameStatus(t *testing.T) {
 	f := newFixture(t)
 	published := f.published(t)
 
@@ -19,7 +19,7 @@ func TestDecideGrantDeckStatus_MovesAndIgnoresTheSameStatus(t *testing.T) {
 
 	require.Equal(t, grantdeck.StatusPublished, f.status(t, published...))
 	require.Empty(t, republished)
-	require.Equal(t, []domain.Event{&grantdeck.GrantDeckRetiredEvent{EventMeta: domain.NewEventMeta(changedAt), GrantDeckID: f.id, RetiredByOperatorID: f.operatorID}}, retiredEvents)
+	require.Equal(t, []domain.Event{&grantdeck.RetiredEvent{EventMeta: domain.NewEventMeta(changedAt), GrantDeckID: f.id, RetiredByOperatorID: f.operatorID}}, retiredEvents)
 	require.Equal(t, grantdeck.StatusRetired, f.status(t, retired...))
 	require.Empty(t, reretired)
 }

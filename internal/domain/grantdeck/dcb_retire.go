@@ -8,37 +8,37 @@ import (
 )
 
 // 使用不可はライフサイクルのタグだけに書く（枚数の変更と衝突させず、互いの revision も古くしない）
-func GrantDeckRetireBoundary(grantDeckID ID) domain.Boundary[GrantDeckRetireState] {
+func RetireBoundary(grantDeckID ID) domain.Boundary[RetireState] {
 	return domain.NewBoundary(
-		[]domain.Tag{GrantDeckLifecycleTag(grantDeckID)}, nil,
-		func(events []domain.RecordedEvent) (GrantDeckRetireState, error) {
-			return EvolveGrantDeckRetire(grantDeckID, events)
+		[]domain.Tag{LifecycleTag(grantDeckID)}, nil,
+		func(events []domain.RecordedEvent) (RetireState, error) {
+			return EvolveRetire(grantDeckID, events)
 		},
 	)
 }
 
-type GrantDeckRetireCommand struct {
+type RetireCommand struct {
 	GrantDeckID         ID
 	RetiredByOperatorID operator.ID
 }
 
-type GrantDeckRetireState struct {
+type RetireState struct {
 	Status Status
 }
 
-func EvolveGrantDeckRetire(grantDeckID ID, events []domain.RecordedEvent) (GrantDeckRetireState, error) {
+func EvolveRetire(grantDeckID ID, events []domain.RecordedEvent) (RetireState, error) {
 	status, err := existingStatus(grantDeckID, events)
-	return GrantDeckRetireState{Status: status}, err
+	return RetireState{Status: status}, err
 }
 
-func DecideGrantDeckRetire(
-	state GrantDeckRetireState, cmd GrantDeckRetireCommand, now time.Time,
+func DecideRetire(
+	state RetireState, cmd RetireCommand, now time.Time,
 ) ([]domain.Event, error) {
 	_, changed, err := state.Status.Retire()
 	if err != nil || !changed {
 		return nil, err
 	}
-	event := &GrantDeckRetiredEvent{
+	event := &RetiredEvent{
 		EventMeta:           domain.NewEventMeta(now),
 		GrantDeckID:         cmd.GrantDeckID,
 		RetiredByOperatorID: cmd.RetiredByOperatorID,

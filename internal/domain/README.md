@@ -144,11 +144,13 @@ DCB で作り直したパッケージは、コマンドごとに 1 ファイル�
 
 | ファイル | 置くもの |
 |---|---|
-| `dcb_<コマンド>.go` | 1 つのコマンドの 境界 → Command → State → Evolve → Decide を上から順に（1 対 1 対 1。core#228）。そのコマンドだけが使う部品も、使う宣言の後ろに置く。名前にリソースの頭は付けない（パッケージが 1 つのリソースで、パッケージ名と重なるため） |
+| `dcb_<コマンド>.go` | 1 つのコマンドの 境界 → Command → State → Evolve → Decide を上から順に（1 対 1 対 1。core#228）。そのコマンドだけが使う部品も、使う宣言の後ろに置く。ファイルの名前にリソースの頭は付けない（パッケージが 1 つのリソースで、パッケージ名と重なるため） |
 | `event.go` | イベントのすべて（リソースのイベントも、名前の名簿のイベントも 1 つにまとめる） |
 | `boundary.go`・`state.go`・`evolve.go`・`decide.go` | 2 つ以上のコマンド、またはほかのパッケージが使う部品だけ（境界の部品・状態の型・Evolve の部品・Decide の計算）。無ければ作らない |
 | `vo.go`・`tag.go`・`error.go`・`module.go` | 値オブジェクト・タグ・エラー・種別の宣言（今までどおり） |
 | `dcb_<コマンド>_test.go` | そのコマンドのテスト。共通の部品のテストは `evolve_test.go`・`decide_test.go`・`vo_test.go` 等の対のファイル、イベントの payload の往復は `event_test.go`、道具は `helper_test.go` |
+
+Go の名前にもパッケージのリソースの頭を付けない（`grantdeck.PublishBoundary`・`grantdeck.RegisteredEvent`・`grantdeck.SpecTag`・`grantdeck.DecidePublish`。使う側はパッケージ名と合わせて読むので、頭を付けると `grantdeck.GrantDeck...` と重なるため。名前の名簿も `grantdeck.NameRegisteredEvent`・`NameTag`）。DB とログに出る文字列の名前（イベントの種別名 `"GrantDeckRegisteredEvent"`・タグの種類名 `"GrantDeckSpecTag"`）は、全体で一意にするため頭を付けたまま宣言する（2026-12-16 オーナー。core#229。2026-12-07 の「Go の名前にもリソースの名前を含める」から変えた。1 つのパッケージに複数のリソースが入る前提だったが、ファイルをコマンドごとにまとめてリソースで分けなくなったため）。
 
 どのコマンドにも共通の書き方（各ファイルに書き写さない）:
 

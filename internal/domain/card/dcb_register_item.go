@@ -9,39 +9,39 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func CardRegisterItemBoundary(cardID ID, name Name) domain.Boundary[CardRegisterItemState] {
+func RegisterItemBoundary(cardID ID, name Name) domain.Boundary[RegisterItemState] {
 	return domain.NewBoundary(
 		registrationTags(cardID, name), nil,
-		func(events []domain.RecordedEvent) (CardRegisterItemState, error) {
-			return EvolveCardRegisterItem(cardID, name, events)
+		func(events []domain.RecordedEvent) (RegisterItemState, error) {
+			return EvolveRegisterItem(cardID, name, events)
 		},
 	)
 }
 
-type CardRegisterItemCommand struct {
+type RegisterItemCommand struct {
 	CardID                 ID
 	PublicID               uuid.UUID
 	Name                   Name
 	RegisteredByOperatorID operator.ID
 }
 
-type CardRegisterItemState struct {
+type RegisterItemState struct {
 	Registered bool
 	NameUsed   bool
 }
 
-func EvolveCardRegisterItem(cardID ID, name Name, events []domain.RecordedEvent) (CardRegisterItemState, error) {
+func EvolveRegisterItem(cardID ID, name Name, events []domain.RecordedEvent) (RegisterItemState, error) {
 	registered, nameUsed, err := evolveRegistration(cardID, name, events)
-	return CardRegisterItemState{Registered: registered, NameUsed: nameUsed}, err
+	return RegisterItemState{Registered: registered, NameUsed: nameUsed}, err
 }
 
-func DecideCardRegisterItem(
-	state CardRegisterItemState, cmd CardRegisterItemCommand, now time.Time,
+func DecideRegisterItem(
+	state RegisterItemState, cmd RegisterItemCommand, now time.Time,
 ) ([]domain.Event, error) {
 	if err := checkRegistration(state.Registered, state.NameUsed); err != nil {
 		return nil, err
 	}
-	event := &CardItemRegisteredEvent{
+	event := &ItemRegisteredEvent{
 		EventMeta:              domain.NewEventMeta(now),
 		CardID:                 cmd.CardID,
 		PublicID:               cmd.PublicID,

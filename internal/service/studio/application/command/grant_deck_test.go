@@ -188,12 +188,12 @@ func TestGrantDeckHandler_SetCardCountsConflictsWithTheNewCardRetiredBeforeSavin
 	registered, err := d.grantDecks.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
 	grantDeckID := d.grantDeckID(t, ctx, registered.ID)
-	cmd := grantdeck.GrantDeckSetCardCountsCommand{GrantDeckID: grantDeckID, Set: map[card.ID]card.DeckQuantity{cardID: d.quantity(t, 1)}, MatchSpec: d.rules}
+	cmd := grantdeck.SetCardCountsCommand{GrantDeckID: grantDeckID, Set: map[card.ID]card.DeckQuantity{cardID: d.quantity(t, 1)}, MatchSpec: d.rules}
 
-	_, saveErr := domain.ExecuteOnce(ctx, d.store, grantdeck.GrantDeckSetCardCountsBoundary(grantDeckID, []card.ID{cardID}), func(state grantdeck.GrantDeckSetCardCountsState) ([]domain.Event, error) {
+	_, saveErr := domain.ExecuteOnce(ctx, d.store, grantdeck.SetCardCountsBoundary(grantDeckID, []card.ID{cardID}), func(state grantdeck.SetCardCountsState) ([]domain.Event, error) {
 		_, retireErr := d.cards.Retire(ctx, cardPublicID, d.cardPosition(t, ctx, cardPublicID))
 		require.NoError(t, retireErr)
-		return grantdeck.DecideGrantDeckSetCardCounts(state, cmd, time.Now())
+		return grantdeck.DecideSetCardCounts(state, cmd, time.Now())
 	})
 	_, retried := d.grantDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cardPublicID, Count: 1}})
 

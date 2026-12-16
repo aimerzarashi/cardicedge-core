@@ -38,7 +38,7 @@ func decodeNPCMindsetNameRegisteredEvent(meta domain.EventMeta, _ int, payload [
 }
 
 // 名簿の上で、この思考パターンの名前を変えた事実。前の名前を持つのは、手放したことを前の名前のタグにも残すため
-// （card.CardNameChangedEvent と同じ）
+// （card.NameChangedEvent と同じ）
 type NPCMindsetNameChangedEvent struct {
 	domain.EventMeta
 	PreviousName        Name

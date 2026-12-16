@@ -7,16 +7,16 @@ func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
 		TagTypes: []domain.TagType{
-			grantDeckSpecTagType, grantDeckLifecycleTagType, grantDeckNameTagType, grantDeckNameOwnerTagType,
+			specTagType, lifecycleTagType, nameTagType, nameOwnerTagType,
 		},
 		EventTypes: []domain.EventTypeDef{
-			{Name: grantDeckRegisteredEventName, Decode: decodeGrantDeckRegisteredEvent},
-			{Name: grantDeckCardCountsChangedEventName, Decode: decodeGrantDeckCardCountsChangedEvent},
-			{Name: grantDeckPublishedEventName, Decode: decodeGrantDeckPublishedEvent},
-			{Name: grantDeckRetiredEventName, Decode: decodeGrantDeckRetiredEvent},
-			{Name: grantDeckDeletedEventName, Decode: decodeGrantDeckDeletedEvent},
-			{Name: grantDeckNameRegisteredEventName, Decode: decodeGrantDeckNameRegisteredEvent},
-			{Name: grantDeckNameChangedEventName, Decode: decodeGrantDeckNameChangedEvent},
+			{Name: registeredEventName, Decode: decodeGrantDeckRegisteredEvent},
+			{Name: cardCountsChangedEventName, Decode: decodeGrantDeckCardCountsChangedEvent},
+			{Name: publishedEventName, Decode: decodeGrantDeckPublishedEvent},
+			{Name: retiredEventName, Decode: decodeGrantDeckRetiredEvent},
+			{Name: deletedEventName, Decode: decodeGrantDeckDeletedEvent},
+			{Name: nameRegisteredEventName, Decode: decodeGrantDeckNameRegisteredEvent},
+			{Name: nameChangedEventName, Decode: decodeGrantDeckNameChangedEvent},
 		},
 	}
 }

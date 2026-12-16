@@ -8,31 +8,31 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func CardChangeItemEffectsBoundary(cardID ID) domain.Boundary[CardChangeItemEffectsState] {
-	return specBoundary(cardID, EvolveCardChangeItemEffects)
+func ChangeItemEffectsBoundary(cardID ID) domain.Boundary[ChangeItemEffectsState] {
+	return specBoundary(cardID, EvolveChangeItemEffects)
 }
 
 // 変えた後の並びの全体
-type CardChangeItemEffectsCommand struct {
+type ChangeItemEffectsCommand struct {
 	CardID              ID
 	Effects             effect.Effects
 	ChangedByOperatorID operator.ID
 }
 
 // 効果を変えるときは、今の分類で持てるかを見るので、分類も持つ
-type CardChangeItemEffectsState struct {
+type ChangeItemEffectsState struct {
 	Item     bool
 	Category ItemCategory
 	Effects  effect.Effects
 }
 
-func EvolveCardChangeItemEffects(cardID ID, events []domain.RecordedEvent) (CardChangeItemEffectsState, error) {
+func EvolveChangeItemEffects(cardID ID, events []domain.RecordedEvent) (ChangeItemEffectsState, error) {
 	spec, item, err := existingItem(cardID, events)
-	return CardChangeItemEffectsState{Item: item, Category: spec.Category, Effects: spec.Effects}, err
+	return ChangeItemEffectsState{Item: item, Category: spec.Category, Effects: spec.Effects}, err
 }
 
-func DecideCardChangeItemEffects(
-	state CardChangeItemEffectsState, cmd CardChangeItemEffectsCommand, now time.Time,
+func DecideChangeItemEffects(
+	state ChangeItemEffectsState, cmd ChangeItemEffectsCommand, now time.Time,
 ) ([]domain.Event, error) {
 	if !state.Item {
 		return nil, ErrNotItem
@@ -43,7 +43,7 @@ func DecideCardChangeItemEffects(
 	if _, found := cmd.Effects.NotAllowed(itemAllowedEffectKinds[state.Category]); found {
 		return nil, ErrItemEffectNotAllowed
 	}
-	event := &CardItemEffectsChangedEvent{
+	event := &ItemEffectsChangedEvent{
 		EventMeta:           domain.NewEventMeta(now),
 		CardID:              cmd.CardID,
 		Effects:             cmd.Effects,

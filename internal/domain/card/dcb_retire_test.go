@@ -8,22 +8,22 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 )
 
-func TestDecideCardRetire_EmitsRetiredEventFromPublished(t *testing.T) {
+func TestDecideRetire_EmitsRetiredEventFromPublished(t *testing.T) {
 	f := newFixture(t)
 	history := f.published(t)
 
 	events := f.retire(t, history...)
 
-	require.Equal(t, []domain.Event{&card.CardRetiredEvent{
+	require.Equal(t, []domain.Event{&card.RetiredEvent{
 		EventMeta: domain.NewEventMeta(changedAt), CardID: f.id, RetiredByOperatorID: f.operatorID,
 	}}, events)
 	require.Equal(t, card.StatusRetired, f.status(t, then(history, events)...))
 }
 
-func TestDecideCardRetire_RejectsDraft(t *testing.T) {
+func TestDecideRetire_RejectsDraft(t *testing.T) {
 	f := newFixture(t)
 
-	_, err := card.DecideCardRetire(evolve(t, card.CardRetireBoundary(f.id), f.draft(t)...), card.CardRetireCommand{CardID: f.id}, changedAt)
+	_, err := card.DecideRetire(evolve(t, card.RetireBoundary(f.id), f.draft(t)...), card.RetireCommand{CardID: f.id}, changedAt)
 
 	require.ErrorIs(t, err, card.ErrInvalidStatusTransition)
 }

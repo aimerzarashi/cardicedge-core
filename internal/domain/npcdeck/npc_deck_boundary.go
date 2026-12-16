@@ -29,7 +29,7 @@ func NPCDeckRegisterBoundary(npcDeckID ID, name Name) domain.Boundary[NPCDeckReg
 func NPCDeckSetCardCountsBoundary(npcDeckID ID, cardIDs []card.ID) domain.Boundary[NPCDeckSetCardCountsState] {
 	readTags := make([]domain.Tag, 0, len(cardIDs))
 	for _, cardID := range cardIDs {
-		readTags = append(readTags, card.CardLifecycleTag(cardID))
+		readTags = append(readTags, card.LifecycleTag(cardID))
 	}
 	return domain.NewBoundary(
 		[]domain.Tag{NPCDeckSpecTag(npcDeckID)}, readTags,

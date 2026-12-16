@@ -38,7 +38,7 @@ func decodeNPCDeckNameRegisteredEvent(meta domain.EventMeta, _ int, payload []by
 }
 
 // 名簿の上で、このNPC のデッキの名前を変えた事実。前の名前を持つのは、手放したことを前の名前のタグにも残すため
-// （card.CardNameChangedEvent と同じ）
+// （card.NameChangedEvent と同じ）
 type NPCDeckNameChangedEvent struct {
 	domain.EventMeta
 	PreviousName        Name

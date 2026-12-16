@@ -7,32 +7,32 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func CardChangeRarityBoundary(cardID ID) domain.Boundary[CardChangeRarityState] {
-	return specBoundary(cardID, EvolveCardChangeRarity)
+func ChangeRarityBoundary(cardID ID) domain.Boundary[ChangeRarityState] {
+	return specBoundary(cardID, EvolveChangeRarity)
 }
 
-type CardChangeRarityCommand struct {
+type ChangeRarityCommand struct {
 	CardID              ID
 	Rarity              Rarity
 	ChangedByOperatorID operator.ID
 }
 
-type CardChangeRarityState struct {
+type ChangeRarityState struct {
 	Rarity Rarity
 }
 
-func EvolveCardChangeRarity(cardID ID, events []domain.RecordedEvent) (CardChangeRarityState, error) {
+func EvolveChangeRarity(cardID ID, events []domain.RecordedEvent) (ChangeRarityState, error) {
 	current, err := existingSpec(cardID, events)
-	return CardChangeRarityState{Rarity: current.rarity}, err
+	return ChangeRarityState{Rarity: current.rarity}, err
 }
 
-func DecideCardChangeRarity(
-	state CardChangeRarityState, cmd CardChangeRarityCommand, now time.Time,
+func DecideChangeRarity(
+	state ChangeRarityState, cmd ChangeRarityCommand, now time.Time,
 ) ([]domain.Event, error) {
 	if state.Rarity == cmd.Rarity {
 		return nil, nil
 	}
-	event := &CardRarityChangedEvent{
+	event := &RarityChangedEvent{
 		EventMeta:           domain.NewEventMeta(now),
 		CardID:              cmd.CardID,
 		Rarity:              cmd.Rarity,

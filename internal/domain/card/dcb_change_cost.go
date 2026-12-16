@@ -7,32 +7,32 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func CardChangeCostBoundary(cardID ID) domain.Boundary[CardChangeCostState] {
-	return specBoundary(cardID, EvolveCardChangeCost)
+func ChangeCostBoundary(cardID ID) domain.Boundary[ChangeCostState] {
+	return specBoundary(cardID, EvolveChangeCost)
 }
 
-type CardChangeCostCommand struct {
+type ChangeCostCommand struct {
 	CardID              ID
 	Cost                Cost
 	ChangedByOperatorID operator.ID
 }
 
-type CardChangeCostState struct {
+type ChangeCostState struct {
 	Cost Cost
 }
 
-func EvolveCardChangeCost(cardID ID, events []domain.RecordedEvent) (CardChangeCostState, error) {
+func EvolveChangeCost(cardID ID, events []domain.RecordedEvent) (ChangeCostState, error) {
 	current, err := existingSpec(cardID, events)
-	return CardChangeCostState{Cost: current.cost}, err
+	return ChangeCostState{Cost: current.cost}, err
 }
 
-func DecideCardChangeCost(
-	state CardChangeCostState, cmd CardChangeCostCommand, now time.Time,
+func DecideChangeCost(
+	state ChangeCostState, cmd ChangeCostCommand, now time.Time,
 ) ([]domain.Event, error) {
 	if state.Cost == cmd.Cost {
 		return nil, nil
 	}
-	event := &CardCostChangedEvent{
+	event := &CostChangedEvent{
 		EventMeta:           domain.NewEventMeta(now),
 		CardID:              cmd.CardID,
 		Cost:                cmd.Cost,

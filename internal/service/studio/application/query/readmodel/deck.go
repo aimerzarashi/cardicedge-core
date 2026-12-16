@@ -85,23 +85,23 @@ func (state Deck) TotalCount() int {
 func (state Deck) EvolveGrantDeck(position int64, event domain.Event) Deck {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *grantdeck.GrantDeckRegisteredEvent:
+	case *grantdeck.RegisteredEvent:
 		state = registeredDeck(e.PublicID, position, occurredAt, e.RegisteredByOperatorID)
-	case *grantdeck.GrantDeckNameRegisteredEvent:
+	case *grantdeck.NameRegisteredEvent:
 		state = state.nameRegistered(e.Name.String(), position)
-	case *grantdeck.GrantDeckNameChangedEvent:
+	case *grantdeck.NameChangedEvent:
 		state = state.nameChanged(e.Name.String(), position, occurredAt, e.ChangedByOperatorID)
-	case *grantdeck.GrantDeckCardCountsChangedEvent:
+	case *grantdeck.CardCountsChangedEvent:
 		deltas := make(map[card.ID]int, len(e.Changes))
 		for _, change := range e.Changes {
 			deltas[change.CardID] += change.Delta
 		}
 		state = state.cardCountsChanged(deltas, position, occurredAt, e.ChangedByOperatorID)
-	case *grantdeck.GrantDeckPublishedEvent:
+	case *grantdeck.PublishedEvent:
 		state = state.changeStatus(DeckStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *grantdeck.GrantDeckRetiredEvent:
+	case *grantdeck.RetiredEvent:
 		state = state.changeStatus(DeckStatusRetired, position, occurredAt, e.RetiredByOperatorID)
-	case *grantdeck.GrantDeckDeletedEvent:
+	case *grantdeck.DeletedEvent:
 		state.Deleted = true
 	}
 	return state

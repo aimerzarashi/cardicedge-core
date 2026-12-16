@@ -17,7 +17,7 @@ func checkRegistration(registered, nameUsed bool) error {
 }
 
 func nameRegistered(cardID ID, name Name, now time.Time) domain.Event {
-	return &CardNameRegisteredEvent{
+	return &NameRegisteredEvent{
 		EventMeta: domain.NewEventMeta(now),
 		Name:      name,
 		CardID:    cardID,

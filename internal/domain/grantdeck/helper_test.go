@@ -106,7 +106,7 @@ func then(history []domain.Event, events []domain.Event) []domain.Event {
 func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	deckName := grantdecktest.Name(t, name)
-	return decide(t, grantdeck.GrantDeckRegisterBoundary(f.id, deckName), grantdeck.DecideGrantDeckRegister, grantdeck.GrantDeckRegisterCommand{
+	return decide(t, grantdeck.RegisterBoundary(f.id, deckName), grantdeck.DecideRegister, grantdeck.RegisterCommand{
 		GrantDeckID: f.id, PublicID: publicID, Name: deckName, RegisteredByOperatorID: f.operatorID,
 	}, history...)
 }
@@ -124,32 +124,32 @@ func (f fixture) published(t *testing.T) []domain.Event {
 
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, grantdeck.GrantDeckPublishBoundary(f.id), grantdeck.DecideGrantDeckPublish, grantdeck.GrantDeckPublishCommand{GrantDeckID: f.id, PublishedByOperatorID: f.operatorID}, history...)
+	return decide(t, grantdeck.PublishBoundary(f.id), grantdeck.DecidePublish, grantdeck.PublishCommand{GrantDeckID: f.id, PublishedByOperatorID: f.operatorID}, history...)
 }
 
 func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, grantdeck.GrantDeckRetireBoundary(f.id), grantdeck.DecideGrantDeckRetire, grantdeck.GrantDeckRetireCommand{GrantDeckID: f.id, RetiredByOperatorID: f.operatorID}, history...)
+	return decide(t, grantdeck.RetireBoundary(f.id), grantdeck.DecideRetire, grantdeck.RetireCommand{GrantDeckID: f.id, RetiredByOperatorID: f.operatorID}, history...)
 }
 
 func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, grantdeck.GrantDeckDeleteBoundary(f.id), grantdeck.DecideGrantDeckDelete, grantdeck.GrantDeckDeleteCommand{GrantDeckID: f.id, DeletedByOperatorID: f.operatorID}, history...)
+	return decide(t, grantdeck.DeleteBoundary(f.id), grantdeck.DecideDelete, grantdeck.DeleteCommand{GrantDeckID: f.id, DeletedByOperatorID: f.operatorID}, history...)
 }
 
 func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	deckName := grantdecktest.Name(t, name)
-	return decide(t, grantdeck.GrantDeckRenameBoundary(f.id, deckName), grantdeck.DecideGrantDeckRename, grantdeck.GrantDeckRenameCommand{GrantDeckID: f.id, Name: deckName, ChangedByOperatorID: f.operatorID}, history...)
+	return decide(t, grantdeck.RenameBoundary(f.id, deckName), grantdeck.DecideRename, grantdeck.RenameCommand{GrantDeckID: f.id, Name: deckName, ChangedByOperatorID: f.operatorID}, history...)
 }
 
 func (f fixture) status(t *testing.T, history ...domain.Event) grantdeck.Status {
 	t.Helper()
-	return evolve(t, grantdeck.GrantDeckPublishBoundary(f.id), history...).Status
+	return evolve(t, grantdeck.PublishBoundary(f.id), history...).Status
 }
 
 // cards はカードの ID → 枚数
-func (f fixture) setCountsCommand(t *testing.T, cards map[int64]int, remove ...int64) grantdeck.GrantDeckSetCardCountsCommand {
+func (f fixture) setCountsCommand(t *testing.T, cards map[int64]int, remove ...int64) grantdeck.SetCardCountsCommand {
 	t.Helper()
 	set := map[card.ID]card.DeckQuantity{}
 	for cardID, value := range cards {
@@ -159,27 +159,27 @@ func (f fixture) setCountsCommand(t *testing.T, cards map[int64]int, remove ...i
 	for _, cardID := range remove {
 		removed = append(removed, cardtest.ID(t, cardID))
 	}
-	return grantdeck.GrantDeckSetCardCountsCommand{GrantDeckID: f.id, Set: set, Remove: removed, MatchSpec: f.matchSpec, ChangedByOperatorID: f.operatorID}
+	return grantdeck.SetCardCountsCommand{GrantDeckID: f.id, Set: set, Remove: removed, MatchSpec: f.matchSpec, ChangedByOperatorID: f.operatorID}
 }
 
 // コマンドを動かす側と同じく、枚数を決めるカードを読むタグにした境界
-func (f fixture) setCountsBoundary(cmd grantdeck.GrantDeckSetCardCountsCommand) domain.Boundary[grantdeck.GrantDeckSetCardCountsState] {
+func (f fixture) setCountsBoundary(cmd grantdeck.SetCardCountsCommand) domain.Boundary[grantdeck.SetCardCountsState] {
 	cardIDs := make([]card.ID, 0, len(cmd.Set))
 	for cardID := range cmd.Set {
 		cardIDs = append(cardIDs, cardID)
 	}
 	slices.Sort(cardIDs)
-	return grantdeck.GrantDeckSetCardCountsBoundary(f.id, cardIDs)
+	return grantdeck.SetCardCountsBoundary(f.id, cardIDs)
 }
 
-func (f fixture) setCounts(t *testing.T, cmd grantdeck.GrantDeckSetCardCountsCommand, history ...domain.Event) []domain.Event {
+func (f fixture) setCounts(t *testing.T, cmd grantdeck.SetCardCountsCommand, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, f.setCountsBoundary(cmd), grantdeck.DecideGrantDeckSetCardCounts, cmd, history...)
+	return decide(t, f.setCountsBoundary(cmd), grantdeck.DecideSetCardCounts, cmd, history...)
 }
 
 func (f fixture) cards(t *testing.T, history ...domain.Event) map[card.ID]card.DeckQuantity {
 	t.Helper()
-	return evolve(t, grantdeck.GrantDeckSetCardCountsBoundary(f.id, nil), history...).Cards
+	return evolve(t, grantdeck.SetCardCountsBoundary(f.id, nil), history...).Cards
 }
 
 // カードの記録（ライフサイクルのタグに書く登録と公開・使用不可）。配布デッキの判断はライフサイクルの状態だけを読む
@@ -187,7 +187,7 @@ func registeredCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &card.CardCreatureRegisteredEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.CreatureRegisteredEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }
@@ -196,7 +196,7 @@ func publishedCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	events := registeredCards(t, values...)
 	for _, value := range values {
-		events = append(events, &card.CardPublishedEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.PublishedEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }
@@ -205,7 +205,7 @@ func retiredCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &card.CardRetiredEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.RetiredEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }

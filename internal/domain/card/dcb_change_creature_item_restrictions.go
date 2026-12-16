@@ -7,33 +7,33 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func CardChangeCreatureItemRestrictionsBoundary(cardID ID) domain.Boundary[CardChangeCreatureItemRestrictionsState] {
-	return specBoundary(cardID, EvolveCardChangeCreatureItemRestrictions)
+func ChangeCreatureItemRestrictionsBoundary(cardID ID) domain.Boundary[ChangeCreatureItemRestrictionsState] {
+	return specBoundary(cardID, EvolveChangeCreatureItemRestrictions)
 }
 
-type CardChangeCreatureItemRestrictionsCommand struct {
+type ChangeCreatureItemRestrictionsCommand struct {
 	CardID              ID
 	ItemRestrictions    ItemRestrictions
 	ChangedByOperatorID operator.ID
 }
 
-type CardChangeCreatureItemRestrictionsState struct {
+type ChangeCreatureItemRestrictionsState struct {
 	Creature         bool
 	ItemRestrictions ItemRestrictions
 }
 
-func EvolveCardChangeCreatureItemRestrictions(
+func EvolveChangeCreatureItemRestrictions(
 	cardID ID, events []domain.RecordedEvent,
-) (CardChangeCreatureItemRestrictionsState, error) {
+) (ChangeCreatureItemRestrictionsState, error) {
 	spec, creature, err := existingCreature(cardID, events)
-	return CardChangeCreatureItemRestrictionsState{
+	return ChangeCreatureItemRestrictionsState{
 		Creature:         creature,
 		ItemRestrictions: spec.ItemRestrictions,
 	}, err
 }
 
-func DecideCardChangeCreatureItemRestrictions(
-	state CardChangeCreatureItemRestrictionsState, cmd CardChangeCreatureItemRestrictionsCommand, now time.Time,
+func DecideChangeCreatureItemRestrictions(
+	state ChangeCreatureItemRestrictionsState, cmd ChangeCreatureItemRestrictionsCommand, now time.Time,
 ) ([]domain.Event, error) {
 	if !state.Creature {
 		return nil, ErrNotCreature
@@ -41,7 +41,7 @@ func DecideCardChangeCreatureItemRestrictions(
 	if state.ItemRestrictions.Equal(cmd.ItemRestrictions) {
 		return nil, nil
 	}
-	event := &CardCreatureItemRestrictionsChangedEvent{
+	event := &CreatureItemRestrictionsChangedEvent{
 		EventMeta:           domain.NewEventMeta(now),
 		CardID:              cmd.CardID,
 		ItemRestrictions:    cmd.ItemRestrictions,

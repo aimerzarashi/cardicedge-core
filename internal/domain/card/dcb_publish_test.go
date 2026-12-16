@@ -8,7 +8,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 )
 
-func TestDecideCardPublish_EmitsPublishedEventFromDraftAndRetired(t *testing.T) {
+func TestDecidePublish_EmitsPublishedEventFromDraftAndRetired(t *testing.T) {
 	tests := []struct {
 		name    string
 		history func(t *testing.T, f fixture) []domain.Event
@@ -23,7 +23,7 @@ func TestDecideCardPublish_EmitsPublishedEventFromDraftAndRetired(t *testing.T) 
 
 			events := f.publish(t, history...)
 
-			require.Equal(t, []domain.Event{&card.CardPublishedEvent{
+			require.Equal(t, []domain.Event{&card.PublishedEvent{
 				EventMeta: domain.NewEventMeta(changedAt), CardID: f.id, PublishedByOperatorID: f.operatorID,
 			}}, events)
 			require.Equal(t, card.StatusPublished, f.status(t, then(history, events)...))
@@ -32,7 +32,7 @@ func TestDecideCardPublish_EmitsPublishedEventFromDraftAndRetired(t *testing.T) 
 }
 
 // 公開は性能を見ない（効果の無いスペルも公開できる。使えるかは選ぶときに確かめる。core#223）
-func TestDecideCardPublish_PublishesSpellWithoutEffect(t *testing.T) {
+func TestDecidePublish_PublishesSpellWithoutEffect(t *testing.T) {
 	f := newFixture(t)
 	history := f.registerSpell(t, "雷")
 

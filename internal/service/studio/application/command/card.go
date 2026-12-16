@@ -84,9 +84,9 @@ func (c *CardHandler) RegisterCreature(ctx context.Context, nameValue string) (R
 		ctx context.Context, cardID card.ID, publicID uuid.UUID, name card.Name, operatorID operator.ID,
 	) ([]domain.RecordedEvent, error) {
 		return domain.ExecuteOnce(
-			ctx, c.store, card.CardRegisterCreatureBoundary(cardID, name),
-			func(state card.CardRegisterCreatureState) ([]domain.Event, error) {
-				return card.DecideCardRegisterCreature(state, card.CardRegisterCreatureCommand{
+			ctx, c.store, card.RegisterCreatureBoundary(cardID, name),
+			func(state card.RegisterCreatureState) ([]domain.Event, error) {
+				return card.DecideRegisterCreature(state, card.RegisterCreatureCommand{
 					CardID:                 cardID,
 					PublicID:               publicID,
 					Name:                   name,
@@ -98,7 +98,7 @@ func (c *CardHandler) RegisterCreature(ctx context.Context, nameValue string) (R
 	if err != nil {
 		return RegisteredCreature{}, err
 	}
-	e, name, revision, err := registeredOf[*card.CardCreatureRegisteredEvent](saved)
+	e, name, revision, err := registeredOf[*card.CreatureRegisteredEvent](saved)
 	if err != nil {
 		return RegisteredCreature{}, err
 	}
@@ -116,9 +116,9 @@ func (c *CardHandler) RegisterItem(ctx context.Context, nameValue string) (Regis
 		ctx context.Context, cardID card.ID, publicID uuid.UUID, name card.Name, operatorID operator.ID,
 	) ([]domain.RecordedEvent, error) {
 		return domain.ExecuteOnce(
-			ctx, c.store, card.CardRegisterItemBoundary(cardID, name),
-			func(state card.CardRegisterItemState) ([]domain.Event, error) {
-				return card.DecideCardRegisterItem(state, card.CardRegisterItemCommand{
+			ctx, c.store, card.RegisterItemBoundary(cardID, name),
+			func(state card.RegisterItemState) ([]domain.Event, error) {
+				return card.DecideRegisterItem(state, card.RegisterItemCommand{
 					CardID:                 cardID,
 					PublicID:               publicID,
 					Name:                   name,
@@ -130,7 +130,7 @@ func (c *CardHandler) RegisterItem(ctx context.Context, nameValue string) (Regis
 	if err != nil {
 		return RegisteredItem{}, err
 	}
-	e, name, revision, err := registeredOf[*card.CardItemRegisteredEvent](saved)
+	e, name, revision, err := registeredOf[*card.ItemRegisteredEvent](saved)
 	if err != nil {
 		return RegisteredItem{}, err
 	}
@@ -146,9 +146,9 @@ func (c *CardHandler) RegisterSpell(ctx context.Context, nameValue string) (Regi
 		ctx context.Context, cardID card.ID, publicID uuid.UUID, name card.Name, operatorID operator.ID,
 	) ([]domain.RecordedEvent, error) {
 		return domain.ExecuteOnce(
-			ctx, c.store, card.CardRegisterSpellBoundary(cardID, name),
-			func(state card.CardRegisterSpellState) ([]domain.Event, error) {
-				return card.DecideCardRegisterSpell(state, card.CardRegisterSpellCommand{
+			ctx, c.store, card.RegisterSpellBoundary(cardID, name),
+			func(state card.RegisterSpellState) ([]domain.Event, error) {
+				return card.DecideRegisterSpell(state, card.RegisterSpellCommand{
 					CardID:                 cardID,
 					PublicID:               publicID,
 					Name:                   name,
@@ -160,7 +160,7 @@ func (c *CardHandler) RegisterSpell(ctx context.Context, nameValue string) (Regi
 	if err != nil {
 		return RegisteredSpell{}, err
 	}
-	e, name, revision, err := registeredOf[*card.CardSpellRegisteredEvent](saved)
+	e, name, revision, err := registeredOf[*card.SpellRegisteredEvent](saved)
 	if err != nil {
 		return RegisteredSpell{}, err
 	}
@@ -209,13 +209,13 @@ func (c *CardHandler) register(
 // （名前の登録）の位置。画面はここまで投影が進むのを待つ（カードのイベントの位置だと、名前の無い行を読みうるため）
 func registeredOf[E domain.Event](saved []domain.RecordedEvent) (E, card.Name, int64, error) {
 	var registered E
-	var named *card.CardNameRegisteredEvent
+	var named *card.NameRegisteredEvent
 	found := false
 	for _, recorded := range saved {
 		switch e := recorded.Event.(type) {
 		case E:
 			registered, found = e, true
-		case *card.CardNameRegisteredEvent:
+		case *card.NameRegisteredEvent:
 			named = e
 		}
 	}
@@ -235,9 +235,9 @@ func (c *CardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64)
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardPublishBoundary(cardID), revision,
-		func(state card.CardPublishState) ([]domain.Event, error) {
-			return card.DecideCardPublish(state, card.CardPublishCommand{
+		ctx, c.store, card.PublishBoundary(cardID), revision,
+		func(state card.PublishState) ([]domain.Event, error) {
+			return card.DecidePublish(state, card.PublishCommand{
 				CardID:                cardID,
 				PublishedByOperatorID: operatorID,
 			}, c.now())
@@ -256,9 +256,9 @@ func (c *CardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) 
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardRetireBoundary(cardID), revision,
-		func(state card.CardRetireState) ([]domain.Event, error) {
-			return card.DecideCardRetire(state, card.CardRetireCommand{
+		ctx, c.store, card.RetireBoundary(cardID), revision,
+		func(state card.RetireState) ([]domain.Event, error) {
+			return card.DecideRetire(state, card.RetireCommand{
 				CardID:              cardID,
 				RetiredByOperatorID: operatorID,
 			}, c.now())
@@ -285,9 +285,9 @@ func (c *CardHandler) ChangeCost(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeCostBoundary(cardID), revision,
-		func(state card.CardChangeCostState) ([]domain.Event, error) {
-			return card.DecideCardChangeCost(state, card.CardChangeCostCommand{
+		ctx, c.store, card.ChangeCostBoundary(cardID), revision,
+		func(state card.ChangeCostState) ([]domain.Event, error) {
+			return card.DecideChangeCost(state, card.ChangeCostCommand{
 				CardID:              cardID,
 				Cost:                cost,
 				ChangedByOperatorID: operatorID,
@@ -313,9 +313,9 @@ func (c *CardHandler) ChangeRarity(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeRarityBoundary(cardID), revision,
-		func(state card.CardChangeRarityState) ([]domain.Event, error) {
-			return card.DecideCardChangeRarity(state, card.CardChangeRarityCommand{
+		ctx, c.store, card.ChangeRarityBoundary(cardID), revision,
+		func(state card.ChangeRarityState) ([]domain.Event, error) {
+			return card.DecideChangeRarity(state, card.ChangeRarityCommand{
 				CardID:              cardID,
 				Rarity:              rarity,
 				ChangedByOperatorID: operatorID,
@@ -346,9 +346,9 @@ func (c *CardHandler) ChangeCreatureElements(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeCreatureElementsBoundary(cardID), revision,
-		func(state card.CardChangeCreatureElementsState) ([]domain.Event, error) {
-			return card.DecideCardChangeCreatureElements(state, card.CardChangeCreatureElementsCommand{
+		ctx, c.store, card.ChangeCreatureElementsBoundary(cardID), revision,
+		func(state card.ChangeCreatureElementsState) ([]domain.Event, error) {
+			return card.DecideChangeCreatureElements(state, card.ChangeCreatureElementsCommand{
 				CardID:              cardID,
 				Elements:            elements,
 				ChangedByOperatorID: operatorID,
@@ -382,9 +382,9 @@ func (c *CardHandler) ChangeCreatureStats(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeCreatureStatsBoundary(cardID), revision,
-		func(state card.CardChangeCreatureStatsState) ([]domain.Event, error) {
-			return card.DecideCardChangeCreatureStats(state, card.CardChangeCreatureStatsCommand{
+		ctx, c.store, card.ChangeCreatureStatsBoundary(cardID), revision,
+		func(state card.ChangeCreatureStatsState) ([]domain.Event, error) {
+			return card.DecideChangeCreatureStats(state, card.ChangeCreatureStatsCommand{
 				CardID:              cardID,
 				Attack:              attack,
 				HitPoints:           hitPoints,
@@ -411,11 +411,11 @@ func (c *CardHandler) ChangeCreaturePlacementRestrictions(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeCreaturePlacementRestrictionsBoundary(cardID), revision,
-		func(state card.CardChangeCreaturePlacementRestrictionsState) ([]domain.Event, error) {
-			return card.DecideCardChangeCreaturePlacementRestrictions(
+		ctx, c.store, card.ChangeCreaturePlacementRestrictionsBoundary(cardID), revision,
+		func(state card.ChangeCreaturePlacementRestrictionsState) ([]domain.Event, error) {
+			return card.DecideChangeCreaturePlacementRestrictions(
 				state,
-				card.CardChangeCreaturePlacementRestrictionsCommand{
+				card.ChangeCreaturePlacementRestrictionsCommand{
 					CardID:                cardID,
 					PlacementRestrictions: restrictions,
 					ChangedByOperatorID:   operatorID,
@@ -443,9 +443,9 @@ func (c *CardHandler) ChangeCreatureItemRestrictions(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeCreatureItemRestrictionsBoundary(cardID), revision,
-		func(state card.CardChangeCreatureItemRestrictionsState) ([]domain.Event, error) {
-			return card.DecideCardChangeCreatureItemRestrictions(state, card.CardChangeCreatureItemRestrictionsCommand{
+		ctx, c.store, card.ChangeCreatureItemRestrictionsBoundary(cardID), revision,
+		func(state card.ChangeCreatureItemRestrictionsState) ([]domain.Event, error) {
+			return card.DecideChangeCreatureItemRestrictions(state, card.ChangeCreatureItemRestrictionsCommand{
 				CardID:              cardID,
 				ItemRestrictions:    restrictions,
 				ChangedByOperatorID: operatorID,
@@ -482,9 +482,9 @@ func (c *CardHandler) ChangeCreatureEffects(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeCreatureEffectsBoundary(cardID), revision,
-		func(state card.CardChangeCreatureEffectsState) ([]domain.Event, error) {
-			return card.DecideCardChangeCreatureEffects(state, card.CardChangeCreatureEffectsCommand{
+		ctx, c.store, card.ChangeCreatureEffectsBoundary(cardID), revision,
+		func(state card.ChangeCreatureEffectsState) ([]domain.Event, error) {
+			return card.DecideChangeCreatureEffects(state, card.ChangeCreatureEffectsCommand{
 				CardID:              cardID,
 				Effects:             effects,
 				ChangedByOperatorID: operatorID,
@@ -513,9 +513,9 @@ func (c *CardHandler) ChangeItemCategory(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeItemCategoryBoundary(cardID), revision,
-		func(state card.CardChangeItemCategoryState) ([]domain.Event, error) {
-			return card.DecideCardChangeItemCategory(state, card.CardChangeItemCategoryCommand{
+		ctx, c.store, card.ChangeItemCategoryBoundary(cardID), revision,
+		func(state card.ChangeItemCategoryState) ([]domain.Event, error) {
+			return card.DecideChangeItemCategory(state, card.ChangeItemCategoryCommand{
 				CardID:              cardID,
 				Category:            category,
 				ChangedByOperatorID: operatorID,
@@ -541,9 +541,9 @@ func (c *CardHandler) ChangeItemEffects(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeItemEffectsBoundary(cardID), revision,
-		func(state card.CardChangeItemEffectsState) ([]domain.Event, error) {
-			return card.DecideCardChangeItemEffects(state, card.CardChangeItemEffectsCommand{
+		ctx, c.store, card.ChangeItemEffectsBoundary(cardID), revision,
+		func(state card.ChangeItemEffectsState) ([]domain.Event, error) {
+			return card.DecideChangeItemEffects(state, card.ChangeItemEffectsCommand{
 				CardID:              cardID,
 				Effects:             effects,
 				ChangedByOperatorID: operatorID,
@@ -571,9 +571,9 @@ func (c *CardHandler) ChangeSpellEffect(
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardChangeSpellEffectBoundary(cardID), revision,
-		func(state card.CardChangeSpellEffectState) ([]domain.Event, error) {
-			return card.DecideCardChangeSpellEffect(state, card.CardChangeSpellEffectCommand{
+		ctx, c.store, card.ChangeSpellEffectBoundary(cardID), revision,
+		func(state card.ChangeSpellEffectState) ([]domain.Event, error) {
+			return card.DecideChangeSpellEffect(state, card.ChangeSpellEffectCommand{
 				CardID:              cardID,
 				Effect:              spellEffect,
 				ChangedByOperatorID: operatorID,
@@ -598,9 +598,9 @@ func (c *CardHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, 
 		return ChangedCard{}, err
 	}
 	next, err := domain.ExecuteSince(
-		ctx, c.store, card.CardRenameBoundary(cardID, name), revision,
-		func(state card.CardRenameState) ([]domain.Event, error) {
-			return card.DecideCardRename(state, card.CardRenameCommand{
+		ctx, c.store, card.RenameBoundary(cardID, name), revision,
+		func(state card.RenameState) ([]domain.Event, error) {
+			return card.DecideRename(state, card.RenameCommand{
 				CardID:              cardID,
 				Name:                name,
 				ChangedByOperatorID: operatorID,

@@ -9,55 +9,55 @@ import (
 
 // 削除はすべての面を終えるので、性能・ライフサイクル・名前の持ち主のタグに書き、どれかが画面の見た時点より後に変わっていれば断る。
 // 今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版から書く（domain.WriteVersions）
-func GrantDeckDeleteBoundary(grantDeckID ID) domain.Boundary[GrantDeckDeleteState] {
+func DeleteBoundary(grantDeckID ID) domain.Boundary[DeleteState] {
 	writeTags := []domain.Tag{
-		GrantDeckSpecTag(grantDeckID),
-		GrantDeckLifecycleTag(grantDeckID),
-		GrantDeckNameOwnerTag(grantDeckID),
+		SpecTag(grantDeckID),
+		LifecycleTag(grantDeckID),
+		NameOwnerTag(grantDeckID),
 	}
 	return domain.NewBoundary(
 		writeTags, nil,
-		func(events []domain.RecordedEvent) (GrantDeckDeleteState, error) {
-			return EvolveGrantDeckDelete(grantDeckID, events)
+		func(events []domain.RecordedEvent) (DeleteState, error) {
+			return EvolveDelete(grantDeckID, events)
 		},
 	)
 }
 
-type GrantDeckDeleteCommand struct {
+type DeleteCommand struct {
 	GrantDeckID         ID
 	DeletedByOperatorID operator.ID
 }
 
 // 削除は準備中かを見て、今の名前を手放す
-type GrantDeckDeleteState struct {
+type DeleteState struct {
 	Status Status
 	Name   Name
 }
 
-func EvolveGrantDeckDelete(grantDeckID ID, events []domain.RecordedEvent) (GrantDeckDeleteState, error) {
+func EvolveDelete(grantDeckID ID, events []domain.RecordedEvent) (DeleteState, error) {
 	status, err := existingStatus(grantDeckID, events)
 	if err != nil {
-		return GrantDeckDeleteState{}, err
+		return DeleteState{}, err
 	}
 	current, registered, err := evolveCurrentName(grantDeckID, events)
 	if err != nil {
-		return GrantDeckDeleteState{}, err
+		return DeleteState{}, err
 	}
 	// 登録は配布デッキと名前を 1 回で保存するので、配布デッキがあれば名前もある
 	if !registered {
-		return GrantDeckDeleteState{}, ErrInvalidGrantDeckNameState
+		return DeleteState{}, ErrInvalidGrantDeckNameState
 	}
-	return GrantDeckDeleteState{Status: status, Name: current}, nil
+	return DeleteState{Status: status, Name: current}, nil
 }
 
 // 準備中だけ消せる（公開したものはスターターセットから使われうるため）。名前も手放す
-func DecideGrantDeckDelete(
-	state GrantDeckDeleteState, cmd GrantDeckDeleteCommand, now time.Time,
+func DecideDelete(
+	state DeleteState, cmd DeleteCommand, now time.Time,
 ) ([]domain.Event, error) {
 	if state.Status != StatusDraft {
 		return nil, ErrNotDraft
 	}
-	event := &GrantDeckDeletedEvent{
+	event := &DeletedEvent{
 		EventMeta:           domain.NewEventMeta(now),
 		GrantDeckID:         cmd.GrantDeckID,
 		Name:                state.Name,

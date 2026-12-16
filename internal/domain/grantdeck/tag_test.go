@@ -8,6 +8,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck/grantdecktest"
 )
 
-func TestGrantDeckNameTag_UsesNormalizedName(t *testing.T) {
-	require.Equal(t, grantdeck.GrantDeckNameTag(grantdecktest.Name(t, " abc ")), grantdeck.GrantDeckNameTag(grantdecktest.Name(t, "ＡＢＣ")))
+func TestNameTag_UsesNormalizedName(t *testing.T) {
+	require.Equal(t, grantdeck.NameTag(grantdecktest.Name(t, " abc ")), grantdeck.NameTag(grantdecktest.Name(t, "ＡＢＣ")))
 }

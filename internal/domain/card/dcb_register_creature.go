@@ -11,17 +11,17 @@ import (
 
 // 登録の境界。書くタグは、発行した ID の性能・ライフサイクル・名前の持ち主のタグと、名前のタグ。
 // ID は識別子を発行してから決まるので、登録は ID を発行した後に境界を作る
-func CardRegisterCreatureBoundary(cardID ID, name Name) domain.Boundary[CardRegisterCreatureState] {
+func RegisterCreatureBoundary(cardID ID, name Name) domain.Boundary[RegisterCreatureState] {
 	return domain.NewBoundary(
 		registrationTags(cardID, name), nil,
-		func(events []domain.RecordedEvent) (CardRegisterCreatureState, error) {
-			return EvolveCardRegisterCreature(cardID, name, events)
+		func(events []domain.RecordedEvent) (RegisterCreatureState, error) {
+			return EvolveRegisterCreature(cardID, name, events)
 		},
 	)
 }
 
 // 登録はカードと名前を 1 つの事実として決める（登録のイベントと名前の登録のイベントを 1 回で保存する）
-type CardRegisterCreatureCommand struct {
+type RegisterCreatureCommand struct {
 	CardID                 ID
 	PublicID               uuid.UUID
 	Name                   Name
@@ -29,29 +29,29 @@ type CardRegisterCreatureCommand struct {
 }
 
 // 登録の State。3 つの種類で判断は同じだが、コマンドごとに分ける
-type CardRegisterCreatureState struct {
+type RegisterCreatureState struct {
 	// 発行した ID のカードがもう登録されている（ID の使い回しで、コードの誤り）
 	Registered bool
 	// 名前をほかのカードが使っている
 	NameUsed bool
 }
 
-func EvolveCardRegisterCreature(
+func EvolveRegisterCreature(
 	cardID ID, name Name, events []domain.RecordedEvent,
-) (CardRegisterCreatureState, error) {
+) (RegisterCreatureState, error) {
 	registered, nameUsed, err := evolveRegistration(cardID, name, events)
-	return CardRegisterCreatureState{Registered: registered, NameUsed: nameUsed}, err
+	return RegisterCreatureState{Registered: registered, NameUsed: nameUsed}, err
 }
 
 // 登録は、カードの登録と名前の登録の 2 つのイベントを返す（1 つの事実なので 1 つの Decide にする）。
 // 名簿は種類をまたいで 1 つなので、クリーチャーが使う名前はアイテム・スペルにも使えない
-func DecideCardRegisterCreature(
-	state CardRegisterCreatureState, cmd CardRegisterCreatureCommand, now time.Time,
+func DecideRegisterCreature(
+	state RegisterCreatureState, cmd RegisterCreatureCommand, now time.Time,
 ) ([]domain.Event, error) {
 	if err := checkRegistration(state.Registered, state.NameUsed); err != nil {
 		return nil, err
 	}
-	event := &CardCreatureRegisteredEvent{
+	event := &CreatureRegisteredEvent{
 		EventMeta:              domain.NewEventMeta(now),
 		CardID:                 cmd.CardID,
 		PublicID:               cmd.PublicID,

@@ -37,7 +37,7 @@ func decodeStarterSetNameRegisteredEvent(meta domain.EventMeta, _ int, payload [
 	return event, nil
 }
 
-// 名簿の上で、このスターターセットの名前を変えた事実。前の名前を持つ理由は card.CardNameChangedEvent と同じ
+// 名簿の上で、このスターターセットの名前を変えた事実。前の名前を持つ理由は card.NameChangedEvent と同じ
 type StarterSetNameChangedEvent struct {
 	domain.EventMeta
 	PreviousName        Name

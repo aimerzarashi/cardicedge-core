@@ -10,7 +10,7 @@ import (
 )
 
 // 保存した payload から同じイベントに戻る（名前は Go の項目名。項目名を変えると保存済みのイベントが読めなくなる）
-func TestGrantDeckEvents_PayloadRoundTrips(t *testing.T) {
+func TestEvents_PayloadRoundTrips(t *testing.T) {
 	f := newFixture(t)
 	draft := f.draft(t)
 	published := f.published(t)

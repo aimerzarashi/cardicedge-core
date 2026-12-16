@@ -79,9 +79,9 @@ func decide[S, C any](t *testing.T, b domain.Boundary[S], decideFunc func(S, C, 
 func (f fixture) registerCreature(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	cardName := cardtest.Name(t, name)
-	events, err := card.DecideCardRegisterCreature(
-		evolve(t, card.CardRegisterCreatureBoundary(f.id, cardName), history...),
-		card.CardRegisterCreatureCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID},
+	events, err := card.DecideRegisterCreature(
+		evolve(t, card.RegisterCreatureBoundary(f.id, cardName), history...),
+		card.RegisterCreatureCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID},
 		registeredAt,
 	)
 	require.NoError(t, err)
@@ -91,9 +91,9 @@ func (f fixture) registerCreature(t *testing.T, name string, history ...domain.E
 func (f fixture) registerItem(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	cardName := cardtest.Name(t, name)
-	events, err := card.DecideCardRegisterItem(
-		evolve(t, card.CardRegisterItemBoundary(f.id, cardName), history...),
-		card.CardRegisterItemCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID},
+	events, err := card.DecideRegisterItem(
+		evolve(t, card.RegisterItemBoundary(f.id, cardName), history...),
+		card.RegisterItemCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID},
 		registeredAt,
 	)
 	require.NoError(t, err)
@@ -103,9 +103,9 @@ func (f fixture) registerItem(t *testing.T, name string, history ...domain.Event
 func (f fixture) registerSpell(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	cardName := cardtest.Name(t, name)
-	events, err := card.DecideCardRegisterSpell(
-		evolve(t, card.CardRegisterSpellBoundary(f.id, cardName), history...),
-		card.CardRegisterSpellCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID},
+	events, err := card.DecideRegisterSpell(
+		evolve(t, card.RegisterSpellBoundary(f.id, cardName), history...),
+		card.RegisterSpellCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID},
 		registeredAt,
 	)
 	require.NoError(t, err)
@@ -120,12 +120,12 @@ func (f fixture) other(t *testing.T, value int64) fixture {
 
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, card.CardPublishBoundary(f.id), card.DecideCardPublish, card.CardPublishCommand{CardID: f.id, PublishedByOperatorID: f.operatorID}, history...)
+	return decide(t, card.PublishBoundary(f.id), card.DecidePublish, card.PublishCommand{CardID: f.id, PublishedByOperatorID: f.operatorID}, history...)
 }
 
 func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, card.CardRetireBoundary(f.id), card.DecideCardRetire, card.CardRetireCommand{CardID: f.id, RetiredByOperatorID: f.operatorID}, history...)
+	return decide(t, card.RetireBoundary(f.id), card.DecideRetire, card.RetireCommand{CardID: f.id, RetiredByOperatorID: f.operatorID}, history...)
 }
 
 // 準備中・公開中・使用不可のクリーチャーの記録
@@ -148,13 +148,13 @@ func (f fixture) retired(t *testing.T) []domain.Event {
 
 func (f fixture) status(t *testing.T, history ...domain.Event) card.Status {
 	t.Helper()
-	return evolve(t, card.CardPublishBoundary(f.id), history...).Status
+	return evolve(t, card.PublishBoundary(f.id), history...).Status
 }
 
 func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	cardName := cardtest.Name(t, name)
-	return decide(t, card.CardRenameBoundary(f.id, cardName), card.DecideCardRename, card.CardRenameCommand{CardID: f.id, Name: cardName, ChangedByOperatorID: f.operatorID}, history...)
+	return decide(t, card.RenameBoundary(f.id, cardName), card.DecideRename, card.RenameCommand{CardID: f.id, Name: cardName, ChangedByOperatorID: f.operatorID}, history...)
 }
 
 // 判断して、出たイベントを記録の後ろに足す

@@ -187,7 +187,7 @@ func registeredCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &card.CardCreatureRegisteredEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.CreatureRegisteredEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }
@@ -196,7 +196,7 @@ func publishedCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	events := registeredCards(t, values...)
 	for _, value := range values {
-		events = append(events, &card.CardPublishedEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.PublishedEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }
@@ -205,7 +205,7 @@ func retiredCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &card.CardRetiredEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.RetiredEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }

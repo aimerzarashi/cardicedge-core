@@ -9,11 +9,11 @@ import (
 )
 
 // 公開はカードの構成を見ないので、空のデッキも公開できる（合計は使うときに確かめる。2026-12-11 オーナー。core#223）
-func TestDecideGrantDeckPublish_PublishesWithoutCheckingTheCards(t *testing.T) {
+func TestDecidePublish_PublishesWithoutCheckingTheCards(t *testing.T) {
 	f := newFixture(t)
 
 	events := f.publish(t, f.draft(t)...)
 
-	require.Equal(t, []domain.Event{&grantdeck.GrantDeckPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), GrantDeckID: f.id, PublishedByOperatorID: f.operatorID}}, events)
-	require.Equal(t, []domain.Tag{grantdeck.GrantDeckLifecycleTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Event{&grantdeck.PublishedEvent{EventMeta: domain.NewEventMeta(changedAt), GrantDeckID: f.id, PublishedByOperatorID: f.operatorID}}, events)
+	require.Equal(t, []domain.Tag{grantdeck.LifecycleTag(f.id)}, events[0].Tags())
 }

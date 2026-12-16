@@ -115,27 +115,27 @@ func loadGrantDeckState[S any](t *testing.T, ctx context.Context, d deckTest, pu
 	return state, b.Position(loaded)
 }
 
-func (d deckTest) loadGrantDeckCards(t *testing.T, ctx context.Context, publicID uuid.UUID) grantdeck.GrantDeckSetCardCountsState {
+func (d deckTest) loadGrantDeckCards(t *testing.T, ctx context.Context, publicID uuid.UUID) grantdeck.SetCardCountsState {
 	t.Helper()
-	state, _ := loadGrantDeckState(t, ctx, d, publicID, func(grantDeckID grantdeck.ID) domain.Boundary[grantdeck.GrantDeckSetCardCountsState] {
-		return grantdeck.GrantDeckSetCardCountsBoundary(grantDeckID, nil)
+	state, _ := loadGrantDeckState(t, ctx, d, publicID, func(grantDeckID grantdeck.ID) domain.Boundary[grantdeck.SetCardCountsState] {
+		return grantdeck.SetCardCountsBoundary(grantDeckID, nil)
 	})
 	return state
 }
 
 func (d deckTest) loadGrantDeckStatus(t *testing.T, ctx context.Context, publicID uuid.UUID) grantdeck.Status {
 	t.Helper()
-	state, _ := loadGrantDeckState(t, ctx, d, publicID, grantdeck.GrantDeckPublishBoundary)
+	state, _ := loadGrantDeckState(t, ctx, d, publicID, grantdeck.PublishBoundary)
 	return state.Status
 }
 
 // 名前の変更の境界で読んだ今の名前と、名前のイベントの位置
-func (d deckTest) loadGrantDeckName(t *testing.T, ctx context.Context, publicID uuid.UUID, nameValue string) (grantdeck.GrantDeckRenameState, int64) {
+func (d deckTest) loadGrantDeckName(t *testing.T, ctx context.Context, publicID uuid.UUID, nameValue string) (grantdeck.RenameState, int64) {
 	t.Helper()
 	name, err := grantdeck.NewName(nameValue)
 	require.NoError(t, err)
-	return loadGrantDeckState(t, ctx, d, publicID, func(grantDeckID grantdeck.ID) domain.Boundary[grantdeck.GrantDeckRenameState] {
-		return grantdeck.GrantDeckRenameBoundary(grantDeckID, name)
+	return loadGrantDeckState(t, ctx, d, publicID, func(grantDeckID grantdeck.ID) domain.Boundary[grantdeck.RenameState] {
+		return grantdeck.RenameBoundary(grantDeckID, name)
 	})
 }
 

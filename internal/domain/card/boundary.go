@@ -6,7 +6,7 @@ import (
 
 func registrationTags(cardID ID, name Name) []domain.Tag {
 	return []domain.Tag{
-		CardSpecTag(cardID), CardLifecycleTag(cardID), CardNameTag(name), CardNameOwnerTag(cardID),
+		SpecTag(cardID), LifecycleTag(cardID), NameTag(name), NameOwnerTag(cardID),
 	}
 }
 
@@ -15,7 +15,7 @@ func lifecycleBoundary[S any](
 	cardID ID, evolve func(ID, []domain.RecordedEvent) (S, error),
 ) domain.Boundary[S] {
 	return domain.NewBoundary(
-		[]domain.Tag{CardLifecycleTag(cardID)}, nil,
+		[]domain.Tag{LifecycleTag(cardID)}, nil,
 		func(events []domain.RecordedEvent) (S, error) {
 			return evolve(cardID, events)
 		},
@@ -27,7 +27,7 @@ func specBoundary[S any](
 	cardID ID, evolve func(ID, []domain.RecordedEvent) (S, error),
 ) domain.Boundary[S] {
 	return domain.NewBoundary(
-		[]domain.Tag{CardSpecTag(cardID)}, nil,
+		[]domain.Tag{SpecTag(cardID)}, nil,
 		func(events []domain.RecordedEvent) (S, error) {
 			return evolve(cardID, events)
 		},

@@ -11,18 +11,18 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck/grantdecktest"
 )
 
-func TestEvolveGrantDeck_RejectsGrantDeckNotRegisteredOrDeleted(t *testing.T) {
+func TestEvolve_RejectsGrantDeckNotRegisteredOrDeleted(t *testing.T) {
 	f := newFixture(t)
 	draft := f.draft(t)
 	deleted := then(draft, f.delete(t, draft...))
 	name := grantdecktest.Name(t, "水のデッキ")
 
 	for _, history := range [][]domain.Event{nil, deleted} {
-		_, setCounts := grantdeck.GrantDeckSetCardCountsBoundary(f.id, nil).Evolve(load(grantdeck.GrantDeckSetCardCountsBoundary(f.id, nil), history...))
-		_, publish := grantdeck.GrantDeckPublishBoundary(f.id).Evolve(load(grantdeck.GrantDeckPublishBoundary(f.id), history...))
-		_, retire := grantdeck.GrantDeckRetireBoundary(f.id).Evolve(load(grantdeck.GrantDeckRetireBoundary(f.id), history...))
-		_, rename := grantdeck.GrantDeckRenameBoundary(f.id, name).Evolve(load(grantdeck.GrantDeckRenameBoundary(f.id, name), history...))
-		_, deleteErr := grantdeck.GrantDeckDeleteBoundary(f.id).Evolve(load(grantdeck.GrantDeckDeleteBoundary(f.id), history...))
+		_, setCounts := grantdeck.SetCardCountsBoundary(f.id, nil).Evolve(load(grantdeck.SetCardCountsBoundary(f.id, nil), history...))
+		_, publish := grantdeck.PublishBoundary(f.id).Evolve(load(grantdeck.PublishBoundary(f.id), history...))
+		_, retire := grantdeck.RetireBoundary(f.id).Evolve(load(grantdeck.RetireBoundary(f.id), history...))
+		_, rename := grantdeck.RenameBoundary(f.id, name).Evolve(load(grantdeck.RenameBoundary(f.id, name), history...))
+		_, deleteErr := grantdeck.DeleteBoundary(f.id).Evolve(load(grantdeck.DeleteBoundary(f.id), history...))
 
 		require.ErrorIs(t, setCounts, grantdeck.ErrGrantDeckNotFound)
 		require.ErrorIs(t, publish, grantdeck.ErrGrantDeckNotFound)
@@ -33,14 +33,14 @@ func TestEvolveGrantDeck_RejectsGrantDeckNotRegisteredOrDeleted(t *testing.T) {
 }
 
 // 1 回の Load にほかの面・リソースのイベントが並んでも、それぞれのタグを持つイベントだけを当てる
-func TestEvolveGrantDeck_AppliesOnlyEventsWithItsTag(t *testing.T) {
+func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedCards(t, 1))
 	history = then(history, f.setCounts(t, f.setCountsCommand(t, map[int64]int{1: 2}), history...))
 	history = then(history, f.publish(t, history...))
 
-	cards, cardsErr := grantdeck.EvolveGrantDeckSetCardCounts(f.id, nil, recordedEvents(history...))
-	status, statusErr := grantdeck.EvolveGrantDeckPublish(f.id, recordedEvents(history...))
+	cards, cardsErr := grantdeck.EvolveSetCardCounts(f.id, nil, recordedEvents(history...))
+	status, statusErr := grantdeck.EvolvePublish(f.id, recordedEvents(history...))
 
 	require.NoError(t, cardsErr)
 	require.NoError(t, statusErr)

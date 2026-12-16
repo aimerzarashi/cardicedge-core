@@ -8,31 +8,31 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func CardChangeCreatureEffectsBoundary(cardID ID) domain.Boundary[CardChangeCreatureEffectsState] {
-	return specBoundary(cardID, EvolveCardChangeCreatureEffects)
+func ChangeCreatureEffectsBoundary(cardID ID) domain.Boundary[ChangeCreatureEffectsState] {
+	return specBoundary(cardID, EvolveChangeCreatureEffects)
 }
 
 // 変えた後の並びの全体
-type CardChangeCreatureEffectsCommand struct {
+type ChangeCreatureEffectsCommand struct {
 	CardID              ID
 	Effects             effect.Effects
 	ChangedByOperatorID operator.ID
 }
 
-type CardChangeCreatureEffectsState struct {
+type ChangeCreatureEffectsState struct {
 	Creature bool
 	Effects  effect.Effects
 }
 
-func EvolveCardChangeCreatureEffects(
+func EvolveChangeCreatureEffects(
 	cardID ID, events []domain.RecordedEvent,
-) (CardChangeCreatureEffectsState, error) {
+) (ChangeCreatureEffectsState, error) {
 	spec, creature, err := existingCreature(cardID, events)
-	return CardChangeCreatureEffectsState{Creature: creature, Effects: spec.Effects}, err
+	return ChangeCreatureEffectsState{Creature: creature, Effects: spec.Effects}, err
 }
 
-func DecideCardChangeCreatureEffects(
-	state CardChangeCreatureEffectsState, cmd CardChangeCreatureEffectsCommand, now time.Time,
+func DecideChangeCreatureEffects(
+	state ChangeCreatureEffectsState, cmd ChangeCreatureEffectsCommand, now time.Time,
 ) ([]domain.Event, error) {
 	if !state.Creature {
 		return nil, ErrNotCreature
@@ -43,7 +43,7 @@ func DecideCardChangeCreatureEffects(
 	if err := checkCreatureEffects(cmd.Effects); err != nil {
 		return nil, err
 	}
-	event := &CardCreatureEffectsChangedEvent{
+	event := &CreatureEffectsChangedEvent{
 		EventMeta:           domain.NewEventMeta(now),
 		CardID:              cmd.CardID,
 		Effects:             cmd.Effects,
