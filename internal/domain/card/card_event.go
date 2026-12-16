@@ -339,7 +339,9 @@ func (*CardCreatureItemRestrictionsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeCardCreatureItemRestrictionsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+func decodeCardCreatureItemRestrictionsChangedEvent(
+	meta domain.EventMeta, _ int, payload []byte,
+) (domain.Event, error) {
 	event := &CardCreatureItemRestrictionsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
@@ -354,7 +356,9 @@ type CardCreaturePlacementRestrictionsChangedEvent struct {
 	ChangedByOperatorID   operator.ID
 }
 
-var cardCreaturePlacementRestrictionsChangedEventName = domain.NewEventName("CardCreaturePlacementRestrictionsChangedEvent")
+var cardCreaturePlacementRestrictionsChangedEventName = domain.NewEventName(
+	"CardCreaturePlacementRestrictionsChangedEvent",
+)
 
 func (*CardCreaturePlacementRestrictionsChangedEvent) isCardEvent() {}
 
@@ -370,7 +374,9 @@ func (*CardCreaturePlacementRestrictionsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeCardCreaturePlacementRestrictionsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+func decodeCardCreaturePlacementRestrictionsChangedEvent(
+	meta domain.EventMeta, _ int, payload []byte,
+) (domain.Event, error) {
 	event := &CardCreaturePlacementRestrictionsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err

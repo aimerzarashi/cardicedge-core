@@ -4,24 +4,43 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態を受け取らない理由と、読んだ値を受け取る理由は、メールアドレスの名簿と同じ
+// 読んだイベントのうち、そのアカウントのタグを持つものだけを当てる（境界は複数のタグを 1 回で読むため）
 func EvolveOperatorAccount(account Account, events []domain.RecordedEvent) (OperatorAccountState, error) {
-	state := OperatorAccountState{Operators: map[Account]ID{}, Versions: domain.NewVersions(OperatorAccountTag(account))}
+	tag := OperatorAccountTag(account)
+	var state OperatorAccountState
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, operatorAccountTagType) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
 		case *OperatorAccountLinkedEvent:
 			// 名簿の判定を通らずに同じアカウントが 2 人目に紐づくのは、壊れた記録
-			if _, linked := state.Operators[e.Account()]; linked {
+			if state.Linked {
 				return OperatorAccountState{}, ErrInvalidOperatorAccountState
 			}
-			state.Operators[e.Account()] = e.OperatorID
+			state = OperatorAccountState{Operator: e.OperatorID, Linked: true}
 		default:
 			return OperatorAccountState{}, ErrInvalidOperatorAccountState
 		}
-		state.Versions = state.Versions.Refresh(recorded.Tags)
 	}
 	return state, nil
+}
+
+func EvolveOperatorAccountLink(
+	account Account, email Email, events []domain.RecordedEvent,
+) (OperatorAccountLinkState, error) {
+	accountState, err := EvolveOperatorAccount(account, events)
+	if err != nil {
+		return OperatorAccountLinkState{}, err
+	}
+	roster, err := evolveEmailRoster(email, events)
+	if err != nil {
+		return OperatorAccountLinkState{}, err
+	}
+	return OperatorAccountLinkState{
+		Account:         accountState,
+		EmailUser:       roster.user,
+		EmailRegistered: roster.registered,
+		EmailLinked:     roster.linked,
+	}, nil
 }

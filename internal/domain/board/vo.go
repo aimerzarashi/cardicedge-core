@@ -139,7 +139,10 @@ type DefaultRules struct {
 }
 
 // 上限は持たない（要るなら studio_rules に入れる）。違反は errors.Join でまとめて返し、呼ぶ側が errors.Is で項目ごとに分ける
-func NewDefaultRules(targetMagic, startingMagic, lapBonus, checkpointBonus, roundLimit, diceMin, diceMax, baseLandValue, lapBonusPerTerritory int) (DefaultRules, error) {
+func NewDefaultRules(
+	targetMagic, startingMagic, lapBonus, checkpointBonus, roundLimit,
+	diceMin, diceMax, baseLandValue, lapBonusPerTerritory int,
+) (DefaultRules, error) {
 	var errs []error
 	if targetMagic < 1 {
 		errs = append(errs, ErrTargetMagicTooSmall)
@@ -177,17 +180,30 @@ func NewDefaultRules(targetMagic, startingMagic, lapBonus, checkpointBonus, roun
 		return DefaultRules{}, errors.Join(errs...)
 	}
 	return DefaultRules{
-		TargetMagic: targetMagic, StartingMagic: startingMagic, LapBonus: lapBonus, CheckpointBonus: checkpointBonus,
-		RoundLimit: roundLimit, DiceMin: diceMin, DiceMax: diceMax, BaseLandValue: baseLandValue, LapBonusPerTerritory: lapBonusPerTerritory,
+		TargetMagic:          targetMagic,
+		StartingMagic:        startingMagic,
+		LapBonus:             lapBonus,
+		CheckpointBonus:      checkpointBonus,
+		RoundLimit:           roundLimit,
+		DiceMin:              diceMin,
+		DiceMax:              diceMax,
+		BaseLandValue:        baseLandValue,
+		LapBonusPerTerritory: lapBonusPerTerritory,
 	}, nil
 }
 
 // 登録の直後の既定のルール。定数が決まりを満たすことはテストで確かめる
 func InitialDefaultRules() DefaultRules {
 	return DefaultRules{
-		TargetMagic: DefaultTargetMagic, StartingMagic: DefaultStartingMagic,
-		LapBonus: DefaultLapBonus, CheckpointBonus: DefaultCheckpointBonus,
-		RoundLimit: DefaultRoundLimit, DiceMin: DefaultDiceMin, DiceMax: DefaultDiceMax, BaseLandValue: DefaultBaseLandValue, LapBonusPerTerritory: DefaultLapBonusPerTerritory,
+		TargetMagic:          DefaultTargetMagic,
+		StartingMagic:        DefaultStartingMagic,
+		LapBonus:             DefaultLapBonus,
+		CheckpointBonus:      DefaultCheckpointBonus,
+		RoundLimit:           DefaultRoundLimit,
+		DiceMin:              DefaultDiceMin,
+		DiceMax:              DefaultDiceMax,
+		BaseLandValue:        DefaultBaseLandValue,
+		LapBonusPerTerritory: DefaultLapBonusPerTerritory,
 	}
 }
 
@@ -476,25 +492,35 @@ func ValidateLayout(size Size, tiles []Tile, connections []Connection, pairs []P
 		pos := tile.Position
 		inRange := true
 		if pos.X.Int() >= size.Width.Int() {
-			violations = append(violations, LayoutViolation{Subject: SubjectTile, Index: i, Part: PartX, Reason: ReasonOutOfRange})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectTile, Index: i, Part: PartX, Reason: ReasonOutOfRange,
+			})
 			inRange = false
 		}
 		if pos.Y.Int() >= size.Height.Int() {
-			violations = append(violations, LayoutViolation{Subject: SubjectTile, Index: i, Part: PartY, Reason: ReasonOutOfRange})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectTile, Index: i, Part: PartY, Reason: ReasonOutOfRange,
+			})
 			inRange = false
 		}
 		// 座標の誤りとは別に示せるよう、格子の外のマスでも調べる
 		switch {
 		case tile.Kind == TileKindLand && tile.Element == "":
-			violations = append(violations, LayoutViolation{Subject: SubjectTile, Index: i, Part: PartElement, Reason: ReasonElementRequired})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectTile, Index: i, Part: PartElement, Reason: ReasonElementRequired,
+			})
 		case tile.Kind != TileKindLand && tile.Element != "":
-			violations = append(violations, LayoutViolation{Subject: SubjectTile, Index: i, Part: PartElement, Reason: ReasonElementNotAllowed})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectTile, Index: i, Part: PartElement, Reason: ReasonElementNotAllowed,
+			})
 		}
 		if !inRange {
 			continue
 		}
 		if _, ok := placed[pos]; ok {
-			violations = append(violations, LayoutViolation{Subject: SubjectTile, Index: i, Part: PartWhole, Reason: ReasonDuplicatedTile})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectTile, Index: i, Part: PartWhole, Reason: ReasonDuplicatedTile,
+			})
 			continue
 		}
 		placed[pos] = tile.Kind
@@ -503,17 +529,25 @@ func ValidateLayout(size Size, tiles []Tile, connections []Connection, pairs []P
 	seen := make(map[Connection]struct{}, len(connections))
 	for i, connection := range connections {
 		if _, ok := placed[connection.A]; !ok {
-			violations = append(violations, LayoutViolation{Subject: SubjectConnection, Index: i, Part: PartA, Reason: ReasonTileNotFound})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectConnection, Index: i, Part: PartA, Reason: ReasonTileNotFound,
+			})
 		}
 		if _, ok := placed[connection.B]; !ok {
-			violations = append(violations, LayoutViolation{Subject: SubjectConnection, Index: i, Part: PartB, Reason: ReasonTileNotFound})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectConnection, Index: i, Part: PartB, Reason: ReasonTileNotFound,
+			})
 		}
 		if !connection.A.adjacentTo(connection.B) {
-			violations = append(violations, LayoutViolation{Subject: SubjectConnection, Index: i, Part: PartWhole, Reason: ReasonNotAdjacent})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectConnection, Index: i, Part: PartWhole, Reason: ReasonNotAdjacent,
+			})
 			continue
 		}
 		if _, ok := seen[connection]; ok {
-			violations = append(violations, LayoutViolation{Subject: SubjectConnection, Index: i, Part: PartWhole, Reason: ReasonDuplicatedConnection})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectConnection, Index: i, Part: PartWhole, Reason: ReasonDuplicatedConnection,
+			})
 			continue
 		}
 		seen[connection] = struct{}{}
@@ -527,37 +561,64 @@ func ValidateLayout(size Size, tiles []Tile, connections []Connection, pairs []P
 		kindA, okA := placed[pair.A]
 		kindB, okB := placed[pair.B]
 		if !okA {
-			violations = append(violations, LayoutViolation{Subject: SubjectPair, Index: i, Part: PartA, Reason: ReasonTileNotFound})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectPair, Index: i, Part: PartA, Reason: ReasonTileNotFound,
+			})
 		}
 		if !okB {
-			violations = append(violations, LayoutViolation{Subject: SubjectPair, Index: i, Part: PartB, Reason: ReasonTileNotFound})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectPair, Index: i, Part: PartB, Reason: ReasonTileNotFound,
+			})
 		}
 		if pair.A == pair.B {
-			violations = append(violations, LayoutViolation{Subject: SubjectPair, Index: i, Part: PartWhole, Reason: ReasonPairedWithSelf})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectPair, Index: i, Part: PartWhole, Reason: ReasonPairedWithSelf,
+			})
 			continue
 		}
 		if okA && !kindA.pairable() {
-			violations = append(violations, LayoutViolation{Subject: SubjectPair, Index: i, Part: PartA, Reason: ReasonNotPairableTile})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectPair, Index: i, Part: PartA, Reason: ReasonNotPairableTile,
+			})
 		}
 		if okB && !kindB.pairable() {
-			violations = append(violations, LayoutViolation{Subject: SubjectPair, Index: i, Part: PartB, Reason: ReasonNotPairableTile})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectPair, Index: i, Part: PartB, Reason: ReasonNotPairableTile,
+			})
 		}
 		if okA && okB && kindA.pairable() && kindB.pairable() && kindA != kindB {
-			violations = append(violations, LayoutViolation{Subject: SubjectPair, Index: i, Part: PartWhole, Reason: ReasonMixedPairKinds})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectPair, Index: i, Part: PartWhole, Reason: ReasonMixedPairKinds,
+			})
 		}
 		if len(violations) > before {
 			continue
 		}
 		if _, ok := seenPairs[pair]; ok {
-			violations = append(violations, LayoutViolation{Subject: SubjectPair, Index: i, Part: PartWhole, Reason: ReasonDuplicatedPair})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectPair,
+				Index:   i,
+				Part:    PartWhole,
+				Reason:  ReasonDuplicatedPair,
+			})
 			continue
 		}
 		seenPairs[pair] = struct{}{}
 		if _, ok := paired[pair.A]; ok {
-			violations = append(violations, LayoutViolation{Subject: SubjectPair, Index: i, Part: PartA, Reason: ReasonTileAlreadyPaired})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectPair,
+				Index:   i,
+				Part:    PartA,
+				Reason:  ReasonTileAlreadyPaired,
+			})
 		}
 		if _, ok := paired[pair.B]; ok {
-			violations = append(violations, LayoutViolation{Subject: SubjectPair, Index: i, Part: PartB, Reason: ReasonTileAlreadyPaired})
+			violations = append(violations, LayoutViolation{
+				Subject: SubjectPair,
+				Index:   i,
+				Part:    PartB,
+				Reason:  ReasonTileAlreadyPaired,
+			})
 		}
 		paired[pair.A] = struct{}{}
 		paired[pair.B] = struct{}{}
@@ -599,7 +660,12 @@ func NewLayout(size Size, tiles []Tile, connections []Connection, pairs []Pair) 
 
 // 登録の直後のレイアウト。マスもつながりも対も無い
 func EmptyLayout(size Size) Layout {
-	return Layout{size: size, tiles: map[Position]Tile{}, connections: map[Connection]struct{}{}, pairs: map[Pair]struct{}{}}
+	return Layout{
+		size:        size,
+		tiles:       map[Position]Tile{},
+		connections: map[Connection]struct{}{},
+		pairs:       map[Pair]struct{}{},
+	}
 }
 
 func (l Layout) Size() Size {

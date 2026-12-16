@@ -336,50 +336,51 @@ func (m npcMindsetTest) resolve(t *testing.T, ctx context.Context, publicID uuid
 }
 
 // コマンドと同じく、行動の種類の重みのタグで読む
-func (m npcMindsetTest) loadActionWeights(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.NPCMindsetActionWeights {
+func (m npcMindsetTest) loadActionWeights(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.NPCMindsetSetActionWeightsState {
 	t.Helper()
-	loaded, err := m.store.Load(ctx, npcmindset.NPCMindsetActionWeightsSpecTag(npcMindsetID))
-	require.NoError(t, err)
-	state, err := npcmindset.EvolveNPCMindsetActionWeights(npcmindset.NPCMindsetActionWeightsInitialState(npcMindsetID), loaded)
-	require.NoError(t, err)
-	current, ok := state.(npcmindset.NPCMindsetActionWeights)
-	require.True(t, ok)
-	return current
+	return loadNPCMindsetState(t, ctx, m, npcMindsetID, npcmindset.NPCMindsetSetActionWeightsBoundary)
 }
 
 // コマンドと同じく、採点基準の重みのタグで読む
-func (m npcMindsetTest) loadCriterionWeights(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.NPCMindsetCriterionWeights {
+func (m npcMindsetTest) loadCriterionWeights(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.NPCMindsetSetCriterionWeightsState {
 	t.Helper()
-	loaded, err := m.store.Load(ctx, npcmindset.NPCMindsetCriterionWeightsSpecTag(npcMindsetID))
-	require.NoError(t, err)
-	state, err := npcmindset.EvolveNPCMindsetCriterionWeights(npcmindset.NPCMindsetCriterionWeightsInitialState(npcMindsetID), loaded)
-	require.NoError(t, err)
-	current, ok := state.(npcmindset.NPCMindsetCriterionWeights)
-	require.True(t, ok)
-	return current
+	return loadNPCMindsetState(t, ctx, m, npcMindsetID, npcmindset.NPCMindsetSetCriterionWeightsBoundary)
 }
 
 // コマンドと同じく、ライフサイクルの状態のタグで読む
-func (m npcMindsetTest) loadLifecycle(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.NPCMindsetLifecycle {
+func (m npcMindsetTest) loadLifecycle(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.NPCMindsetPublishState {
 	t.Helper()
-	loaded, err := m.store.Load(ctx, npcmindset.NPCMindsetLifecycleTag(npcMindsetID))
-	require.NoError(t, err)
-	state, err := npcmindset.EvolveNPCMindsetLifecycle(npcmindset.NPCMindsetLifecycleInitialState(npcMindsetID), loaded)
-	require.NoError(t, err)
-	current, ok := state.(npcmindset.NPCMindsetLifecycle)
-	require.True(t, ok)
-	return current
+	return loadNPCMindsetState(t, ctx, m, npcMindsetID, npcmindset.NPCMindsetPublishBoundary)
 }
 
-func (m npcMindsetTest) loadName(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID, nameValue string) npcmindset.NPCMindsetNameState {
+func loadNPCMindsetState[S any](
+	t *testing.T, ctx context.Context, m npcMindsetTest, npcMindsetID npcmindset.ID, boundaryOf func(npcmindset.ID) domain.Boundary[S],
+) S {
+	t.Helper()
+	mindsetBoundary := boundaryOf(npcMindsetID)
+	loaded, err := m.store.Load(ctx, mindsetBoundary.Tags()...)
+	require.NoError(t, err)
+	state, err := mindsetBoundary.Evolve(loaded)
+	require.NoError(t, err)
+	return state
+}
+
+type npcMindsetNameInfo struct {
+	Current  npcmindset.Name
+	Position int64
+}
+
+// コマンドと同じく、思考パターンの名前のタグと 1 つの名前のタグで名簿を読む。Position はこの思考パターンの名前のイベントの最後の位置
+func (m npcMindsetTest) loadName(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID, nameValue string) npcMindsetNameInfo {
 	t.Helper()
 	name, err := npcmindset.NewName(nameValue)
 	require.NoError(t, err)
-	loaded, err := m.store.Load(ctx, npcmindset.NPCMindsetNameOwnerTag(npcMindsetID), npcmindset.NPCMindsetNameTag(name))
+	nameBoundary := npcmindset.NPCMindsetRenameBoundary(npcMindsetID, name)
+	loaded, err := m.store.Load(ctx, nameBoundary.Tags()...)
 	require.NoError(t, err)
-	state, err := npcmindset.EvolveNPCMindsetName(npcMindsetID, name, loaded)
+	state, err := nameBoundary.Evolve(loaded)
 	require.NoError(t, err)
-	return state
+	return npcMindsetNameInfo{Current: state.Current, Position: nameBoundary.Position(loaded)}
 }
 
 // 種類のすべてを 1 回ずつ並べた重み。指定した種類だけ値を変える

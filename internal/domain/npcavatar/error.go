@@ -17,4 +17,22 @@ var (
 	ErrNotDraft = errors.New("npc avatar: not draft")
 	// 割り当ての一覧に、同じデッキ・思考パターンが 2 つ以上ある
 	ErrAssignmentDuplicated = errors.New("npc avatar: assignment duplicated")
+	// 新しく割り当てるデッキ・思考パターンが、無い（登録していない・削除した）か公開中でない
+	ErrAssignmentUnavailable = errors.New("npc avatar: assignment unavailable")
 )
+
+// 新しく割り当てるもの（今の一覧に無いもの）のうち、使えないものの ID（割り当てる一覧の順）。
+// 無いものと公開中でないものを分けるのは、画面の項目の誤りの型が違うため（NotFound と Unavailable）。
+// 一覧の番号への写しは application 層の役目（ドメインは入力の項目名を知らない）
+type AssignmentUnavailableError[I comparable] struct {
+	NotFoundIDs    []I
+	UnavailableIDs []I
+}
+
+func (e *AssignmentUnavailableError[I]) Error() string {
+	return ErrAssignmentUnavailable.Error()
+}
+
+func (e *AssignmentUnavailableError[I]) Unwrap() error {
+	return ErrAssignmentUnavailable
+}

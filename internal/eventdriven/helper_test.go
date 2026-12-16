@@ -86,19 +86,18 @@ func (f fixture) registerOperatorIn(t *testing.T, ctx context.Context) operator.
 	require.NoError(t, err)
 	email, err := operator.NewEmail(uuid.NewString() + "@example.com")
 	require.NoError(t, err)
-	now := time.Now()
-	loaded, err := f.store.Load(ctx, operator.OperatorEmailTag(email))
+	b := operator.OperatorRegisterBoundary(operatorID, email)
+	loaded, err := f.store.Load(ctx, b.Tags()...)
 	require.NoError(t, err)
-	emailState, err := operator.EvolveOperatorEmail(email, loaded)
+	state, err := b.Evolve(loaded)
 	require.NoError(t, err)
-	operatorState := operator.OperatorInitialState(operatorID)
-	registered, err := operator.DecideOperatorRegister(operatorState, operator.OperatorRegisterCommand{PublicID: uuid.New()}, now)
+	events, err := operator.DecideOperatorRegister(
+		state,
+		operator.OperatorRegisterCommand{OperatorID: operatorID, PublicID: uuid.New(), Email: email},
+		time.Now(),
+	)
 	require.NoError(t, err)
-	emailRegistered, err := operator.DecideOperatorEmailRegister(emailState, operator.OperatorEmailRegisterCommand{OperatorID: operatorID, Email: email}, now)
-	require.NoError(t, err)
-	versions, err := domain.MergeVersions(operatorState, emailState)
-	require.NoError(t, err)
-	_, saveErr := f.store.Save(ctx, versions, append(registered, emailRegistered...))
+	_, saveErr := f.store.Save(ctx, b.Condition(loaded), events)
 	require.NoError(t, saveErr)
 	return operatorID
 }

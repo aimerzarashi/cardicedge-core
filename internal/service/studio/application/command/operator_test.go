@@ -132,6 +132,34 @@ func TestOperatorHandler_AuthenticateConcurrentlyLinksOnce(t *testing.T) {
 	require.Equal(t, operatorIDs[0], operatorIDs[1])
 }
 
+// 同じアドレスの登録が同時に来ても 1 人だけが登録され、後の方は衝突して読み直し、登録済みのアドレスとして断られる
+func TestOperatorHandler_RegisterConcurrentlyRejectsSameEmail(t *testing.T) {
+	db, _ := rdbtest.NewDatabase(t)
+	ctx := rdb.WithDB(t.Context(), db)
+	handler := newOperatorHandler(t, ctx)
+	email := uniqueEmail()
+
+	const requests = 2
+	errs := make([]error, requests)
+	var wg sync.WaitGroup
+	for i := range requests {
+		wg.Go(func() {
+			errs[i] = handler.Register(ctx, email)
+		})
+	}
+	wg.Wait()
+
+	succeeded := 0
+	for _, err := range errs {
+		if err == nil {
+			succeeded++
+			continue
+		}
+		require.ErrorIs(t, err, command.ErrOperatorEmailAlreadyRegistered)
+	}
+	require.Equal(t, 1, succeeded)
+}
+
 // 投影 operators は、登録で行を作り、アドレスの登録をその行に当てる。単位の中は id の順に当たるので、登録の id が小さいことを守る
 func TestOperatorHandler_RegisterSavesOperatorBeforeEmail(t *testing.T) {
 	ctx := rdbtest.Tx(t)

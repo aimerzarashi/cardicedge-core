@@ -6,170 +6,203 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態にイベントを順に当て、当てたイベントのタグの版と位置を持たせる。渡した状態は書き換えない。
-// レイアウトのタグを持つイベントだけを当てる（複数のタグを 1 回で Load すると、ほかの面・リソースのイベントも並ぶため）
-func EvolveBoardLayout(initial BoardState, events []domain.RecordedEvent) (BoardState, error) {
-	return evolve(initial, events, boardLayoutSpecTagType, evolveBoardLayout)
+// コマンドごとの Evolve は、境界で読んだイベントから下の小さな部品で今のレイアウト・既定のルール・状態・名前を組み立て、
+// 判断に要る値だけを State に写す
+
+func EvolveBoardRegister(boardID ID, name Name, events []domain.RecordedEvent) (BoardRegisterState, error) {
+	_, registered, err := evolveLayout(boardID, events)
+	if err != nil {
+		return BoardRegisterState{}, err
+	}
+	// 自分の ID で名前を使っているのは、登録が済んでいるとき（Registered で断る）だけなので、使っているボードは見ない
+	_, used, err := evolveNameUse(name, events)
+	if err != nil {
+		return BoardRegisterState{}, err
+	}
+	return BoardRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-// EvolveBoardLayout と同じ形で、既定のルールのタグを持つイベントだけを当てる
-func EvolveBoardDefaultRules(initial BoardState, events []domain.RecordedEvent) (BoardState, error) {
-	return evolve(initial, events, boardDefaultRulesSpecTagType, evolveBoardDefaultRules)
+func EvolveBoardChangeLayout(boardID ID, events []domain.RecordedEvent) (BoardChangeLayoutState, error) {
+	layout, exists, err := evolveLayout(boardID, events)
+	if err != nil {
+		return BoardChangeLayoutState{}, err
+	}
+	if !exists {
+		return BoardChangeLayoutState{}, ErrBoardNotFound
+	}
+	return BoardChangeLayoutState{Layout: layout}, nil
 }
 
-// EvolveBoardLayout と同じ形で、ライフサイクルの状態のタグを持つイベントだけを当てる
-func EvolveBoardLifecycle(initial BoardState, events []domain.RecordedEvent) (BoardState, error) {
-	return evolve(initial, events, boardLifecycleTagType, evolveBoardLifecycle)
+func EvolveBoardChangeDefaultRules(boardID ID, events []domain.RecordedEvent) (BoardChangeDefaultRulesState, error) {
+	defaultRules, exists, err := evolveDefaultRules(boardID, events)
+	if err != nil {
+		return BoardChangeDefaultRulesState{}, err
+	}
+	if !exists {
+		return BoardChangeDefaultRulesState{}, ErrBoardNotFound
+	}
+	return BoardChangeDefaultRulesState{DefaultRules: defaultRules}, nil
 }
 
-func evolve(
-	initial BoardState, events []domain.RecordedEvent, tagType domain.TagType, apply func(BoardState, domain.Event) (BoardState, error),
-) (BoardState, error) {
-	state := initial
-	versions := initial.GetVersions()
-	position := positionOf(initial)
+func EvolveBoardPublish(boardID ID, events []domain.RecordedEvent) (BoardPublishState, error) {
+	status, err := existingStatus(boardID, events)
+	return BoardPublishState{Status: status}, err
+}
+
+func EvolveBoardRetire(boardID ID, events []domain.RecordedEvent) (BoardRetireState, error) {
+	status, err := existingStatus(boardID, events)
+	return BoardRetireState{Status: status}, err
+}
+
+func EvolveBoardDelete(boardID ID, events []domain.RecordedEvent) (BoardDeleteState, error) {
+	status, err := existingStatus(boardID, events)
+	if err != nil {
+		return BoardDeleteState{}, err
+	}
+	current, registered, err := evolveCurrentName(boardID, events)
+	if err != nil {
+		return BoardDeleteState{}, err
+	}
+	// 登録はボードと名前を 1 回で保存するので、ボードがあれば名前もある
+	if !registered {
+		return BoardDeleteState{}, ErrInvalidBoardNameState
+	}
+	return BoardDeleteState{Status: status, Name: current}, nil
+}
+
+// ライフサイクルの状態。ほかのリソースの判断も、ボードが使えるかを読むのに使う（スターターセットに新しく割り当てる等）。
+// 登録していない・削除したなら exists が false
+func EvolveBoardLifecycleStatus(boardID ID, events []domain.RecordedEvent) (Status, bool, error) {
+	var status Status
+	registered, deleted := false, false
+	tag := BoardLifecycleTag(boardID)
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, tagType) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
-		next, err := apply(state, recorded.Event)
-		if err != nil {
-			return nil, err
+		if deleted {
+			return "", false, ErrInvalidBoardState
 		}
-		state = next
-		versions = versions.Refresh(recorded.Tags)
-		position = recorded.Position
+		switch recorded.Event.(type) {
+		case *BoardRegisteredEvent:
+			if registered {
+				return "", false, ErrInvalidBoardState
+			}
+			status, registered = StatusDraft, true
+		case *BoardPublishedEvent:
+			if !registered {
+				return "", false, ErrInvalidBoardState
+			}
+			next, _, err := status.Publish()
+			if err != nil {
+				return "", false, err
+			}
+			status = next
+		case *BoardRetiredEvent:
+			if !registered {
+				return "", false, ErrInvalidBoardState
+			}
+			next, _, err := status.Retire()
+			if err != nil {
+				return "", false, err
+			}
+			status = next
+		case *BoardDeletedEvent:
+			if !registered {
+				return "", false, ErrInvalidBoardState
+			}
+			deleted = true
+		default:
+			return "", false, ErrInvalidBoardState
+		}
 	}
-	switch s := state.(type) {
-	case UnregisteredBoard:
-		s.Versions = versions
-		return s, nil
-	case BoardLayout:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case BoardDefaultRules:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case BoardLifecycle:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case DeletedBoard:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	default:
-		return nil, ErrInvalidBoardState
-	}
+	return status, registered && !deleted, nil
 }
 
-func positionOf(state BoardState) int64 {
-	switch s := state.(type) {
-	case BoardLayout:
-		return s.Position
-	case BoardDefaultRules:
-		return s.Position
-	case BoardLifecycle:
-		return s.Position
-	case DeletedBoard:
-		return s.Position
-	default:
-		return 0
+func existingStatus(boardID ID, events []domain.RecordedEvent) (Status, error) {
+	status, exists, err := EvolveBoardLifecycleStatus(boardID, events)
+	if err != nil {
+		return "", err
 	}
+	if !exists {
+		return "", ErrBoardNotFound
+	}
+	return status, nil
 }
 
-func evolveBoardLayout(state BoardState, event domain.Event) (BoardState, error) {
-	switch e := event.(type) {
-	case *BoardRegisteredEvent:
-		if _, ok := state.(UnregisteredBoard); !ok {
-			return nil, ErrInvalidBoardState
+// レイアウトのタグを持つイベントだけを当てて、今のレイアウトを作る。登録していない・削除したなら exists が false
+func evolveLayout(boardID ID, events []domain.RecordedEvent) (Layout, bool, error) {
+	var layout Layout
+	registered, deleted := false, false
+	tag := BoardLayoutSpecTag(boardID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		// 範囲を確かめない（範囲を後で下げても、保存済みのボードを読み直せるように）
-		size := Size{Width: e.Width, Height: e.Height}
-		return BoardLayout{ID: e.BoardID, PublicID: e.PublicID, Layout: EmptyLayout(size)}, nil
-	case *BoardLayoutChangedEvent:
-		board, ok := state.(BoardLayout)
-		if !ok {
-			return nil, ErrInvalidBoardState
+		if deleted {
+			return Layout{}, false, ErrInvalidBoardState
 		}
-		layout, err := applyLayoutChange(board.Layout, e)
-		if err != nil {
-			return nil, err
+		switch e := recorded.Event.(type) {
+		case *BoardRegisteredEvent:
+			if registered {
+				return Layout{}, false, ErrInvalidBoardState
+			}
+			// 範囲を確かめない（範囲を後で下げても、保存済みのボードを読み直せるように）
+			layout, registered = EmptyLayout(Size{Width: e.Width, Height: e.Height}), true
+		case *BoardLayoutChangedEvent:
+			if !registered {
+				return Layout{}, false, ErrInvalidBoardState
+			}
+			next, err := applyLayoutChange(layout, e)
+			if err != nil {
+				return Layout{}, false, err
+			}
+			layout = next
+		case *BoardDeletedEvent:
+			if !registered {
+				return Layout{}, false, ErrInvalidBoardState
+			}
+			deleted = true
+		default:
+			return Layout{}, false, ErrInvalidBoardState
 		}
-		board.Layout = layout
-		return board, nil
-	case *BoardDeletedEvent:
-		board, ok := state.(BoardLayout)
-		if !ok {
-			return nil, ErrInvalidBoardState
-		}
-		return DeletedBoard{ID: board.ID}, nil
-	default:
-		return nil, ErrInvalidBoardState
 	}
+	return layout, registered && !deleted, nil
 }
 
-func evolveBoardDefaultRules(state BoardState, event domain.Event) (BoardState, error) {
-	switch e := event.(type) {
-	case *BoardRegisteredEvent:
-		if _, ok := state.(UnregisteredBoard); !ok {
-			return nil, ErrInvalidBoardState
+// 既定のルールのタグを持つイベントだけを当てて、今の既定のルールを作る。登録していない・削除したなら exists が false
+func evolveDefaultRules(boardID ID, events []domain.RecordedEvent) (DefaultRules, bool, error) {
+	var defaultRules DefaultRules
+	registered, deleted := false, false
+	tag := BoardDefaultRulesSpecTag(boardID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		return BoardDefaultRules{ID: e.BoardID, DefaultRules: e.DefaultRules}, nil
-	case *BoardDefaultRulesChangedEvent:
-		board, ok := state.(BoardDefaultRules)
-		if !ok {
-			return nil, ErrInvalidBoardState
+		if deleted {
+			return DefaultRules{}, false, ErrInvalidBoardState
 		}
-		board.DefaultRules = e.DefaultRules
-		return board, nil
-	case *BoardDeletedEvent:
-		board, ok := state.(BoardDefaultRules)
-		if !ok {
-			return nil, ErrInvalidBoardState
+		switch e := recorded.Event.(type) {
+		case *BoardRegisteredEvent:
+			if registered {
+				return DefaultRules{}, false, ErrInvalidBoardState
+			}
+			defaultRules, registered = e.DefaultRules, true
+		case *BoardDefaultRulesChangedEvent:
+			if !registered {
+				return DefaultRules{}, false, ErrInvalidBoardState
+			}
+			defaultRules = e.DefaultRules
+		case *BoardDeletedEvent:
+			if !registered {
+				return DefaultRules{}, false, ErrInvalidBoardState
+			}
+			deleted = true
+		default:
+			return DefaultRules{}, false, ErrInvalidBoardState
 		}
-		return DeletedBoard{ID: board.ID}, nil
-	default:
-		return nil, ErrInvalidBoardState
 	}
-}
-
-func evolveBoardLifecycle(state BoardState, event domain.Event) (BoardState, error) {
-	switch e := event.(type) {
-	case *BoardRegisteredEvent:
-		if _, ok := state.(UnregisteredBoard); !ok {
-			return nil, ErrInvalidBoardState
-		}
-		return BoardLifecycle{ID: e.BoardID, Status: StatusDraft}, nil
-	case *BoardPublishedEvent:
-		board, ok := state.(BoardLifecycle)
-		if !ok {
-			return nil, ErrInvalidBoardState
-		}
-		status, _, err := board.Status.Publish()
-		if err != nil {
-			return nil, err
-		}
-		board.Status = status
-		return board, nil
-	case *BoardRetiredEvent:
-		board, ok := state.(BoardLifecycle)
-		if !ok {
-			return nil, ErrInvalidBoardState
-		}
-		status, _, err := board.Status.Retire()
-		if err != nil {
-			return nil, err
-		}
-		board.Status = status
-		return board, nil
-	case *BoardDeletedEvent:
-		board, ok := state.(BoardLifecycle)
-		if !ok {
-			return nil, ErrInvalidBoardState
-		}
-		return DeletedBoard{ID: board.ID}, nil
-	default:
-		return nil, ErrInvalidBoardState
-	}
+	return defaultRules, registered && !deleted, nil
 }
 
 // 差分を当てた結果も NewLayout の決まりで確かめる。保存済みのイベントが決まりを破る状態を作るなら、黙って受け入れず止める

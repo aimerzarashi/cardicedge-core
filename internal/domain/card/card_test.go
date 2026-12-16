@@ -256,146 +256,164 @@ func TestItemAllowedEffectKinds_AreTheKindsOfTheSampleItems(t *testing.T) {
 	require.Equal(t, []effect.Kind{effect.KindAttackOverride, effect.KindAttackMultiplier, effect.KindNullifyOpponentTerrainEffect}, card.ItemAllowedEffectKinds(card.ItemCategoryScroll))
 }
 
-func TestDecideCardRegister_EmitsRegisteredEventWithDefaults(t *testing.T) {
+func TestDecideCardRegister_EmitsRegisteredEventWithDefaultsAndTheName(t *testing.T) {
 	f := newFixture(t)
 
-	_, creature := f.registerCreature(t)
-	_, item := f.registerItem(t)
-	_, spell := f.registerSpell(t)
+	creature := f.registerCreature(t, "ドラゴン")
+	item := f.registerItem(t, "剣")
+	spell := f.registerSpell(t, "雷")
 
-	require.Equal(t, &card.CardCreatureRegisteredEvent{
-		EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID,
-		Cost: card.DefaultCost, Rarity: card.DefaultRarity,
-		Elements: card.DefaultCreatureElements(), Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints,
-		ItemRestrictions: card.DefaultItemRestrictions(), PlacementRestrictions: card.DefaultPlacementRestrictions(), Effects: effect.DefaultEffects(),
-		RegisteredByOperatorID: f.operatorID,
+	require.Equal(t, []domain.Event{
+		&card.CardCreatureRegisteredEvent{
+			EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID,
+			Cost: card.DefaultCost, Rarity: card.DefaultRarity,
+			Elements: card.DefaultCreatureElements(), Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints,
+			ItemRestrictions: card.DefaultItemRestrictions(), PlacementRestrictions: card.DefaultPlacementRestrictions(), Effects: effect.DefaultEffects(),
+			RegisteredByOperatorID: f.operatorID,
+		},
+		&card.CardNameRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Name: cardtest.Name(t, "ドラゴン"), CardID: f.id},
 	}, creature)
 	require.Equal(t, &card.CardItemRegisteredEvent{
 		EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID,
 		Cost: card.DefaultCost, Rarity: card.DefaultRarity, Category: card.DefaultItemCategory, Effects: effect.DefaultEffects(),
 		RegisteredByOperatorID: f.operatorID,
-	}, item)
+	}, item[0])
 	require.Equal(t, &card.CardSpellRegisteredEvent{
 		EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID,
 		Cost: card.DefaultCost, Rarity: card.DefaultRarity, Effect: effect.NoSpellEffect(),
 		RegisteredByOperatorID: f.operatorID,
-	}, spell)
+	}, spell[0])
 }
 
-func TestEvolveCard_RegisteredEventMakesDraftCardOfTheKind(t *testing.T) {
+// 登録の直後は準備中で、性能は種類ごとの既定の値
+func TestEvolveCard_ReadsTheRegisteredCardAsDraftWithDefaults(t *testing.T) {
 	f := newFixture(t)
+	creature := f.registerCreature(t, "ドラゴン")
+	item := f.registerItem(t, "剣")
+	spell := f.registerSpell(t, "雷")
 
-	creature, _ := f.registerCreature(t)
-	item, _ := f.registerItem(t)
-	spell, _ := f.registerSpell(t)
-
-	versions := domain.Versions{card.CardSpecTag(f.id): 1}
-	var spec card.Spec = card.CreatureSpec{
-		Elements: card.DefaultCreatureElements(), Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints,
-		ItemRestrictions: card.DefaultItemRestrictions(), PlacementRestrictions: card.DefaultPlacementRestrictions(), Effects: effect.DefaultEffects(),
-	}
-	require.Equal(t, card.Card{
-		ID: f.id, PublicID: publicID, Cost: card.DefaultCost, Rarity: card.DefaultRarity,
-		Spec: spec, Versions: versions, Position: 1,
-	}, creature)
-	require.Equal(t, card.ItemSpec{Category: card.DefaultItemCategory, Effects: effect.DefaultEffects()}, cardOf(t, item).Spec)
-	require.Equal(t, card.SpellSpec{Effect: effect.NoSpellEffect()}, cardOf(t, spell).Spec)
+	require.Equal(t, card.StatusDraft, f.status(t, creature...))
+	require.Equal(t, card.CardChangeCostState{Cost: card.DefaultCost}, evolve(t, card.CardChangeCostBoundary(f.id), item...))
+	require.Equal(t, card.CardChangeCreatureStatsState{Creature: true, Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints}, evolve(t, card.CardChangeCreatureStatsBoundary(f.id), creature...))
+	require.Equal(t, card.CardChangeItemEffectsState{Item: true, Category: card.DefaultItemCategory, Effects: effect.DefaultEffects()}, evolve(t, card.CardChangeItemEffectsBoundary(f.id), item...))
+	require.Equal(t, card.CardChangeSpellEffectState{Spell: true, Effect: effect.NoSpellEffect()}, evolve(t, card.CardChangeSpellEffectBoundary(f.id), spell...))
+	require.False(t, evolve(t, card.CardChangeItemEffectsBoundary(f.id), creature...).Item)
 }
 
+// 発行した ID のカードがもう登録されているのは、ID の使い回し（コードの誤り）
 func TestDecideCardRegister_RejectsWhenAlreadyRegistered(t *testing.T) {
 	f := newFixture(t)
-	registered, _ := f.registerCreature(t)
+	history := f.registerCreature(t, "ドラゴン")
+	name := cardtest.Name(t, "剣")
 
-	_, creature := card.DecideCardRegisterCreature(registered, card.CardRegisterCreatureCommand{PublicID: publicID}, changedAt)
-	_, item := card.DecideCardRegisterItem(registered, card.CardRegisterItemCommand{PublicID: publicID}, changedAt)
-	_, spell := card.DecideCardRegisterSpell(registered, card.CardRegisterSpellCommand{PublicID: publicID}, changedAt)
+	_, creature := card.DecideCardRegisterCreature(evolve(t, card.CardRegisterCreatureBoundary(f.id, name), history...), card.CardRegisterCreatureCommand{CardID: f.id, Name: name}, changedAt)
+	_, item := card.DecideCardRegisterItem(evolve(t, card.CardRegisterItemBoundary(f.id, name), history...), card.CardRegisterItemCommand{CardID: f.id, Name: name}, changedAt)
+	_, spell := card.DecideCardRegisterSpell(evolve(t, card.CardRegisterSpellBoundary(f.id, name), history...), card.CardRegisterSpellCommand{CardID: f.id, Name: name}, changedAt)
 
 	require.ErrorIs(t, creature, card.ErrInvalidCardState)
 	require.ErrorIs(t, item, card.ErrInvalidCardState)
 	require.ErrorIs(t, spell, card.ErrInvalidCardState)
 }
 
+// 名簿は種類をまたいで 1 つなので、クリーチャーの名前はアイテムにも使えない。比べるのは正規化した名前
+func TestDecideCardRegister_RejectsNameInUseAcrossKinds(t *testing.T) {
+	f := newFixture(t)
+	other := f.other(t, 21)
+	history := f.registerCreature(t, "ドラゴン")
+	name := cardtest.Name(t, " ドラゴン ")
+
+	_, err := card.DecideCardRegisterItem(evolve(t, card.CardRegisterItemBoundary(other.id, name), history...), card.CardRegisterItemCommand{CardID: other.id, Name: name}, changedAt)
+
+	require.ErrorIs(t, err, card.ErrCardNameAlreadyRegistered)
+}
+
+// 登録の境界は、発行した ID の性能・ライフサイクル・名前の持ち主のタグと名前のタグに書く。
+// ほかのカードが手放した名前でも、手放したイベントまで数えた名前のタグの版で書く（同時に同じ名前を取ると衝突する）
+func TestCardRegisterBoundary_WritesTheCardTagsAndTheNameTagAtItsVersion(t *testing.T) {
+	f := newFixture(t)
+	other := f.other(t, 21)
+	history := other.registerCreature(t, "ドラゴン")
+	history = then(history, other.rename(t, "竜", history...))
+	name := cardtest.Name(t, "ドラゴン")
+	b := card.CardRegisterCreatureBoundary(f.id, name)
+
+	condition := b.Condition(load(b, history...))
+
+	require.False(t, evolve(t, b, history...).NameUsed)
+	for tag, version := range map[domain.Tag]int64{
+		card.CardSpecTag(f.id):      0,
+		card.CardLifecycleTag(f.id): 0,
+		card.CardNameTag(name):      2,
+		card.CardNameOwnerTag(f.id): 0,
+	} {
+		require.Contains(t, condition.Write, tag)
+		require.Equal(t, version, condition.Write[tag])
+	}
+	require.Empty(t, condition.Read)
+}
+
 // 登録が 2 回ある記録は壊れているので、読めない
 func TestEvolveCard_RejectsRegisteredEventWhenAlreadyRegistered(t *testing.T) {
 	f := newFixture(t)
-	registered, event := f.registerCreature(t)
+	registered := f.registerCreature(t, "ドラゴン")
+	history := then(registered, registered)
 
-	_, err := card.EvolveCard(registered, recordedEvents(registered.GetVersions(), 2, event))
+	_, spec := card.CardChangeCostBoundary(f.id).Evolve(recordedEvents(history...))
+	_, lifecycle := card.CardPublishBoundary(f.id).Evolve(recordedEvents(history...))
 
-	require.ErrorIs(t, err, card.ErrInvalidCardState)
+	require.ErrorIs(t, spec, card.ErrInvalidCardState)
+	require.ErrorIs(t, lifecycle, card.ErrInvalidCardState)
 }
 
-// 名前の名簿・ライフサイクルの状態と一緒に Load しても、性能のタグを持たないイベントは当てない
-func TestEvolveCard_SkipsEventsWithoutTheSpecTag(t *testing.T) {
+// ほかのタグのイベントと一緒に読んでも、性能は性能のタグ、状態はライフサイクルのタグのイベントだけを当てる
+func TestEvolveCard_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	f := newFixture(t)
-	registered := f.registerCreatureEvents(t)
-	named, err := card.DecideCardNameRegister(card.CardNameState{}, card.CardNameRegisterCommand{CardID: f.id, Name: cardtest.Name(t, "剣")}, registeredAt)
-	require.NoError(t, err)
-	published, err := card.DecideCardPublish(lifecycleOf(t, f.id, registered), card.CardPublishCommand{}, changedAt)
-	require.NoError(t, err)
+	history := f.published(t)
+	history = then(history, decide(t, card.CardChangeCostBoundary(f.id), card.DecideCardChangeCost, card.CardChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30)}, history...))
 
-	state, err := card.EvolveCard(card.CardSpecInitialState(f.id), recordedEvents(domain.Versions{}, 1, slices.Concat(registered, named, published)...))
+	cost, costErr := card.EvolveCardChangeCost(f.id, recordedEvents(history...))
+	status, statusErr := card.EvolveCardPublish(f.id, recordedEvents(history...))
 
-	require.NoError(t, err)
-	require.Equal(t, domain.Versions{card.CardSpecTag(f.id): 1}, state.GetVersions())
-	require.Equal(t, int64(1), cardOf(t, state).Position)
+	require.NoError(t, costErr)
+	require.NoError(t, statusErr)
+	require.Equal(t, cardtest.Cost(t, 30), cost.Cost)
+	require.Equal(t, card.StatusPublished, status.Status)
 }
 
-// 性能の変更・名前と一緒に Load しても、ライフサイクルの状態のタグを持つイベントだけを当てる
-func TestEvolveCardLifecycle_AppliesOnlyEventsWithTheLifecycleTag(t *testing.T) {
+// 画面の revision と比べる位置は、境界が書くタグの最後のイベント（性能の変更は公開の位置で古くならず、公開も性能の変更で古くならない）
+func TestCardBoundary_PositionIsTheLastEventOfTheTagItWrites(t *testing.T) {
 	f := newFixture(t)
-	registered := f.registerCreatureEvents(t)
-	costChanged, err := card.DecideCardChangeCost(specOf(t, f.id, registered), card.CardChangeCostCommand{Cost: cardtest.Cost(t, 30)}, changedAt)
-	require.NoError(t, err)
-	published, err := card.DecideCardPublish(lifecycleOf(t, f.id, registered), card.CardPublishCommand{}, changedAt)
-	require.NoError(t, err)
-	named := registerName(t, f.id, "剣")
+	history := f.draft(t)
+	history = then(history, decide(t, card.CardChangeCostBoundary(f.id), card.DecideCardChangeCost, card.CardChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30)}, history...))
+	history = then(history, f.publish(t, history...))
+	cost := card.CardChangeCostBoundary(f.id)
+	publish := card.CardPublishBoundary(f.id)
 
-	state, err := card.EvolveCardLifecycle(card.CardLifecycleInitialState(f.id), recordedEvents(domain.Versions{}, 1, slices.Concat(registered, published, costChanged, named)...))
-
-	require.NoError(t, err)
-	versions := domain.Versions{card.CardLifecycleTag(f.id): 2}
-	require.Equal(t, card.CardLifecycle{ID: f.id, Status: card.StatusPublished, Versions: versions, Position: 2}, state)
-}
-
-// 版はタグごとにイベントを数え、位置は最後に当てたイベントのもの（1 回の保存で 2 つのイベントを書いても、版は 2 つ進む）
-func TestEvolveCard_TakesVersionAndPositionOfTheLastAppliedEvent(t *testing.T) {
-	f := newFixture(t)
-	initial := card.CardSpecInitialState(f.id)
-	registered, err := card.DecideCardRegisterItem(card.CardInitialState(f.id), card.CardRegisterItemCommand{PublicID: publicID}, registeredAt)
-	require.NoError(t, err)
-	state, err := card.EvolveCard(initial, recordedEvents(initial.GetVersions(), 10, registered...))
-	require.NoError(t, err)
-	costChanged, err := card.DecideCardChangeCost(state, card.CardChangeCostCommand{Cost: cardtest.Cost(t, 30)}, changedAt)
-	require.NoError(t, err)
-	rarityChanged, err := card.DecideCardChangeRarity(state, card.CardChangeRarityCommand{Rarity: card.RarityRare}, changedAt)
-	require.NoError(t, err)
-
-	next, err := card.EvolveCard(state, recordedEvents(state.GetVersions(), 20, append(costChanged, rarityChanged...)...))
-
-	require.NoError(t, err)
-	require.Equal(t, domain.Versions{card.CardSpecTag(f.id): 3}, next.GetVersions())
-	require.Equal(t, int64(21), cardOf(t, next).Position)
+	require.Equal(t, int64(3), cost.Position(load(cost, history...)))
+	require.Equal(t, int64(4), publish.Position(load(publish, history...)))
+	require.Equal(t, int64(2), cost.Condition(load(cost, history...)).Write[card.CardSpecTag(f.id)])
+	require.Equal(t, int64(2), publish.Condition(load(publish, history...)).Write[card.CardLifecycleTag(f.id)])
 }
 
 func TestDecideCardPublish_EmitsPublishedEventFromDraftAndRetired(t *testing.T) {
 	tests := []struct {
-		name  string
-		state func(t *testing.T, f fixture) card.CardState
+		name    string
+		history func(t *testing.T, f fixture) []domain.Event
 	}{
-		{name: "draft", state: func(t *testing.T, f fixture) card.CardState { return f.draftLifecycle(t) }},
-		{name: "retired", state: func(t *testing.T, f fixture) card.CardState { return f.retiredLifecycle(t) }},
+		{name: "draft", history: func(t *testing.T, f fixture) []domain.Event { return f.draft(t) }},
+		{name: "retired", history: func(t *testing.T, f fixture) []domain.Event { return f.retired(t) }},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFixture(t)
+			history := tt.history(t, f)
 
-			state, events := apply(t, tt.state(t, f), card.DecideCardPublish, card.CardPublishCommand{PublishedByOperatorID: f.operatorID})
+			events := f.publish(t, history...)
 
 			require.Equal(t, []domain.Event{&card.CardPublishedEvent{
 				EventMeta: domain.NewEventMeta(changedAt), CardID: f.id, PublishedByOperatorID: f.operatorID,
 			}}, events)
-			require.Equal(t, card.StatusPublished, lifecycleStatusOf(t, state))
+			require.Equal(t, card.StatusPublished, f.status(t, then(history, events)...))
 		})
 	}
 }
@@ -403,33 +421,31 @@ func TestDecideCardPublish_EmitsPublishedEventFromDraftAndRetired(t *testing.T) 
 // 公開は性能を見ない（効果の無いスペルも公開できる。使えるかは選ぶときに確かめる。core#223）
 func TestDecideCardPublish_PublishesSpellWithoutEffect(t *testing.T) {
 	f := newFixture(t)
-	events, err := card.DecideCardRegisterSpell(card.CardInitialState(f.id), card.CardRegisterSpellCommand{PublicID: publicID}, registeredAt)
-	require.NoError(t, err)
+	history := f.registerSpell(t, "雷")
 
-	published := f.publish(t, lifecycleOf(t, f.id, events))
+	events := f.publish(t, history...)
 
-	require.Equal(t, card.StatusPublished, lifecycleStatusOf(t, published))
+	require.Equal(t, card.StatusPublished, f.status(t, then(history, events)...))
 }
 
 func TestDecideCardRetire_EmitsRetiredEventFromPublished(t *testing.T) {
 	f := newFixture(t)
+	history := f.published(t)
 
-	state, events := apply(t, f.publishedLifecycle(t), card.DecideCardRetire, card.CardRetireCommand{RetiredByOperatorID: f.operatorID})
+	events := f.retire(t, history...)
 
 	require.Equal(t, []domain.Event{&card.CardRetiredEvent{
 		EventMeta: domain.NewEventMeta(changedAt), CardID: f.id, RetiredByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, card.StatusRetired, lifecycleStatusOf(t, state))
+	require.Equal(t, card.StatusRetired, f.status(t, then(history, events)...))
 }
 
 // 変わらない操作は、イベントを作らない（版を進めず、画面の revision を古くしないため）
 func TestDecideCardStatus_EmitsNothingWhenStatusIsUnchanged(t *testing.T) {
 	f := newFixture(t)
 
-	published, err := card.DecideCardPublish(f.publishedLifecycle(t), card.CardPublishCommand{}, changedAt)
-	require.NoError(t, err)
-	retired, err := card.DecideCardRetire(f.retiredLifecycle(t), card.CardRetireCommand{}, changedAt)
-	require.NoError(t, err)
+	published := f.publish(t, f.published(t)...)
+	retired := f.retire(t, f.retired(t)...)
 
 	require.Empty(t, published)
 	require.Empty(t, retired)
@@ -438,46 +454,35 @@ func TestDecideCardStatus_EmitsNothingWhenStatusIsUnchanged(t *testing.T) {
 func TestDecideCardRetire_RejectsDraft(t *testing.T) {
 	f := newFixture(t)
 
-	_, err := card.DecideCardRetire(f.draftLifecycle(t), card.CardRetireCommand{}, changedAt)
+	_, err := card.DecideCardRetire(evolve(t, card.CardRetireBoundary(f.id), f.draft(t)...), card.CardRetireCommand{CardID: f.id}, changedAt)
 
 	require.ErrorIs(t, err, card.ErrInvalidStatusTransition)
 }
 
-// 境界を取り違えた（性能の状態で公開する・ライフサイクルの状態で性能を変える）のはコードの誤り
-func TestDecideCard_RejectsStateOfTheOtherBoundary(t *testing.T) {
+func TestEvolveCard_RejectsCardNotRegistered(t *testing.T) {
 	f := newFixture(t)
-	spec, _ := f.registerCreature(t)
 
-	_, publish := card.DecideCardPublish(spec, card.CardPublishCommand{}, changedAt)
-	_, cost := card.DecideCardChangeCost(f.draftLifecycle(t), card.CardChangeCostCommand{Cost: cardtest.Cost(t, 30)}, changedAt)
+	_, publish := card.CardPublishBoundary(f.id).Evolve(nil)
+	_, retire := card.CardRetireBoundary(f.id).Evolve(nil)
+	_, cost := card.CardChangeCostBoundary(f.id).Evolve(nil)
+	_, elements := card.CardChangeCreatureElementsBoundary(f.id).Evolve(nil)
+	_, rename := card.CardRenameBoundary(f.id, cardtest.Name(t, "剣")).Evolve(nil)
 
-	require.ErrorIs(t, publish, card.ErrInvalidCardState)
-	require.ErrorIs(t, cost, card.ErrInvalidCardState)
-}
-
-func TestDecideCard_RejectsOperationsBeforeRegistered(t *testing.T) {
-	initial := card.CardInitialState(cardtest.ID(t, 20))
-
-	_, publish := card.DecideCardPublish(initial, card.CardPublishCommand{}, changedAt)
-	_, retire := card.DecideCardRetire(initial, card.CardRetireCommand{}, changedAt)
-	_, cost := card.DecideCardChangeCost(initial, card.CardChangeCostCommand{}, changedAt)
-	_, elements := card.DecideCardChangeCreatureElements(initial, card.CardChangeCreatureElementsCommand{}, changedAt)
-
-	require.ErrorIs(t, publish, card.ErrInvalidCardState)
-	require.ErrorIs(t, retire, card.ErrInvalidCardState)
-	require.ErrorIs(t, cost, card.ErrInvalidCardState)
-	require.ErrorIs(t, elements, card.ErrInvalidCardState)
+	require.ErrorIs(t, publish, card.ErrCardNotFound)
+	require.ErrorIs(t, retire, card.ErrCardNotFound)
+	require.ErrorIs(t, cost, card.ErrCardNotFound)
+	require.ErrorIs(t, elements, card.ErrCardNotFound)
+	require.ErrorIs(t, rename, card.ErrCardNotFound)
 }
 
 func TestDecideCardChange_CostAndRarityOfEveryKind(t *testing.T) {
 	f := newFixture(t)
-	creature, _ := f.registerCreature(t)
-	item, _ := f.registerItem(t)
-	spell, _ := f.registerSpell(t)
 
-	for _, registered := range []card.CardState{creature, item, spell} {
-		afterCost, costEvents := apply(t, registered, card.DecideCardChangeCost, card.CardChangeCostCommand{Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID})
-		afterRarity, rarityEvents := apply(t, afterCost, card.DecideCardChangeRarity, card.CardChangeRarityCommand{Rarity: card.RarityRare, ChangedByOperatorID: f.operatorID})
+	for _, registered := range [][]domain.Event{f.registerCreature(t, "ドラゴン"), f.registerItem(t, "剣"), f.registerSpell(t, "雷")} {
+		costEvents := decide(t, card.CardChangeCostBoundary(f.id), card.DecideCardChangeCost, card.CardChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID}, registered...)
+		history := then(registered, costEvents)
+		rarityEvents := decide(t, card.CardChangeRarityBoundary(f.id), card.DecideCardChangeRarity, card.CardChangeRarityCommand{CardID: f.id, Rarity: card.RarityRare, ChangedByOperatorID: f.operatorID}, history...)
+		history = then(history, rarityEvents)
 
 		require.Equal(t, []domain.Event{&card.CardCostChangedEvent{
 			EventMeta: domain.NewEventMeta(changedAt), CardID: f.id, Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID,
@@ -485,35 +490,34 @@ func TestDecideCardChange_CostAndRarityOfEveryKind(t *testing.T) {
 		require.Equal(t, []domain.Event{&card.CardRarityChangedEvent{
 			EventMeta: domain.NewEventMeta(changedAt), CardID: f.id, Rarity: card.RarityRare, ChangedByOperatorID: f.operatorID,
 		}}, rarityEvents)
-		require.Equal(t, cardtest.Cost(t, 30), cardOf(t, afterRarity).Cost)
-		require.Equal(t, card.RarityRare, cardOf(t, afterRarity).Rarity)
-		require.Equal(t, cardOf(t, registered).Spec, cardOf(t, afterRarity).Spec)
+		require.Equal(t, cardtest.Cost(t, 30), evolve(t, card.CardChangeCostBoundary(f.id), history...).Cost)
+		require.Equal(t, card.RarityRare, evolve(t, card.CardChangeRarityBoundary(f.id), history...).Rarity)
 	}
 }
 
 func TestDecideCardChange_CreatureSpec(t *testing.T) {
 	f := newFixture(t)
-	registered, _ := f.registerCreature(t)
+	history := f.registerCreature(t, "ドラゴン")
 	effects := effecttest.Effects(t, effecttest.AttackOverrideRange(t, 10, 70), effecttest.NullifyReceivedDamage(t, "fire"), effect.NewForbidInvasionEffect())
 
-	state, _ := apply(t, registered, card.DecideCardChangeCreatureElements, card.CardChangeCreatureElementsCommand{Elements: cardtest.CreatureElements(t, "water", "fire")})
-	state, _ = apply(t, state, card.DecideCardChangeCreatureStats, card.CardChangeCreatureStatsCommand{Attack: cardtest.Attack(t, 0), HitPoints: cardtest.HitPoints(t, 60)})
-	state, _ = apply(t, state, card.DecideCardChangeCreatureItemRestrictions, card.CardChangeCreatureItemRestrictionsCommand{ItemRestrictions: cardtest.ItemRestrictions(t, "scroll")})
-	state, _ = apply(t, state, card.DecideCardChangeCreaturePlacementRestrictions, card.CardChangeCreaturePlacementRestrictionsCommand{PlacementRestrictions: cardtest.PlacementRestrictions(t, "water")})
-	state, _ = apply(t, state, card.DecideCardChangeCreatureEffects, card.CardChangeCreatureEffectsCommand{Effects: effects})
+	history = then(history, decide(t, card.CardChangeCreatureElementsBoundary(f.id), card.DecideCardChangeCreatureElements, card.CardChangeCreatureElementsCommand{CardID: f.id, Elements: cardtest.CreatureElements(t, "water", "fire")}, history...))
+	history = then(history, decide(t, card.CardChangeCreatureStatsBoundary(f.id), card.DecideCardChangeCreatureStats, card.CardChangeCreatureStatsCommand{CardID: f.id, Attack: cardtest.Attack(t, 0), HitPoints: cardtest.HitPoints(t, 60)}, history...))
+	history = then(history, decide(t, card.CardChangeCreatureItemRestrictionsBoundary(f.id), card.DecideCardChangeCreatureItemRestrictions, card.CardChangeCreatureItemRestrictionsCommand{CardID: f.id, ItemRestrictions: cardtest.ItemRestrictions(t, "scroll")}, history...))
+	history = then(history, decide(t, card.CardChangeCreaturePlacementRestrictionsBoundary(f.id), card.DecideCardChangeCreaturePlacementRestrictions, card.CardChangeCreaturePlacementRestrictionsCommand{CardID: f.id, PlacementRestrictions: cardtest.PlacementRestrictions(t, "water")}, history...))
+	history = then(history, decide(t, card.CardChangeCreatureEffectsBoundary(f.id), card.DecideCardChangeCreatureEffects, card.CardChangeCreatureEffectsCommand{CardID: f.id, Effects: effects}, history...))
 
-	require.Equal(t, card.CreatureSpec{
-		Elements: cardtest.CreatureElements(t, "fire", "water"), Attack: cardtest.Attack(t, 0), HitPoints: cardtest.HitPoints(t, 60),
-		ItemRestrictions: cardtest.ItemRestrictions(t, "scroll"), PlacementRestrictions: cardtest.PlacementRestrictions(t, "water"), Effects: effects,
-	}, cardOf(t, state).Spec)
+	require.Equal(t, cardtest.CreatureElements(t, "fire", "water"), evolve(t, card.CardChangeCreatureElementsBoundary(f.id), history...).Elements)
+	require.Equal(t, card.CardChangeCreatureStatsState{Creature: true, Attack: cardtest.Attack(t, 0), HitPoints: cardtest.HitPoints(t, 60)}, evolve(t, card.CardChangeCreatureStatsBoundary(f.id), history...))
+	require.Equal(t, cardtest.ItemRestrictions(t, "scroll"), evolve(t, card.CardChangeCreatureItemRestrictionsBoundary(f.id), history...).ItemRestrictions)
+	require.Equal(t, cardtest.PlacementRestrictions(t, "water"), evolve(t, card.CardChangeCreaturePlacementRestrictionsBoundary(f.id), history...).PlacementRestrictions)
+	require.Equal(t, effects, evolve(t, card.CardChangeCreatureEffectsBoundary(f.id), history...).Effects)
 }
 
 // 片方の値だけ変わるときも、変わらない側の値を含めて 1 つのイベントにする
 func TestDecideCardChangeCreatureStats_EmitsEventWhenOnlyOneValueChanges(t *testing.T) {
 	f := newFixture(t)
-	registered, _ := f.registerCreature(t)
 
-	_, events := apply(t, registered, card.DecideCardChangeCreatureStats, card.CardChangeCreatureStatsCommand{Attack: card.DefaultAttack, HitPoints: cardtest.HitPoints(t, 11)})
+	events := decide(t, card.CardChangeCreatureStatsBoundary(f.id), card.DecideCardChangeCreatureStats, card.CardChangeCreatureStatsCommand{CardID: f.id, Attack: card.DefaultAttack, HitPoints: cardtest.HitPoints(t, 11)}, f.draft(t)...)
 
 	require.Len(t, events, 1)
 	require.Equal(t, card.DefaultAttack, events[0].(*card.CardCreatureStatsChangedEvent).Attack)
@@ -523,46 +527,21 @@ func TestDecideCardChangeCreatureStats_EmitsEventWhenOnlyOneValueChanges(t *test
 // 同じ値への変更は、イベントを作らない（版を進めず、画面の revision を古くしないため）
 func TestDecideCardChange_EmitsNothingWhenUnchanged(t *testing.T) {
 	f := newFixture(t)
-	creature, _ := f.registerCreature(t)
-	item, _ := f.registerItem(t)
-	spell, _ := f.registerSpell(t)
+	creature := f.registerCreature(t, "ドラゴン")
+	item := f.registerItem(t, "剣")
+	spell := f.registerSpell(t, "雷")
 
-	results := [][]domain.Event{}
-	for _, decide := range []func() ([]domain.Event, error){
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeCost(creature, card.CardChangeCostCommand{Cost: card.DefaultCost}, changedAt)
-		},
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeRarity(item, card.CardChangeRarityCommand{Rarity: card.DefaultRarity}, changedAt)
-		},
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeCreatureElements(creature, card.CardChangeCreatureElementsCommand{Elements: card.DefaultCreatureElements()}, changedAt)
-		},
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeCreatureStats(creature, card.CardChangeCreatureStatsCommand{Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints}, changedAt)
-		},
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeCreatureItemRestrictions(creature, card.CardChangeCreatureItemRestrictionsCommand{ItemRestrictions: card.DefaultItemRestrictions()}, changedAt)
-		},
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeCreaturePlacementRestrictions(creature, card.CardChangeCreaturePlacementRestrictionsCommand{PlacementRestrictions: card.DefaultPlacementRestrictions()}, changedAt)
-		},
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeCreatureEffects(creature, card.CardChangeCreatureEffectsCommand{Effects: effect.DefaultEffects()}, changedAt)
-		},
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeItemCategory(item, card.CardChangeItemCategoryCommand{Category: card.DefaultItemCategory}, changedAt)
-		},
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeItemEffects(item, card.CardChangeItemEffectsCommand{Effects: effect.DefaultEffects()}, changedAt)
-		},
-		func() ([]domain.Event, error) {
-			return card.DecideCardChangeSpellEffect(spell, card.CardChangeSpellEffectCommand{Effect: effect.NoSpellEffect()}, changedAt)
-		},
-	} {
-		events, err := decide()
-		require.NoError(t, err)
-		results = append(results, events)
+	results := [][]domain.Event{
+		decide(t, card.CardChangeCostBoundary(f.id), card.DecideCardChangeCost, card.CardChangeCostCommand{CardID: f.id, Cost: card.DefaultCost}, creature...),
+		decide(t, card.CardChangeRarityBoundary(f.id), card.DecideCardChangeRarity, card.CardChangeRarityCommand{CardID: f.id, Rarity: card.DefaultRarity}, item...),
+		decide(t, card.CardChangeCreatureElementsBoundary(f.id), card.DecideCardChangeCreatureElements, card.CardChangeCreatureElementsCommand{CardID: f.id, Elements: card.DefaultCreatureElements()}, creature...),
+		decide(t, card.CardChangeCreatureStatsBoundary(f.id), card.DecideCardChangeCreatureStats, card.CardChangeCreatureStatsCommand{CardID: f.id, Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints}, creature...),
+		decide(t, card.CardChangeCreatureItemRestrictionsBoundary(f.id), card.DecideCardChangeCreatureItemRestrictions, card.CardChangeCreatureItemRestrictionsCommand{CardID: f.id, ItemRestrictions: card.DefaultItemRestrictions()}, creature...),
+		decide(t, card.CardChangeCreaturePlacementRestrictionsBoundary(f.id), card.DecideCardChangeCreaturePlacementRestrictions, card.CardChangeCreaturePlacementRestrictionsCommand{CardID: f.id, PlacementRestrictions: card.DefaultPlacementRestrictions()}, creature...),
+		decide(t, card.CardChangeCreatureEffectsBoundary(f.id), card.DecideCardChangeCreatureEffects, card.CardChangeCreatureEffectsCommand{CardID: f.id, Effects: effect.DefaultEffects()}, creature...),
+		decide(t, card.CardChangeItemCategoryBoundary(f.id), card.DecideCardChangeItemCategory, card.CardChangeItemCategoryCommand{CardID: f.id, Category: card.DefaultItemCategory}, item...),
+		decide(t, card.CardChangeItemEffectsBoundary(f.id), card.DecideCardChangeItemEffects, card.CardChangeItemEffectsCommand{CardID: f.id, Effects: effect.DefaultEffects()}, item...),
+		decide(t, card.CardChangeSpellEffectBoundary(f.id), card.DecideCardChangeSpellEffect, card.CardChangeSpellEffectCommand{CardID: f.id, Effect: effect.NoSpellEffect()}, spell...),
 	}
 
 	for _, events := range results {
@@ -573,25 +552,25 @@ func TestDecideCardChange_EmitsNothingWhenUnchanged(t *testing.T) {
 // 効果のあるスペルを効果なしに戻せる（性能の判断はライフサイクルの状態によらない。core#223）
 func TestDecideCardChangeSpellEffect_RemovesTheEffect(t *testing.T) {
 	f := newFixture(t)
-	registered, _ := f.registerSpell(t)
-	withEffect, _ := apply(t, registered, card.DecideCardChangeSpellEffect, card.CardChangeSpellEffectCommand{Effect: drawCards(t, 1)})
+	history := f.registerSpell(t, "雷")
+	history = then(history, decide(t, card.CardChangeSpellEffectBoundary(f.id), card.DecideCardChangeSpellEffect, card.CardChangeSpellEffectCommand{CardID: f.id, Effect: drawCards(t, 1)}, history...))
 
-	removed, events := apply(t, withEffect, card.DecideCardChangeSpellEffect, card.CardChangeSpellEffectCommand{Effect: effect.NoSpellEffect()})
+	events := decide(t, card.CardChangeSpellEffectBoundary(f.id), card.DecideCardChangeSpellEffect, card.CardChangeSpellEffectCommand{CardID: f.id, Effect: effect.NoSpellEffect()}, history...)
 
 	require.Len(t, events, 1)
-	require.Equal(t, card.SpellSpec{Effect: effect.NoSpellEffect()}, cardOf(t, removed).Spec)
+	require.True(t, evolve(t, card.CardChangeSpellEffectBoundary(f.id), then(history, events)...).Effect.Equal(effect.NoSpellEffect()))
 }
 
 // 種類だけの操作を違う種類のカードにすると、種類の誤りにする（application 層が見つからない扱いにするため）
 func TestDecideCardChange_RejectsOtherKind(t *testing.T) {
 	f := newFixture(t)
-	item, _ := f.registerItem(t)
-	spell, _ := f.registerSpell(t)
-	creature, _ := f.registerCreature(t)
+	item := f.registerItem(t, "剣")
+	spell := f.registerSpell(t, "雷")
+	creature := f.registerCreature(t, "ドラゴン")
 
-	_, notCreature := card.DecideCardChangeCreatureStats(item, card.CardChangeCreatureStatsCommand{Attack: cardtest.Attack(t, 30), HitPoints: cardtest.HitPoints(t, 50)}, changedAt)
-	_, notItem := card.DecideCardChangeItemCategory(spell, card.CardChangeItemCategoryCommand{Category: card.ItemCategoryArmor}, changedAt)
-	_, notSpell := card.DecideCardChangeSpellEffect(creature, card.CardChangeSpellEffectCommand{Effect: drawCards(t, 1)}, changedAt)
+	_, notCreature := card.DecideCardChangeCreatureStats(evolve(t, card.CardChangeCreatureStatsBoundary(f.id), item...), card.CardChangeCreatureStatsCommand{CardID: f.id, Attack: cardtest.Attack(t, 30), HitPoints: cardtest.HitPoints(t, 50)}, changedAt)
+	_, notItem := card.DecideCardChangeItemCategory(evolve(t, card.CardChangeItemCategoryBoundary(f.id), spell...), card.CardChangeItemCategoryCommand{CardID: f.id, Category: card.ItemCategoryArmor}, changedAt)
+	_, notSpell := card.DecideCardChangeSpellEffect(evolve(t, card.CardChangeSpellEffectBoundary(f.id), creature...), card.CardChangeSpellEffectCommand{CardID: f.id, Effect: drawCards(t, 1)}, changedAt)
 
 	require.ErrorIs(t, notCreature, card.ErrNotCreature)
 	require.ErrorIs(t, notItem, card.ErrNotItem)
@@ -600,10 +579,10 @@ func TestDecideCardChange_RejectsOtherKind(t *testing.T) {
 
 func TestDecideCardChangeCreatureEffects_RejectsEffectsNotAllowedForCreatures(t *testing.T) {
 	f := newFixture(t)
-	registered, _ := f.registerCreature(t)
+	state := evolve(t, card.CardChangeCreatureEffectsBoundary(f.id), f.draft(t)...)
 
 	for _, notAllowed := range []effect.Effect{effecttest.AttackMultiplier(t, 150), effect.NewNullifyOpponentTerrainEffect()} {
-		_, err := card.DecideCardChangeCreatureEffects(registered, card.CardChangeCreatureEffectsCommand{Effects: effecttest.Effects(t, notAllowed)}, changedAt)
+		_, err := card.DecideCardChangeCreatureEffects(state, card.CardChangeCreatureEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, notAllowed)}, changedAt)
 
 		require.ErrorIs(t, err, card.ErrCreatureEffectNotAllowed)
 	}
@@ -612,35 +591,35 @@ func TestDecideCardChangeCreatureEffects_RejectsEffectsNotAllowedForCreatures(t 
 // 先に攻撃すると後に攻撃するは一緒に持てない（2026-11-11 オーナー。core#158）。ほかの種類は重ねて持てる（アイテムと同じ）
 func TestDecideCardChangeCreatureEffects_RejectsStrikeFirstWithStrikeLastButAllowsTheSameKindTwice(t *testing.T) {
 	f := newFixture(t)
-	registered, _ := f.registerCreature(t)
+	history := f.draft(t)
 
-	_, err := card.DecideCardChangeCreatureEffects(registered, card.CardChangeCreatureEffectsCommand{Effects: effecttest.Effects(t, effect.NewStrikeFirstEffect(), effect.NewStrikeLastEffect())}, changedAt)
+	_, err := card.DecideCardChangeCreatureEffects(evolve(t, card.CardChangeCreatureEffectsBoundary(f.id), history...), card.CardChangeCreatureEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, effect.NewStrikeFirstEffect(), effect.NewStrikeLastEffect())}, changedAt)
 	require.ErrorIs(t, err, card.ErrCreatureEffectsConflicted)
 
 	twice := effecttest.Effects(t, effecttest.NullifyReceivedDamage(t, "fire"), effecttest.NullifyReceivedDamage(t, "water"))
-	_, events := apply(t, registered, card.DecideCardChangeCreatureEffects, card.CardChangeCreatureEffectsCommand{Effects: twice})
+	events := decide(t, card.CardChangeCreatureEffectsBoundary(f.id), card.DecideCardChangeCreatureEffects, card.CardChangeCreatureEffectsCommand{CardID: f.id, Effects: twice}, history...)
 	require.Len(t, events, 1)
 }
 
 func TestDecideCardChange_ItemSpec(t *testing.T) {
 	f := newFixture(t)
-	registered, _ := f.registerItem(t)
+	history := f.registerItem(t, "剣")
 	effects := effecttest.Effects(t, effecttest.HitPointsModifier(20))
 
-	state, _ := apply(t, registered, card.DecideCardChangeItemCategory, card.CardChangeItemCategoryCommand{Category: card.ItemCategoryArmor})
-	state, _ = apply(t, state, card.DecideCardChangeItemEffects, card.CardChangeItemEffectsCommand{Effects: effects})
+	history = then(history, decide(t, card.CardChangeItemCategoryBoundary(f.id), card.DecideCardChangeItemCategory, card.CardChangeItemCategoryCommand{CardID: f.id, Category: card.ItemCategoryArmor}, history...))
+	history = then(history, decide(t, card.CardChangeItemEffectsBoundary(f.id), card.DecideCardChangeItemEffects, card.CardChangeItemEffectsCommand{CardID: f.id, Effects: effects}, history...))
 
-	require.Equal(t, card.ItemSpec{Category: card.ItemCategoryArmor, Effects: effects}, cardOf(t, state).Spec)
+	require.Equal(t, card.CardChangeItemEffectsState{Item: true, Category: card.ItemCategoryArmor, Effects: effects}, evolve(t, card.CardChangeItemEffectsBoundary(f.id), history...))
 }
 
 // 分類で持てない効果に変える・今の効果を持てない分類に変えるのは、どちらも止める
 func TestDecideCardChange_RejectsItemEffectsNotAllowedInTheCategory(t *testing.T) {
 	f := newFixture(t)
-	registered, _ := f.registerItem(t)
-	weapon, _ := apply(t, registered, card.DecideCardChangeItemEffects, card.CardChangeItemEffectsCommand{Effects: effecttest.Effects(t, effecttest.AttackModifier(10))})
+	registered := f.registerItem(t, "剣")
+	weapon := then(registered, decide(t, card.CardChangeItemEffectsBoundary(f.id), card.DecideCardChangeItemEffects, card.CardChangeItemEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, effecttest.AttackModifier(10))}, registered...))
 
-	_, effectsErr := card.DecideCardChangeItemEffects(registered, card.CardChangeItemEffectsCommand{Effects: effecttest.Effects(t, effecttest.HitPointsModifier(10))}, changedAt)
-	_, categoryErr := card.DecideCardChangeItemCategory(weapon, card.CardChangeItemCategoryCommand{Category: card.ItemCategoryArmor}, changedAt)
+	_, effectsErr := card.DecideCardChangeItemEffects(evolve(t, card.CardChangeItemEffectsBoundary(f.id), registered...), card.CardChangeItemEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, effecttest.HitPointsModifier(10))}, changedAt)
+	_, categoryErr := card.DecideCardChangeItemCategory(evolve(t, card.CardChangeItemCategoryBoundary(f.id), weapon...), card.CardChangeItemCategoryCommand{CardID: f.id, Category: card.ItemCategoryArmor}, changedAt)
 
 	require.ErrorIs(t, effectsErr, card.ErrItemEffectNotAllowed)
 	require.ErrorIs(t, categoryErr, card.ErrItemEffectNotAllowed)
@@ -648,14 +627,14 @@ func TestDecideCardChange_RejectsItemEffectsNotAllowedInTheCategory(t *testing.T
 
 func TestDecideCardChangeSpellEffect_EmitsEventAndMakesTheEffect(t *testing.T) {
 	f := newFixture(t)
-	registered, _ := f.registerSpell(t)
+	history := f.registerSpell(t, "雷")
 
-	state, events := apply(t, registered, card.DecideCardChangeSpellEffect, card.CardChangeSpellEffectCommand{Effect: drawCards(t, 2), ChangedByOperatorID: f.operatorID})
+	events := decide(t, card.CardChangeSpellEffectBoundary(f.id), card.DecideCardChangeSpellEffect, card.CardChangeSpellEffectCommand{CardID: f.id, Effect: drawCards(t, 2), ChangedByOperatorID: f.operatorID}, history...)
 
 	require.Equal(t, []domain.Event{&card.CardSpellEffectChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), CardID: f.id, Effect: drawCards(t, 2), ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.True(t, cardOf(t, state).Spec.(card.SpellSpec).Effect.Equal(drawCards(t, 2)))
+	require.True(t, evolve(t, card.CardChangeSpellEffectBoundary(f.id), then(history, events)...).Effect.Equal(drawCards(t, 2)))
 }
 
 // 名前の重なりは正規化した名前で比べる（全角・半角や前後の空白だけが違う名前を別にしない）
@@ -666,32 +645,17 @@ func TestCardNameTag_UsesNormalizedName(t *testing.T) {
 	require.Equal(t, half, full)
 }
 
-// 名簿は種類をまたいで 1 つなので、クリーチャーの名前はアイテムにも使えない
-func TestDecideCardNameRegister_RejectsNameInUseAcrossKinds(t *testing.T) {
+// 名前を変えると、前の名前は手放され、ほかのカードの登録から使える
+func TestDecideCardRename_ReleasesThePreviousName(t *testing.T) {
 	f := newFixture(t)
-	other := cardtest.ID(t, 21)
-	state := nameState(t, other, " ドラゴン ", registerName(t, f.id, "ドラゴン")...)
+	history := f.draft(t)
 
-	_, err := card.DecideCardNameRegister(state, card.CardNameRegisterCommand{CardID: other, Name: cardtest.Name(t, " ドラゴン ")}, changedAt)
+	events := f.rename(t, "竜", history...)
 
-	require.ErrorIs(t, err, card.ErrCardNameAlreadyRegistered)
-	require.Equal(t, f.id, state.User)
-}
-
-// 名前を変えると、前の名前は手放され、前の名前のタグだけを読むほかのカードの登録からも使える
-func TestDecideCardNameChange_ReleasesThePreviousName(t *testing.T) {
-	f := newFixture(t)
-	registered := registerName(t, f.id, "ドラゴン")
-
-	events, err := card.DecideCardNameChange(nameState(t, f.id, "竜", registered...), card.CardNameChangeCommand{CardID: f.id, Name: cardtest.Name(t, "竜"), ChangedByOperatorID: f.operatorID}, changedAt)
-
-	require.NoError(t, err)
 	require.Equal(t, []domain.Event{&card.CardNameChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), PreviousName: cardtest.Name(t, "ドラゴン"), Name: cardtest.Name(t, "竜"), CardID: f.id, ChangedByOperatorID: f.operatorID,
 	}}, events)
-	other := cardtest.ID(t, 21)
-	_, reuseErr := card.DecideCardNameRegister(nameState(t, other, "ドラゴン", append(registered, events...)...), card.CardNameRegisterCommand{CardID: other, Name: cardtest.Name(t, "ドラゴン")}, changedAt)
-	require.NoError(t, reuseErr)
+	f.other(t, 21).registerItem(t, "ドラゴン", then(history, events)...)
 }
 
 // 名前の変更は、前の名前・新しい名前・カードのタグを書く（前の名前のタグで手放したことを、新しい名前のタグで使ったことを残す）
@@ -702,98 +666,85 @@ func TestCardNameChangedEvent_TagsBothNamesAndTheCard(t *testing.T) {
 	require.Equal(t, []domain.Tag{card.CardNameTag(cardtest.Name(t, "ドラゴン")), card.CardNameTag(cardtest.Name(t, "竜")), card.CardNameOwnerTag(f.id)}, event.Tags())
 }
 
-func TestDecideCardNameChange_RejectsNameUsedByAnotherCard(t *testing.T) {
+func TestDecideCardRename_RejectsNameUsedByAnotherCard(t *testing.T) {
 	f := newFixture(t)
-	history := append(registerName(t, f.id, "ドラゴン"), registerName(t, cardtest.ID(t, 21), "剣")...)
-	state := nameState(t, f.id, " 剣 ", history...)
+	history := f.draft(t)
+	history = then(history, f.other(t, 21).registerItem(t, "剣", history...))
+	name := cardtest.Name(t, " 剣 ")
 
-	_, err := card.DecideCardNameChange(state, card.CardNameChangeCommand{CardID: f.id, Name: cardtest.Name(t, " 剣 "), ChangedByOperatorID: f.operatorID}, changedAt)
+	_, err := card.DecideCardRename(evolve(t, card.CardRenameBoundary(f.id, name), history...), card.CardRenameCommand{CardID: f.id, Name: name}, changedAt)
 
 	require.ErrorIs(t, err, card.ErrCardNameAlreadyRegistered)
 }
 
 // 比べ方をそろえると同じでも、書き方が違えば変える（使っているのは自分なので重なりにしない）。名前のタグは 1 つにまとまる
-func TestDecideCardNameChange_AcceptsAnotherNotationOfItsOwnName(t *testing.T) {
+func TestDecideCardRename_AcceptsAnotherNotationOfItsOwnName(t *testing.T) {
 	f := newFixture(t)
-	state := nameState(t, f.id, "ABC", registerName(t, f.id, "ＡＢＣ")...)
 
-	events, err := card.DecideCardNameChange(state, card.CardNameChangeCommand{CardID: f.id, Name: cardtest.Name(t, "ABC"), ChangedByOperatorID: f.operatorID}, changedAt)
+	events := f.rename(t, "ABC", f.registerCreature(t, "ＡＢＣ")...)
 
-	require.NoError(t, err)
 	require.Len(t, events, 1)
 	require.Equal(t, []domain.Tag{card.CardNameTag(cardtest.Name(t, "ABC")), card.CardNameOwnerTag(f.id)}, events[0].Tags())
 }
 
-func TestDecideCardNameChange_IgnoresTheSameName(t *testing.T) {
+func TestDecideCardRename_IgnoresTheSameName(t *testing.T) {
 	f := newFixture(t)
-	state := nameState(t, f.id, "ドラゴン", registerName(t, f.id, "ドラゴン")...)
 
-	events, err := card.DecideCardNameChange(state, card.CardNameChangeCommand{CardID: f.id, Name: cardtest.Name(t, "ドラゴン"), ChangedByOperatorID: f.operatorID}, changedAt)
+	events := f.rename(t, "ドラゴン", f.draft(t)...)
 
-	require.NoError(t, err)
 	require.Empty(t, events)
 }
 
-func TestDecideCardNameChange_RejectsCardNotInTheRoster(t *testing.T) {
-	f := newFixture(t)
-	other := cardtest.ID(t, 21)
-	state := nameState(t, other, "剣", registerName(t, f.id, "ドラゴン")...)
-
-	_, err := card.DecideCardNameChange(state, card.CardNameChangeCommand{CardID: other, Name: cardtest.Name(t, "剣"), ChangedByOperatorID: f.operatorID}, changedAt)
-
-	require.ErrorIs(t, err, card.ErrCardNotFound)
-}
-
-// 位置は読んだカードの最後の名前のイベントのもの。今の名前のタグの版は、そのタグで読まなくても、カードがその名前を得たイベントから取る
+// 位置は対象のカードの最後の名前のイベントのもの（ほかのカードの名前の変更で、画面の revision を古くしない）。
+// 書く版は、読む前に分からない今の名前のタグも、カードがその名前を得たイベントから取る
 // （ほかのカードが手放したあとに得た名前でも、手放したイベントの分まで数えた版になる）
-func TestEvolveCardName_TakesThePositionOfTheCardAndTheVersionOfItsCurrentName(t *testing.T) {
+func TestCardRenameBoundary_TakesThePositionOfTheCardAndTheVersionOfItsCurrentName(t *testing.T) {
 	f := newFixture(t)
-	other := cardtest.ID(t, 21)
-	history := append(registerName(t, f.id, "ドラゴン"), registerName(t, other, "剣")...)
-	history = append(history, renameName(t, f.id, "竜", history...)...)
-	history = append(history, renameName(t, other, "ドラゴン", history...)...)
+	other := f.other(t, 21)
+	history := f.draft(t)
+	history = then(history, other.registerItem(t, "剣", history...))
+	history = then(history, f.rename(t, "竜", history...))
+	history = then(history, other.rename(t, "ドラゴン", history...))
+	history = then(history, f.rename(t, "炎竜", history...))
+	b := card.CardRenameBoundary(other.id, cardtest.Name(t, "槍"))
 
-	state := nameState(t, other, "槍", history...)
+	loaded := load(b, history...)
 
-	require.Equal(t, cardtest.Name(t, "ドラゴン"), state.Current)
-	require.Equal(t, int64(4), state.Position)
+	require.Equal(t, cardtest.Name(t, "ドラゴン"), evolve(t, b, history...).Current)
+	require.Equal(t, int64(6), b.Position(loaded))
 	require.Equal(t, domain.Versions{
-		card.CardNameOwnerTag(other):               2,
+		card.CardNameOwnerTag(other.id):            2,
 		card.CardNameTag(cardtest.Name(t, "槍")):    0,
+		card.CardNameTag(cardtest.Name(t, "剣")):    2,
 		card.CardNameTag(cardtest.Name(t, "ドラゴン")): 3,
-	}, state.Versions)
+	}, b.Condition(loaded).Write)
 }
 
 // 保存した payload から同じイベントに戻る（名前は Go の項目名。項目名を変えると保存済みのイベントが読めなくなる）
 func TestCardEvents_PayloadRoundTrips(t *testing.T) {
 	f := newFixture(t)
-	_, creatureRegistered := f.registerCreature(t)
-	_, itemRegistered := f.registerItem(t)
-	_, spellRegistered := f.registerSpell(t)
-	creature, _ := f.registerCreature(t)
-	item, _ := f.registerItem(t)
-	spell, _ := f.registerSpell(t)
+	creature := f.registerCreature(t, "ドラゴン")
+	item := f.registerItem(t, "剣")
+	spell := f.registerSpell(t, "雷")
 	effects := effecttest.Effects(t, effecttest.AttackOverrideRange(t, 10, 70), effecttest.NullifyReceivedDamage(t, "fire"), effect.NewForbidInvasionEffect())
-	events := []domain.Event{creatureRegistered, itemRegistered, spellRegistered}
-	collect := func(_ card.CardState, emitted []domain.Event) {
+	events := slices.Concat(creature, item[:1], spell[:1])
+	collect := func(emitted []domain.Event) {
 		require.Len(t, emitted, 1)
 		events = append(events, emitted...)
 	}
-	collect(apply(t, f.draftLifecycle(t), card.DecideCardPublish, card.CardPublishCommand{PublishedByOperatorID: f.operatorID}))
-	collect(apply(t, f.publishedLifecycle(t), card.DecideCardRetire, card.CardRetireCommand{RetiredByOperatorID: f.operatorID}))
-	collect(apply(t, creature, card.DecideCardChangeCost, card.CardChangeCostCommand{Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID}))
-	collect(apply(t, creature, card.DecideCardChangeRarity, card.CardChangeRarityCommand{Rarity: card.RarityStrange, ChangedByOperatorID: f.operatorID}))
-	collect(apply(t, creature, card.DecideCardChangeCreatureElements, card.CardChangeCreatureElementsCommand{Elements: cardtest.CreatureElements(t, "wind", "fire"), ChangedByOperatorID: f.operatorID}))
-	collect(apply(t, creature, card.DecideCardChangeCreatureStats, card.CardChangeCreatureStatsCommand{Attack: cardtest.Attack(t, 30), HitPoints: cardtest.HitPoints(t, 50), ChangedByOperatorID: f.operatorID}))
-	collect(apply(t, creature, card.DecideCardChangeCreatureItemRestrictions, card.CardChangeCreatureItemRestrictionsCommand{ItemRestrictions: cardtest.ItemRestrictions(t, "armor", "scroll"), ChangedByOperatorID: f.operatorID}))
-	collect(apply(t, creature, card.DecideCardChangeCreaturePlacementRestrictions, card.CardChangeCreaturePlacementRestrictionsCommand{PlacementRestrictions: cardtest.PlacementRestrictions(t, "fire", "wind"), ChangedByOperatorID: f.operatorID}))
-	collect(apply(t, creature, card.DecideCardChangeCreatureEffects, card.CardChangeCreatureEffectsCommand{Effects: effects, ChangedByOperatorID: f.operatorID}))
-	collect(apply(t, item, card.DecideCardChangeItemCategory, card.CardChangeItemCategoryCommand{Category: card.ItemCategoryScroll, ChangedByOperatorID: f.operatorID}))
-	collect(apply(t, item, card.DecideCardChangeItemEffects, card.CardChangeItemEffectsCommand{Effects: effecttest.Effects(t, effecttest.AttackMultiplier(t, 150, "water")), ChangedByOperatorID: f.operatorID}))
-	collect(apply(t, spell, card.DecideCardChangeSpellEffect, card.CardChangeSpellEffectCommand{Effect: drawCards(t, 2), ChangedByOperatorID: f.operatorID}))
-	named := registerName(t, f.id, "ドラゴン")
-	events = append(events, named...)
-	events = append(events, renameName(t, f.id, "竜", named...)...)
+	collect(f.publish(t, f.draft(t)...))
+	collect(f.retire(t, f.published(t)...))
+	collect(decide(t, card.CardChangeCostBoundary(f.id), card.DecideCardChangeCost, card.CardChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.CardChangeRarityBoundary(f.id), card.DecideCardChangeRarity, card.CardChangeRarityCommand{CardID: f.id, Rarity: card.RarityStrange, ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.CardChangeCreatureElementsBoundary(f.id), card.DecideCardChangeCreatureElements, card.CardChangeCreatureElementsCommand{CardID: f.id, Elements: cardtest.CreatureElements(t, "wind", "fire"), ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.CardChangeCreatureStatsBoundary(f.id), card.DecideCardChangeCreatureStats, card.CardChangeCreatureStatsCommand{CardID: f.id, Attack: cardtest.Attack(t, 30), HitPoints: cardtest.HitPoints(t, 50), ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.CardChangeCreatureItemRestrictionsBoundary(f.id), card.DecideCardChangeCreatureItemRestrictions, card.CardChangeCreatureItemRestrictionsCommand{CardID: f.id, ItemRestrictions: cardtest.ItemRestrictions(t, "armor", "scroll"), ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.CardChangeCreaturePlacementRestrictionsBoundary(f.id), card.DecideCardChangeCreaturePlacementRestrictions, card.CardChangeCreaturePlacementRestrictionsCommand{CardID: f.id, PlacementRestrictions: cardtest.PlacementRestrictions(t, "fire", "wind"), ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.CardChangeCreatureEffectsBoundary(f.id), card.DecideCardChangeCreatureEffects, card.CardChangeCreatureEffectsCommand{CardID: f.id, Effects: effects, ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.CardChangeItemCategoryBoundary(f.id), card.DecideCardChangeItemCategory, card.CardChangeItemCategoryCommand{CardID: f.id, Category: card.ItemCategoryScroll, ChangedByOperatorID: f.operatorID}, item...))
+	collect(decide(t, card.CardChangeItemEffectsBoundary(f.id), card.DecideCardChangeItemEffects, card.CardChangeItemEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, effecttest.AttackMultiplier(t, 150, "water")), ChangedByOperatorID: f.operatorID}, item...))
+	collect(decide(t, card.CardChangeSpellEffectBoundary(f.id), card.DecideCardChangeSpellEffect, card.CardChangeSpellEffectCommand{CardID: f.id, Effect: drawCards(t, 2), ChangedByOperatorID: f.operatorID}, spell...))
+	collect(f.rename(t, "竜", creature...))
 	decoders := map[domain.EventName]domain.EventDecoder{}
 	for _, def := range card.Types().EventTypes {
 		decoders[def.Name] = def.Decode

@@ -1,20 +1,18 @@
 package operator
 
-import "gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
-
-// (iss, sub) の名簿の State。メールアドレスの名簿と同じく始まりを持たず、読んだアカウントのタグに付いたイベントを集め直したもの
+// (iss, sub) の名簿の 1 つのアカウントの今。ログインのたびに、紐づけ済みかだけを安く読むのに使う
 type OperatorAccountState struct {
-	// 読んだアカウントのうち、紐づいたオペレーターがいるもの
-	Operators map[Account]ID
-	Versions  domain.Versions
+	// 紐づいたオペレーター（Linked が false なら 0）
+	Operator ID
+	Linked   bool
 }
 
-func (s OperatorAccountState) GetVersions() domain.Versions {
-	return s.Versions
-}
-
-// アカウントに紐づいたオペレーター。読んでいないアカウントは、紐づいていない扱い
-func (s OperatorAccountState) LinkedOperator(account Account) (ID, bool) {
-	operatorID, linked := s.Operators[account]
-	return operatorID, linked
+// 紐づけの判断に要るものだけ。版と位置は持たない（境界が読んだイベントから集める）
+type OperatorAccountLinkState struct {
+	// アカウントの今。もう紐づいていれば、紐づけずにその相手を返す
+	Account OperatorAccountState
+	// メールアドレスの今
+	EmailUser       ID
+	EmailRegistered bool
+	EmailLinked     bool
 }

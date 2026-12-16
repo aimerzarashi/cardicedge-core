@@ -4,35 +4,22 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態にイベントを順に当て、当てたイベントのタグの版を持たせる。渡した状態は書き換えない。
-// オペレーターのタグを持つイベントだけを当てる（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
-func EvolveOperator(initial OperatorState, events []domain.RecordedEvent) (OperatorState, error) {
-	state := initial
-	versions := initial.GetVersions()
+func EvolveOperatorRegister(operatorID ID, email Email, events []domain.RecordedEvent) (OperatorRegisterState, error) {
+	tag := OperatorLifecycleTag(operatorID)
+	var state OperatorRegisterState
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, operatorLifecycleTagType) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
-		switch e := recorded.Event.(type) {
-		case *OperatorRegisteredEvent:
-			s, ok := state.(UnregisteredOperator)
-			if !ok {
-				return nil, ErrInvalidOperatorState
-			}
-			state = Operator{ID: s.ID, PublicID: e.PublicID}
-		default:
-			return nil, ErrInvalidOperatorState
+		if _, ok := recorded.Event.(*OperatorRegisteredEvent); !ok || state.Registered {
+			return OperatorRegisterState{}, ErrInvalidOperatorState
 		}
-		versions = versions.Refresh(recorded.Tags)
+		state.Registered = true
 	}
-	switch s := state.(type) {
-	case UnregisteredOperator:
-		s.Versions = versions
-		return s, nil
-	case Operator:
-		s.Versions = versions
-		return s, nil
-	default:
-		return nil, ErrInvalidOperatorState
+	roster, err := evolveEmailRoster(email, events)
+	if err != nil {
+		return OperatorRegisterState{}, err
 	}
+	state.EmailUsed = roster.registered
+	return state, nil
 }

@@ -8,177 +8,238 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 )
 
-// 初期状態にイベントを順に当て、当てたイベントのタグの版と位置を持たせる。渡した状態は書き換えない。
-// 使うデッキのタグを持つイベントだけを当てる（複数のタグを 1 回で Load すると、ほかの面・リソースのイベントも並ぶため）
-func EvolveNPCAvatarDecks(initial NPCAvatarState, events []domain.RecordedEvent) (NPCAvatarState, error) {
-	return evolve(initial, events, npcAvatarDecksSpecTagType, evolveNPCAvatarDecks)
+// コマンドごとの Evolve は、境界で読んだイベントから下の小さな部品で今の割り当て・状態・名前を組み立て、判断に要る値だけを State に写す
+
+func EvolveNPCAvatarRegister(npcAvatarID ID, name Name, events []domain.RecordedEvent) (NPCAvatarRegisterState, error) {
+	_, registered, err := EvolveNPCAvatarLifecycleStatus(npcAvatarID, events)
+	if err != nil {
+		return NPCAvatarRegisterState{}, err
+	}
+	// 自分の ID で名前を使っているのは、登録が済んでいるとき（Registered で断る）だけなので、使っている NPC のアバターは見ない
+	_, used, err := evolveNameUse(name, events)
+	if err != nil {
+		return NPCAvatarRegisterState{}, err
+	}
+	return NPCAvatarRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-// EvolveNPCAvatarDecks と同じ形で、使う思考パターンのタグを持つイベントだけを当てる
-func EvolveNPCAvatarMindsets(initial NPCAvatarState, events []domain.RecordedEvent) (NPCAvatarState, error) {
-	return evolve(initial, events, npcAvatarMindsetsSpecTagType, evolveNPCAvatarMindsets)
+// npcDeckIDs は割り当てるデッキ（境界の読むタグ）
+func EvolveNPCAvatarSetDecks(
+	npcAvatarID ID, npcDeckIDs []npcdeck.ID, events []domain.RecordedEvent,
+) (NPCAvatarSetDecksState, error) {
+	assigned, exists, err := evolveDecks(npcAvatarID, events)
+	if err != nil {
+		return NPCAvatarSetDecksState{}, err
+	}
+	if !exists {
+		return NPCAvatarSetDecksState{}, ErrNPCAvatarNotFound
+	}
+	statuses := make(map[npcdeck.ID]npcdeck.Status, len(npcDeckIDs))
+	for _, npcDeckID := range npcDeckIDs {
+		status, registered, statusErr := npcdeck.EvolveNPCDeckLifecycleStatus(npcDeckID, events)
+		if statusErr != nil {
+			return NPCAvatarSetDecksState{}, statusErr
+		}
+		if registered {
+			statuses[npcDeckID] = status
+		}
+	}
+	return NPCAvatarSetDecksState{NPCDeckIDs: assigned, NPCDeckStatuses: statuses}, nil
 }
 
-// EvolveNPCAvatarDecks と同じ形で、ライフサイクルの状態のタグを持つイベントだけを当てる
-func EvolveNPCAvatarLifecycle(initial NPCAvatarState, events []domain.RecordedEvent) (NPCAvatarState, error) {
-	return evolve(initial, events, npcAvatarLifecycleTagType, evolveNPCAvatarLifecycle)
+// npcMindsetIDs は割り当てる思考パターン（境界の読むタグ）
+func EvolveNPCAvatarSetMindsets(
+	npcAvatarID ID, npcMindsetIDs []npcmindset.ID, events []domain.RecordedEvent,
+) (NPCAvatarSetMindsetsState, error) {
+	assigned, exists, err := evolveMindsets(npcAvatarID, events)
+	if err != nil {
+		return NPCAvatarSetMindsetsState{}, err
+	}
+	if !exists {
+		return NPCAvatarSetMindsetsState{}, ErrNPCAvatarNotFound
+	}
+	statuses := make(map[npcmindset.ID]npcmindset.Status, len(npcMindsetIDs))
+	for _, npcMindsetID := range npcMindsetIDs {
+		status, registered, statusErr := npcmindset.EvolveNPCMindsetLifecycleStatus(npcMindsetID, events)
+		if statusErr != nil {
+			return NPCAvatarSetMindsetsState{}, statusErr
+		}
+		if registered {
+			statuses[npcMindsetID] = status
+		}
+	}
+	return NPCAvatarSetMindsetsState{NPCMindsetIDs: assigned, NPCMindsetStatuses: statuses}, nil
 }
 
-func evolve(
-	initial NPCAvatarState, events []domain.RecordedEvent, tagType domain.TagType, apply func(NPCAvatarState, domain.Event) (NPCAvatarState, error),
-) (NPCAvatarState, error) {
-	state := initial
-	versions := initial.GetVersions()
-	position := positionOf(initial)
+func EvolveNPCAvatarPublish(npcAvatarID ID, events []domain.RecordedEvent) (NPCAvatarPublishState, error) {
+	status, err := existingStatus(npcAvatarID, events)
+	return NPCAvatarPublishState{Status: status}, err
+}
+
+func EvolveNPCAvatarRetire(npcAvatarID ID, events []domain.RecordedEvent) (NPCAvatarRetireState, error) {
+	status, err := existingStatus(npcAvatarID, events)
+	return NPCAvatarRetireState{Status: status}, err
+}
+
+func EvolveNPCAvatarDelete(npcAvatarID ID, events []domain.RecordedEvent) (NPCAvatarDeleteState, error) {
+	status, err := existingStatus(npcAvatarID, events)
+	if err != nil {
+		return NPCAvatarDeleteState{}, err
+	}
+	current, registered, err := evolveCurrentName(npcAvatarID, events)
+	if err != nil {
+		return NPCAvatarDeleteState{}, err
+	}
+	// 登録は NPC のアバターと名前を 1 回で保存するので、NPC のアバターがあれば名前もある
+	if !registered {
+		return NPCAvatarDeleteState{}, ErrInvalidNPCAvatarNameState
+	}
+	return NPCAvatarDeleteState{Status: status, Name: current}, nil
+}
+
+// ライフサイクルの状態。ほかのリソースの判断も、NPC のアバターが使えるかを読むのに使う（スターターセットに新しく割り当てる等）。
+// 登録していない・削除したなら exists が false
+func EvolveNPCAvatarLifecycleStatus(npcAvatarID ID, events []domain.RecordedEvent) (Status, bool, error) {
+	var status Status
+	registered, deleted := false, false
+	tag := NPCAvatarLifecycleTag(npcAvatarID)
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, tagType) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
-		next, err := apply(state, recorded.Event)
-		if err != nil {
-			return nil, err
+		if deleted {
+			return "", false, ErrInvalidNPCAvatarState
 		}
-		state = next
-		versions = versions.Refresh(recorded.Tags)
-		position = recorded.Position
+		switch recorded.Event.(type) {
+		case *NPCAvatarRegisteredEvent:
+			if registered {
+				return "", false, ErrInvalidNPCAvatarState
+			}
+			status, registered = StatusDraft, true
+		case *NPCAvatarPublishedEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCAvatarState
+			}
+			next, _, err := status.Publish()
+			if err != nil {
+				return "", false, err
+			}
+			status = next
+		case *NPCAvatarRetiredEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCAvatarState
+			}
+			next, _, err := status.Retire()
+			if err != nil {
+				return "", false, err
+			}
+			status = next
+		case *NPCAvatarDeletedEvent:
+			if !registered {
+				return "", false, ErrInvalidNPCAvatarState
+			}
+			deleted = true
+		default:
+			return "", false, ErrInvalidNPCAvatarState
+		}
 	}
-	switch s := state.(type) {
-	case UnregisteredNPCAvatar:
-		s.Versions = versions
-		return s, nil
-	case NPCAvatarDecks:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case NPCAvatarMindsets:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case NPCAvatarLifecycle:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case DeletedNPCAvatar:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	default:
-		return nil, ErrInvalidNPCAvatarState
-	}
+	return status, registered && !deleted, nil
 }
 
-func positionOf(state NPCAvatarState) int64 {
-	switch s := state.(type) {
-	case NPCAvatarDecks:
-		return s.Position
-	case NPCAvatarMindsets:
-		return s.Position
-	case NPCAvatarLifecycle:
-		return s.Position
-	case DeletedNPCAvatar:
-		return s.Position
-	default:
-		return 0
+func existingStatus(npcAvatarID ID, events []domain.RecordedEvent) (Status, error) {
+	status, exists, err := EvolveNPCAvatarLifecycleStatus(npcAvatarID, events)
+	if err != nil {
+		return "", err
 	}
+	if !exists {
+		return "", ErrNPCAvatarNotFound
+	}
+	return status, nil
 }
 
+// 使うデッキのタグを持つイベントを順に当てて、今の一覧を作る。登録していない・削除したなら exists が false。
 // 一覧は写して持つ（イベントのスライスと同じ配列を持つと、片方を書き換えたときにもう片方も変わるため）
-func evolveNPCAvatarDecks(state NPCAvatarState, event domain.Event) (NPCAvatarState, error) {
-	switch e := event.(type) {
-	case *NPCAvatarRegisteredEvent:
-		if _, ok := state.(UnregisteredNPCAvatar); !ok {
-			return nil, ErrInvalidNPCAvatarState
+func evolveDecks(npcAvatarID ID, events []domain.RecordedEvent) ([]npcdeck.ID, bool, error) {
+	var assigned []npcdeck.ID
+	registered, deleted := false, false
+	tag := NPCAvatarDecksSpecTag(npcAvatarID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		return NPCAvatarDecks{ID: e.NPCAvatarID, PublicID: e.PublicID}, nil
-	case *NPCAvatarDecksUnassignedEvent:
-		avatar, ok := state.(NPCAvatarDecks)
-		if !ok {
-			return nil, ErrInvalidNPCAvatarState
+		if deleted {
+			return nil, false, ErrInvalidNPCAvatarState
 		}
-		avatar.NPCDeckIDs = slices.DeleteFunc(slices.Clone(avatar.NPCDeckIDs), func(id npcdeck.ID) bool { return slices.Contains(e.NPCDeckIDs, id) })
-		return avatar, nil
-	case *NPCAvatarDecksAssignedEvent:
-		avatar, ok := state.(NPCAvatarDecks)
-		if !ok {
-			return nil, ErrInvalidNPCAvatarState
+		switch e := recorded.Event.(type) {
+		case *NPCAvatarRegisteredEvent:
+			if registered {
+				return nil, false, ErrInvalidNPCAvatarState
+			}
+			registered = true
+		case *NPCAvatarDecksUnassignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCAvatarState
+			}
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id npcdeck.ID) bool { return slices.Contains(e.NPCDeckIDs, id) },
+			)
+		case *NPCAvatarDecksAssignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCAvatarState
+			}
+			assigned = append(slices.Clone(assigned), e.NPCDeckIDs...)
+		case *NPCAvatarDeletedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCAvatarState
+			}
+			deleted = true
+		default:
+			return nil, false, ErrInvalidNPCAvatarState
 		}
-		avatar.NPCDeckIDs = append(slices.Clone(avatar.NPCDeckIDs), e.NPCDeckIDs...)
-		return avatar, nil
-	case *NPCAvatarDeletedEvent:
-		avatar, ok := state.(NPCAvatarDecks)
-		if !ok {
-			return nil, ErrInvalidNPCAvatarState
-		}
-		return DeletedNPCAvatar{ID: avatar.ID}, nil
-	default:
-		return nil, ErrInvalidNPCAvatarState
 	}
+	return assigned, registered && !deleted, nil
 }
 
-func evolveNPCAvatarMindsets(state NPCAvatarState, event domain.Event) (NPCAvatarState, error) {
-	switch e := event.(type) {
-	case *NPCAvatarRegisteredEvent:
-		if _, ok := state.(UnregisteredNPCAvatar); !ok {
-			return nil, ErrInvalidNPCAvatarState
+// 使う思考パターンのタグを持つイベントを順に当てる。持ち方は evolveDecks と同じ
+func evolveMindsets(npcAvatarID ID, events []domain.RecordedEvent) ([]npcmindset.ID, bool, error) {
+	var assigned []npcmindset.ID
+	registered, deleted := false, false
+	tag := NPCAvatarMindsetsSpecTag(npcAvatarID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		return NPCAvatarMindsets{ID: e.NPCAvatarID}, nil
-	case *NPCAvatarMindsetsUnassignedEvent:
-		avatar, ok := state.(NPCAvatarMindsets)
-		if !ok {
-			return nil, ErrInvalidNPCAvatarState
+		if deleted {
+			return nil, false, ErrInvalidNPCAvatarState
 		}
-		avatar.NPCMindsetIDs = slices.DeleteFunc(slices.Clone(avatar.NPCMindsetIDs), func(id npcmindset.ID) bool { return slices.Contains(e.NPCMindsetIDs, id) })
-		return avatar, nil
-	case *NPCAvatarMindsetsAssignedEvent:
-		avatar, ok := state.(NPCAvatarMindsets)
-		if !ok {
-			return nil, ErrInvalidNPCAvatarState
+		switch e := recorded.Event.(type) {
+		case *NPCAvatarRegisteredEvent:
+			if registered {
+				return nil, false, ErrInvalidNPCAvatarState
+			}
+			registered = true
+		case *NPCAvatarMindsetsUnassignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCAvatarState
+			}
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id npcmindset.ID) bool { return slices.Contains(e.NPCMindsetIDs, id) },
+			)
+		case *NPCAvatarMindsetsAssignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCAvatarState
+			}
+			assigned = append(slices.Clone(assigned), e.NPCMindsetIDs...)
+		case *NPCAvatarDeletedEvent:
+			if !registered {
+				return nil, false, ErrInvalidNPCAvatarState
+			}
+			deleted = true
+		default:
+			return nil, false, ErrInvalidNPCAvatarState
 		}
-		avatar.NPCMindsetIDs = append(slices.Clone(avatar.NPCMindsetIDs), e.NPCMindsetIDs...)
-		return avatar, nil
-	case *NPCAvatarDeletedEvent:
-		avatar, ok := state.(NPCAvatarMindsets)
-		if !ok {
-			return nil, ErrInvalidNPCAvatarState
-		}
-		return DeletedNPCAvatar{ID: avatar.ID}, nil
-	default:
-		return nil, ErrInvalidNPCAvatarState
 	}
-}
-
-func evolveNPCAvatarLifecycle(state NPCAvatarState, event domain.Event) (NPCAvatarState, error) {
-	switch e := event.(type) {
-	case *NPCAvatarRegisteredEvent:
-		if _, ok := state.(UnregisteredNPCAvatar); !ok {
-			return nil, ErrInvalidNPCAvatarState
-		}
-		return NPCAvatarLifecycle{ID: e.NPCAvatarID, Status: StatusDraft}, nil
-	case *NPCAvatarPublishedEvent:
-		avatar, ok := state.(NPCAvatarLifecycle)
-		if !ok {
-			return nil, ErrInvalidNPCAvatarState
-		}
-		status, _, err := avatar.Status.Publish()
-		if err != nil {
-			return nil, err
-		}
-		avatar.Status = status
-		return avatar, nil
-	case *NPCAvatarRetiredEvent:
-		avatar, ok := state.(NPCAvatarLifecycle)
-		if !ok {
-			return nil, ErrInvalidNPCAvatarState
-		}
-		status, _, err := avatar.Status.Retire()
-		if err != nil {
-			return nil, err
-		}
-		avatar.Status = status
-		return avatar, nil
-	case *NPCAvatarDeletedEvent:
-		avatar, ok := state.(NPCAvatarLifecycle)
-		if !ok {
-			return nil, ErrInvalidNPCAvatarState
-		}
-		return DeletedNPCAvatar{ID: avatar.ID}, nil
-	default:
-		return nil, ErrInvalidNPCAvatarState
-	}
+	return assigned, registered && !deleted, nil
 }

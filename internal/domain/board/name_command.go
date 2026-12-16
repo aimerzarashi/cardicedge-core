@@ -4,12 +4,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-type BoardNameRegisterCommand struct {
-	BoardID ID
-	Name    Name
-}
-
-type BoardNameChangeCommand struct {
+type BoardRenameCommand struct {
 	BoardID             ID
 	Name                Name
 	ChangedByOperatorID operator.ID

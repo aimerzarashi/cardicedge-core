@@ -38,179 +38,170 @@ func newFixture(t *testing.T) fixture {
 	return fixture{id: startersettest.ID(t, 50), operatorID: operatorID}
 }
 
-type decideFunc[C any] func(starterset.StarterSetState, C, time.Time) ([]domain.Event, error)
-
-// Decide して、出たイベントを 1 回の保存として当てる。変わらない操作ではイベントが無く、状態もそのまま
-func apply[C any](t *testing.T, state starterset.StarterSetState, decide decideFunc[C], cmd C) (starterset.StarterSetState, []domain.Event) {
+// 同じオペレーターで操作する、ほかの ID のスターターセット
+func (f fixture) other(t *testing.T, value int64) fixture {
 	t.Helper()
-	events, err := decide(state, cmd, changedAt)
-	require.NoError(t, err)
-	if len(events) == 0 {
-		return state, events
-	}
-	return saved(t, state, events), events
+	f.id = startersettest.ID(t, value)
+	return f
 }
 
-// 保存したものとして、状態と同じ境界で当てる。位置は今の位置の次から振る
-func saved(t *testing.T, state starterset.StarterSetState, events []domain.Event) starterset.StarterSetState {
-	t.Helper()
-	var evolve func(starterset.StarterSetState, []domain.RecordedEvent) (starterset.StarterSetState, error)
-	var position int64
-	switch s := state.(type) {
-	case starterset.StarterSetGrantDecks:
-		evolve, position = starterset.EvolveStarterSetGrantDecks, s.Position
-	case starterset.StarterSetUnlockBoards:
-		evolve, position = starterset.EvolveStarterSetUnlockBoards, s.Position
-	case starterset.StarterSetUnlockNPCAvatars:
-		evolve, position = starterset.EvolveStarterSetUnlockNPCAvatars, s.Position
-	case starterset.StarterSetLifecycle:
-		evolve, position = starterset.EvolveStarterSetLifecycle, s.Position
-	default:
-		require.FailNow(t, "saved needs a registered state")
-	}
-	next, err := evolve(state, recordedEvents(state.GetVersions(), position+1, events...))
-	require.NoError(t, err)
-	return next
-}
-
-// ストアの Save と同じく、タグごとに読んだ最後の版（無ければ 0）から 1 つずつ版を振って記録する。位置は firstPosition から 1 つずつ振る
-func recordedEvents(versions domain.Versions, firstPosition int64, events ...domain.Event) []domain.RecordedEvent {
+// history を位置 1 から保存したものとして、ストアの Save と同じくタグごとに版を 1 から振る
+func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	last := domain.NewVersions()
-	for tag, version := range versions {
-		last[tag] = version
-	}
-	recorded := make([]domain.RecordedEvent, len(events))
-	for i, event := range events {
+	recorded := make([]domain.RecordedEvent, len(history))
+	for i, event := range history {
 		var tags []domain.RecordedTag
 		for _, tag := range event.Tags() {
 			last[tag]++
 			tags = append(tags, domain.RecordedTag{Tag: tag, Version: last[tag]})
 		}
-		recorded[i] = domain.RecordedEvent{Position: firstPosition + int64(i), Event: event, Tags: tags}
+		recorded[i] = domain.RecordedEvent{Position: int64(i + 1), Event: event, Tags: tags}
 	}
 	return recorded
 }
 
-func (f fixture) registerEvents(t *testing.T) []domain.Event {
-	t.Helper()
-	events, err := starterset.DecideStarterSetRegister(
-		starterset.StarterSetInitialState(f.id), starterset.StarterSetRegisterCommand{PublicID: publicID, RegisteredByOperatorID: f.operatorID}, registeredAt,
-	)
-	require.NoError(t, err)
-	require.Len(t, events, 1)
+// Load と同じく、境界のタグのどれかを持つイベントだけを返す
+func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+	var events []domain.RecordedEvent
+	for _, recorded := range recordedEvents(history...) {
+		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+			events = append(events, recorded)
+		}
+	}
 	return events
 }
 
-// 登録のイベントを位置 1 から保存したものとして、境界ごとに読む
-func (f fixture) boundary(
-	t *testing.T, evolve func(starterset.StarterSetState, []domain.RecordedEvent) (starterset.StarterSetState, error), initial starterset.StarterSetState,
-) starterset.StarterSetState {
+func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := evolve(initial, recordedEvents(domain.Versions{}, 1, f.registerEvents(t)...))
+	state, err := b.Evolve(load(b, history...))
 	require.NoError(t, err)
 	return state
 }
 
-func (f fixture) grantDecksBoundary(t *testing.T) starterset.StarterSetState {
+// history の後に、境界を読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
+func decide[S, C any](
+	t *testing.T, b domain.Boundary[S], decideFunc func(S, C, time.Time) ([]domain.Event, error), cmd C, history ...domain.Event,
+) []domain.Event {
 	t.Helper()
-	return f.boundary(t, starterset.EvolveStarterSetGrantDecks, starterset.StarterSetGrantDecksInitialState(f.id))
-}
-
-func (f fixture) unlockBoardsBoundary(t *testing.T) starterset.StarterSetState {
-	t.Helper()
-	return f.boundary(t, starterset.EvolveStarterSetUnlockBoards, starterset.StarterSetUnlockBoardsInitialState(f.id))
-}
-
-func (f fixture) unlockNPCAvatarsBoundary(t *testing.T) starterset.StarterSetState {
-	t.Helper()
-	return f.boundary(t, starterset.EvolveStarterSetUnlockNPCAvatars, starterset.StarterSetUnlockNPCAvatarsInitialState(f.id))
-}
-
-// 準備中
-func (f fixture) draftLifecycle(t *testing.T) starterset.StarterSetState {
-	t.Helper()
-	return f.boundary(t, starterset.EvolveStarterSetLifecycle, starterset.StarterSetLifecycleInitialState(f.id))
-}
-
-// 公開中のセットが無い公開の枠で公開した後の、ライフサイクルの状態と、公開のイベント
-func (f fixture) publish(t *testing.T) (starterset.StarterSetState, []domain.Event) {
-	t.Helper()
-	lifecycle := f.draftLifecycle(t)
-	events, err := starterset.DecideStarterSetPublish(lifecycle, publication(t), starterset.StarterSetPublishCommand{PublishedByOperatorID: f.operatorID}, changedAt)
+	events, err := decideFunc(evolve(t, b, history...), cmd, changedAt)
 	require.NoError(t, err)
-	return saved(t, lifecycle, events), events
+	return events
 }
 
-func (f fixture) publishedLifecycle(t *testing.T) starterset.StarterSetState {
+func then(history []domain.Event, events []domain.Event) []domain.Event {
+	return append(slices.Clone(history), events...)
+}
+
+// 登録した後の記録（登録と名前の登録の 2 つのイベント）
+func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	state, _ := f.publish(t)
-	return state
+	setName := startersettest.Name(t, name)
+	return decide(t, starterset.StarterSetRegisterBoundary(f.id, setName), starterset.DecideStarterSetRegister, starterset.StarterSetRegisterCommand{
+		StarterSetID: f.id, PublicID: publicID, Name: setName, RegisteredByOperatorID: f.operatorID,
+	}, history...)
 }
 
-// 公開した後に使用不可にした、ライフサイクルの状態と、公開・使用不可のイベント
-func (f fixture) retire(t *testing.T) (starterset.StarterSetState, []domain.Event) {
+func (f fixture) draft(t *testing.T) []domain.Event {
 	t.Helper()
-	published, publishEvents := f.publish(t)
-	events, err := starterset.DecideStarterSetRetire(published, publication(t, publishEvents...), starterset.StarterSetRetireCommand{RetiredByOperatorID: f.operatorID}, changedAt)
-	require.NoError(t, err)
-	return saved(t, published, events), append(publishEvents, events...)
+	return f.register(t, "スターターセット")
 }
 
-func (f fixture) retiredLifecycle(t *testing.T) starterset.StarterSetState {
+// 公開した後の記録。history の後に公開する（公開の枠も読むので、ほかのスターターセットの記録を history に含めてよい）
+func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	state, _ := f.retire(t)
-	return state
+	cmd := starterset.StarterSetPublishCommand{StarterSetID: f.id, PublishedByOperatorID: f.operatorID}
+	return decide(t, starterset.StarterSetPublishBoundary(f.id), starterset.DecideStarterSetPublish, cmd, history...)
 }
 
-func (f fixture) setGrantDecksCommand(ids ...grantdeck.ID) starterset.StarterSetSetGrantDecksCommand {
-	return starterset.StarterSetSetGrantDecksCommand{GrantDeckIDs: ids, ChangedByOperatorID: f.operatorID}
-}
-
-func (f fixture) setUnlockBoardsCommand(ids ...board.ID) starterset.StarterSetSetUnlockBoardsCommand {
-	return starterset.StarterSetSetUnlockBoardsCommand{BoardIDs: ids, ChangedByOperatorID: f.operatorID}
-}
-
-func (f fixture) setUnlockNPCAvatarsCommand(ids ...npcavatar.ID) starterset.StarterSetSetUnlockNPCAvatarsCommand {
-	return starterset.StarterSetSetUnlockNPCAvatarsCommand{NPCAvatarIDs: ids, ChangedByOperatorID: f.operatorID}
-}
-
-// 削除したスターターセットを、配るデッキの境界で読んだ状態
-func (f fixture) deletedGrantDecks(t *testing.T) starterset.StarterSetState {
+func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	grantDecks := f.grantDecksBoundary(t)
-	events, err := starterset.DecideStarterSetDelete(
-		grantDecks, f.unlockBoardsBoundary(t), f.unlockNPCAvatarsBoundary(t), f.draftLifecycle(t),
-		ownerState(t, f.id, registerName(t, f.id, "消すセット")...), starterset.StarterSetDeleteCommand{}, changedAt,
-	)
-	require.NoError(t, err)
-	return saved(t, grantDecks, events)
+	cmd := starterset.StarterSetRetireCommand{StarterSetID: f.id, RetiredByOperatorID: f.operatorID}
+	return decide(t, starterset.StarterSetRetireBoundary(f.id), starterset.DecideStarterSetRetire, cmd, history...)
 }
 
-// history を位置 1 から保存したものとして、公開の枠のタグで読んだ公開の枠
-func publication(t *testing.T, history ...domain.Event) starterset.StarterSetPublicationState {
+// 準備中の登録から公開した記録
+func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
-	state, err := starterset.EvolveStarterSetPublication(loaded(history, starterset.StarterSetPublicationTag()))
-	require.NoError(t, err)
-	return state
+	history := f.draft(t)
+	return then(history, f.publish(t, history...))
 }
 
-// 1 つのタグの版。状態の Versions の項目に直接書くと factory_enforcer が止めるため、関数で作る
-func versionsOf(tag domain.Tag, version int64) domain.Versions {
-	return domain.Versions{tag: version}
-}
-
-func grantDecksOf(t *testing.T, state starterset.StarterSetState) []grantdeck.ID {
+func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	s, ok := state.(starterset.StarterSetGrantDecks)
-	require.True(t, ok)
-	return s.GrantDeckIDs
+	cmd := starterset.StarterSetDeleteCommand{StarterSetID: f.id, DeletedByOperatorID: f.operatorID}
+	return decide(t, starterset.StarterSetDeleteBoundary(f.id), starterset.DecideStarterSetDelete, cmd, history...)
 }
 
-func statusOf(t *testing.T, state starterset.StarterSetState) starterset.Status {
+func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	s, ok := state.(starterset.StarterSetLifecycle)
-	require.True(t, ok)
-	return s.Status
+	setName := startersettest.Name(t, name)
+	cmd := starterset.StarterSetRenameCommand{StarterSetID: f.id, Name: setName, ChangedByOperatorID: f.operatorID}
+	return decide(t, starterset.StarterSetRenameBoundary(f.id, setName), starterset.DecideStarterSetRename, cmd, history...)
+}
+
+func (f fixture) status(t *testing.T, history ...domain.Event) starterset.Status {
+	t.Helper()
+	return evolve(t, starterset.StarterSetDeleteBoundary(f.id), history...).Status
+}
+
+func (f fixture) setGrantDecksCommand(t *testing.T, values ...int64) starterset.StarterSetSetGrantDecksCommand {
+	t.Helper()
+	return starterset.StarterSetSetGrantDecksCommand{StarterSetID: f.id, GrantDeckIDs: grantDeckIDs(t, values...), ChangedByOperatorID: f.operatorID}
+}
+
+func (f fixture) setUnlockBoardsCommand(t *testing.T, values ...int64) starterset.StarterSetSetUnlockBoardsCommand {
+	t.Helper()
+	return starterset.StarterSetSetUnlockBoardsCommand{StarterSetID: f.id, BoardIDs: boardIDs(t, values...), ChangedByOperatorID: f.operatorID}
+}
+
+func (f fixture) setUnlockNPCAvatarsCommand(t *testing.T, values ...int64) starterset.StarterSetSetUnlockNPCAvatarsCommand {
+	t.Helper()
+	return starterset.StarterSetSetUnlockNPCAvatarsCommand{StarterSetID: f.id, NPCAvatarIDs: npcAvatarIDs(t, values...), ChangedByOperatorID: f.operatorID}
+}
+
+// コマンドを動かす側と同じく、割り当てるものを読むタグにした境界
+func (f fixture) setGrantDecksBoundary(cmd starterset.StarterSetSetGrantDecksCommand) domain.Boundary[starterset.StarterSetSetGrantDecksState] {
+	return starterset.StarterSetSetGrantDecksBoundary(f.id, cmd.GrantDeckIDs)
+}
+
+func (f fixture) setUnlockBoardsBoundary(cmd starterset.StarterSetSetUnlockBoardsCommand) domain.Boundary[starterset.StarterSetSetUnlockBoardsState] {
+	return starterset.StarterSetSetUnlockBoardsBoundary(f.id, cmd.BoardIDs)
+}
+
+func (f fixture) setUnlockNPCAvatarsBoundary(
+	cmd starterset.StarterSetSetUnlockNPCAvatarsCommand,
+) domain.Boundary[starterset.StarterSetSetUnlockNPCAvatarsState] {
+	return starterset.StarterSetSetUnlockNPCAvatarsBoundary(f.id, cmd.NPCAvatarIDs)
+}
+
+func (f fixture) setGrantDecks(t *testing.T, cmd starterset.StarterSetSetGrantDecksCommand, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, f.setGrantDecksBoundary(cmd), starterset.DecideStarterSetSetGrantDecks, cmd, history...)
+}
+
+func (f fixture) setUnlockBoards(t *testing.T, cmd starterset.StarterSetSetUnlockBoardsCommand, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, f.setUnlockBoardsBoundary(cmd), starterset.DecideStarterSetSetUnlockBoards, cmd, history...)
+}
+
+func (f fixture) setUnlockNPCAvatars(t *testing.T, cmd starterset.StarterSetSetUnlockNPCAvatarsCommand, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, f.setUnlockNPCAvatarsBoundary(cmd), starterset.DecideStarterSetSetUnlockNPCAvatars, cmd, history...)
+}
+
+func (f fixture) grantDecks(t *testing.T, history ...domain.Event) []grantdeck.ID {
+	t.Helper()
+	return evolve(t, starterset.StarterSetSetGrantDecksBoundary(f.id, nil), history...).GrantDeckIDs
+}
+
+func (f fixture) unlockBoards(t *testing.T, history ...domain.Event) []board.ID {
+	t.Helper()
+	return evolve(t, starterset.StarterSetSetUnlockBoardsBoundary(f.id, nil), history...).BoardIDs
+}
+
+func (f fixture) unlockNPCAvatars(t *testing.T, history ...domain.Event) []npcavatar.ID {
+	t.Helper()
+	return evolve(t, starterset.StarterSetSetUnlockNPCAvatarsBoundary(f.id, nil), history...).NPCAvatarIDs
 }
 
 func grantDeckIDs(t *testing.T, values ...int64) []grantdeck.ID {
@@ -240,45 +231,84 @@ func npcAvatarIDs(t *testing.T, values ...int64) []npcavatar.ID {
 	return ids
 }
 
-func registerName(t *testing.T, starterSetID starterset.ID, name string) []domain.Event {
+// 配布デッキの記録（ライフサイクルのタグに書く登録と公開・使用不可）。スターターセットの判断はライフサイクルの状態だけを読む
+func registeredGrantDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
-	events, err := starterset.DecideStarterSetNameRegister(starterset.StarterSetNameState{}, starterset.StarterSetNameRegisterCommand{StarterSetID: starterSetID, Name: startersettest.Name(t, name)}, registeredAt)
-	require.NoError(t, err)
-	return events
-}
-
-// history の後に、starterSetID の名前を name に変える
-func renameName(t *testing.T, starterSetID starterset.ID, name string, history ...domain.Event) []domain.Event {
-	t.Helper()
-	events, err := starterset.DecideStarterSetNameChange(nameState(t, starterSetID, name, history...), starterset.StarterSetNameChangeCommand{StarterSetID: starterSetID, Name: startersettest.Name(t, name)}, changedAt)
-	require.NoError(t, err)
-	return events
-}
-
-// history を位置 1 から 1 回ずつ保存したものとして、Load と同じく読んだタグを持つイベントだけを返す
-func loaded(history []domain.Event, read ...domain.Tag) []domain.RecordedEvent {
-	var events []domain.RecordedEvent
-	for _, recorded := range recordedEvents(domain.Versions{}, 1, history...) {
-		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(read, tag) }) {
-			events = append(events, recorded)
-		}
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &grantdeck.GrantDeckRegisteredEvent{GrantDeckID: grantdecktest.ID(t, value)})
 	}
 	return events
 }
 
-// starterSetID のスターターセットと name の名前のタグで読んだ名簿
-func nameState(t *testing.T, starterSetID starterset.ID, name string, history ...domain.Event) starterset.StarterSetNameState {
+func publishedGrantDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
-	read := []domain.Tag{starterset.StarterSetNameOwnerTag(starterSetID), starterset.StarterSetNameTag(startersettest.Name(t, name))}
-	state, err := starterset.EvolveStarterSetName(starterSetID, startersettest.Name(t, name), loaded(history, read...))
-	require.NoError(t, err)
-	return state
+	events := registeredGrantDecks(t, values...)
+	for _, value := range values {
+		events = append(events, &grantdeck.GrantDeckPublishedEvent{GrantDeckID: grantdecktest.ID(t, value)})
+	}
+	return events
 }
 
-// starterSetID のスターターセットの持ち主のタグだけで読んだ名簿（削除のとき）
-func ownerState(t *testing.T, starterSetID starterset.ID, history ...domain.Event) starterset.StarterSetNameState {
+func retiredGrantDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
-	state, err := starterset.EvolveStarterSetNameOwner(starterSetID, loaded(history, starterset.StarterSetNameOwnerTag(starterSetID)))
-	require.NoError(t, err)
-	return state
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &grantdeck.GrantDeckRetiredEvent{GrantDeckID: grantdecktest.ID(t, value)})
+	}
+	return events
+}
+
+func registeredBoards(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &board.BoardRegisteredEvent{BoardID: boardtest.ID(t, value)})
+	}
+	return events
+}
+
+func publishedBoards(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	events := registeredBoards(t, values...)
+	for _, value := range values {
+		events = append(events, &board.BoardPublishedEvent{BoardID: boardtest.ID(t, value)})
+	}
+	return events
+}
+
+func retiredBoards(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &board.BoardRetiredEvent{BoardID: boardtest.ID(t, value)})
+	}
+	return events
+}
+
+func registeredNPCAvatars(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcavatar.NPCAvatarRegisteredEvent{NPCAvatarID: npcavatartest.ID(t, value)})
+	}
+	return events
+}
+
+func publishedNPCAvatars(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	events := registeredNPCAvatars(t, values...)
+	for _, value := range values {
+		events = append(events, &npcavatar.NPCAvatarPublishedEvent{NPCAvatarID: npcavatartest.ID(t, value)})
+	}
+	return events
+}
+
+func retiredNPCAvatars(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcavatar.NPCAvatarRetiredEvent{NPCAvatarID: npcavatartest.ID(t, value)})
+	}
+	return events
 }

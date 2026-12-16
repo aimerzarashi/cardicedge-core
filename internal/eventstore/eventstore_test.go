@@ -25,7 +25,7 @@ func TestStore_LoadReturnsSavedEventsWithPositionsAndTagVersions(t *testing.T) {
 	ctx := rdbtest.Tx(t)
 	store := newStore(t, ctx)
 	r := newRegistration(t)
-	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
+	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
 
 	idTag := operator.OperatorLifecycleTag(r.operatorID)
 	emailTag := operator.OperatorEmailTag(r.email)
@@ -57,7 +57,7 @@ func TestStore_LoadReturnsOnlyEventsCarryingTheTag(t *testing.T) {
 	ctx := rdbtest.Tx(t)
 	store := newStore(t, ctx)
 	r := newRegistration(t)
-	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
+	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
 
 	// 名簿の登録のイベントは、payload にオペレーター ID を持つが、オペレーターのタグは付けない
 	loaded, err := store.Load(ctx, operator.OperatorLifecycleTag(r.operatorID))
@@ -82,7 +82,7 @@ func TestStore_LoadReturnsVersionsOfAllTagsOfEachEvent(t *testing.T) {
 	ctx := rdbtest.Tx(t)
 	store := newStore(t, ctx)
 	r := newRegistration(t)
-	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
+	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
 	account := newAccount(t)
 	require.NoError(t, saveAccountLink(t, ctx, store, r.email, account))
 
@@ -99,9 +99,9 @@ func TestStore_SaveReturnsTheSavedEventsAsLoadReturnsThem(t *testing.T) {
 	ctx := rdbtest.Tx(t)
 	store := newStore(t, ctx)
 	r := newRegistration(t)
-	versions, events := decideRegistration(t, loadEmailState(t, ctx, store, r.email), r)
+	versions, events := decideRegistration(t, loadRegistration(t, ctx, store, r), r)
 
-	saved, err := store.Save(ctx, versions, events)
+	saved, err := store.Save(ctx, domain.SaveCondition{Write: versions}, events)
 
 	require.NoError(t, err)
 	loaded, err := store.Load(ctx, operator.OperatorLifecycleTag(r.operatorID), operator.OperatorEmailTag(r.email))
@@ -122,7 +122,7 @@ func TestStore_HasTagTypeAnswersWhetherAnyEventWasSaved(t *testing.T) {
 	before, err := store.HasTagType(ctx, operator.OperatorLifecycleTagType())
 	require.NoError(t, err)
 	r := newRegistration(t)
-	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
+	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
 
 	after, err := store.HasTagType(ctx, operator.OperatorLifecycleTagType())
 
@@ -135,11 +135,11 @@ func TestStore_SaveRejectsUnreadTag(t *testing.T) {
 	ctx := rdbtest.Tx(t)
 	store := newStore(t, ctx)
 	r := newRegistration(t)
-	emailState := loadEmailState(t, ctx, store, r.email)
-	_, events := decideRegistration(t, emailState, r)
+	versions, events := decideRegistration(t, loadRegistration(t, ctx, store, r), r)
 
 	// オペレーターの登録のタグ（OperatorLifecycleTag）を読んだ版を渡さない
-	_, err := store.Save(ctx, emailState.GetVersions(), events)
+	delete(versions, operator.OperatorLifecycleTag(r.operatorID))
+	_, err := store.Save(ctx, domain.SaveCondition{Write: versions}, events)
 
 	require.ErrorIs(t, err, domain.ErrUnreadTag)
 }
@@ -149,7 +149,7 @@ func TestStore_SavesPayloadWithGoFieldNamesWithoutMeta(t *testing.T) {
 	store := newStore(t, ctx)
 	r := newRegistration(t)
 
-	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
+	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
 
 	payloads := savedPayloads(t, ctx)
 	require.Len(t, payloads, 2)
@@ -161,7 +161,7 @@ func TestStore_LoadRejectsPayloadWithUnknownMember(t *testing.T) {
 	ctx := rdbtest.Tx(t)
 	store := newStore(t, ctx)
 	r := newRegistration(t)
-	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
+	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
 	// 項目名を Operator から OperatorID に変えた後に、変える前の名前で保存した payload を読む場面を、payload の側を変えて作る
 	exec, err := rdb.GetExecutor(ctx)
 	require.NoError(t, err)
@@ -181,12 +181,69 @@ func TestStore_SaveRejectsSameTagVersion(t *testing.T) {
 	second := newRegistration(t)
 	second.email = first.email
 	// 同じ名簿の版を読んだ 2 つの登録。後から保存するほうが、名簿のタグの同じ版に当たる
-	emailState := loadEmailState(t, ctx, store, first.email)
-	require.NoError(t, saveRegistration(t, ctx, store, emailState, first))
+	loaded := loadRegistration(t, ctx, store, first)
+	require.NoError(t, saveRegistration(t, ctx, store, loaded, first))
 
-	err := saveRegistration(t, ctx, store, emailState, second)
+	err := saveRegistration(t, ctx, store, loaded, second)
 
 	require.ErrorIs(t, err, domain.ErrConflict)
+}
+
+// 読むだけのタグは書かないが、読んだ後にほかが書いて版が進んでいれば、判断の前提が変わったので衝突にする
+func TestStore_SaveRejectsWhenReadTagAdvanced(t *testing.T) {
+	ctx := rdbtest.Tx(t)
+	store := newStore(t, ctx)
+	read := newRegistration(t)
+	readTag := operator.OperatorEmailTag(read.email)
+	// 読んだ時点では、読むタグにイベントが無かった（版 0）。その後にほかが書いた
+	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, read), read))
+	r := newRegistration(t)
+	versions, events := decideRegistration(t, loadRegistration(t, ctx, store, r), r)
+
+	readVersions := domain.Versions{readTag: 0}
+	_, err := store.Save(ctx, domain.SaveCondition{Write: versions, Read: readVersions}, events)
+
+	require.ErrorIs(t, err, domain.ErrConflict)
+}
+
+func TestStore_SaveAcceptsWhenReadTagUnchanged(t *testing.T) {
+	ctx := rdbtest.Tx(t)
+	store := newStore(t, ctx)
+	read := newRegistration(t)
+	readTag := operator.OperatorEmailTag(read.email)
+	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, read), read))
+	r := newRegistration(t)
+	versions, events := decideRegistration(t, loadRegistration(t, ctx, store, r), r)
+
+	readVersions := domain.Versions{readTag: 1}
+	saved, err := store.Save(ctx, domain.SaveCondition{Write: versions, Read: readVersions}, events)
+
+	require.NoError(t, err)
+	require.Len(t, saved, 2)
+	// 読むだけのタグの版は進めない
+	loaded, err := store.Load(ctx, readTag)
+	require.NoError(t, err)
+	require.Len(t, loaded, 1)
+}
+
+func TestStore_SaveRejectsWritingReadOnlyTag(t *testing.T) {
+	ctx := rdbtest.Tx(t)
+	store := newStore(t, ctx)
+	r := newRegistration(t)
+	versions, events := decideRegistration(t, loadRegistration(t, ctx, store, r), r)
+	emailTag := operator.OperatorEmailTag(r.email)
+	// 書くイベントが持つタグを、書く版でなく読む版にだけ入れる
+	write := domain.Versions{}
+	for tag, version := range versions {
+		if tag != emailTag {
+			write[tag] = version
+		}
+	}
+
+	readVersions := domain.Versions{emailTag: versions[emailTag]}
+	_, err := store.Save(ctx, domain.SaveCondition{Write: write, Read: readVersions}, events)
+
+	require.ErrorIs(t, err, domain.ErrUnreadTag)
 }
 
 type registration struct {
@@ -214,7 +271,7 @@ func TestStore_SaveDeliversEventsToSubscribersOfTheirType(t *testing.T) {
 	store := newStore(t, ctx)
 	r := newRegistration(t)
 
-	require.NoError(t, saveRegistration(t, ctx, store, loadEmailState(t, ctx, store, r.email), r))
+	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
 
 	rows, err := exec.QueryContext(ctx, `SELECT s.name || ' ' || et.name
 		FROM event_subscriber_inbox i
@@ -258,13 +315,12 @@ func newStore(t *testing.T, ctx context.Context) *eventstore.Store {
 	return store
 }
 
-func loadEmailState(t *testing.T, ctx context.Context, store *eventstore.Store, email operator.Email) operator.OperatorEmailState {
+// 登録の境界を読む
+func loadRegistration(t *testing.T, ctx context.Context, store *eventstore.Store, r registration) []domain.RecordedEvent {
 	t.Helper()
-	loaded, err := store.Load(ctx, operator.OperatorEmailTag(email))
+	loaded, err := store.Load(ctx, operator.OperatorRegisterBoundary(r.operatorID, r.email).Tags()...)
 	require.NoError(t, err)
-	state, err := operator.EvolveOperatorEmail(email, loaded)
-	require.NoError(t, err)
-	return state
+	return loaded
 }
 
 // 共有の core_test で同時に動くほかのテストとタグが重ならないよう、毎回変える
@@ -277,39 +333,39 @@ func newAccount(t *testing.T) operator.Account {
 	return operator.Account{Issuer: issuer, Subject: subject}
 }
 
-// 紐づけのコマンドと同じく、メールアドレスの名簿と (iss, sub) の名簿を読んで 1 つのイベントを保存する
+// 紐づけのコマンドと同じく、紐づけの境界を読んで 1 つのイベントを保存する
 func saveAccountLink(t *testing.T, ctx context.Context, store *eventstore.Store, email operator.Email, account operator.Account) error {
 	t.Helper()
-	emailState := loadEmailState(t, ctx, store, email)
-	loaded, err := store.Load(ctx, operator.OperatorAccountTag(account))
+	b := operator.OperatorAccountLinkBoundary(account, email)
+	loaded, err := store.Load(ctx, b.Tags()...)
 	require.NoError(t, err)
-	accountState, err := operator.EvolveOperatorAccount(account, loaded)
+	state, err := b.Evolve(loaded)
 	require.NoError(t, err)
-	events, err := operator.DecideOperatorAccountLink(accountState, operator.OperatorAccountLinkCommand{Account: account, Email: email, EmailState: emailState}, time.Now())
+	events, err := operator.DecideOperatorAccountLink(state, operator.OperatorAccountLinkCommand{Account: account, Email: email}, time.Now())
 	require.NoError(t, err)
-	versions, err := domain.MergeVersions(emailState, accountState)
-	require.NoError(t, err)
-	_, saveErr := store.Save(ctx, versions, events)
+	_, saveErr := store.Save(ctx, b.Condition(loaded), events)
 	return saveErr
 }
 
-// 登録のコマンドと同じく、2 つの Decide のイベントを 1 回の保存に並べ、2 つの状態の版をまとめて返す
-func decideRegistration(t *testing.T, emailState operator.OperatorEmailState, r registration) (domain.Versions, []domain.Event) {
+// 登録のコマンドと同じく、読んだ境界から判断し、保存の条件の書く版とイベントを返す
+func decideRegistration(t *testing.T, loaded []domain.RecordedEvent, r registration) (domain.Versions, []domain.Event) {
 	t.Helper()
-	operatorState := operator.OperatorInitialState(r.operatorID)
-	registered, err := operator.DecideOperatorRegister(operatorState, operator.OperatorRegisterCommand{PublicID: r.publicID}, r.now)
+	b := operator.OperatorRegisterBoundary(r.operatorID, r.email)
+	state, err := b.Evolve(loaded)
 	require.NoError(t, err)
-	emailRegistered, err := operator.DecideOperatorEmailRegister(emailState, operator.OperatorEmailRegisterCommand{OperatorID: r.operatorID, Email: r.email}, r.now)
+	events, err := operator.DecideOperatorRegister(
+		state,
+		operator.OperatorRegisterCommand{OperatorID: r.operatorID, PublicID: r.publicID, Email: r.email},
+		r.now,
+	)
 	require.NoError(t, err)
-	versions, err := domain.MergeVersions(operatorState, emailState)
-	require.NoError(t, err)
-	return versions, append(registered, emailRegistered...)
+	return b.Condition(loaded).Write, events
 }
 
-func saveRegistration(t *testing.T, ctx context.Context, store *eventstore.Store, emailState operator.OperatorEmailState, r registration) error {
+func saveRegistration(t *testing.T, ctx context.Context, store *eventstore.Store, loaded []domain.RecordedEvent, r registration) error {
 	t.Helper()
-	versions, events := decideRegistration(t, emailState, r)
-	_, err := store.Save(ctx, versions, events)
+	versions, events := decideRegistration(t, loaded, r)
+	_, err := store.Save(ctx, domain.SaveCondition{Write: versions}, events)
 	return err
 }
 

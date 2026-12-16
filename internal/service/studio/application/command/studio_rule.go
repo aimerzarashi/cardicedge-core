@@ -9,10 +9,10 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -28,7 +28,9 @@ type StudioRuleHandler struct {
 	now        func() time.Time
 }
 
-func NewStudioRuleHandler(store domain.EventStore, identifier domain.Identifier[studiorule.ID], now func() time.Time) *StudioRuleHandler {
+func NewStudioRuleHandler(
+	store domain.EventStore, identifier domain.Identifier[studiorule.ID], now func() time.Time,
+) *StudioRuleHandler {
 	return &StudioRuleHandler{store: store, identifier: identifier, now: now}
 }
 
@@ -72,25 +74,27 @@ func (c *StudioRuleHandler) RegisterInitial(ctx context.Context) (bool, error) {
 }
 
 // revision と結果の扱いは GameRuleHandler.ChangePlayerSpec と同じ。入力の誤りは input.Errors（newStudioRuleBoardSpec の 2 段）
-func (c *StudioRuleHandler) ChangeBoardSpec(ctx context.Context, id uuid.UUID, revision int64, values StudioRuleBoardSpecInput) (ChangedStudioRule, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedStudioRule{}, ErrNotOperator
-	}
+func (c *StudioRuleHandler) ChangeBoardSpec(
+	ctx context.Context, id uuid.UUID, revision int64, values StudioRuleBoardSpecInput,
+) (ChangedStudioRule, error) {
 	spec, err := newStudioRuleBoardSpec(values)
 	if err != nil {
 		return ChangedStudioRule{}, err
 	}
-	studioRuleID, err := c.identifier.Resolve(ctx, id)
-	if errors.Is(err, domain.ErrEntityNotFound) {
-		return ChangedStudioRule{}, ErrStudioRuleNotFound
-	}
+	operatorID, studioRuleID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedStudioRule{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.StudioRuleBoardSpec(studioRuleID), revision, func(state studiorule.StudioRuleBoardSpec) ([]domain.Event, error) {
-		return studiorule.DecideStudioRuleChangeBoardSpec(state, studiorule.StudioRuleChangeBoardSpecCommand{Spec: spec, ChangedByOperatorID: operatorID}, c.now())
-	})
+	next, err := domain.ExecuteSince(
+		ctx, c.store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleID), revision,
+		func(state studiorule.StudioRuleChangeBoardSpecState) ([]domain.Event, error) {
+			return studiorule.DecideStudioRuleChangeBoardSpec(state, studiorule.StudioRuleChangeBoardSpecCommand{
+				StudioRuleID:        studioRuleID,
+				Spec:                spec,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
 	if errors.Is(err, studiorule.ErrStudioRuleNotFound) {
 		return ChangedStudioRule{}, ErrStudioRuleNotFound
 	}
@@ -110,69 +114,72 @@ func (c *StudioRuleHandler) GetDefault(ctx context.Context) (studiorule.BoardSpe
 	if err != nil {
 		return studiorule.BoardSpec{}, err
 	}
-	loaded, err := c.store.Load(ctx, studiorule.StudioRuleNameTag(name))
+	nameLoaded, err := c.store.Load(ctx, studiorule.StudioRuleNameTag(name))
 	if err != nil {
 		return studiorule.BoardSpec{}, err
 	}
-	nameState, err := studiorule.EvolveStudioRuleName(name, loaded)
+	nameUser, err := studiorule.EvolveStudioRuleNameUser(name, nameLoaded)
 	if err != nil {
 		return studiorule.BoardSpec{}, err
 	}
-	studioRuleID, ok := nameState.Users[domain.NormalizeName(name.String())]
-	if !ok {
+	if !nameUser.Used {
 		return studiorule.BoardSpec{}, ErrDefaultStudioRuleNotFound
 	}
-	specLoaded, err := c.store.Load(ctx, studiorule.StudioRuleBoardSpecTag(studioRuleID))
+	specLoaded, err := c.store.Load(ctx, studiorule.StudioRuleBoardSpecTag(nameUser.StudioRuleID))
 	if err != nil {
 		return studiorule.BoardSpec{}, err
 	}
-	state, err := studiorule.EvolveStudioRuleBoardSpec(studiorule.StudioRuleBoardSpecInitialState(studioRuleID), specLoaded)
-	if err != nil {
-		return studiorule.BoardSpec{}, err
-	}
-	registered, ok := state.(studiorule.StudioRuleBoardSpec)
-	if !ok {
+	state, err := studiorule.EvolveStudioRuleBoardSpecRead(nameUser.StudioRuleID, specLoaded)
+	if errors.Is(err, studiorule.ErrStudioRuleNotFound) {
 		return studiorule.BoardSpec{}, ErrDefaultStudioRuleNotFound
 	}
-	return registered.Spec, nil
+	if err != nil {
+		return studiorule.BoardSpec{}, err
+	}
+	return state.Spec, nil
 }
 
+// 登録の流れと、衝突のやり直しを取引の外で囲む理由は GameRuleHandler.register と同じ
 func (c *StudioRuleHandler) register(ctx context.Context, name studiorule.Name) (ChangedStudioRule, error) {
-	// 取引の外で読む理由は OperatorHandler.register と同じ
-	loaded, err := c.store.Load(ctx, studiorule.StudioRuleNameTag(name))
-	if err != nil {
-		return ChangedStudioRule{}, err
-	}
-	nameState, err := studiorule.EvolveStudioRuleName(name, loaded)
-	if err != nil {
-		return ChangedStudioRule{}, err
-	}
-	// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
-	return rdb.Transact(ctx, func(ctx context.Context) (ChangedStudioRule, error) {
-		studioRuleID, publicID, err := c.identifier.Issue(ctx)
-		if err != nil {
-			return ChangedStudioRule{}, err
-		}
-		now := c.now()
-		ruleState := studiorule.StudioRuleInitialState(studioRuleID)
-		registered, err := studiorule.DecideStudioRuleRegister(ruleState, studiorule.StudioRuleRegisterCommand{PublicID: publicID}, now)
-		if err != nil {
-			return ChangedStudioRule{}, err
-		}
-		nameRegistered, err := studiorule.DecideStudioRuleNameRegister(nameState, studiorule.StudioRuleNameRegisterCommand{StudioRuleID: studioRuleID, Name: name}, now)
-		if err != nil {
-			return ChangedStudioRule{}, err
-		}
-		versions, err := domain.MergeVersions(ruleState, nameState)
-		if err != nil {
-			return ChangedStudioRule{}, err
-		}
-		saved, err := c.store.Save(ctx, versions, append(registered, nameRegistered...))
-		if err != nil {
-			return ChangedStudioRule{}, err
-		}
-		return ChangedStudioRule{ID: publicID, Revision: saved[len(saved)-1].Position}, nil
+	return domain.RetryOnConflict(ctx, func() (ChangedStudioRule, error) {
+		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
+		return rdb.Transact(ctx, func(ctx context.Context) (ChangedStudioRule, error) {
+			studioRuleID, publicID, err := c.identifier.Issue(ctx)
+			if err != nil {
+				return ChangedStudioRule{}, err
+			}
+			saved, err := domain.ExecuteOnce(
+				ctx, c.store, studiorule.StudioRuleRegisterBoundary(studioRuleID, name),
+				func(state studiorule.StudioRuleRegisterState) ([]domain.Event, error) {
+					return studiorule.DecideStudioRuleRegister(state, studiorule.StudioRuleRegisterCommand{
+						StudioRuleID: studioRuleID,
+						PublicID:     publicID,
+						Name:         name,
+					}, c.now())
+				},
+			)
+			if err != nil {
+				return ChangedStudioRule{}, err
+			}
+			return ChangedStudioRule{ID: publicID, Revision: saved[len(saved)-1].Position}, nil
+		})
 	})
+}
+
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は GrantDeckHandler.prepare と同じ
+func (c *StudioRuleHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, studiorule.ID, error) {
+	operatorID, ok := authentication.Operator(ctx)
+	if !ok {
+		return 0, 0, ErrNotOperator
+	}
+	studioRuleID, err := c.identifier.Resolve(ctx, publicID)
+	if errors.Is(err, domain.ErrEntityNotFound) {
+		return 0, 0, ErrStudioRuleNotFound
+	}
+	if err != nil {
+		return 0, 0, err
+	}
+	return operatorID, studioRuleID, nil
 }
 
 func newStudioRuleName(value string) (studiorule.Name, error) {

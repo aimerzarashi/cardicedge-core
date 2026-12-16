@@ -313,22 +313,37 @@ func (l LandElementChangeMultiplier) Int() int {
 
 // 項目をまたぐ決まりごとに分けるのは、application 層が errors.Is でどの入力の項目の誤りかを分けられるようにするため
 var (
-	ErrMaxPlayersBelowMinPlayers            = errors.New("game rule: max players must not be below min players")
-	ErrStartingHandCardsAboveMaxHandCards   = errors.New("game rule: starting hand cards must not exceed max hand cards")
-	ErrStartingHandCardsAboveDeckTotalCount = errors.New("game rule: starting hand cards must not exceed deck total card count")
+	ErrMaxPlayersBelowMinPlayers = errors.New("game rule: max players must not be below min players")
+
+	ErrStartingHandCardsAboveMaxHandCards = errors.New(
+		"game rule: starting hand cards must not exceed max hand cards",
+	)
+
+	ErrStartingHandCardsAboveDeckTotalCount = errors.New(
+		"game rule: starting hand cards must not exceed deck total card count",
+	)
 )
 
 // 項目をまたぐ決まり（人数の最小 ≤ 最大、配る手札 ≤ 手札の上限・デッキの枚数）を確かめ、満たせばそのまま返す。1 以上は各値の生成関数が確かめる
 func NewMatchSpec(spec MatchSpec) (MatchSpec, error) {
 	var errs []error
 	if spec.MinPlayers.Int() > spec.MaxPlayers.Int() {
-		errs = append(errs, fmt.Errorf("%w: max players %d, min players %d", ErrMaxPlayersBelowMinPlayers, spec.MaxPlayers, spec.MinPlayers))
+		errs = append(errs, fmt.Errorf(
+			"%w: max players %d, min players %d",
+			ErrMaxPlayersBelowMinPlayers, spec.MaxPlayers, spec.MinPlayers,
+		))
 	}
 	if spec.StartingHandCards.Int() > spec.MaxHandCards.Int() {
-		errs = append(errs, fmt.Errorf("%w: starting hand cards %d, max hand cards %d", ErrStartingHandCardsAboveMaxHandCards, spec.StartingHandCards, spec.MaxHandCards))
+		errs = append(errs, fmt.Errorf(
+			"%w: starting hand cards %d, max hand cards %d",
+			ErrStartingHandCardsAboveMaxHandCards, spec.StartingHandCards, spec.MaxHandCards,
+		))
 	}
 	if spec.StartingHandCards.Int() > spec.TotalCardCount.Int() {
-		errs = append(errs, fmt.Errorf("%w: starting hand cards %d, deck total card count %d", ErrStartingHandCardsAboveDeckTotalCount, spec.StartingHandCards, spec.TotalCardCount))
+		errs = append(errs, fmt.Errorf(
+			"%w: starting hand cards %d, deck total card count %d",
+			ErrStartingHandCardsAboveDeckTotalCount, spec.StartingHandCards, spec.TotalCardCount,
+		))
 	}
 	// 各一覧の生成関数も空を断るが、生成関数を通さないゼロの値（nil）を渡されたときのためにここでも確かめる
 	if len(spec.RewardCardsByRank) == 0 {
@@ -355,7 +370,8 @@ func (s MatchSpec) Equal(other MatchSpec) bool {
 		slices.Equal(s.LandLevelMultipliers, other.LandLevelMultipliers) &&
 		slices.Equal(s.ChainMultipliers, other.ChainMultipliers) &&
 		s.TollPercentage == other.TollPercentage && s.RelinquishPercentage == other.RelinquishPercentage &&
-		s.TerrainBonusPerLevel == other.TerrainBonusPerLevel && s.AdjacentTerritoryBonus == other.AdjacentTerritoryBonus &&
+		s.TerrainBonusPerLevel == other.TerrainBonusPerLevel &&
+		s.AdjacentTerritoryBonus == other.AdjacentTerritoryBonus &&
 		s.LapHitPointsRecovery == other.LapHitPointsRecovery &&
 		s.LandElementChangeMultiplier == other.LandElementChangeMultiplier &&
 		s.MultiLandElementChangeMultiplier == other.MultiLandElementChangeMultiplier
