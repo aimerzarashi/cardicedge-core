@@ -14,7 +14,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -49,14 +48,14 @@ func (c *NPCMindsetHandler) Register(ctx context.Context, nameValue string) (Cha
 		return ChangedNPCMindset{}, input.Errors{invalid}
 	}
 	// 衝突のやり直しを取引の外で囲む理由と、名前のタグで衝突したら ID を発行し直して判断し直す理由は CardHandler.register と同じ
-	registered, err := boundary.RetryOnConflict(ctx, func() (ChangedNPCMindset, error) {
+	registered, err := domain.RetryOnConflict(ctx, func() (ChangedNPCMindset, error) {
 		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
 		return rdb.Transact(ctx, func(ctx context.Context) (ChangedNPCMindset, error) {
 			npcMindsetID, publicID, err := c.identifier.Issue(ctx)
 			if err != nil {
 				return ChangedNPCMindset{}, err
 			}
-			saved, err := boundary.ExecuteOnce(
+			saved, err := domain.ExecuteOnce(
 				ctx, c.store, npcmindset.NPCMindsetRegisterBoundary(npcMindsetID, name),
 				func(state npcmindset.NPCMindsetRegisterState) ([]domain.Event, error) {
 					return npcmindset.DecideNPCMindsetRegister(state, npcmindset.NPCMindsetRegisterCommand{
@@ -99,7 +98,7 @@ func (c *NPCMindsetHandler) Rename(
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcmindset.NPCMindsetRenameBoundary(npcMindsetID, name), revision,
 		func(state npcmindset.NPCMindsetRenameState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetRename(state, npcmindset.NPCMindsetRenameCommand{
@@ -133,7 +132,7 @@ func (c *NPCMindsetHandler) SetActionWeights(
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcmindset.NPCMindsetSetActionWeightsBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetSetActionWeightsState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetSetActionWeights(state, npcmindset.NPCMindsetSetActionWeightsCommand{
@@ -164,7 +163,7 @@ func (c *NPCMindsetHandler) SetCriterionWeights(
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcmindset.NPCMindsetSetCriterionWeightsBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetSetCriterionWeightsState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetSetCriterionWeights(
@@ -272,7 +271,7 @@ func (c *NPCMindsetHandler) Publish(ctx context.Context, id uuid.UUID, revision 
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcmindset.NPCMindsetPublishBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetPublishState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetPublish(state, npcmindset.NPCMindsetPublishCommand{
@@ -293,7 +292,7 @@ func (c *NPCMindsetHandler) Retire(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcmindset.NPCMindsetRetireBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetRetireState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetRetire(state, npcmindset.NPCMindsetRetireCommand{
@@ -315,7 +314,7 @@ func (c *NPCMindsetHandler) Delete(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return err
 	}
-	_, executed := boundary.ExecuteSince(
+	_, executed := domain.ExecuteSince(
 		ctx, c.store, npcmindset.NPCMindsetDeleteBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetDeleteState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetDelete(state, npcmindset.NPCMindsetDeleteCommand{
@@ -327,7 +326,7 @@ func (c *NPCMindsetHandler) Delete(ctx context.Context, id uuid.UUID, revision i
 	return npcMindsetError(executed)
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
 func (c *NPCMindsetHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, npcmindset.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

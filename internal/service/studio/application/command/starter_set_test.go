@@ -23,7 +23,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb/rdbtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -246,7 +245,7 @@ func TestStarterSetHandler_SetGrantDecksConflictsWithTheNewDeckRetiredBeforeSavi
 	grantDeckIDs := s.grantDeckIDs(t, ctx, grantDeck.ID)
 	cmd := starterset.StarterSetSetGrantDecksCommand{StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs}
 
-	_, saveErr := boundary.ExecuteOnce(
+	_, saveErr := domain.ExecuteOnce(
 		ctx, s.store, starterset.StarterSetSetGrantDecksBoundary(starterSetID, grantDeckIDs),
 		func(state starterset.StarterSetSetGrantDecksState) ([]domain.Event, error) {
 			_, retireErr := s.grantDecks.Retire(ctx, grantDeck.ID, grantDeckPublished.Revision)

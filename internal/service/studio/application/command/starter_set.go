@@ -15,7 +15,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -66,14 +65,14 @@ func (c *StarterSetHandler) Register(ctx context.Context, nameValue string) (Cha
 		return ChangedStarterSet{}, input.Errors{invalid}
 	}
 	// 衝突のやり直しを取引の外で囲む理由と、名前のタグで衝突したら ID を発行し直して判断し直す理由は CardHandler.register と同じ
-	registered, err := boundary.RetryOnConflict(ctx, func() (ChangedStarterSet, error) {
+	registered, err := domain.RetryOnConflict(ctx, func() (ChangedStarterSet, error) {
 		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
 		return rdb.Transact(ctx, func(ctx context.Context) (ChangedStarterSet, error) {
 			starterSetID, publicID, err := c.identifier.Issue(ctx)
 			if err != nil {
 				return ChangedStarterSet{}, err
 			}
-			saved, err := boundary.ExecuteOnce(
+			saved, err := domain.ExecuteOnce(
 				ctx, c.store, starterset.StarterSetRegisterBoundary(starterSetID, name),
 				func(state starterset.StarterSetRegisterState) ([]domain.Event, error) {
 					return starterset.DecideStarterSetRegister(state, starterset.StarterSetRegisterCommand{
@@ -113,7 +112,7 @@ func (c *StarterSetHandler) Rename(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, starterset.StarterSetRenameBoundary(starterSetID, name), revision,
 		func(state starterset.StarterSetRenameState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetRename(state, starterset.StarterSetRenameCommand{
@@ -146,7 +145,7 @@ func (c *StarterSetHandler) SetGrantDecks(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, starterset.StarterSetSetGrantDecksBoundary(starterSetID, ids), revision,
 		func(state starterset.StarterSetSetGrantDecksState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetSetGrantDecks(state, starterset.StarterSetSetGrantDecksCommand{
@@ -179,7 +178,7 @@ func (c *StarterSetHandler) SetUnlockBoards(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, starterset.StarterSetSetUnlockBoardsBoundary(starterSetID, ids), revision,
 		func(state starterset.StarterSetSetUnlockBoardsState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetSetUnlockBoards(state, starterset.StarterSetSetUnlockBoardsCommand{
@@ -213,7 +212,7 @@ func (c *StarterSetHandler) SetUnlockNPCAvatars(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, starterset.StarterSetSetUnlockNPCAvatarsBoundary(starterSetID, ids), revision,
 		func(state starterset.StarterSetSetUnlockNPCAvatarsState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetSetUnlockNPCAvatars(
@@ -248,7 +247,7 @@ func (c *StarterSetHandler) Publish(ctx context.Context, id uuid.UUID, revision 
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, starterset.StarterSetPublishBoundary(starterSetID), revision,
 		func(state starterset.StarterSetPublishState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetPublish(state, starterset.StarterSetPublishCommand{
@@ -273,7 +272,7 @@ func (c *StarterSetHandler) Retire(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, starterset.StarterSetRetireBoundary(starterSetID), revision,
 		func(state starterset.StarterSetRetireState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetRetire(state, starterset.StarterSetRetireCommand{
@@ -297,7 +296,7 @@ func (c *StarterSetHandler) Delete(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return err
 	}
-	_, executed := boundary.ExecuteSince(
+	_, executed := domain.ExecuteSince(
 		ctx, c.store, starterset.StarterSetDeleteBoundary(starterSetID), revision,
 		func(state starterset.StarterSetDeleteState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetDelete(state, starterset.StarterSetDeleteCommand{
@@ -309,7 +308,7 @@ func (c *StarterSetHandler) Delete(ctx context.Context, id uuid.UUID, revision i
 	return starterSetError(executed)
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
 func (c *StarterSetHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, starterset.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

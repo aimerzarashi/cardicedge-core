@@ -16,7 +16,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -64,14 +63,14 @@ func (c *NPCAvatarHandler) Register(ctx context.Context, nameValue string) (Chan
 		return ChangedNPCAvatar{}, input.Errors{invalid}
 	}
 	// 衝突のやり直しを取引の外で囲む理由と、名前のタグで衝突したら ID を発行し直して判断し直す理由は CardHandler.register と同じ
-	registered, err := boundary.RetryOnConflict(ctx, func() (ChangedNPCAvatar, error) {
+	registered, err := domain.RetryOnConflict(ctx, func() (ChangedNPCAvatar, error) {
 		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
 		return rdb.Transact(ctx, func(ctx context.Context) (ChangedNPCAvatar, error) {
 			npcAvatarID, publicID, err := c.identifier.Issue(ctx)
 			if err != nil {
 				return ChangedNPCAvatar{}, err
 			}
-			saved, err := boundary.ExecuteOnce(
+			saved, err := domain.ExecuteOnce(
 				ctx, c.store, npcavatar.NPCAvatarRegisterBoundary(npcAvatarID, name),
 				func(state npcavatar.NPCAvatarRegisterState) ([]domain.Event, error) {
 					return npcavatar.DecideNPCAvatarRegister(state, npcavatar.NPCAvatarRegisterCommand{
@@ -111,7 +110,7 @@ func (c *NPCAvatarHandler) Rename(
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcavatar.NPCAvatarRenameBoundary(npcAvatarID, name), revision,
 		func(state npcavatar.NPCAvatarRenameState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarRename(state, npcavatar.NPCAvatarRenameCommand{
@@ -144,7 +143,7 @@ func (c *NPCAvatarHandler) SetDecks(
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, npcDeckIDs), revision,
 		func(state npcavatar.NPCAvatarSetDecksState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarSetDecks(state, npcavatar.NPCAvatarSetDecksCommand{
@@ -178,7 +177,7 @@ func (c *NPCAvatarHandler) SetMindsets(
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcavatar.NPCAvatarSetMindsetsBoundary(npcAvatarID, npcMindsetIDs), revision,
 		func(state npcavatar.NPCAvatarSetMindsetsState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarSetMindsets(state, npcavatar.NPCAvatarSetMindsetsCommand{
@@ -254,7 +253,7 @@ func (c *NPCAvatarHandler) Publish(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcavatar.NPCAvatarPublishBoundary(npcAvatarID), revision,
 		func(state npcavatar.NPCAvatarPublishState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarPublish(state, npcavatar.NPCAvatarPublishCommand{
@@ -275,7 +274,7 @@ func (c *NPCAvatarHandler) Retire(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcavatar.NPCAvatarRetireBoundary(npcAvatarID), revision,
 		func(state npcavatar.NPCAvatarRetireState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarRetire(state, npcavatar.NPCAvatarRetireCommand{
@@ -298,7 +297,7 @@ func (c *NPCAvatarHandler) Delete(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return err
 	}
-	_, executed := boundary.ExecuteSince(
+	_, executed := domain.ExecuteSince(
 		ctx, c.store, npcavatar.NPCAvatarDeleteBoundary(npcAvatarID), revision,
 		func(state npcavatar.NPCAvatarDeleteState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarDelete(state, npcavatar.NPCAvatarDeleteCommand{
@@ -310,7 +309,7 @@ func (c *NPCAvatarHandler) Delete(ctx context.Context, id uuid.UUID, revision in
 	return npcAvatarError(executed)
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
 func (c *NPCAvatarHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, npcavatar.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

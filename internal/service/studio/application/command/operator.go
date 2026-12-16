@@ -9,7 +9,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -64,13 +63,13 @@ func (c *OperatorHandler) RegisterInitial(ctx context.Context, emailValue string
 // 衝突のやり直しを取引の外で囲む。取引の中でやり直すと、一意の制約の違反で中断した取引を使い続けることになるため。
 // やり直すたびに ID を発行し直し、衝突した取引の ID は取り消しで残らない
 func (c *OperatorHandler) register(ctx context.Context, email operator.Email) error {
-	_, err := boundary.RetryOnConflict(ctx, func() ([]domain.RecordedEvent, error) {
+	_, err := domain.RetryOnConflict(ctx, func() ([]domain.RecordedEvent, error) {
 		return rdb.Transact(ctx, func(ctx context.Context) ([]domain.RecordedEvent, error) {
 			operatorID, publicID, err := c.identifier.Issue(ctx)
 			if err != nil {
 				return nil, err
 			}
-			return boundary.ExecuteOnce(ctx, c.store, operator.OperatorRegisterBoundary(operatorID, email),
+			return domain.ExecuteOnce(ctx, c.store, operator.OperatorRegisterBoundary(operatorID, email),
 				func(state operator.OperatorRegisterState) ([]domain.Event, error) {
 					return operator.DecideOperatorRegister(
 						state,
@@ -119,7 +118,7 @@ func (c *OperatorHandler) Authenticate(
 	// ② 紐づけの境界。① の後に同じアカウントの紐づけに先を越されても、境界がアカウントのタグも読むので、読み直せば紐づけ済みが見える
 	// 紐づいたオペレーター。nil ならオペレーターではない（decide は読み直すたびに呼ばれるので、毎回入れ直す）
 	var linked *operator.ID
-	if err := boundary.Execute(ctx, c.store, operator.OperatorAccountLinkBoundary(account, email),
+	if err := domain.Execute(ctx, c.store, operator.OperatorAccountLinkBoundary(account, email),
 		func(state operator.OperatorAccountLinkState) ([]domain.Event, error) {
 			linked = nil
 			if state.Account.Linked {

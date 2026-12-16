@@ -14,7 +14,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -141,14 +140,14 @@ func (c *BoardHandler) Register(ctx context.Context, nameValue string) (ChangedB
 		return ChangedBoard{}, err
 	}
 	// 衝突のやり直しを取引の外で囲む理由と、名前のタグで衝突したら ID を発行し直して判断し直す理由は CardHandler.register と同じ
-	registered, err := boundary.RetryOnConflict(ctx, func() (ChangedBoard, error) {
+	registered, err := domain.RetryOnConflict(ctx, func() (ChangedBoard, error) {
 		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
 		return rdb.Transact(ctx, func(ctx context.Context) (ChangedBoard, error) {
 			boardID, publicID, err := c.identifier.Issue(ctx)
 			if err != nil {
 				return ChangedBoard{}, err
 			}
-			saved, err := boundary.ExecuteOnce(
+			saved, err := domain.ExecuteOnce(
 				ctx, c.store, board.BoardRegisterBoundary(boardID, name),
 				func(state board.BoardRegisterState) ([]domain.Event, error) {
 					return board.DecideBoardRegister(state, board.BoardRegisterCommand{
@@ -192,7 +191,7 @@ func (c *BoardHandler) Rename(
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, board.BoardRenameBoundary(boardID, name), revision,
 		func(state board.BoardRenameState) ([]domain.Event, error) {
 			return board.DecideBoardRename(state, board.BoardRenameCommand{
@@ -228,7 +227,7 @@ func (c *BoardHandler) ChangeLayout(
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, board.BoardChangeLayoutBoundary(boardID), revision,
 		func(state board.BoardChangeLayoutState) ([]domain.Event, error) {
 			return board.DecideBoardChangeLayout(state, board.BoardChangeLayoutCommand{
@@ -278,7 +277,7 @@ func (c *BoardHandler) ChangeDefaultRules(
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, board.BoardChangeDefaultRulesBoundary(boardID), revision,
 		func(state board.BoardChangeDefaultRulesState) ([]domain.Event, error) {
 			return board.DecideBoardChangeDefaultRules(state, board.BoardChangeDefaultRulesCommand{
@@ -300,7 +299,7 @@ func (c *BoardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, board.BoardPublishBoundary(boardID), revision,
 		func(state board.BoardPublishState) ([]domain.Event, error) {
 			return board.DecideBoardPublish(state, board.BoardPublishCommand{
@@ -321,7 +320,7 @@ func (c *BoardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64)
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, board.BoardRetireBoundary(boardID), revision,
 		func(state board.BoardRetireState) ([]domain.Event, error) {
 			return board.DecideBoardRetire(state, board.BoardRetireCommand{
@@ -344,7 +343,7 @@ func (c *BoardHandler) Delete(ctx context.Context, id uuid.UUID, revision int64)
 	if err != nil {
 		return err
 	}
-	_, executed := boundary.ExecuteSince(
+	_, executed := domain.ExecuteSince(
 		ctx, c.store, board.BoardDeleteBoundary(boardID), revision,
 		func(state board.BoardDeleteState) ([]domain.Event, error) {
 			return board.DecideBoardDelete(state, board.BoardDeleteCommand{
@@ -356,7 +355,7 @@ func (c *BoardHandler) Delete(ctx context.Context, id uuid.UUID, revision int64)
 	return boardError(executed)
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
 func (c *BoardHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, board.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

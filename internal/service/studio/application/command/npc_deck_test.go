@@ -13,7 +13,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb/rdbtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -191,7 +190,7 @@ func TestNPCDeckHandler_SetCardCountsConflictsWithTheNewCardRetiredBeforeSaving(
 	npcDeckID := d.npcDeckID(t, ctx, registered.ID)
 	cmd := npcdeck.NPCDeckSetCardCountsCommand{NPCDeckID: npcDeckID, Set: map[card.ID]card.DeckQuantity{cardID: d.quantity(t, 1)}, MatchSpec: d.rules}
 
-	_, saveErr := boundary.ExecuteOnce(ctx, d.store, npcdeck.NPCDeckSetCardCountsBoundary(npcDeckID, []card.ID{cardID}), func(state npcdeck.NPCDeckSetCardCountsState) ([]domain.Event, error) {
+	_, saveErr := domain.ExecuteOnce(ctx, d.store, npcdeck.NPCDeckSetCardCountsBoundary(npcDeckID, []card.ID{cardID}), func(state npcdeck.NPCDeckSetCardCountsState) ([]domain.Event, error) {
 		_, retireErr := d.cards.Retire(ctx, cardPublicID, d.cardPosition(t, ctx, cardPublicID))
 		require.NoError(t, retireErr)
 		return npcdeck.DecideNPCDeckSetCardCounts(state, cmd, time.Now())

@@ -13,7 +13,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -55,14 +54,14 @@ func (c *GrantDeckHandler) Register(ctx context.Context, nameValue string) (Chan
 		return ChangedGrantDeck{}, input.Errors{invalid}
 	}
 	// 衝突のやり直しを取引の外で囲む理由と、名前のタグで衝突したら ID を発行し直して判断し直す理由は CardHandler.register と同じ
-	registered, err := boundary.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) {
+	registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) {
 		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
 		return rdb.Transact(ctx, func(ctx context.Context) (ChangedGrantDeck, error) {
 			grantDeckID, publicID, err := c.identifier.Issue(ctx)
 			if err != nil {
 				return ChangedGrantDeck{}, err
 			}
-			saved, err := boundary.ExecuteOnce(
+			saved, err := domain.ExecuteOnce(
 				ctx, c.store, grantdeck.GrantDeckRegisterBoundary(grantDeckID, name),
 				func(state grantdeck.GrantDeckRegisterState) ([]domain.Event, error) {
 					return grantdeck.DecideGrantDeckRegister(state, grantdeck.GrantDeckRegisterCommand{
@@ -102,7 +101,7 @@ func (c *GrantDeckHandler) Rename(
 	if err != nil {
 		return ChangedGrantDeck{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, grantdeck.GrantDeckRenameBoundary(grantDeckID, name), revision,
 		func(state grantdeck.GrantDeckRenameState) ([]domain.Event, error) {
 			return grantdeck.DecideGrantDeckRename(state, grantdeck.GrantDeckRenameCommand{
@@ -136,7 +135,7 @@ func (c *GrantDeckHandler) SetCardCounts(
 	if err != nil {
 		return ChangedGrantDeck{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, grantdeck.GrantDeckSetCardCountsBoundary(grantDeckID, requested.setCardIDs()), revision,
 		func(state grantdeck.GrantDeckSetCardCountsState) ([]domain.Event, error) {
 			return grantdeck.DecideGrantDeckSetCardCounts(state, grantdeck.GrantDeckSetCardCountsCommand{
@@ -167,7 +166,7 @@ func (c *GrantDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedGrantDeck{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, grantdeck.GrantDeckPublishBoundary(grantDeckID), revision,
 		func(state grantdeck.GrantDeckPublishState) ([]domain.Event, error) {
 			return grantdeck.DecideGrantDeckPublish(state, grantdeck.GrantDeckPublishCommand{
@@ -188,7 +187,7 @@ func (c *GrantDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return ChangedGrantDeck{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, grantdeck.GrantDeckRetireBoundary(grantDeckID), revision,
 		func(state grantdeck.GrantDeckRetireState) ([]domain.Event, error) {
 			return grantdeck.DecideGrantDeckRetire(state, grantdeck.GrantDeckRetireCommand{
@@ -211,7 +210,7 @@ func (c *GrantDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return err
 	}
-	_, executed := boundary.ExecuteSince(
+	_, executed := domain.ExecuteSince(
 		ctx, c.store, grantdeck.GrantDeckDeleteBoundary(grantDeckID), revision,
 		func(state grantdeck.GrantDeckDeleteState) ([]domain.Event, error) {
 			return grantdeck.DecideGrantDeckDelete(state, grantdeck.GrantDeckDeleteCommand{
@@ -223,7 +222,7 @@ func (c *GrantDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision in
 	return grantDeckError(executed)
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
 func (c *GrantDeckHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, grantdeck.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

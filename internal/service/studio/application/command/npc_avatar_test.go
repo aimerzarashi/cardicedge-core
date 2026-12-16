@@ -19,7 +19,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb/rdbtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -244,7 +243,7 @@ func TestNPCAvatarHandler_SetDecksConflictsWithTheNewDeckRetiredBeforeSaving(t *
 	deckIDs := a.npcDeckIDs(t, ctx, deck.ID)
 	cmd := npcavatar.NPCAvatarSetDecksCommand{NPCAvatarID: npcAvatarID, NPCDeckIDs: deckIDs}
 
-	_, saveErr := boundary.ExecuteOnce(
+	_, saveErr := domain.ExecuteOnce(
 		ctx, a.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, deckIDs),
 		func(state npcavatar.NPCAvatarSetDecksState) ([]domain.Event, error) {
 			_, retireErr := a.npcDecks.Retire(ctx, deck.ID, deckPublished.Revision)

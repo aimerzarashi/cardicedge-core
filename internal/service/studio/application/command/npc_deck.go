@@ -13,7 +13,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -55,14 +54,14 @@ func (c *NPCDeckHandler) Register(ctx context.Context, nameValue string) (Change
 		return ChangedNPCDeck{}, input.Errors{invalid}
 	}
 	// 衝突のやり直しを取引の外で囲む理由と、名前のタグで衝突したら ID を発行し直して判断し直す理由は CardHandler.register と同じ
-	registered, err := boundary.RetryOnConflict(ctx, func() (ChangedNPCDeck, error) {
+	registered, err := domain.RetryOnConflict(ctx, func() (ChangedNPCDeck, error) {
 		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
 		return rdb.Transact(ctx, func(ctx context.Context) (ChangedNPCDeck, error) {
 			npcDeckID, publicID, err := c.identifier.Issue(ctx)
 			if err != nil {
 				return ChangedNPCDeck{}, err
 			}
-			saved, err := boundary.ExecuteOnce(
+			saved, err := domain.ExecuteOnce(
 				ctx, c.store, npcdeck.NPCDeckRegisterBoundary(npcDeckID, name),
 				func(state npcdeck.NPCDeckRegisterState) ([]domain.Event, error) {
 					return npcdeck.DecideNPCDeckRegister(state, npcdeck.NPCDeckRegisterCommand{
@@ -102,7 +101,7 @@ func (c *NPCDeckHandler) Rename(
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcdeck.NPCDeckRenameBoundary(npcDeckID, name), revision,
 		func(state npcdeck.NPCDeckRenameState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckRename(state, npcdeck.NPCDeckRenameCommand{
@@ -136,7 +135,7 @@ func (c *NPCDeckHandler) SetCardCounts(
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcdeck.NPCDeckSetCardCountsBoundary(npcDeckID, requested.setCardIDs()), revision,
 		func(state npcdeck.NPCDeckSetCardCountsState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckSetCardCounts(state, npcdeck.NPCDeckSetCardCountsCommand{
@@ -167,7 +166,7 @@ func (c *NPCDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision int
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcdeck.NPCDeckPublishBoundary(npcDeckID), revision,
 		func(state npcdeck.NPCDeckPublishState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckPublish(state, npcdeck.NPCDeckPublishCommand{
@@ -188,7 +187,7 @@ func (c *NPCDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision int6
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, npcdeck.NPCDeckRetireBoundary(npcDeckID), revision,
 		func(state npcdeck.NPCDeckRetireState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckRetire(state, npcdeck.NPCDeckRetireCommand{
@@ -211,7 +210,7 @@ func (c *NPCDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision int6
 	if err != nil {
 		return err
 	}
-	_, executed := boundary.ExecuteSince(
+	_, executed := domain.ExecuteSince(
 		ctx, c.store, npcdeck.NPCDeckDeleteBoundary(npcDeckID), revision,
 		func(state npcdeck.NPCDeckDeleteState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckDelete(state, npcdeck.NPCDeckDeleteCommand{
@@ -223,7 +222,7 @@ func (c *NPCDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision int6
 	return npcDeckError(executed)
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
 func (c *NPCDeckHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, npcdeck.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

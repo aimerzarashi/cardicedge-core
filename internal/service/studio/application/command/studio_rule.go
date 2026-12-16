@@ -13,7 +13,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -86,7 +85,7 @@ func (c *StudioRuleHandler) ChangeBoardSpec(
 	if err != nil {
 		return ChangedStudioRule{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleID), revision,
 		func(state studiorule.StudioRuleChangeBoardSpecState) ([]domain.Event, error) {
 			return studiorule.DecideStudioRuleChangeBoardSpec(state, studiorule.StudioRuleChangeBoardSpecCommand{
@@ -142,14 +141,14 @@ func (c *StudioRuleHandler) GetDefault(ctx context.Context) (studiorule.BoardSpe
 
 // 登録の流れと、衝突のやり直しを取引の外で囲む理由は GameRuleHandler.register と同じ
 func (c *StudioRuleHandler) register(ctx context.Context, name studiorule.Name) (ChangedStudioRule, error) {
-	return boundary.RetryOnConflict(ctx, func() (ChangedStudioRule, error) {
+	return domain.RetryOnConflict(ctx, func() (ChangedStudioRule, error) {
 		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
 		return rdb.Transact(ctx, func(ctx context.Context) (ChangedStudioRule, error) {
 			studioRuleID, publicID, err := c.identifier.Issue(ctx)
 			if err != nil {
 				return ChangedStudioRule{}, err
 			}
-			saved, err := boundary.ExecuteOnce(
+			saved, err := domain.ExecuteOnce(
 				ctx, c.store, studiorule.StudioRuleRegisterBoundary(studioRuleID, name),
 				func(state studiorule.StudioRuleRegisterState) ([]domain.Event, error) {
 					return studiorule.DecideStudioRuleRegister(state, studiorule.StudioRuleRegisterCommand{
@@ -167,7 +166,7 @@ func (c *StudioRuleHandler) register(ctx context.Context, name studiorule.Name) 
 	})
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は GrantDeckHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は GrantDeckHandler.prepare と同じ
 func (c *StudioRuleHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, studiorule.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

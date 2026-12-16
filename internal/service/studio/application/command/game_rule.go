@@ -15,7 +15,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/player"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -81,14 +80,14 @@ func (c *GameRuleHandler) Register(ctx context.Context, nameValue string) (Chang
 // 登録は ID の発行と保存を同じ取引にするので、衝突のやり直しを取引の外で囲む。名前のタグで衝突したら、ID を発行し直して判断し直す
 // （読み直せば名前が使われていると分かる）。理由は GrantDeckHandler.Register と同じ
 func (c *GameRuleHandler) register(ctx context.Context, name gamerule.Name) (ChangedGameRule, error) {
-	return boundary.RetryOnConflict(ctx, func() (ChangedGameRule, error) {
+	return domain.RetryOnConflict(ctx, func() (ChangedGameRule, error) {
 		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
 		return rdb.Transact(ctx, func(ctx context.Context) (ChangedGameRule, error) {
 			gameRuleID, publicID, err := c.identifier.Issue(ctx)
 			if err != nil {
 				return ChangedGameRule{}, err
 			}
-			saved, err := boundary.ExecuteOnce(
+			saved, err := domain.ExecuteOnce(
 				ctx, c.store, gamerule.GameRuleRegisterBoundary(gameRuleID, name),
 				func(state gamerule.GameRuleRegisterState) ([]domain.Event, error) {
 					return gamerule.DecideGameRuleRegister(state, gamerule.GameRuleRegisterCommand{
@@ -142,7 +141,7 @@ func (c *GameRuleHandler) ChangePlayerSpec(
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, gamerule.GameRuleChangePlayerSpecBoundary(gameRuleID), revision,
 		func(state gamerule.GameRuleChangePlayerSpecState) ([]domain.Event, error) {
 			return gamerule.DecideGameRuleChangePlayerSpec(state, gamerule.GameRuleChangePlayerSpecCommand{
@@ -170,7 +169,7 @@ func (c *GameRuleHandler) ChangeMatchSpec(
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	next, err := boundary.ExecuteSince(
+	next, err := domain.ExecuteSince(
 		ctx, c.store, gamerule.GameRuleChangeMatchSpecBoundary(gameRuleID), revision,
 		func(state gamerule.GameRuleChangeMatchSpecState) ([]domain.Event, error) {
 			return gamerule.DecideGameRuleChangeMatchSpec(state, gamerule.GameRuleChangeMatchSpecCommand{
@@ -225,7 +224,7 @@ func (c *GameRuleHandler) GetDefault(ctx context.Context) (gamerule.MatchSpec, e
 	return state.Spec, nil
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが boundary.ExecuteSince を直接呼ぶ理由は GrantDeckHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は GrantDeckHandler.prepare と同じ
 func (c *GameRuleHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, gamerule.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {
