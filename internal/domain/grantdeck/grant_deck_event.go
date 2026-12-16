@@ -160,7 +160,10 @@ func (*GrantDeckDeletedEvent) isGrantDeckEvent() {}
 
 func (e *GrantDeckDeletedEvent) Tags() []domain.Tag {
 	return []domain.Tag{
-		GrantDeckSpecTag(e.GrantDeckID), GrantDeckLifecycleTag(e.GrantDeckID), GrantDeckNameTag(e.Name), GrantDeckNameOwnerTag(e.GrantDeckID),
+		GrantDeckSpecTag(e.GrantDeckID),
+		GrantDeckLifecycleTag(e.GrantDeckID),
+		GrantDeckNameTag(e.Name),
+		GrantDeckNameOwnerTag(e.GrantDeckID),
 	}
 }
 

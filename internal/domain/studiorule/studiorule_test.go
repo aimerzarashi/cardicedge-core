@@ -9,90 +9,160 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 )
 
-func TestDecideStudioRuleRegister_RecordsDefaultSpecUnderLifecycleAndBoardSpecTags(t *testing.T) {
+func TestDecideStudioRuleRegister_RecordsDefaultSpecAndTheName(t *testing.T) {
 	f := newFixture(t)
 
-	event := f.registerEvent(t)
+	events := f.register(t, "デフォルト")
 
-	registered, ok := event.(*studiorule.StudioRuleRegisteredEvent)
-	require.True(t, ok)
-	require.Equal(t, studiorule.DefaultBoardSpec(), registered.BoardSpec)
-	require.Equal(t, publicID, registered.PublicID)
-	require.ElementsMatch(t, []domain.Tag{studiorule.StudioRuleLifecycleTag(f.id), studiorule.StudioRuleBoardSpecTag(f.id)}, event.Tags())
+	require.Equal(t, []domain.Event{
+		&studiorule.StudioRuleRegisteredEvent{
+			EventMeta: domain.NewEventMeta(registeredAt), StudioRuleID: f.id, PublicID: publicID, BoardSpec: studiorule.DefaultBoardSpec(),
+		},
+		&studiorule.StudioRuleNameRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Name: name(t, "デフォルト"), StudioRuleID: f.id},
+	}, events)
 }
 
-func TestDecideStudioRuleRegister_RejectsRegisteredRule(t *testing.T) {
+func TestDecideStudioRuleRegister_TagsTheRuleWithLifecycleAndBoardSpec(t *testing.T) {
 	f := newFixture(t)
 
-	_, err := studiorule.DecideStudioRuleRegister(f.boardSpec(t), studiorule.StudioRuleRegisterCommand{PublicID: publicID}, registeredAt)
+	events := f.registered(t)
+
+	require.ElementsMatch(
+		t,
+		[]domain.Tag{studiorule.StudioRuleLifecycleTag(f.id), studiorule.StudioRuleBoardSpecTag(f.id)},
+		events[0].Tags(),
+	)
+	require.Equal(t, []domain.Tag{studiorule.StudioRuleNameTag(name(t, "デフォルト"))}, events[1].Tags())
+}
+
+// 発行した ID のルールがもう登録されているのは、ID の使い回し（コードの誤り）
+func TestDecideStudioRuleRegister_RejectsWhenAlreadyRegistered(t *testing.T) {
+	f := newFixture(t)
+	ruleName := name(t, "別の名前")
+
+	_, err := studiorule.DecideStudioRuleRegister(
+		evolve(t, studiorule.StudioRuleRegisterBoundary(f.id, ruleName), f.registered(t)...),
+		studiorule.StudioRuleRegisterCommand{StudioRuleID: f.id, PublicID: publicID, Name: ruleName},
+		registeredAt,
+	)
 
 	require.ErrorIs(t, err, studiorule.ErrInvalidStudioRuleState)
+}
+
+// 名前はすべてのルールの中で一意で、正規化した名前で比べる
+func TestDecideStudioRuleRegister_RejectsNameInUse(t *testing.T) {
+	f := newFixture(t)
+	other := f.other(t, 8)
+	ruleName := name(t, "ＡＢＣ")
+
+	_, err := studiorule.DecideStudioRuleRegister(
+		evolve(t, studiorule.StudioRuleRegisterBoundary(other.id, ruleName), f.register(t, "abc")...),
+		studiorule.StudioRuleRegisterCommand{StudioRuleID: other.id, PublicID: publicID, Name: ruleName},
+		registeredAt,
+	)
+
+	require.ErrorIs(t, err, studiorule.ErrStudioRuleNameAlreadyRegistered)
 }
 
 func TestDecideStudioRuleChangeBoardSpec_RecordsUnderBoardSpecTagOnly(t *testing.T) {
 	f := newFixture(t)
-	spec := boardSpecOf(t, 4, 16)
+	cmd := f.boardSpecCommand(t, 4, 16)
 
-	event := f.changeBoardSpecEvent(t, spec)
+	events := f.changeBoardSpec(t, cmd, f.registered(t)...)
 
-	changed, ok := event.(*studiorule.StudioRuleBoardSpecChangedEvent)
-	require.True(t, ok)
-	require.Equal(t, spec, changed.BoardSpec)
-	require.Equal(t, f.operatorID, changed.ChangedByOperatorID)
-	require.Equal(t, []domain.Tag{studiorule.StudioRuleBoardSpecTag(f.id)}, event.Tags())
+	require.Equal(t, []domain.Event{&studiorule.StudioRuleBoardSpecChangedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), StudioRuleID: f.id, BoardSpec: cmd.Spec, ChangedByOperatorID: f.operatorID,
+	}}, events)
+	require.Equal(t, []domain.Tag{studiorule.StudioRuleBoardSpecTag(f.id)}, events[0].Tags())
 }
 
 func TestDecideStudioRuleChangeBoardSpec_MakesNoEventForSameSpec(t *testing.T) {
 	f := newFixture(t)
+	cmd := studiorule.StudioRuleChangeBoardSpecCommand{
+		StudioRuleID: f.id, Spec: studiorule.DefaultBoardSpec(), ChangedByOperatorID: f.operatorID,
+	}
 
-	events, err := studiorule.DecideStudioRuleChangeBoardSpec(f.boardSpec(t), studiorule.StudioRuleChangeBoardSpecCommand{Spec: studiorule.DefaultBoardSpec(), ChangedByOperatorID: f.operatorID}, changedAt)
+	events := f.changeBoardSpec(t, cmd, f.registered(t)...)
 
-	require.NoError(t, err)
 	require.Empty(t, events)
 }
 
-func TestDecideStudioRuleChangeBoardSpec_RejectsUnregisteredRule(t *testing.T) {
+func TestDecideStudioRuleChangeBoardSpec_ComparesWithTheLatestChange(t *testing.T) {
 	f := newFixture(t)
+	history := f.registered(t)
+	cmd := f.boardSpecCommand(t, 4, 16)
+	history = then(history, f.changeBoardSpec(t, cmd, history...))
 
-	_, err := studiorule.DecideStudioRuleChangeBoardSpec(studiorule.StudioRuleBoardSpecInitialState(f.id), studiorule.StudioRuleChangeBoardSpecCommand{Spec: studiorule.DefaultBoardSpec(), ChangedByOperatorID: f.operatorID}, changedAt)
+	events := f.changeBoardSpec(t, cmd, history...)
 
-	require.ErrorIs(t, err, studiorule.ErrInvalidStudioRuleState)
+	require.Empty(t, events)
 }
 
-func TestEvolveStudioRuleBoardSpec_AppliesChangesAndKeepsLastPosition(t *testing.T) {
+func TestStudioRuleChangeBoardSpecBoundary_RejectsUnregisteredRule(t *testing.T) {
 	f := newFixture(t)
-	spec := boardSpecOf(t, 4, 16)
-	events := recordedEvents(1, f.registerEvent(t), f.changeBoardSpecEvent(t, spec))
+	b := studiorule.StudioRuleChangeBoardSpecBoundary(f.id)
 
-	state, err := studiorule.EvolveStudioRuleBoardSpec(studiorule.StudioRuleBoardSpecInitialState(f.id), events)
+	_, err := b.Evolve(nil)
+
+	require.ErrorIs(t, err, studiorule.ErrStudioRuleNotFound)
+}
+
+func TestStudioRuleChangeBoardSpecBoundary_PositionIsTheLastBoardSpecChange(t *testing.T) {
+	f := newFixture(t)
+	history := f.registered(t)
+	history = then(history, f.changeBoardSpec(t, f.boardSpecCommand(t, 4, 16), history...))
+	b := studiorule.StudioRuleChangeBoardSpecBoundary(f.id)
+
+	state, err := b.Evolve(load(b, history...))
 
 	require.NoError(t, err)
-	rule, ok := state.(studiorule.StudioRuleBoardSpec)
-	require.True(t, ok)
-	require.Equal(t, spec, rule.Spec)
-	require.Equal(t, publicID, rule.PublicID)
-	require.Equal(t, int64(2), rule.Position)
-	require.Equal(t, domain.Versions{studiorule.StudioRuleBoardSpecTag(f.id): 2}, rule.Versions)
+	require.Equal(t, boardSpecOf(t, 4, 16), state.Spec)
+	require.Equal(t, int64(3), b.Position(load(b, history...)))
 }
 
-func TestEvolveStudioRuleBoardSpec_RejectsChangeBeforeRegister(t *testing.T) {
+func TestEvolveStudioRuleBoardSpecRead_ReadsTheLatestBoardSpec(t *testing.T) {
 	f := newFixture(t)
-	events := recordedEvents(2, f.changeBoardSpecEvent(t, boardSpecOf(t, 4, 16)))
+	history := f.registered(t)
+	history = then(history, f.changeBoardSpec(t, f.boardSpecCommand(t, 4, 16), history...))
 
-	_, err := studiorule.EvolveStudioRuleBoardSpec(studiorule.StudioRuleBoardSpecInitialState(f.id), events)
+	state, err := studiorule.EvolveStudioRuleBoardSpecRead(f.id, loadTags([]domain.Tag{studiorule.StudioRuleBoardSpecTag(f.id)}, history...))
 
-	require.ErrorIs(t, err, studiorule.ErrInvalidStudioRuleState)
+	require.NoError(t, err)
+	require.Equal(t, boardSpecOf(t, 4, 16), state.Spec)
+}
+
+func TestEvolveStudioRuleBoardSpecRead_RejectsUnregisteredRule(t *testing.T) {
+	f := newFixture(t)
+
+	_, err := studiorule.EvolveStudioRuleBoardSpecRead(f.id, nil)
+
+	require.ErrorIs(t, err, studiorule.ErrStudioRuleNotFound)
+}
+
+func TestEvolveStudioRuleNameUser_FindsTheRuleByNormalizedName(t *testing.T) {
+	f := newFixture(t)
+	searched := name(t, "ＡＢＣ")
+
+	state, err := studiorule.EvolveStudioRuleNameUser(searched, loadTags([]domain.Tag{studiorule.StudioRuleNameTag(searched)}, f.register(t, "abc")...))
+
+	require.NoError(t, err)
+	require.Equal(t, studiorule.StudioRuleNameUserState{StudioRuleID: f.id, Used: true}, state)
+}
+
+func TestEvolveStudioRuleNameUser_ReportsUnusedName(t *testing.T) {
+	f := newFixture(t)
+	searched := name(t, "ほかの名前")
+
+	state, err := studiorule.EvolveStudioRuleNameUser(searched, loadTags([]domain.Tag{studiorule.StudioRuleNameTag(searched)}, f.registered(t)...))
+
+	require.NoError(t, err)
+	require.False(t, state.Used)
 }
 
 func TestStudioRuleEvents_PayloadRoundTrips(t *testing.T) {
 	f := newFixture(t)
-	name, err := studiorule.NewName("デフォルト")
-	require.NoError(t, err)
-	nameState, err := studiorule.EvolveStudioRuleName(name, nil)
-	require.NoError(t, err)
-	named, err := studiorule.DecideStudioRuleNameRegister(nameState, studiorule.StudioRuleNameRegisterCommand{StudioRuleID: f.id, Name: name}, registeredAt)
-	require.NoError(t, err)
-	events := append([]domain.Event{f.registerEvent(t), f.changeBoardSpecEvent(t, boardSpecOf(t, 4, 16))}, named...)
+	history := f.registered(t)
+	events := then(history, f.changeBoardSpec(t, f.boardSpecCommand(t, 4, 16), history...))
 	decoders := map[domain.EventName]domain.EventDecoder{}
 	for _, def := range studiorule.Types().EventTypes {
 		decoders[def.Name] = def.Decode

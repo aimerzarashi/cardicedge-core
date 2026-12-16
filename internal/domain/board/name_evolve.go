@@ -4,107 +4,100 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態を受け取らないのは、名簿には始まりが無いため。boardID・name は Load で読んだタグ（イベントが無くても、そのタグを版 0 で
-// Save に渡すため）。読んだイベントのうち、名簿のイベント（持ち主のタグを持つもの）だけを集める
-func EvolveBoardName(boardID ID, name Name, events []domain.RecordedEvent) (BoardNameState, error) {
-	nameTag := BoardNameTag(name)
-	return evolveName(boardID, &nameTag, events)
+// 名簿に無い（登録していない・削除した）ボードは、無いボード
+func EvolveBoardRename(boardID ID, name Name, events []domain.RecordedEvent) (BoardRenameState, error) {
+	current, registered, err := evolveCurrentName(boardID, events)
+	if err != nil {
+		return BoardRenameState{}, err
+	}
+	if !registered {
+		return BoardRenameState{}, ErrBoardNotFound
+	}
+	user, used, err := evolveNameUse(name, events)
+	if err != nil {
+		return BoardRenameState{}, err
+	}
+	return BoardRenameState{Current: current, NameUser: user, NameUsed: used}, nil
 }
 
-// 名前のタグを読まず、ボードの持ち主のタグだけで読んだときの名簿（削除で今の名前を手放すときに使う。今の名前はここで分かるので、
-// 前もって名前のタグを読めない）
-func EvolveBoardNameOwner(boardID ID, events []domain.RecordedEvent) (BoardNameState, error) {
-	return evolveName(boardID, nil, events)
-}
-
-// nameTag は読んだ名前のタグ。読んでいなければ nil（使っているボードは数えない）
-func evolveName(boardID ID, nameTag *domain.Tag, events []domain.RecordedEvent) (BoardNameState, error) {
-	state := BoardNameState{Versions: domain.NewVersions(BoardNameOwnerTag(boardID))}
-	if nameTag != nil {
-		state.Versions[*nameTag] = 0
-	}
-	reads := func(name Name) bool {
-		return nameTag != nil && BoardNameTag(name) == *nameTag
-	}
-	// 今の名前のタグの版は、読んだボードがその名前を得たイベントに付いた版（card.EvolveCardName と同じ理由で最後の版になる）
-	var currentVersion int64
+// 1 つのボードの今の名前。持ち主のタグを持つイベントだけを当てる。登録していない・削除したなら registered が false
+func evolveCurrentName(boardID ID, events []domain.RecordedEvent) (Name, bool, error) {
+	var current Name
+	registered, deleted := false, false
+	tag := BoardNameOwnerTag(boardID)
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, boardNameOwnerTagType) {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		if deleted {
+			return "", false, ErrInvalidBoardNameState
+		}
+		switch e := recorded.Event.(type) {
+		case *BoardNameRegisteredEvent:
+			// 1 つに名前の登録は 1 回だけ
+			if registered {
+				return "", false, ErrInvalidBoardNameState
+			}
+			current, registered = e.Name, true
+		case *BoardNameChangedEvent:
+			if !registered {
+				return "", false, ErrInvalidBoardNameState
+			}
+			current = e.Name
+		case *BoardDeletedEvent:
+			if !registered {
+				return "", false, ErrInvalidBoardNameState
+			}
+			deleted = true
+		default:
+			return "", false, ErrInvalidBoardNameState
+		}
+	}
+	return current, registered && !deleted, nil
+}
+
+// 1 つの名前を今使っているボード。名前のタグを持つイベントだけを当てる
+func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
+	var user ID
+	used := false
+	tag := BoardNameTag(name)
+	use := func(boardID ID) error {
+		// 名簿の判定を通らずに、ほかのボードが使っている名前が入るのは、壊れた記録
+		if used && user != boardID {
+			return ErrInvalidBoardNameState
+		}
+		user, used = boardID, true
+		return nil
+	}
+	release := func(boardID ID) {
+		if used && user == boardID {
+			used = false
+		}
+	}
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
 		case *BoardNameRegisteredEvent:
-			if e.BoardID == boardID {
-				// 1 つに名前の登録は 1 回だけ（削除した後にも登録しない）
-				if state.Registered || state.Position != 0 {
-					return BoardNameState{}, ErrInvalidBoardNameState
-				}
-				state.Current, state.Registered, state.Position = e.Name, true, recorded.Position
-				currentVersion = versionOf(recorded.Tags, BoardNameTag(e.Name))
-			}
-			if reads(e.Name) {
-				if err := state.use(e.BoardID); err != nil {
-					return BoardNameState{}, err
-				}
+			if err := use(e.BoardID); err != nil {
+				return user, false, err
 			}
 		case *BoardNameChangedEvent:
-			if e.BoardID == boardID {
-				if !state.Registered {
-					return BoardNameState{}, ErrInvalidBoardNameState
-				}
-				state.Current, state.Position = e.Name, recorded.Position
-				currentVersion = versionOf(recorded.Tags, BoardNameTag(e.Name))
+			// 書き方だけを変えた（同じタグの）変更は、使っているボードが変わらない
+			if BoardNameTag(e.PreviousName) == tag {
+				release(e.BoardID)
 			}
-			if reads(e.PreviousName) {
-				state.release(e.BoardID)
-			}
-			if reads(e.Name) {
-				if err := state.use(e.BoardID); err != nil {
-					return BoardNameState{}, err
+			if BoardNameTag(e.Name) == tag {
+				if err := use(e.BoardID); err != nil {
+					return user, false, err
 				}
 			}
 		case *BoardDeletedEvent:
-			if e.BoardID == boardID {
-				if !state.Registered {
-					return BoardNameState{}, ErrInvalidBoardNameState
-				}
-				state.Current, state.Registered, state.Position = "", false, recorded.Position
-			}
-			if reads(e.Name) {
-				state.release(e.BoardID)
-			}
+			release(e.BoardID)
 		default:
-			return BoardNameState{}, ErrInvalidBoardNameState
-		}
-		state.Versions = state.Versions.Refresh(recorded.Tags)
-	}
-	// 読んだ名前と今の名前が同じタグなら、読んだ版のほうを使う（その名前のイベントをすべて読んでいるため）
-	if currentTag := BoardNameTag(state.Current); state.Registered && (nameTag == nil || currentTag != *nameTag) {
-		state.Versions[currentTag] = currentVersion
-	}
-	return state, nil
-}
-
-// 名簿の判定を通らずに、ほかのボードが使っている名前が入るのは、壊れた記録
-func (s *BoardNameState) use(boardID ID) error {
-	if s.Used && s.User != boardID {
-		return ErrInvalidBoardNameState
-	}
-	s.User, s.Used = boardID, true
-	return nil
-}
-
-func (s *BoardNameState) release(boardID ID) {
-	if s.Used && s.User == boardID {
-		s.Used = false
-	}
-}
-
-func versionOf(tags []domain.RecordedTag, tag domain.Tag) int64 {
-	for _, recorded := range tags {
-		if recorded.Tag == tag {
-			return recorded.Version
+			return user, false, ErrInvalidBoardNameState
 		}
 	}
-	return 0
+	return user, used, nil
 }

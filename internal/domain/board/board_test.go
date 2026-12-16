@@ -13,542 +13,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
 )
 
-func TestDecideBoardRegister_MakesAnEmptyDraftOfTheDefaultSize(t *testing.T) {
-	f := newFixture(t)
-
-	events := f.registerEvents(t)
-
-	require.Equal(t, []domain.Event{&board.BoardRegisteredEvent{
-		EventMeta: domain.NewEventMeta(registeredAt), BoardID: f.id, PublicID: publicID, Width: boardtest.Width(t, 8), Height: boardtest.Height(t, 8),
-		DefaultRules: initialDefaultRules(t), RegisteredByOperatorID: f.operatorID,
-	}}, events)
-	require.Equal(t, []domain.Tag{board.BoardLayoutSpecTag(f.id), board.BoardDefaultRulesSpecTag(f.id), board.BoardLifecycleTag(f.id)}, events[0].Tags())
-	layoutVersions := domain.Versions{board.BoardLayoutSpecTag(f.id): 1}
-	rulesVersions := domain.Versions{board.BoardDefaultRulesSpecTag(f.id): 1}
-	lifecycleVersions := domain.Versions{board.BoardLifecycleTag(f.id): 1}
-	require.Equal(t, board.BoardLayout{
-		ID: f.id, PublicID: publicID, Layout: board.EmptyLayout(boardtest.Size(t, 8, 8)), Versions: layoutVersions, Position: 1,
-	}, f.layoutBoundary(t))
-	require.Equal(t, board.BoardDefaultRules{
-		ID: f.id, DefaultRules: initialDefaultRules(t), Versions: rulesVersions, Position: 1,
-	}, f.defaultRulesBoundary(t))
-	require.Equal(t, board.BoardLifecycle{
-		ID: f.id, Status: board.StatusDraft, Versions: lifecycleVersions, Position: 1,
-	}, f.draftLifecycle(t))
-}
-
-// 既定の 8×8 が範囲の外なら、範囲の中に収める
-func TestDecideBoardRegister_ClampsTheDefaultSizeIntoTheRange(t *testing.T) {
-	tests := map[string]struct {
-		minSize, maxSize int
-		want             int
-	}{
-		"inside_range":      {minSize: 1, maxSize: 32, want: 8},
-		"min_above_default": {minSize: 10, maxSize: 32, want: 10},
-		"max_below_default": {minSize: 1, maxSize: 5, want: 5},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			f := newFixture(t)
-			f.rules = boardtest.SizeRange(t, tt.minSize, tt.maxSize)
-
-			size := layoutOf(t, f.layoutBoundary(t)).Size()
-
-			require.Equal(t, tt.want, size.Width.Int())
-			require.Equal(t, tt.want, size.Height.Int())
-		})
-	}
-}
-
-func TestDecideBoardRegister_RejectsWhenAlreadyRegistered(t *testing.T) {
-	f := newFixture(t)
-
-	_, err := board.DecideBoardRegister(f.layoutBoundary(t), f.registerCommand(), changedAt)
-
-	require.ErrorIs(t, err, board.ErrInvalidBoardState)
-}
-
-// 範囲は書くときにだけ確かめ、保存済みのイベントを読み直すときは確かめない（範囲を後で下げても読めるように）
-func TestEvolveBoardLayout_KeepsTheRegisteredSizeOutsideTheCurrentRange(t *testing.T) {
-	f := newFixture(t)
-	event := &board.BoardRegisteredEvent{
-		EventMeta: domain.NewEventMeta(registeredAt), BoardID: f.id, PublicID: publicID, Width: boardtest.Width(t, 33), Height: boardtest.Height(t, 8),
-		DefaultRules: initialDefaultRules(t), RegisteredByOperatorID: f.operatorID,
-	}
-
-	state, err := board.EvolveBoardLayout(board.BoardLayoutInitialState(f.id), recordedEvents(domain.Versions{}, 1, event))
-
-	require.NoError(t, err)
-	require.Equal(t, 33, layoutOf(t, state).Size().Width.Int())
-}
-
-// 値を決めたのは登録のときで、定数を変えても過去のボードの値が変わらないことを、登録のイベントの値で確かめる
-func TestEvolveBoardDefaultRules_KeepsTheRegisteredDefaultRules(t *testing.T) {
-	f := newFixture(t)
-	rules := boardtest.DefaultRules(t, 9999, 1, 2, 3, 4, 5, 6, 100, 20)
-	event := &board.BoardRegisteredEvent{
-		EventMeta: domain.NewEventMeta(registeredAt), BoardID: f.id, PublicID: publicID, Width: boardtest.Width(t, 8), Height: boardtest.Height(t, 8),
-		DefaultRules: rules, RegisteredByOperatorID: f.operatorID,
-	}
-
-	state, err := board.EvolveBoardDefaultRules(board.BoardDefaultRulesInitialState(f.id), recordedEvents(domain.Versions{}, 1, event))
-
-	require.NoError(t, err)
-	require.Equal(t, rules, defaultRulesOf(t, state))
-}
-
-func TestDecideBoardChangeDefaultRules_ReplacesAllValues(t *testing.T) {
-	f := newFixture(t)
-	rules := boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40)
-
-	state, events := apply(t, f.defaultRulesBoundary(t), board.DecideBoardChangeDefaultRules, board.BoardChangeDefaultRulesCommand{DefaultRules: rules, ChangedByOperatorID: f.operatorID})
-
-	require.Equal(t, []domain.Event{&board.BoardDefaultRulesChangedEvent{
-		EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, DefaultRules: rules, ChangedByOperatorID: f.operatorID,
-	}}, events)
-	require.Equal(t, []domain.Tag{board.BoardDefaultRulesSpecTag(f.id)}, events[0].Tags())
-	require.Equal(t, rules, defaultRulesOf(t, state))
-}
-
-// 画面で見た revision を古くしないため
-func TestDecideBoard_EmitsNothingWhenNothingChanges(t *testing.T) {
-	f := newFixture(t)
-	withLine := f.withLayout(t, lineLayout(t))
-	tests := map[string]func() ([]domain.Event, error){
-		"same_layout": func() ([]domain.Event, error) {
-			return board.DecideBoardChangeLayout(withLine, f.changeLayoutCommand(lineLayout(t)), changedAt)
-		},
-		"same_layout_built_in_other_order": func() ([]domain.Event, error) {
-			layout := boardtest.Layout(t, boardtest.Size(t, 3, 3),
-				[]board.Tile{boardtest.Tile(t, 2, 0, "checkpoint", ""), boardtest.Tile(t, 1, 0, "land", "fire"), boardtest.Tile(t, 0, 0, "base", "")},
-				[]board.Connection{boardtest.Connection(t, 2, 0, 1, 0), boardtest.Connection(t, 1, 0, 0, 0)})
-			return board.DecideBoardChangeLayout(withLine, f.changeLayoutCommand(layout), changedAt)
-		},
-		"empty_layout_of_same_size": func() ([]domain.Event, error) {
-			return board.DecideBoardChangeLayout(f.layoutBoundary(t), f.changeLayoutCommand(board.EmptyLayout(boardtest.Size(t, 8, 8))), changedAt)
-		},
-		"same_default_rules": func() ([]domain.Event, error) {
-			return board.DecideBoardChangeDefaultRules(f.defaultRulesBoundary(t), board.BoardChangeDefaultRulesCommand{DefaultRules: initialDefaultRules(t)}, changedAt)
-		},
-		"publish_published": func() ([]domain.Event, error) {
-			return board.DecideBoardPublish(f.publishedLifecycle(t), board.BoardPublishCommand{}, changedAt)
-		},
-		"retire_retired": func() ([]domain.Event, error) {
-			return board.DecideBoardRetire(f.retiredLifecycle(t), board.BoardRetireCommand{}, changedAt)
-		},
-	}
-	for name, decide := range tests {
-		t.Run(name, func(t *testing.T) {
-			events, err := decide()
-
-			require.NoError(t, err)
-			require.Empty(t, events)
-		})
-	}
-}
-
-func TestDecideBoardChangeLayout_EmitsTheDifferenceInOrder(t *testing.T) {
-	f := newFixture(t)
-	before := boardtest.Layout(t, boardtest.Size(t, 3, 3),
-		[]board.Tile{boardtest.Tile(t, 0, 0, "base", ""), boardtest.Tile(t, 1, 0, "land", "fire"), boardtest.Tile(t, 2, 0, "land", "fire"), boardtest.Tile(t, 0, 1, "land", "fire")},
-		[]board.Connection{boardtest.Connection(t, 0, 0, 1, 0), boardtest.Connection(t, 1, 0, 2, 0), boardtest.Connection(t, 0, 0, 0, 1)})
-	// (2,0) を消して (2,1)・(1,1) を置き、(1,0) をチェックポイントにし、(0,1)-(1,1) をつなぐ。(0,0)-(0,1) は外す
-	after := boardtest.Layout(t, boardtest.Size(t, 4, 3),
-		[]board.Tile{boardtest.Tile(t, 0, 0, "base", ""), boardtest.Tile(t, 1, 0, "checkpoint", ""), boardtest.Tile(t, 0, 1, "land", "fire"), boardtest.Tile(t, 2, 1, "land", "fire"), boardtest.Tile(t, 1, 1, "land", "fire")},
-		[]board.Connection{boardtest.Connection(t, 0, 0, 1, 0), boardtest.Connection(t, 1, 1, 2, 1), boardtest.Connection(t, 0, 1, 1, 1)})
-
-	state, events := apply(t, f.withLayout(t, before), board.DecideBoardChangeLayout, f.changeLayoutCommand(after))
-
-	require.Equal(t, []domain.Event{&board.BoardLayoutChangedEvent{
-		EventMeta:           domain.NewEventMeta(changedAt),
-		BoardID:             f.id,
-		Size:                boardtest.Size(t, 4, 3),
-		PlacedTiles:         []board.Tile{boardtest.Tile(t, 1, 1, "land", "fire"), boardtest.Tile(t, 2, 1, "land", "fire")},
-		RemovedTiles:        []board.Position{boardtest.Position(t, 2, 0)},
-		ChangedTiles:        []board.Tile{boardtest.Tile(t, 1, 0, "checkpoint", "")},
-		Connected:           []board.Connection{boardtest.Connection(t, 0, 1, 1, 1), boardtest.Connection(t, 1, 1, 2, 1)},
-		Disconnected:        []board.Connection{boardtest.Connection(t, 0, 0, 0, 1), boardtest.Connection(t, 1, 0, 2, 0)},
-		Paired:              []board.Pair{},
-		Unpaired:            []board.Pair{},
-		ChangedByOperatorID: f.operatorID,
-	}}, events)
-	require.Equal(t, []domain.Tag{board.BoardLayoutSpecTag(f.id)}, events[0].Tags())
-	require.Equal(t, after, layoutOf(t, state))
-}
-
-func TestDecideBoardChangeLayout_EmitsAChangedTileWhenOnlyTheElementChanges(t *testing.T) {
-	f := newFixture(t)
-	size := boardtest.Size(t, 2, 1)
-	before := boardtest.Layout(t, size, []board.Tile{boardtest.Tile(t, 0, 0, "land", "fire"), boardtest.Tile(t, 1, 0, "land", "water")}, nil)
-	after := boardtest.Layout(t, size, []board.Tile{boardtest.Tile(t, 0, 0, "land", "fire"), boardtest.Tile(t, 1, 0, "land", "multi")}, nil)
-
-	_, events := apply(t, f.withLayout(t, before), board.DecideBoardChangeLayout, f.changeLayoutCommand(after))
-
-	require.Len(t, events, 1)
-	event := events[0].(*board.BoardLayoutChangedEvent)
-	require.Equal(t, []board.Tile{boardtest.Tile(t, 1, 0, "land", "multi")}, event.ChangedTiles)
-	require.Empty(t, event.PlacedTiles)
-	require.Empty(t, event.RemovedTiles)
-}
-
-// 大きさは変わらなくても持つ（変わったときだけ持つと、null を許す項目になるため）
-func TestDecideBoardChangeLayout_CarriesTheSizeEvenWhenItIsTheSame(t *testing.T) {
-	f := newFixture(t)
-	layout := boardtest.Layout(t, boardtest.Size(t, 8, 8), []board.Tile{boardtest.Tile(t, 7, 7, "land", "fire")}, nil)
-
-	_, events := apply(t, f.layoutBoundary(t), board.DecideBoardChangeLayout, f.changeLayoutCommand(layout))
-
-	event := events[0].(*board.BoardLayoutChangedEvent)
-	require.Equal(t, boardtest.Size(t, 8, 8), event.Size)
-	require.Equal(t, []board.Tile{boardtest.Tile(t, 7, 7, "land", "fire")}, event.PlacedTiles)
-}
-
-// 大きさだけを変えたときも、マスの差分は空でイベントを作る。一覧は空でも nil にしない
-func TestDecideBoardChangeLayout_EmitsTheSizeAloneWhenOnlyTheSizeChanges(t *testing.T) {
-	f := newFixture(t)
-	size := boardtest.Size(t, 5, 6)
-
-	state, events := apply(t, f.layoutBoundary(t), board.DecideBoardChangeLayout, f.changeLayoutCommand(board.EmptyLayout(size)))
-
-	require.Equal(t, []domain.Event{&board.BoardLayoutChangedEvent{
-		EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, Size: size,
-		PlacedTiles: []board.Tile{}, RemovedTiles: []board.Position{}, ChangedTiles: []board.Tile{},
-		Connected: []board.Connection{}, Disconnected: []board.Connection{}, Paired: []board.Pair{}, Unpaired: []board.Pair{},
-		ChangedByOperatorID: f.operatorID,
-	}}, events)
-	require.Equal(t, size, layoutOf(t, state).Size())
-}
-
-// マスを消すと、そのマスのつながりも切れる（前と後の集合の差なので Disconnected に入る）
-func TestDecideBoardChangeLayout_DisconnectsTheConnectionsOfARemovedTile(t *testing.T) {
-	f := newFixture(t)
-	after := boardtest.Layout(t, boardtest.Size(t, 3, 3), []board.Tile{boardtest.Tile(t, 0, 0, "base", ""), boardtest.Tile(t, 1, 0, "land", "fire")},
-		[]board.Connection{boardtest.Connection(t, 0, 0, 1, 0)})
-
-	_, events := apply(t, f.withLayout(t, lineLayout(t)), board.DecideBoardChangeLayout, f.changeLayoutCommand(after))
-
-	event := events[0].(*board.BoardLayoutChangedEvent)
-	require.Equal(t, []board.Position{boardtest.Position(t, 2, 0)}, event.RemovedTiles)
-	require.Equal(t, []board.Connection{boardtest.Connection(t, 1, 0, 2, 0)}, event.Disconnected)
-	require.Empty(t, event.Connected)
-}
-
-func TestDecideBoardChangeLayout_EmitsThePairDifferenceInOrder(t *testing.T) {
-	f := newFixture(t)
-	size := boardtest.Size(t, 4, 2)
-	tiles := []board.Tile{
-		boardtest.Tile(t, 0, 0, "warp", ""), boardtest.Tile(t, 3, 0, "warp", ""), boardtest.Tile(t, 0, 1, "warp", ""), boardtest.Tile(t, 3, 1, "warp", ""),
-		boardtest.Tile(t, 1, 1, "bridge", ""), boardtest.Tile(t, 2, 1, "bridge", ""),
-	}
-	before := boardtest.Layout(t, size, tiles, nil, boardtest.Pair(t, 0, 0, 3, 0), boardtest.Pair(t, 1, 1, 2, 1))
-	after := boardtest.Layout(t, size, tiles, nil, boardtest.Pair(t, 0, 0, 0, 1), boardtest.Pair(t, 3, 1, 3, 0), boardtest.Pair(t, 1, 1, 2, 1))
-
-	state, events := apply(t, f.withLayout(t, before), board.DecideBoardChangeLayout, f.changeLayoutCommand(after))
-
-	event := events[0].(*board.BoardLayoutChangedEvent)
-	require.Equal(t, []board.Pair{boardtest.Pair(t, 0, 0, 0, 1), boardtest.Pair(t, 3, 0, 3, 1)}, event.Paired)
-	require.Equal(t, []board.Pair{boardtest.Pair(t, 0, 0, 3, 0)}, event.Unpaired)
-	require.Empty(t, event.PlacedTiles)
-	require.Equal(t, after, layoutOf(t, state))
-}
-
-// マスを消すと、そのマスの対も切れる（前と後の集合の差なので Unpaired に入る）。種類を変えて対にできなくなった場合も同じ
-func TestDecideBoardChangeLayout_UnpairsThePairsOfARemovedOrChangedTile(t *testing.T) {
-	f := newFixture(t)
-	size := boardtest.Size(t, 3, 1)
-	tiles := []board.Tile{boardtest.Tile(t, 0, 0, "warp", ""), boardtest.Tile(t, 1, 0, "warp", ""), boardtest.Tile(t, 2, 0, "bridge", "")}
-	withPairs := f.withLayout(t, boardtest.Layout(t, size, tiles, nil, boardtest.Pair(t, 0, 0, 1, 0)))
-	removed := boardtest.Layout(t, size, tiles[:1], nil)
-	changed := boardtest.Layout(t, size, []board.Tile{boardtest.Tile(t, 0, 0, "warp", ""), boardtest.Tile(t, 1, 0, "sanctuary", ""), tiles[2]}, nil)
-
-	_, removedEvents := apply(t, withPairs, board.DecideBoardChangeLayout, f.changeLayoutCommand(removed))
-	_, changedEvents := apply(t, withPairs, board.DecideBoardChangeLayout, f.changeLayoutCommand(changed))
-
-	require.Equal(t, []board.Pair{boardtest.Pair(t, 0, 0, 1, 0)}, removedEvents[0].(*board.BoardLayoutChangedEvent).Unpaired)
-	require.Equal(t, []board.Pair{boardtest.Pair(t, 0, 0, 1, 0)}, changedEvents[0].(*board.BoardLayoutChangedEvent).Unpaired)
-}
-
-// 保存済みのイベントが決まりを破る状態を作るなら、黙って受け入れず止める
-func TestEvolveBoardLayout_RejectsAChangeThatBreaksTheLayoutRules(t *testing.T) {
-	f := newFixture(t)
-	withLine := f.withLayout(t, lineLayout(t))
-	tests := map[string]*board.BoardLayoutChangedEvent{
-		// (2,0) を消しても (1,0)-(2,0) のつながりが残る
-		"removed_tile_keeps_connection": {RemovedTiles: []board.Position{boardtest.Position(t, 2, 0)}},
-		// 拠点と土地は対にできない
-		"pair_of_unpairable_tiles": {Paired: []board.Pair{boardtest.Pair(t, 0, 0, 1, 0)}},
-	}
-	for name, event := range tests {
-		t.Run(name, func(t *testing.T) {
-			event.BoardID, event.Size = f.id, boardtest.Size(t, 3, 3)
-
-			_, err := board.EvolveBoardLayout(withLine, recordedEvents(withLine.GetVersions(), 3, event))
-
-			require.ErrorIs(t, err, board.ErrInvalidLayout)
-		})
-	}
-}
-
-func TestEvolveBoardLayout_DoesNotChangeTheGivenState(t *testing.T) {
-	f := newFixture(t)
-	before := f.withLayout(t, lineLayout(t))
-
-	apply(t, before, board.DecideBoardChangeLayout, f.changeLayoutCommand(board.EmptyLayout(boardtest.Size(t, 2, 2))))
-
-	require.Equal(t, lineLayout(t), layoutOf(t, before))
-}
-
-// 公開はレイアウトを見ないので、拠点もチェックポイントも無いボードも公開できる（条件は使うとき・選ぶときに確かめる。2026-12-12 オーナー。core#226）
-func TestDecideBoardPublish_PublishesWithoutCheckingTheLayout(t *testing.T) {
-	f := newFixture(t)
-
-	events, err := board.DecideBoardPublish(f.draftLifecycle(t), board.BoardPublishCommand{PublishedByOperatorID: f.operatorID}, changedAt)
-
-	require.NoError(t, err)
-	require.Equal(t, []domain.Event{&board.BoardPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, PublishedByOperatorID: f.operatorID}}, events)
-	require.Equal(t, []domain.Tag{board.BoardLifecycleTag(f.id)}, events[0].Tags())
-}
-
-func TestDecideBoardStatus_MovesBetweenPublishedAndRetired(t *testing.T) {
-	f := newFixture(t)
-	published := f.publishedLifecycle(t)
-
-	retired, retiredEvents := apply(t, published, board.DecideBoardRetire, board.BoardRetireCommand{RetiredByOperatorID: f.operatorID})
-	republished, republishedEvents := apply(t, retired, board.DecideBoardPublish, board.BoardPublishCommand{PublishedByOperatorID: f.operatorID})
-
-	require.Equal(t, board.StatusPublished, statusOf(t, published))
-	require.Equal(t, []domain.Event{&board.BoardRetiredEvent{EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, RetiredByOperatorID: f.operatorID}}, retiredEvents)
-	require.Equal(t, board.StatusRetired, statusOf(t, retired))
-	require.Len(t, republishedEvents, 1)
-	require.Equal(t, board.StatusPublished, statusOf(t, republished))
-}
-
-func TestDecideBoardRetire_RejectsDraft(t *testing.T) {
-	f := newFixture(t)
-
-	_, err := board.DecideBoardRetire(f.draftLifecycle(t), board.BoardRetireCommand{}, changedAt)
-
-	require.ErrorIs(t, err, board.ErrInvalidStatusTransition)
-}
-
-// どの操作も自分の境界の状態だけを受け付ける（境界を取り違えた読み方・登録の前・削除の後を止める）
-func TestDecideBoard_RejectsStatesOfOtherBoundaries(t *testing.T) {
-	f := newFixture(t)
-	layout, rules, lifecycle := f.layoutBoundary(t), f.defaultRulesBoundary(t), f.draftLifecycle(t)
-	unregistered, deleted := board.BoardLayoutInitialState(f.id), f.deletedLayout(t)
-	changeLayout := func(state board.BoardState) error {
-		_, err := board.DecideBoardChangeLayout(state, f.changeLayoutCommand(board.EmptyLayout(boardtest.Size(t, 2, 2))), changedAt)
-		return err
-	}
-	changeRules := func(state board.BoardState) error {
-		_, err := board.DecideBoardChangeDefaultRules(state, board.BoardChangeDefaultRulesCommand{DefaultRules: boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40)}, changedAt)
-		return err
-	}
-	publish := func(state board.BoardState) error {
-		_, err := board.DecideBoardPublish(state, board.BoardPublishCommand{}, changedAt)
-		return err
-	}
-	tests := map[string]error{
-		"change_layout_on_rules":        changeLayout(rules),
-		"change_layout_on_lifecycle":    changeLayout(lifecycle),
-		"change_layout_on_unregistered": changeLayout(unregistered),
-		"change_layout_on_deleted":      changeLayout(deleted),
-		"change_rules_on_layout":        changeRules(layout),
-		"publish_on_layout":             publish(layout),
-		"publish_on_unregistered":       publish(board.BoardLifecycleInitialState(f.id)),
-	}
-	for name, err := range tests {
-		t.Run(name, func(t *testing.T) {
-			require.ErrorIs(t, err, board.ErrInvalidBoardState)
-		})
-	}
-}
-
-// 削除は、3 つの面のタグと、名簿の持ち主・今の名前のタグを書く。以後の操作はどの境界でも止まり、名前は手放される
-func TestDecideBoardDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
-	f := newFixture(t)
-	layout, rules, lifecycle := f.layoutBoundary(t), f.defaultRulesBoundary(t), f.draftLifecycle(t)
-	named := registerName(t, f.id, "草原")
-
-	events, err := board.DecideBoardDelete(layout, rules, lifecycle, ownerState(t, f.id, named...), board.BoardDeleteCommand{DeletedByOperatorID: f.operatorID}, changedAt)
-
-	require.NoError(t, err)
-	require.Equal(t, []domain.Event{&board.BoardDeletedEvent{
-		EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, Name: boardtest.Name(t, "草原"), DeletedByOperatorID: f.operatorID,
-	}}, events)
-	require.Equal(t, []domain.Tag{
-		board.BoardLayoutSpecTag(f.id), board.BoardDefaultRulesSpecTag(f.id), board.BoardLifecycleTag(f.id),
-		board.BoardNameTag(boardtest.Name(t, "草原")), board.BoardNameOwnerTag(f.id),
-	}, events[0].Tags())
-	layoutVersions := domain.Versions{board.BoardLayoutSpecTag(f.id): 2}
-	rulesVersions := domain.Versions{board.BoardDefaultRulesSpecTag(f.id): 2}
-	lifecycleVersions := domain.Versions{board.BoardLifecycleTag(f.id): 2}
-	require.Equal(t, board.DeletedBoard{ID: f.id, Versions: layoutVersions, Position: 2}, saved(t, layout, events))
-	require.Equal(t, board.DeletedBoard{ID: f.id, Versions: rulesVersions, Position: 2}, saved(t, rules, events))
-	require.Equal(t, board.DeletedBoard{ID: f.id, Versions: lifecycleVersions, Position: 2}, saved(t, lifecycle, events))
-	other := boardtest.ID(t, 31)
-	_, reuseErr := board.DecideBoardNameRegister(nameState(t, other, "草原", append(named, events...)...), board.BoardNameRegisterCommand{BoardID: other, Name: boardtest.Name(t, "草原")}, changedAt)
-	require.NoError(t, reuseErr)
-	_, renameErr := board.DecideBoardNameChange(nameState(t, f.id, "砂漠", append(named, events...)...), board.BoardNameChangeCommand{BoardID: f.id, Name: boardtest.Name(t, "砂漠")}, changedAt)
-	require.ErrorIs(t, renameErr, board.ErrBoardNotFound)
-}
-
-// 公開したものはスターターセット・部屋から使われうるため、準備中だけ消せる
-func TestDecideBoardDelete_RejectsNotDraft(t *testing.T) {
-	f := newFixture(t)
-	named := registerName(t, f.id, "草原")
-	tests := map[string]board.BoardState{
-		"published": f.publishedLifecycle(t),
-		"retired":   f.retiredLifecycle(t),
-	}
-	for name, lifecycle := range tests {
-		t.Run(name, func(t *testing.T) {
-			_, err := board.DecideBoardDelete(f.layoutBoundary(t), f.defaultRulesBoundary(t), lifecycle, ownerState(t, f.id, named...), board.BoardDeleteCommand{}, changedAt)
-
-			require.ErrorIs(t, err, board.ErrNotDraft)
-		})
-	}
-}
-
-// 1 回の Load にほかの面・リソースのイベントが並んでも、その境界のタグを持つイベントだけを当てる
-func TestEvolveBoard_AppliesOnlyEventsWithTheTagOfTheBoundary(t *testing.T) {
-	f := newFixture(t)
-	history := f.registerEvents(t)
-	_, layoutEvents := apply(t, f.layoutBoundary(t), board.DecideBoardChangeLayout, f.changeLayoutCommand(lineLayout(t)))
-	rules := boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40)
-	_, rulesEvents := apply(t, f.defaultRulesBoundary(t), board.DecideBoardChangeDefaultRules, board.BoardChangeDefaultRulesCommand{DefaultRules: rules})
-	_, publishEvents := apply(t, f.draftLifecycle(t), board.DecideBoardPublish, board.BoardPublishCommand{})
-	history = append(append(append(append(history, layoutEvents...), rulesEvents...), publishEvents...), registerName(t, f.id, "草原")...)
-	recorded := recordedEvents(domain.Versions{}, 1, history...)
-
-	layout, layoutErr := board.EvolveBoardLayout(board.BoardLayoutInitialState(f.id), recorded)
-	defaultRules, rulesErr := board.EvolveBoardDefaultRules(board.BoardDefaultRulesInitialState(f.id), recorded)
-	lifecycle, lifecycleErr := board.EvolveBoardLifecycle(board.BoardLifecycleInitialState(f.id), recorded)
-
-	require.NoError(t, errors.Join(layoutErr, rulesErr, lifecycleErr))
-	layoutVersions := domain.Versions{board.BoardLayoutSpecTag(f.id): 2}
-	rulesVersions := domain.Versions{board.BoardDefaultRulesSpecTag(f.id): 2}
-	lifecycleVersions := domain.Versions{board.BoardLifecycleTag(f.id): 2}
-	require.Equal(t, board.BoardLayout{ID: f.id, PublicID: publicID, Layout: lineLayout(t), Versions: layoutVersions, Position: 2}, layout)
-	require.Equal(t, board.BoardDefaultRules{ID: f.id, DefaultRules: rules, Versions: rulesVersions, Position: 3}, defaultRules)
-	require.Equal(t, board.BoardLifecycle{ID: f.id, Status: board.StatusPublished, Versions: lifecycleVersions, Position: 4}, lifecycle)
-}
-
-func TestBoardNameTag_UsesTheNormalizedName(t *testing.T) {
-	require.Equal(t, board.BoardNameTag(boardtest.Name(t, " fire 草原 ")), board.BoardNameTag(boardtest.Name(t, "Ｆire 草原")))
-}
-
-func TestDecideBoardNameRegister_RejectsANameInUse(t *testing.T) {
-	f := newFixture(t)
-	other := boardtest.ID(t, 31)
-	state := nameState(t, other, "ＡＢＣ", registerName(t, f.id, "abc")...)
-
-	_, err := board.DecideBoardNameRegister(state, board.BoardNameRegisterCommand{BoardID: other, Name: boardtest.Name(t, "ＡＢＣ")}, changedAt)
-
-	require.ErrorIs(t, err, board.ErrNameAlreadyRegistered)
-}
-
-// 名前を変えると、前の名前は手放され、ほかのボードが使える
-func TestDecideBoardNameChange_ReleasesThePreviousName(t *testing.T) {
-	f := newFixture(t)
-	registered := registerName(t, f.id, "草原")
-
-	events, err := board.DecideBoardNameChange(nameState(t, f.id, "砂漠", registered...), board.BoardNameChangeCommand{BoardID: f.id, Name: boardtest.Name(t, "砂漠"), ChangedByOperatorID: f.operatorID}, changedAt)
-
-	require.NoError(t, err)
-	require.Equal(t, []domain.Event{&board.BoardNameChangedEvent{
-		EventMeta: domain.NewEventMeta(changedAt), PreviousName: boardtest.Name(t, "草原"), Name: boardtest.Name(t, "砂漠"), BoardID: f.id, ChangedByOperatorID: f.operatorID,
-	}}, events)
-	require.Equal(t, []domain.Tag{board.BoardNameTag(boardtest.Name(t, "草原")), board.BoardNameTag(boardtest.Name(t, "砂漠")), board.BoardNameOwnerTag(f.id)}, events[0].Tags())
-	other := boardtest.ID(t, 31)
-	_, reuseErr := board.DecideBoardNameRegister(nameState(t, other, "草原", append(registered, events...)...), board.BoardNameRegisterCommand{BoardID: other, Name: boardtest.Name(t, "草原")}, changedAt)
-	require.NoError(t, reuseErr)
-}
-
-func TestDecideBoardNameChange_RejectsANameUsedByAnotherBoard(t *testing.T) {
-	f := newFixture(t)
-	history := append(registerName(t, f.id, "草原"), registerName(t, boardtest.ID(t, 31), "砂漠")...)
-
-	_, err := board.DecideBoardNameChange(nameState(t, f.id, "砂漠", history...), board.BoardNameChangeCommand{BoardID: f.id, Name: boardtest.Name(t, "砂漠")}, changedAt)
-
-	require.ErrorIs(t, err, board.ErrNameAlreadyRegistered)
-}
-
-func TestDecideBoardNameChange_IgnoresTheSameName(t *testing.T) {
-	f := newFixture(t)
-
-	events, err := board.DecideBoardNameChange(nameState(t, f.id, "草原", registerName(t, f.id, "草原")...), board.BoardNameChangeCommand{BoardID: f.id, Name: boardtest.Name(t, "草原")}, changedAt)
-
-	require.NoError(t, err)
-	require.Empty(t, events)
-}
-
-func TestDecideBoardNameChange_RejectsABoardNotInTheRoster(t *testing.T) {
-	f := newFixture(t)
-	other := boardtest.ID(t, 31)
-
-	_, err := board.DecideBoardNameChange(nameState(t, other, "砂漠", registerName(t, f.id, "草原")...), board.BoardNameChangeCommand{BoardID: other, Name: boardtest.Name(t, "砂漠")}, changedAt)
-
-	require.ErrorIs(t, err, board.ErrBoardNotFound)
-}
-
-// 名前のタグを読まなくても、今の名前のタグの版は、その名前を得たイベントから取る（削除で今の名前のタグを書くため）
-func TestEvolveBoardNameOwner_TakesTheVersionOfItsCurrentName(t *testing.T) {
-	f := newFixture(t)
-	other := boardtest.ID(t, 31)
-	history := append(registerName(t, other, "草原"), registerName(t, f.id, "砂漠")...)
-	history = append(history, renameName(t, other, "荒野", history...)...)
-	history = append(history, renameName(t, f.id, "草原", history...)...)
-
-	state := ownerState(t, f.id, history...)
-
-	require.Equal(t, boardtest.Name(t, "草原"), state.Current)
-	require.Equal(t, int64(4), state.Position)
-	require.Equal(t, domain.Versions{
-		board.BoardNameOwnerTag(f.id):               2,
-		board.BoardNameTag(boardtest.Name(t, "草原")): 3,
-	}, state.Versions)
-}
-
-// 保存した payload から同じイベントに戻る（名前は Go の項目名。項目名を変えると保存済みのイベントが読めなくなる）
-func TestBoardEvents_PayloadRoundTrips(t *testing.T) {
-	f := newFixture(t)
-	events := f.registerEvents(t)
-	layout := boardtest.Layout(t, boardtest.Size(t, 4, 3),
-		[]board.Tile{boardtest.Tile(t, 0, 0, "warp", ""), boardtest.Tile(t, 3, 0, "warp", ""), boardtest.Tile(t, 1, 0, "land", "fire"), boardtest.Tile(t, 0, 1, "base", "")},
-		[]board.Connection{boardtest.Connection(t, 0, 1, 0, 0)}, boardtest.Pair(t, 0, 0, 3, 0))
-	_, layoutEvents := apply(t, f.layoutBoundary(t), board.DecideBoardChangeLayout, f.changeLayoutCommand(layout))
-	_, rulesEvents := apply(t, f.defaultRulesBoundary(t), board.DecideBoardChangeDefaultRules, board.BoardChangeDefaultRulesCommand{
-		DefaultRules: boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40), ChangedByOperatorID: f.operatorID,
-	})
-	published, publishEvents := apply(t, f.draftLifecycle(t), board.DecideBoardPublish, board.BoardPublishCommand{PublishedByOperatorID: f.operatorID})
-	_, retireEvents := apply(t, published, board.DecideBoardRetire, board.BoardRetireCommand{RetiredByOperatorID: f.operatorID})
-	named := registerName(t, f.id, "草原")
-	renamed := renameName(t, f.id, "砂漠", named...)
-	deleted, err := board.DecideBoardDelete(f.layoutBoundary(t), f.defaultRulesBoundary(t), f.draftLifecycle(t), ownerState(t, f.id, append(named, renamed...)...), board.BoardDeleteCommand{DeletedByOperatorID: f.operatorID}, changedAt)
-	require.NoError(t, err)
-	for _, more := range [][]domain.Event{layoutEvents, rulesEvents, publishEvents, retireEvents, named, renamed, deleted} {
-		events = append(events, more...)
-	}
-	decoders := map[domain.EventName]domain.EventDecoder{}
-	for _, def := range board.Types().EventTypes {
-		decoders[def.Name] = def.Decode
-	}
-
-	require.Len(t, events, len(decoders))
-	for _, event := range events {
-		t.Run(event.EventType().String(), func(t *testing.T) {
-			payload, err := domain.MarshalPayload(event)
-			require.NoError(t, err)
-
-			restored, err := decoders[event.EventType()](event.GetMeta(), event.SchemaVersion(), payload)
-
-			require.NoError(t, err)
-			require.Equal(t, event, restored)
-		})
-	}
-}
-
 func TestNewWidthAndHeight_RejectASizeOutsideTheRange(t *testing.T) {
 	tests := map[string]struct {
 		value            int
@@ -1100,6 +564,498 @@ func TestReadiness_ListsProblemsInFixedOrderWithPositions(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			require.Equal(t, tt.want, tt.layout.Readiness().Problems())
+		})
+	}
+}
+
+func TestDecideBoardRegister_MakesAnEmptyDraftOfTheDefaultSizeWithTheName(t *testing.T) {
+	f := newFixture(t)
+
+	events := f.draft(t)
+
+	require.Equal(t, []domain.Event{
+		&board.BoardRegisteredEvent{
+			EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, PublicID: publicID, Width: boardtest.Width(t, 8), Height: boardtest.Height(t, 8),
+			DefaultRules: initialDefaultRules(t), RegisteredByOperatorID: f.operatorID,
+		},
+		&board.BoardNameRegisteredEvent{EventMeta: domain.NewEventMeta(changedAt), Name: boardtest.Name(t, "草原"), BoardID: f.id},
+	}, events)
+	require.Equal(t, []domain.Tag{board.BoardLayoutSpecTag(f.id), board.BoardDefaultRulesSpecTag(f.id), board.BoardLifecycleTag(f.id)}, events[0].Tags())
+	require.Equal(t, board.EmptyLayout(boardtest.Size(t, 8, 8)), f.layout(t, events...))
+	require.Equal(t, initialDefaultRules(t), f.defaultRules(t, events...))
+	require.Equal(t, board.StatusDraft, f.status(t, events...))
+}
+
+// 既定の 8×8 が範囲の外なら、範囲の中に収める
+func TestDecideBoardRegister_ClampsTheDefaultSizeIntoTheRange(t *testing.T) {
+	tests := map[string]struct {
+		minSize, maxSize int
+		want             int
+	}{
+		"inside_range":      {minSize: 1, maxSize: 32, want: 8},
+		"min_above_default": {minSize: 10, maxSize: 32, want: 10},
+		"max_below_default": {minSize: 1, maxSize: 5, want: 5},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.rules = boardtest.SizeRange(t, tt.minSize, tt.maxSize)
+
+			size := f.layout(t, f.draft(t)...).Size()
+
+			require.Equal(t, tt.want, size.Width.Int())
+			require.Equal(t, tt.want, size.Height.Int())
+		})
+	}
+}
+
+// 発行した ID のボードがもう登録されているのは、ID の使い回し（コードの誤り）
+func TestDecideBoardRegister_RejectsWhenAlreadyRegistered(t *testing.T) {
+	f := newFixture(t)
+	name := boardtest.Name(t, "砂漠")
+
+	_, err := board.DecideBoardRegister(evolve(t, board.BoardRegisterBoundary(f.id, name), f.draft(t)...), f.registerCommand(name), changedAt)
+
+	require.ErrorIs(t, err, board.ErrInvalidBoardState)
+}
+
+// 名前は状態によらずすべてのボードの中で一意で、正規化した名前で比べる
+func TestDecideBoardRegister_RejectsNameInUse(t *testing.T) {
+	f := newFixture(t)
+	other := f.other(t, 31)
+	name := boardtest.Name(t, "ＡＢＣ")
+
+	_, err := board.DecideBoardRegister(evolve(t, board.BoardRegisterBoundary(other.id, name), f.register(t, "abc")...), other.registerCommand(name), changedAt)
+
+	require.ErrorIs(t, err, board.ErrNameAlreadyRegistered)
+}
+
+// 範囲は書くときにだけ確かめ、保存済みのイベントを読み直すときは確かめない（範囲を後で下げても読めるように）
+func TestEvolveBoardChangeLayout_KeepsTheRegisteredSizeOutsideTheCurrentRange(t *testing.T) {
+	f := newFixture(t)
+	event := &board.BoardRegisteredEvent{
+		EventMeta: domain.NewEventMeta(registeredAt), BoardID: f.id, PublicID: publicID, Width: boardtest.Width(t, 33), Height: boardtest.Height(t, 8),
+		DefaultRules: initialDefaultRules(t), RegisteredByOperatorID: f.operatorID,
+	}
+
+	layout := f.layout(t, event)
+
+	require.Equal(t, 33, layout.Size().Width.Int())
+}
+
+// 値を決めたのは登録のときで、定数を変えても過去のボードの値が変わらないことを、登録のイベントの値で確かめる
+func TestEvolveBoardChangeDefaultRules_KeepsTheRegisteredDefaultRules(t *testing.T) {
+	f := newFixture(t)
+	rules := boardtest.DefaultRules(t, 9999, 1, 2, 3, 4, 5, 6, 100, 20)
+	event := &board.BoardRegisteredEvent{
+		EventMeta: domain.NewEventMeta(registeredAt), BoardID: f.id, PublicID: publicID, Width: boardtest.Width(t, 8), Height: boardtest.Height(t, 8),
+		DefaultRules: rules, RegisteredByOperatorID: f.operatorID,
+	}
+
+	require.Equal(t, rules, f.defaultRules(t, event))
+}
+
+func TestDecideBoardChangeDefaultRules_ReplacesAllValues(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+	rules := boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40)
+
+	events := f.changeDefaultRules(t, rules, history...)
+
+	require.Equal(t, []domain.Event{&board.BoardDefaultRulesChangedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, DefaultRules: rules, ChangedByOperatorID: f.operatorID,
+	}}, events)
+	require.Equal(t, []domain.Tag{board.BoardDefaultRulesSpecTag(f.id)}, events[0].Tags())
+	require.Equal(t, rules, f.defaultRules(t, then(history, events)...))
+}
+
+// 画面で見た revision を古くしないため
+func TestDecideBoard_EmitsNothingWhenNothingChanges(t *testing.T) {
+	f := newFixture(t)
+	withLine := f.withLayout(t, lineLayout(t))
+	published := f.published(t)
+	retired := then(published, f.retire(t, published...))
+	otherOrder := boardtest.Layout(t, boardtest.Size(t, 3, 3),
+		[]board.Tile{boardtest.Tile(t, 2, 0, "checkpoint", ""), boardtest.Tile(t, 1, 0, "land", "fire"), boardtest.Tile(t, 0, 0, "base", "")},
+		[]board.Connection{boardtest.Connection(t, 2, 0, 1, 0), boardtest.Connection(t, 1, 0, 0, 0)})
+	tests := map[string][]domain.Event{
+		"same_layout":                      f.changeLayout(t, lineLayout(t), withLine...),
+		"same_layout_built_in_other_order": f.changeLayout(t, otherOrder, withLine...),
+		"empty_layout_of_same_size":        f.changeLayout(t, board.EmptyLayout(boardtest.Size(t, 8, 8)), f.draft(t)...),
+		"same_default_rules":               f.changeDefaultRules(t, initialDefaultRules(t), f.draft(t)...),
+		"publish_published":                f.publish(t, published...),
+		"retire_retired":                   f.retire(t, retired...),
+	}
+	for name, events := range tests {
+		t.Run(name, func(t *testing.T) {
+			require.Empty(t, events)
+		})
+	}
+}
+
+func TestDecideBoardChangeLayout_EmitsTheDifferenceInOrder(t *testing.T) {
+	f := newFixture(t)
+	before := boardtest.Layout(t, boardtest.Size(t, 3, 3),
+		[]board.Tile{boardtest.Tile(t, 0, 0, "base", ""), boardtest.Tile(t, 1, 0, "land", "fire"), boardtest.Tile(t, 2, 0, "land", "fire"), boardtest.Tile(t, 0, 1, "land", "fire")},
+		[]board.Connection{boardtest.Connection(t, 0, 0, 1, 0), boardtest.Connection(t, 1, 0, 2, 0), boardtest.Connection(t, 0, 0, 0, 1)})
+	// (2,0) を消して (2,1)・(1,1) を置き、(1,0) をチェックポイントにし、(0,1)-(1,1) をつなぐ。(0,0)-(0,1) は外す
+	after := boardtest.Layout(t, boardtest.Size(t, 4, 3),
+		[]board.Tile{boardtest.Tile(t, 0, 0, "base", ""), boardtest.Tile(t, 1, 0, "checkpoint", ""), boardtest.Tile(t, 0, 1, "land", "fire"), boardtest.Tile(t, 2, 1, "land", "fire"), boardtest.Tile(t, 1, 1, "land", "fire")},
+		[]board.Connection{boardtest.Connection(t, 0, 0, 1, 0), boardtest.Connection(t, 1, 1, 2, 1), boardtest.Connection(t, 0, 1, 1, 1)})
+	history := f.withLayout(t, before)
+
+	events := f.changeLayout(t, after, history...)
+
+	require.Equal(t, []domain.Event{&board.BoardLayoutChangedEvent{
+		EventMeta:           domain.NewEventMeta(changedAt),
+		BoardID:             f.id,
+		Size:                boardtest.Size(t, 4, 3),
+		PlacedTiles:         []board.Tile{boardtest.Tile(t, 1, 1, "land", "fire"), boardtest.Tile(t, 2, 1, "land", "fire")},
+		RemovedTiles:        []board.Position{boardtest.Position(t, 2, 0)},
+		ChangedTiles:        []board.Tile{boardtest.Tile(t, 1, 0, "checkpoint", "")},
+		Connected:           []board.Connection{boardtest.Connection(t, 0, 1, 1, 1), boardtest.Connection(t, 1, 1, 2, 1)},
+		Disconnected:        []board.Connection{boardtest.Connection(t, 0, 0, 0, 1), boardtest.Connection(t, 1, 0, 2, 0)},
+		Paired:              []board.Pair{},
+		Unpaired:            []board.Pair{},
+		ChangedByOperatorID: f.operatorID,
+	}}, events)
+	require.Equal(t, []domain.Tag{board.BoardLayoutSpecTag(f.id)}, events[0].Tags())
+	require.Equal(t, after, f.layout(t, then(history, events)...))
+}
+
+func TestDecideBoardChangeLayout_EmitsAChangedTileWhenOnlyTheElementChanges(t *testing.T) {
+	f := newFixture(t)
+	size := boardtest.Size(t, 2, 1)
+	before := boardtest.Layout(t, size, []board.Tile{boardtest.Tile(t, 0, 0, "land", "fire"), boardtest.Tile(t, 1, 0, "land", "water")}, nil)
+	after := boardtest.Layout(t, size, []board.Tile{boardtest.Tile(t, 0, 0, "land", "fire"), boardtest.Tile(t, 1, 0, "land", "multi")}, nil)
+
+	events := f.changeLayout(t, after, f.withLayout(t, before)...)
+
+	require.Len(t, events, 1)
+	event := events[0].(*board.BoardLayoutChangedEvent)
+	require.Equal(t, []board.Tile{boardtest.Tile(t, 1, 0, "land", "multi")}, event.ChangedTiles)
+	require.Empty(t, event.PlacedTiles)
+	require.Empty(t, event.RemovedTiles)
+}
+
+// 大きさは変わらなくても持つ（変わったときだけ持つと、null を許す項目になるため）
+func TestDecideBoardChangeLayout_CarriesTheSizeEvenWhenItIsTheSame(t *testing.T) {
+	f := newFixture(t)
+	layout := boardtest.Layout(t, boardtest.Size(t, 8, 8), []board.Tile{boardtest.Tile(t, 7, 7, "land", "fire")}, nil)
+
+	events := f.changeLayout(t, layout, f.draft(t)...)
+
+	event := events[0].(*board.BoardLayoutChangedEvent)
+	require.Equal(t, boardtest.Size(t, 8, 8), event.Size)
+	require.Equal(t, []board.Tile{boardtest.Tile(t, 7, 7, "land", "fire")}, event.PlacedTiles)
+}
+
+// 大きさだけを変えたときも、マスの差分は空でイベントを作る。一覧は空でも nil にしない
+func TestDecideBoardChangeLayout_EmitsTheSizeAloneWhenOnlyTheSizeChanges(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+	size := boardtest.Size(t, 5, 6)
+
+	events := f.changeLayout(t, board.EmptyLayout(size), history...)
+
+	require.Equal(t, []domain.Event{&board.BoardLayoutChangedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, Size: size,
+		PlacedTiles: []board.Tile{}, RemovedTiles: []board.Position{}, ChangedTiles: []board.Tile{},
+		Connected: []board.Connection{}, Disconnected: []board.Connection{}, Paired: []board.Pair{}, Unpaired: []board.Pair{},
+		ChangedByOperatorID: f.operatorID,
+	}}, events)
+	require.Equal(t, size, f.layout(t, then(history, events)...).Size())
+}
+
+// マスを消すと、そのマスのつながりも切れる（前と後の集合の差なので Disconnected に入る）
+func TestDecideBoardChangeLayout_DisconnectsTheConnectionsOfARemovedTile(t *testing.T) {
+	f := newFixture(t)
+	after := boardtest.Layout(t, boardtest.Size(t, 3, 3), []board.Tile{boardtest.Tile(t, 0, 0, "base", ""), boardtest.Tile(t, 1, 0, "land", "fire")},
+		[]board.Connection{boardtest.Connection(t, 0, 0, 1, 0)})
+
+	events := f.changeLayout(t, after, f.withLayout(t, lineLayout(t))...)
+
+	event := events[0].(*board.BoardLayoutChangedEvent)
+	require.Equal(t, []board.Position{boardtest.Position(t, 2, 0)}, event.RemovedTiles)
+	require.Equal(t, []board.Connection{boardtest.Connection(t, 1, 0, 2, 0)}, event.Disconnected)
+	require.Empty(t, event.Connected)
+}
+
+func TestDecideBoardChangeLayout_EmitsThePairDifferenceInOrder(t *testing.T) {
+	f := newFixture(t)
+	size := boardtest.Size(t, 4, 2)
+	tiles := []board.Tile{
+		boardtest.Tile(t, 0, 0, "warp", ""), boardtest.Tile(t, 3, 0, "warp", ""), boardtest.Tile(t, 0, 1, "warp", ""), boardtest.Tile(t, 3, 1, "warp", ""),
+		boardtest.Tile(t, 1, 1, "bridge", ""), boardtest.Tile(t, 2, 1, "bridge", ""),
+	}
+	before := boardtest.Layout(t, size, tiles, nil, boardtest.Pair(t, 0, 0, 3, 0), boardtest.Pair(t, 1, 1, 2, 1))
+	after := boardtest.Layout(t, size, tiles, nil, boardtest.Pair(t, 0, 0, 0, 1), boardtest.Pair(t, 3, 1, 3, 0), boardtest.Pair(t, 1, 1, 2, 1))
+	history := f.withLayout(t, before)
+
+	events := f.changeLayout(t, after, history...)
+
+	event := events[0].(*board.BoardLayoutChangedEvent)
+	require.Equal(t, []board.Pair{boardtest.Pair(t, 0, 0, 0, 1), boardtest.Pair(t, 3, 0, 3, 1)}, event.Paired)
+	require.Equal(t, []board.Pair{boardtest.Pair(t, 0, 0, 3, 0)}, event.Unpaired)
+	require.Empty(t, event.PlacedTiles)
+	require.Equal(t, after, f.layout(t, then(history, events)...))
+}
+
+// マスを消すと、そのマスの対も切れる（前と後の集合の差なので Unpaired に入る）。種類を変えて対にできなくなった場合も同じ
+func TestDecideBoardChangeLayout_UnpairsThePairsOfARemovedOrChangedTile(t *testing.T) {
+	f := newFixture(t)
+	size := boardtest.Size(t, 3, 1)
+	tiles := []board.Tile{boardtest.Tile(t, 0, 0, "warp", ""), boardtest.Tile(t, 1, 0, "warp", ""), boardtest.Tile(t, 2, 0, "bridge", "")}
+	withPairs := f.withLayout(t, boardtest.Layout(t, size, tiles, nil, boardtest.Pair(t, 0, 0, 1, 0)))
+	removed := boardtest.Layout(t, size, tiles[:1], nil)
+	changed := boardtest.Layout(t, size, []board.Tile{boardtest.Tile(t, 0, 0, "warp", ""), boardtest.Tile(t, 1, 0, "sanctuary", ""), tiles[2]}, nil)
+
+	removedEvents := f.changeLayout(t, removed, withPairs...)
+	changedEvents := f.changeLayout(t, changed, withPairs...)
+
+	require.Equal(t, []board.Pair{boardtest.Pair(t, 0, 0, 1, 0)}, removedEvents[0].(*board.BoardLayoutChangedEvent).Unpaired)
+	require.Equal(t, []board.Pair{boardtest.Pair(t, 0, 0, 1, 0)}, changedEvents[0].(*board.BoardLayoutChangedEvent).Unpaired)
+}
+
+// 保存済みのイベントが決まりを破る状態を作るなら、黙って受け入れず止める
+func TestEvolveBoardChangeLayout_RejectsAChangeThatBreaksTheLayoutRules(t *testing.T) {
+	f := newFixture(t)
+	withLine := f.withLayout(t, lineLayout(t))
+	tests := map[string]*board.BoardLayoutChangedEvent{
+		// (2,0) を消しても (1,0)-(2,0) のつながりが残る
+		"removed_tile_keeps_connection": {RemovedTiles: []board.Position{boardtest.Position(t, 2, 0)}},
+		// 拠点と土地は対にできない
+		"pair_of_unpairable_tiles": {Paired: []board.Pair{boardtest.Pair(t, 0, 0, 1, 0)}},
+	}
+	for name, event := range tests {
+		t.Run(name, func(t *testing.T) {
+			event.BoardID, event.Size = f.id, boardtest.Size(t, 3, 3)
+			b := board.BoardChangeLayoutBoundary(f.id)
+
+			_, err := b.Evolve(load(b, then(withLine, []domain.Event{event})...))
+
+			require.ErrorIs(t, err, board.ErrInvalidLayout)
+		})
+	}
+}
+
+// 公開はレイアウトを見ないので、拠点もチェックポイントも無いボードも公開できる（条件は使うとき・選ぶときに確かめる。2026-12-12 オーナー。core#226）
+func TestDecideBoardPublish_PublishesWithoutCheckingTheLayout(t *testing.T) {
+	f := newFixture(t)
+
+	events := f.publish(t, f.draft(t)...)
+
+	require.Equal(t, []domain.Event{&board.BoardPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, PublishedByOperatorID: f.operatorID}}, events)
+	require.Equal(t, []domain.Tag{board.BoardLifecycleTag(f.id)}, events[0].Tags())
+}
+
+func TestDecideBoardStatus_MovesBetweenPublishedAndRetired(t *testing.T) {
+	f := newFixture(t)
+	published := f.published(t)
+
+	retiredEvents := f.retire(t, published...)
+	retired := then(published, retiredEvents)
+	republishedEvents := f.publish(t, retired...)
+
+	require.Equal(t, board.StatusPublished, f.status(t, published...))
+	require.Equal(t, []domain.Event{&board.BoardRetiredEvent{EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, RetiredByOperatorID: f.operatorID}}, retiredEvents)
+	require.Equal(t, board.StatusRetired, f.status(t, retired...))
+	require.Len(t, republishedEvents, 1)
+	require.Equal(t, board.StatusPublished, f.status(t, then(retired, republishedEvents)...))
+}
+
+func TestDecideBoardRetire_RejectsDraft(t *testing.T) {
+	f := newFixture(t)
+
+	_, err := board.DecideBoardRetire(evolve(t, board.BoardRetireBoundary(f.id), f.draft(t)...), board.BoardRetireCommand{BoardID: f.id}, changedAt)
+
+	require.ErrorIs(t, err, board.ErrInvalidStatusTransition)
+}
+
+// 削除は、レイアウト・既定のルール・ライフサイクルの状態のタグと、名簿の持ち主・今の名前のタグを書く。名前を手放し、ほかのボードが使える
+func TestDecideBoardDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+
+	events := f.delete(t, history...)
+
+	require.Equal(t, []domain.Event{&board.BoardDeletedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, Name: boardtest.Name(t, "草原"), DeletedByOperatorID: f.operatorID,
+	}}, events)
+	require.Equal(t, []domain.Tag{
+		board.BoardLayoutSpecTag(f.id), board.BoardDefaultRulesSpecTag(f.id), board.BoardLifecycleTag(f.id),
+		board.BoardNameTag(boardtest.Name(t, "草原")), board.BoardNameOwnerTag(f.id),
+	}, events[0].Tags())
+	f.other(t, 31).register(t, "草原", then(history, events)...)
+}
+
+// 今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版で書く
+// （ほかのボードが手放したあとに得た名前でも、手放したイベントの分まで数えた版になる）。比べる位置は持ち主のイベントまで含む
+func TestBoardDeleteBoundary_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
+	f := newFixture(t)
+	other := f.other(t, 31)
+	history := other.register(t, "草原")
+	history = then(history, f.register(t, "砂漠", history...))
+	history = then(history, other.rename(t, "荒野", history...))
+	history = then(history, f.rename(t, "草原", history...))
+	b := board.BoardDeleteBoundary(f.id)
+
+	loaded := load(b, history...)
+
+	require.Equal(t, boardtest.Name(t, "草原"), evolve(t, b, history...).Name)
+	require.Equal(t, int64(3), b.Condition(loaded).Write[board.BoardNameTag(boardtest.Name(t, "草原"))])
+	require.Equal(t, int64(6), b.Position(loaded))
+}
+
+// 公開したものはスターターセット・部屋から使われうるため、準備中だけ消せる
+func TestDecideBoardDelete_RejectsNotDraft(t *testing.T) {
+	f := newFixture(t)
+	published := f.published(t)
+	tests := map[string][]domain.Event{
+		"published": published,
+		"retired":   then(published, f.retire(t, published...)),
+	}
+	for name, history := range tests {
+		t.Run(name, func(t *testing.T) {
+			_, err := board.DecideBoardDelete(evolve(t, board.BoardDeleteBoundary(f.id), history...), board.BoardDeleteCommand{BoardID: f.id}, changedAt)
+
+			require.ErrorIs(t, err, board.ErrNotDraft)
+		})
+	}
+}
+
+func TestEvolveBoard_RejectsBoardNotRegisteredOrDeleted(t *testing.T) {
+	f := newFixture(t)
+	draft := f.draft(t)
+	deleted := then(draft, f.delete(t, draft...))
+	name := boardtest.Name(t, "砂漠")
+
+	for _, history := range [][]domain.Event{nil, deleted} {
+		_, changeLayout := board.BoardChangeLayoutBoundary(f.id).Evolve(load(board.BoardChangeLayoutBoundary(f.id), history...))
+		_, changeRules := board.BoardChangeDefaultRulesBoundary(f.id).Evolve(load(board.BoardChangeDefaultRulesBoundary(f.id), history...))
+		_, publish := board.BoardPublishBoundary(f.id).Evolve(load(board.BoardPublishBoundary(f.id), history...))
+		_, retire := board.BoardRetireBoundary(f.id).Evolve(load(board.BoardRetireBoundary(f.id), history...))
+		_, rename := board.BoardRenameBoundary(f.id, name).Evolve(load(board.BoardRenameBoundary(f.id, name), history...))
+		_, deleteErr := board.BoardDeleteBoundary(f.id).Evolve(load(board.BoardDeleteBoundary(f.id), history...))
+
+		require.ErrorIs(t, changeLayout, board.ErrBoardNotFound)
+		require.ErrorIs(t, changeRules, board.ErrBoardNotFound)
+		require.ErrorIs(t, publish, board.ErrBoardNotFound)
+		require.ErrorIs(t, retire, board.ErrBoardNotFound)
+		require.ErrorIs(t, rename, board.ErrBoardNotFound)
+		require.ErrorIs(t, deleteErr, board.ErrBoardNotFound)
+	}
+}
+
+// 1 回の Load にほかの面・リソースのイベントが並んでも、その境界のタグを持つイベントだけを当てる
+func TestEvolveBoard_AppliesOnlyEventsWithTheTagOfTheBoundary(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+	history = then(history, f.changeLayout(t, lineLayout(t), history...))
+	rules := boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40)
+	history = then(history, f.changeDefaultRules(t, rules, history...))
+	history = then(history, f.publish(t, history...))
+	recorded := recordedEvents(history...)
+
+	layout, layoutErr := board.EvolveBoardChangeLayout(f.id, recorded)
+	defaultRules, rulesErr := board.EvolveBoardChangeDefaultRules(f.id, recorded)
+	status, statusErr := board.EvolveBoardPublish(f.id, recorded)
+
+	require.NoError(t, layoutErr)
+	require.NoError(t, rulesErr)
+	require.NoError(t, statusErr)
+	require.Equal(t, lineLayout(t), layout.Layout)
+	require.Equal(t, rules, defaultRules.DefaultRules)
+	require.Equal(t, board.StatusPublished, status.Status)
+}
+
+func TestEvolveBoardLifecycleStatus_ReportsWhetherTheBoardExists(t *testing.T) {
+	f := newFixture(t)
+	published := f.published(t)
+	deleted := then(f.draft(t), f.delete(t, f.draft(t)...))
+
+	status, exists, err := board.EvolveBoardLifecycleStatus(f.id, recordedEvents(published...))
+	_, deletedExists, deletedErr := board.EvolveBoardLifecycleStatus(f.id, recordedEvents(deleted...))
+	_, unregisteredExists, unregisteredErr := board.EvolveBoardLifecycleStatus(f.id, nil)
+
+	require.NoError(t, err)
+	require.True(t, exists)
+	require.Equal(t, board.StatusPublished, status)
+	require.NoError(t, deletedErr)
+	require.False(t, deletedExists)
+	require.NoError(t, unregisteredErr)
+	require.False(t, unregisteredExists)
+}
+
+func TestBoardNameTag_UsesTheNormalizedName(t *testing.T) {
+	require.Equal(t, board.BoardNameTag(boardtest.Name(t, " fire 草原 ")), board.BoardNameTag(boardtest.Name(t, "Ｆire 草原")))
+}
+
+// 名前を変えると、前の名前は手放され、ほかのボードが使える
+func TestDecideBoardRename_ReleasesThePreviousName(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+
+	events := f.rename(t, "砂漠", history...)
+
+	require.Equal(t, []domain.Event{&board.BoardNameChangedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), PreviousName: boardtest.Name(t, "草原"), Name: boardtest.Name(t, "砂漠"), BoardID: f.id, ChangedByOperatorID: f.operatorID,
+	}}, events)
+	require.Equal(t, []domain.Tag{
+		board.BoardNameTag(boardtest.Name(t, "草原")), board.BoardNameTag(boardtest.Name(t, "砂漠")), board.BoardNameOwnerTag(f.id),
+	}, events[0].Tags())
+	f.other(t, 31).register(t, "草原", then(history, events)...)
+}
+
+func TestDecideBoardRename_RejectsNameUsedByAnotherBoard(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+	history = then(history, f.other(t, 31).register(t, "砂漠", history...))
+	name := boardtest.Name(t, "砂漠")
+
+	_, err := board.DecideBoardRename(evolve(t, board.BoardRenameBoundary(f.id, name), history...), board.BoardRenameCommand{BoardID: f.id, Name: name}, changedAt)
+
+	require.ErrorIs(t, err, board.ErrNameAlreadyRegistered)
+}
+
+func TestDecideBoardRename_IgnoresTheSameName(t *testing.T) {
+	f := newFixture(t)
+
+	events := f.rename(t, "草原", f.draft(t)...)
+
+	require.Empty(t, events)
+}
+
+// 保存した payload から同じイベントに戻る（名前は Go の項目名。項目名を変えると保存済みのイベントが読めなくなる）
+func TestBoardEvents_PayloadRoundTrips(t *testing.T) {
+	f := newFixture(t)
+	draft := f.draft(t)
+	published := f.published(t)
+	layout := boardtest.Layout(t, boardtest.Size(t, 4, 3),
+		[]board.Tile{boardtest.Tile(t, 0, 0, "warp", ""), boardtest.Tile(t, 3, 0, "warp", ""), boardtest.Tile(t, 1, 0, "land", "fire"), boardtest.Tile(t, 0, 1, "base", "")},
+		[]board.Connection{boardtest.Connection(t, 0, 1, 0, 0)}, boardtest.Pair(t, 0, 0, 3, 0))
+	events := slices.Clone(draft)
+	events = append(events, f.changeLayout(t, layout, draft...)...)
+	events = append(events, f.changeDefaultRules(t, boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40), draft...)...)
+	events = append(events, f.publish(t, draft...)...)
+	events = append(events, f.retire(t, published...)...)
+	events = append(events, f.rename(t, "砂漠", draft...)...)
+	events = append(events, f.delete(t, draft...)...)
+	decoders := map[domain.EventName]domain.EventDecoder{}
+	for _, def := range board.Types().EventTypes {
+		decoders[def.Name] = def.Decode
+	}
+
+	require.Len(t, events, len(decoders))
+	for _, event := range events {
+		t.Run(event.EventType().String(), func(t *testing.T) {
+			payload, err := domain.MarshalPayload(event)
+			require.NoError(t, err)
+
+			restored, err := decoders[event.EventType()](event.GetMeta(), event.SchemaVersion(), payload)
+
+			require.NoError(t, err)
+			require.Equal(t, event, restored)
 		})
 	}
 }

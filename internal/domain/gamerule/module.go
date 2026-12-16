@@ -6,7 +6,9 @@ import "gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
-		TagTypes:    []domain.TagType{gameRuleLifecycleTagType, gameRulePlayerSpecTagType, gameRuleMatchSpecTagType, gameRuleNameTagType},
+		TagTypes: []domain.TagType{
+			gameRuleLifecycleTagType, gameRulePlayerSpecTagType, gameRuleMatchSpecTagType, gameRuleNameTagType,
+		},
 		EventTypes: []domain.EventTypeDef{
 			{Name: gameRuleRegisteredEventName, Decode: decodeGameRuleRegisteredEvent},
 			{Name: gameRuleNameRegisteredEventName, Decode: decodeGameRuleNameRegisteredEvent},

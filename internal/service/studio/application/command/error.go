@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
 var (
@@ -59,8 +59,8 @@ var (
 	// 公開中のスターターセットの数の上限に達している。上限の値は LimitReachedError で受け取る
 	ErrStarterSetLimitReached = errors.New("command: starter set limit reached")
 	// 画面が見ていた revision より後に、ほかの操作で変わっていた（読んでから保存するまでの間を含む）。
-	// 比べる流れ（boundary.Change）が返すものと同じ値にする（読み替えの分岐を操作ごとに書かないため）
-	ErrRevisionConflict = boundary.ErrRevisionConflict
+	// 比べる流れ（domain.ExecuteSince）が返すものと同じ値にする（読み替えの分岐を操作ごとに書かないため）
+	ErrRevisionConflict = domain.ErrRevisionConflict
 )
 
 // 上限に達した。画面が「N 個まで」と文言に出せるよう、そのときの上限の値を持つ（studio は上限の値を書き写さないため）。

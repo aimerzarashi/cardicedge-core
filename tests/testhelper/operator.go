@@ -52,11 +52,14 @@ func (o *Operators) Register(t *testing.T, emailValue string) operator.ID {
 	require.NoError(t, err)
 	loaded, err := o.store.Load(ctx, operator.OperatorEmailTag(email))
 	require.NoError(t, err)
-	emailState, err := operator.EvolveOperatorEmail(email, loaded)
-	require.NoError(t, err)
-	operatorID, found := emailState.Users[email]
-	require.True(t, found)
-	return operatorID
+	// 登録のイベントのうち、アドレスの名簿のイベントが登録したオペレーターを持つ
+	for _, recorded := range loaded {
+		if registered, ok := recorded.Event.(*operator.OperatorEmailRegisteredEvent); ok {
+			return registered.OperatorID
+		}
+	}
+	require.FailNow(t, "email not registered")
+	return 0
 }
 
 // オペレーターを登録し、そのメールアドレスを確認済みにした JWT を返す（最初のリクエストで紐づく）
@@ -80,7 +83,7 @@ func (o *Operators) Linked(t *testing.T, subjectValue string) (operator.ID, bool
 	require.NoError(t, err)
 	accountState, err := operator.EvolveOperatorAccount(account, loaded)
 	require.NoError(t, err)
-	return accountState.LinkedOperator(account)
+	return accountState.Operator, accountState.Linked
 }
 
 // GraphQL が返す公開 ID と比べるため

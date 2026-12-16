@@ -20,29 +20,29 @@ import (
 func TestCard_RegisteredAndNameEventsMakeDraftRowOfTheKind(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	tests := map[string]struct {
-		decide   func(card.CardState, uuid.UUID, operator.ID) ([]domain.Event, error)
+		decide   func(card.ID, uuid.UUID, operator.ID) ([]domain.Event, error)
 		cardType readmodel.CardType
 		creature *readmodel.CreatureMetadata
 		item     *readmodel.ItemMetadata
 		spell    *readmodel.SpellMetadata
 	}{
 		"creature": {
-			decide: func(state card.CardState, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
-				return card.DecideCardRegisterCreature(state, card.CardRegisterCreatureCommand{PublicID: publicID, RegisteredByOperatorID: by}, at)
+			decide: func(cardID card.ID, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
+				return card.DecideCardRegisterCreature(card.CardRegisterCreatureState{}, card.CardRegisterCreatureCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}, at)
 			},
 			cardType: readmodel.CardTypeCreature,
 			creature: &readmodel.CreatureMetadata{Elements: []string{"neutral"}, Attack: 10, HitPoints: 10, ItemRestrictions: []string{}, PlacementRestrictions: []string{}, Effects: []readmodel.EffectMetadata{}},
 		},
 		"item": {
-			decide: func(state card.CardState, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
-				return card.DecideCardRegisterItem(state, card.CardRegisterItemCommand{PublicID: publicID, RegisteredByOperatorID: by}, at)
+			decide: func(cardID card.ID, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
+				return card.DecideCardRegisterItem(card.CardRegisterItemState{}, card.CardRegisterItemCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}, at)
 			},
 			cardType: readmodel.CardTypeItem,
 			item:     &readmodel.ItemMetadata{Category: "weapon", Effects: []readmodel.EffectMetadata{}},
 		},
 		"spell": {
-			decide: func(state card.CardState, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
-				return card.DecideCardRegisterSpell(state, card.CardRegisterSpellCommand{PublicID: publicID, RegisteredByOperatorID: by}, at)
+			decide: func(cardID card.ID, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
+				return card.DecideCardRegisterSpell(card.CardRegisterSpellState{}, card.CardRegisterSpellCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}, at)
 			},
 			cardType: readmodel.CardTypeSpell,
 			spell:    &readmodel.SpellMetadata{},
@@ -52,7 +52,7 @@ func TestCard_RegisteredAndNameEventsMakeDraftRowOfTheKind(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			publicID := uuid.New()
 			by := mustOperatorID(t, 10)
-			registered, err := tt.decide(card.UnregisteredCard{ID: cardtest.ID(t, 1)}, publicID, by)
+			registered, err := tt.decide(cardtest.ID(t, 1), publicID, by)
 			require.NoError(t, err)
 
 			state := readmodel.Card{}.Evolve(5, registered[0]).Evolve(6, cardNameRegistered(t, "Ｄragon", at))
@@ -190,7 +190,7 @@ func TestCard_EvolvesItemSpecFromItemChanges(t *testing.T) {
 	meta := domain.NewEventMeta(at.Add(time.Hour))
 	cardID := cardtest.ID(t, 1)
 	by := mustOperatorID(t, 11)
-	registeredEvents, err := card.DecideCardRegisterItem(card.UnregisteredCard{ID: cardID}, card.CardRegisterItemCommand{PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}, at)
+	registeredEvents, err := card.DecideCardRegisterItem(card.CardRegisterItemState{}, card.CardRegisterItemCommand{CardID: cardID, PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}, at)
 	require.NoError(t, err)
 	registered := readmodel.Card{}.Evolve(5, registeredEvents[0])
 	effects := effecttest.Effects(t, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect(), effecttest.AttackMultiplier(t, 150, "water", "fire"))
@@ -214,7 +214,7 @@ func TestCard_EvolvesItemSpecFromItemChanges(t *testing.T) {
 func TestCard_EvolvesSpellEffectFromEffectChanged(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	cardID := cardtest.ID(t, 1)
-	registeredEvents, err := card.DecideCardRegisterSpell(card.UnregisteredCard{ID: cardID}, card.CardRegisterSpellCommand{PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}, at)
+	registeredEvents, err := card.DecideCardRegisterSpell(card.CardRegisterSpellState{}, card.CardRegisterSpellCommand{CardID: cardID, PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}, at)
 	require.NoError(t, err)
 	registered := readmodel.Card{}.Evolve(5, registeredEvents[0])
 	count, err := effect.NewDrawCount(2)
@@ -261,7 +261,7 @@ func TestSpellMetadata_EffectJSONMatchesTheDomainEffect(t *testing.T) {
 // 位置 5 で登録し、位置 6 で名前を付けたクリーチャーの行
 func registeredCreatureRow(t *testing.T, at time.Time) readmodel.Card {
 	t.Helper()
-	events, err := card.DecideCardRegisterCreature(card.UnregisteredCard{ID: cardtest.ID(t, 1)}, card.CardRegisterCreatureCommand{PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}, at)
+	events, err := card.DecideCardRegisterCreature(card.CardRegisterCreatureState{}, card.CardRegisterCreatureCommand{CardID: cardtest.ID(t, 1), PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}, at)
 	require.NoError(t, err)
 	return readmodel.Card{}.Evolve(5, events[0]).Evolve(6, cardNameRegistered(t, "Dragon", at))
 }

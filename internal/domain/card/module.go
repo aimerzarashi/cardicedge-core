@@ -17,8 +17,14 @@ func Types() domain.ModuleTypes {
 			{Name: cardRarityChangedEventName, Decode: decodeCardRarityChangedEvent},
 			{Name: cardCreatureElementsChangedEventName, Decode: decodeCardCreatureElementsChangedEvent},
 			{Name: cardCreatureStatsChangedEventName, Decode: decodeCardCreatureStatsChangedEvent},
-			{Name: cardCreatureItemRestrictionsChangedEventName, Decode: decodeCardCreatureItemRestrictionsChangedEvent},
-			{Name: cardCreaturePlacementRestrictionsChangedEventName, Decode: decodeCardCreaturePlacementRestrictionsChangedEvent},
+			{
+				Name:   cardCreatureItemRestrictionsChangedEventName,
+				Decode: decodeCardCreatureItemRestrictionsChangedEvent,
+			},
+			{
+				Name:   cardCreaturePlacementRestrictionsChangedEventName,
+				Decode: decodeCardCreaturePlacementRestrictionsChangedEvent,
+			},
 			{Name: cardCreatureEffectsChangedEventName, Decode: decodeCardCreatureEffectsChangedEvent},
 			{Name: cardItemCategoryChangedEventName, Decode: decodeCardItemCategoryChangedEvent},
 			{Name: cardItemEffectsChangedEventName, Decode: decodeCardItemEffectsChangedEvent},

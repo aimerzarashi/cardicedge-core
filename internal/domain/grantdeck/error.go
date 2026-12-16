@@ -1,6 +1,10 @@
 package grantdeck
 
-import "errors"
+import (
+	"errors"
+
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+)
 
 var (
 	ErrInvalidGrantDeckState     = errors.New("grant deck: invalid state")
@@ -18,4 +22,19 @@ var (
 	ErrTotalCountTooLarge = errors.New("grant deck: total card count is too large")
 	// 同じカードを、枚数を決めるカードと外すカードの両方に入れた
 	ErrCardConflict = errors.New("grant deck: card is both set and removed")
+	// 新しく入れるカードが公開中でない
+	ErrCardUnavailable = errors.New("grant deck: card is not published")
 )
+
+// 新しく入れるカードのうち、公開中でないもの。application 層がカードごとの入力の誤りに写すため、カードを持つ
+type CardsUnavailableError struct {
+	CardIDs []card.ID
+}
+
+func (e *CardsUnavailableError) Error() string {
+	return ErrCardUnavailable.Error()
+}
+
+func (e *CardsUnavailableError) Unwrap() error {
+	return ErrCardUnavailable
+}

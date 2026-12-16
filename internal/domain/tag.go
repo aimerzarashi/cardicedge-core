@@ -59,60 +59,11 @@ func (t Tag) String() string {
 // 読んだタグごとの最後の版。イベントが無いタグは 0
 type Versions map[Tag]int64
 
-// 新しく作るものの初期状態が、自分のタグに版 0 を持つために使う
+// 渡したタグを版 0 で持つ（境界が、イベントの無いタグの版を 0 にするために使う）
 func NewVersions(tags ...Tag) Versions {
 	versions := make(Versions, len(tags))
 	for _, tag := range tags {
 		versions[tag] = 0
 	}
 	return versions
-}
-
-// 判定に使うリソースの状態。読んだ版を Save に渡すために、どの状態も同じ名前で版を返す
-type State interface {
-	GetVersions() Versions
-}
-
-// 1 回の保存に、判定に使ったリソースの状態の版をまとめて渡す
-func MergeVersions(states ...State) (Versions, error) {
-	merged := NewVersions()
-	for _, state := range states {
-		next, err := merged.Merge(state.GetVersions())
-		if err != nil {
-			return nil, err
-		}
-		merged = next
-	}
-	return merged, nil
-}
-
-// 1 回の保存に、複数の状態の版をまとめて渡すために使う。同じタグを違う版で持つのは、
-// 別々の時点で読んだ状態を混ぜたコードの誤りなので ErrVersionsMismatch
-func (v Versions) Merge(other Versions) (Versions, error) {
-	merged := make(Versions, len(v)+len(other))
-	for tag, version := range v {
-		merged[tag] = version
-	}
-	for tag, version := range other {
-		if existing, ok := merged[tag]; ok && existing != version {
-			return nil, fmt.Errorf("%w: %s", ErrVersionsMismatch, tag)
-		}
-		merged[tag] = version
-	}
-	return merged, nil
-}
-
-// 当てたイベントのタグのうち、自分が持つタグの版だけを置き換えた写しを返す。
-// イベントはほかのリソースのタグも持つので、それを状態に混ぜないため
-func (v Versions) Refresh(tags []RecordedTag) Versions {
-	refreshed := make(Versions, len(v))
-	for tag, version := range v {
-		refreshed[tag] = version
-	}
-	for _, recorded := range tags {
-		if _, ok := refreshed[recorded.Tag]; ok {
-			refreshed[recorded.Tag] = recorded.Version
-		}
-	}
-	return refreshed
 }

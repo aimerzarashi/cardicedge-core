@@ -176,7 +176,9 @@ func (c ItemCategory) String() string {
 }
 
 // 保存の並び（火・地・水・風）。複数持つときはこの順にそろえ、入力の並びが違うだけの同じ集合を別の値にしない
-var canonicalCreatureElements = []element.Creature{element.CreatureFire, element.CreatureEarth, element.CreatureWater, element.CreatureWind}
+var canonicalCreatureElements = []element.Creature{
+	element.CreatureFire, element.CreatureEarth, element.CreatureWater, element.CreatureWind,
+}
 
 // クリーチャーが持つ属性の集合。無だけを単独で持つか、火・地・水・風から 1〜4 つ（重複なし）を持つ。
 // 並びは火・地・水・風に固定する。値の比較は Equal（スライスなので == は使えない）
@@ -271,7 +273,9 @@ func (h HitPoints) Int() int {
 type PlacementRestrictions []element.Land
 
 // 配置制限の保存の並び
-var canonicalPlacementRestrictions = []element.Land{element.LandFire, element.LandEarth, element.LandWater, element.LandWind}
+var canonicalPlacementRestrictions = []element.Land{
+	element.LandFire, element.LandEarth, element.LandWater, element.LandWind,
+}
 
 // 登録の直後の配置制限（無し）。共有のスライスを変えられないよう、呼ぶたびに作る
 func DefaultPlacementRestrictions() PlacementRestrictions {
@@ -364,8 +368,8 @@ func (r ItemRestrictions) Equal(other ItemRestrictions) bool {
 var creatureAllowedEffectKinds = []effect.Kind{
 	effect.KindAttackModifier, effect.KindHitPointsModifier, effect.KindAttackOverride, effect.KindHitPointsOverride,
 	effect.KindStrikeFirst, effect.KindStrikeLast, effect.KindNullifyReceivedDamage, effect.KindTollMultiplier,
-	effect.KindForbidInvasion, effect.KindForbidMovement, effect.KindReturnToHandOnDestruction, effect.KindGainMagicOnDestruction,
-	effect.KindUseCreatureAsItem,
+	effect.KindForbidInvasion, effect.KindForbidMovement, effect.KindReturnToHandOnDestruction,
+	effect.KindGainMagicOnDestruction, effect.KindUseCreatureAsItem,
 }
 
 // クリーチャーが持てる効果の種類（選べる効果の表の並び）。studio の画面が、選べるものだけを出すのに使う
@@ -390,7 +394,9 @@ func checkCreatureEffects(effects effect.Effects) error {
 var itemAllowedEffectKinds = map[ItemCategory][]effect.Kind{
 	ItemCategoryWeapon: {effect.KindAttackModifier, effect.KindAttackMultiplier},
 	ItemCategoryArmor:  {effect.KindHitPointsModifier},
-	ItemCategoryScroll: {effect.KindAttackOverride, effect.KindAttackMultiplier, effect.KindNullifyOpponentTerrainEffect},
+	ItemCategoryScroll: {
+		effect.KindAttackOverride, effect.KindAttackMultiplier, effect.KindNullifyOpponentTerrainEffect,
+	},
 }
 
 // その分類で持てる効果の種類（選べる効果の表の並び）。studio の画面が、選べるものだけを出すのに使う

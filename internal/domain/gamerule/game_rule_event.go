@@ -28,7 +28,9 @@ var gameRuleRegisteredEventName = domain.NewEventName("GameRuleRegisteredEvent")
 func (*GameRuleRegisteredEvent) isGameRuleEvent() {}
 
 func (e *GameRuleRegisteredEvent) Tags() []domain.Tag {
-	return []domain.Tag{GameRuleLifecycleTag(e.GameRuleID), GameRulePlayerSpecTag(e.GameRuleID), GameRuleMatchSpecTag(e.GameRuleID)}
+	return []domain.Tag{
+		GameRuleLifecycleTag(e.GameRuleID), GameRulePlayerSpecTag(e.GameRuleID), GameRuleMatchSpecTag(e.GameRuleID),
+	}
 }
 
 func (*GameRuleRegisteredEvent) EventType() domain.EventName {

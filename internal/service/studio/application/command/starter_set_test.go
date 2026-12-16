@@ -20,6 +20,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb/rdbtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
@@ -208,8 +209,7 @@ func TestStarterSetHandler_SetGrantDecksKeepsARetiredDeckAlreadyAssigned(t *test
 	require.Equal(t, s.grantDeckIDs(t, ctx, kept.ID, added), s.loadGrantDecks(t, ctx, s.resolve(t, ctx, registered.ID)).GrantDeckIDs)
 }
 
-// 3 つの割り当て・名前・ライフサイクルの状態は別の境界なので、互いの書き込みで画面の revision を古くしない。
-// 割り当てる相手のライフサイクルも衝突の条件に入れない（core#227 の決定 G）
+// 3 つの割り当て・名前・ライフサイクルの状態は別の境界なので、互いの書き込みで画面の revision を古くしない
 func TestStarterSetHandler_AssignmentsNameAndLifecycleDoNotConflict(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
@@ -228,6 +228,38 @@ func TestStarterSetHandler_AssignmentsNameAndLifecycleDoNotConflict(t *testing.T
 	require.NoError(t, boardsErr)
 	require.NoError(t, npcAvatarsErr)
 	require.NoError(t, renameErr)
+}
+
+// 新しく割り当てる配布デッキが、読んでから保存するまでの間に使用不可になれば衝突し、読み直して使えないものとして断る
+func TestStarterSetHandler_SetGrantDecksConflictsWithTheNewDeckRetiredBeforeSaving(t *testing.T) {
+	db, _ := rdbtest.NewDatabase(t)
+	ctx := operatorContext(t, rdb.WithDB(t.Context(), db))
+	s := newStarterSetTest(t, ctx)
+	registered, err := s.handler.Register(ctx, uniqueRulesName())
+	require.NoError(t, err)
+	starterSetID := s.resolve(t, ctx, registered.ID)
+	grantDeck, err := s.grantDecks.Register(ctx, uniqueRulesName())
+	require.NoError(t, err)
+	grantDeckPublished, err := s.grantDecks.Publish(ctx, grantDeck.ID, grantDeck.Revision)
+	require.NoError(t, err)
+	grantDeckIDs := s.grantDeckIDs(t, ctx, grantDeck.ID)
+	cmd := starterset.StarterSetSetGrantDecksCommand{StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs}
+
+	_, saveErr := domain.ExecuteOnce(
+		ctx, s.store, starterset.StarterSetSetGrantDecksBoundary(starterSetID, grantDeckIDs),
+		func(state starterset.StarterSetSetGrantDecksState) ([]domain.Event, error) {
+			_, retireErr := s.grantDecks.Retire(ctx, grantDeck.ID, grantDeckPublished.Revision)
+			require.NoError(t, retireErr)
+			return starterset.DecideStarterSetSetGrantDecks(state, cmd, time.Now())
+		},
+	)
+	_, retried := s.handler.SetGrantDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{grantDeck.ID})
+
+	require.ErrorIs(t, saveErr, domain.ErrConflict)
+	require.Empty(t, s.loadGrantDecks(t, ctx, starterSetID).GrantDeckIDs)
+	invalid, ok := input.AsErrors(retried)
+	require.True(t, ok)
+	require.Equal(t, []input.Error{&input.Unavailable{Field: "grantDeckIds.0"}}, []input.Error(invalid))
 }
 
 // 名前・割り当ては状態によらず変えられ、状態は公開中のまま（core#227 の決定 D）
@@ -480,61 +512,51 @@ func resolveAll[I domain.ID](t *testing.T, ctx context.Context, ids domain.Ident
 	return resolved
 }
 
-// コマンドと同じく、配るデッキのタグで読む
-func (s starterSetTest) loadGrantDecks(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetGrantDecks {
+// コマンドと同じ境界で読む（境界が読むタグ・Evolve・対象の位置をそのまま使う）
+func loadStarterSetBoundary[S any](t *testing.T, ctx context.Context, store domain.EventStore, b domain.Boundary[S]) (S, int64) {
 	t.Helper()
-	loaded, err := s.store.Load(ctx, starterset.StarterSetGrantDecksSpecTag(starterSetID))
+	loaded, err := store.Load(ctx, b.Tags()...)
 	require.NoError(t, err)
-	state, err := starterset.EvolveStarterSetGrantDecks(starterset.StarterSetGrantDecksInitialState(starterSetID), loaded)
+	state, err := b.Evolve(loaded)
 	require.NoError(t, err)
-	current, ok := state.(starterset.StarterSetGrantDecks)
-	require.True(t, ok)
-	return current
+	return state, b.Position(loaded)
 }
 
-// コマンドと同じく、解放するボードのタグで読む
-func (s starterSetTest) loadUnlockBoards(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetUnlockBoards {
+func (s starterSetTest) loadGrantDecks(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetSetGrantDecksState {
 	t.Helper()
-	loaded, err := s.store.Load(ctx, starterset.StarterSetUnlockBoardsSpecTag(starterSetID))
-	require.NoError(t, err)
-	state, err := starterset.EvolveStarterSetUnlockBoards(starterset.StarterSetUnlockBoardsInitialState(starterSetID), loaded)
-	require.NoError(t, err)
-	current, ok := state.(starterset.StarterSetUnlockBoards)
-	require.True(t, ok)
-	return current
+	state, _ := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetSetGrantDecksBoundary(starterSetID, nil))
+	return state
 }
 
-// コマンドと同じく、解放する NPC のアバターのタグで読む
-func (s starterSetTest) loadUnlockNPCAvatars(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetUnlockNPCAvatars {
+func (s starterSetTest) loadUnlockBoards(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetSetUnlockBoardsState {
 	t.Helper()
-	loaded, err := s.store.Load(ctx, starterset.StarterSetUnlockNPCAvatarsSpecTag(starterSetID))
-	require.NoError(t, err)
-	state, err := starterset.EvolveStarterSetUnlockNPCAvatars(starterset.StarterSetUnlockNPCAvatarsInitialState(starterSetID), loaded)
-	require.NoError(t, err)
-	current, ok := state.(starterset.StarterSetUnlockNPCAvatars)
-	require.True(t, ok)
-	return current
+	state, _ := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetSetUnlockBoardsBoundary(starterSetID, nil))
+	return state
 }
 
-// コマンドと同じく、ライフサイクルの状態のタグで読む
-func (s starterSetTest) loadLifecycle(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetLifecycle {
+func (s starterSetTest) loadUnlockNPCAvatars(
+	t *testing.T, ctx context.Context, starterSetID starterset.ID,
+) starterset.StarterSetSetUnlockNPCAvatarsState {
 	t.Helper()
-	loaded, err := s.store.Load(ctx, starterset.StarterSetLifecycleTag(starterSetID))
-	require.NoError(t, err)
-	state, err := starterset.EvolveStarterSetLifecycle(starterset.StarterSetLifecycleInitialState(starterSetID), loaded)
-	require.NoError(t, err)
-	current, ok := state.(starterset.StarterSetLifecycle)
-	require.True(t, ok)
-	return current
+	state, _ := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetSetUnlockNPCAvatarsBoundary(starterSetID, nil))
+	return state
 }
 
-func (s starterSetTest) loadName(t *testing.T, ctx context.Context, starterSetID starterset.ID, nameValue string) starterset.StarterSetNameState {
+func (s starterSetTest) loadLifecycle(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetPublishState {
+	t.Helper()
+	state, _ := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetPublishBoundary(starterSetID))
+	return state
+}
+
+type loadedStarterSetName struct {
+	Current  starterset.Name
+	Position int64
+}
+
+func (s starterSetTest) loadName(t *testing.T, ctx context.Context, starterSetID starterset.ID, nameValue string) loadedStarterSetName {
 	t.Helper()
 	name, err := starterset.NewName(nameValue)
 	require.NoError(t, err)
-	loaded, err := s.store.Load(ctx, starterset.StarterSetNameOwnerTag(starterSetID), starterset.StarterSetNameTag(name))
-	require.NoError(t, err)
-	state, err := starterset.EvolveStarterSetName(starterSetID, name, loaded)
-	require.NoError(t, err)
-	return state
+	state, position := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetRenameBoundary(starterSetID, name))
+	return loadedStarterSetName{Current: state.Current, Position: position}
 }

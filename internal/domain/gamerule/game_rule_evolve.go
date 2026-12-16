@@ -4,95 +4,122 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態にイベントを順に当て、当てたイベントのタグの版と位置を持たせる。渡した状態は書き換えない。
-// プレイヤーの spec のタグを持つイベントだけを当てる（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
-func EvolveGameRulePlayerSpec(initial GameRuleState, events []domain.RecordedEvent) (GameRuleState, error) {
-	return evolve(initial, events, gameRulePlayerSpecTagType, evolveGameRulePlayerSpec)
+// コマンドごとの Evolve は、境界で読んだイベントから下の小さな部品で今の値を組み立て、判断に要る値だけを State に写す。
+// 複数のタグを 1 回で読むと、ほかのルールのイベントも並ぶので、部品は対象のタグを持つイベントだけを当てる
+
+// name は登録する名前（名前のタグを読むため）
+func EvolveGameRuleRegister(gameRuleID ID, name Name, events []domain.RecordedEvent) (GameRuleRegisterState, error) {
+	registered, err := evolveRegistered(gameRuleID, events)
+	if err != nil {
+		return GameRuleRegisterState{}, err
+	}
+	// 自分の ID で名前を使っているのは、登録が済んでいるとき（Registered で断る）だけなので、使っているルールは見ない
+	_, used, err := evolveNameUser(name, events)
+	if err != nil {
+		return GameRuleRegisterState{}, err
+	}
+	return GameRuleRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-// EvolveGameRulePlayerSpec と同じ形で、対戦の spec のタグを持つイベントだけを当てる
-func EvolveGameRuleMatchSpec(initial GameRuleState, events []domain.RecordedEvent) (GameRuleState, error) {
-	return evolve(initial, events, gameRuleMatchSpecTagType, evolveGameRuleMatchSpec)
+func EvolveGameRuleChangePlayerSpec(
+	gameRuleID ID, events []domain.RecordedEvent,
+) (GameRuleChangePlayerSpecState, error) {
+	spec, registered, err := evolvePlayerSpec(gameRuleID, events)
+	if err != nil {
+		return GameRuleChangePlayerSpecState{}, err
+	}
+	if !registered {
+		return GameRuleChangePlayerSpecState{}, ErrGameRuleNotFound
+	}
+	return GameRuleChangePlayerSpecState{Spec: spec}, nil
 }
 
-func evolve(
-	initial GameRuleState, events []domain.RecordedEvent, tagType domain.TagType, apply func(GameRuleState, domain.Event) (GameRuleState, error),
-) (GameRuleState, error) {
-	state := initial
-	versions := initial.GetVersions()
-	position := positionOf(initial)
+func EvolveGameRuleChangeMatchSpec(gameRuleID ID, events []domain.RecordedEvent) (GameRuleChangeMatchSpecState, error) {
+	spec, registered, err := evolveMatchSpec(gameRuleID, events)
+	if err != nil {
+		return GameRuleChangeMatchSpecState{}, err
+	}
+	if !registered {
+		return GameRuleChangeMatchSpecState{}, ErrGameRuleNotFound
+	}
+	return GameRuleChangeMatchSpecState{Spec: spec}, nil
+}
+
+func EvolveGameRuleMatchSpecRead(gameRuleID ID, events []domain.RecordedEvent) (GameRuleMatchSpecReadState, error) {
+	spec, registered, err := evolveMatchSpec(gameRuleID, events)
+	if err != nil {
+		return GameRuleMatchSpecReadState{}, err
+	}
+	if !registered {
+		return GameRuleMatchSpecReadState{}, ErrGameRuleNotFound
+	}
+	return GameRuleMatchSpecReadState{Spec: spec}, nil
+}
+
+// ライフサイクルのタグを持つイベントは、登録のイベントだけ
+func evolveRegistered(gameRuleID ID, events []domain.RecordedEvent) (bool, error) {
+	registered := false
+	tag := GameRuleLifecycleTag(gameRuleID)
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, tagType) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
-		next, err := apply(state, recorded.Event)
-		if err != nil {
-			return nil, err
+		if _, ok := recorded.Event.(*GameRuleRegisteredEvent); !ok || registered {
+			return false, ErrInvalidGameRuleState
 		}
-		state = next
-		versions = versions.Refresh(recorded.Tags)
-		position = recorded.Position
+		registered = true
 	}
-	switch s := state.(type) {
-	case UnregisteredGameRule:
-		s.Versions = versions
-		return s, nil
-	case GameRulePlayerSpec:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case GameRuleMatchSpec:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	default:
-		return nil, ErrInvalidGameRuleState
-	}
+	return registered, nil
 }
 
-func positionOf(state GameRuleState) int64 {
-	switch s := state.(type) {
-	case GameRulePlayerSpec:
-		return s.Position
-	case GameRuleMatchSpec:
-		return s.Position
-	default:
-		return 0
+func evolvePlayerSpec(gameRuleID ID, events []domain.RecordedEvent) (PlayerSpec, bool, error) {
+	var spec PlayerSpec
+	registered := false
+	tag := GameRulePlayerSpecTag(gameRuleID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch e := recorded.Event.(type) {
+		case *GameRuleRegisteredEvent:
+			if registered {
+				return PlayerSpec{}, false, ErrInvalidGameRuleState
+			}
+			spec, registered = e.PlayerSpec, true
+		case *GameRulePlayerSpecChangedEvent:
+			if !registered {
+				return PlayerSpec{}, false, ErrInvalidGameRuleState
+			}
+			spec = e.PlayerSpec
+		default:
+			return PlayerSpec{}, false, ErrInvalidGameRuleState
+		}
 	}
+	return spec, registered, nil
 }
 
-func evolveGameRulePlayerSpec(state GameRuleState, event domain.Event) (GameRuleState, error) {
-	switch e := event.(type) {
-	case *GameRuleRegisteredEvent:
-		if _, ok := state.(UnregisteredGameRule); !ok {
-			return nil, ErrInvalidGameRuleState
+func evolveMatchSpec(gameRuleID ID, events []domain.RecordedEvent) (MatchSpec, bool, error) {
+	var spec MatchSpec
+	registered := false
+	tag := GameRuleMatchSpecTag(gameRuleID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		return GameRulePlayerSpec{ID: e.GameRuleID, PublicID: e.PublicID, Spec: e.PlayerSpec}, nil
-	case *GameRulePlayerSpecChangedEvent:
-		rule, ok := state.(GameRulePlayerSpec)
-		if !ok {
-			return nil, ErrInvalidGameRuleState
+		switch e := recorded.Event.(type) {
+		case *GameRuleRegisteredEvent:
+			if registered {
+				return MatchSpec{}, false, ErrInvalidGameRuleState
+			}
+			spec, registered = e.MatchSpec, true
+		case *GameRuleMatchSpecChangedEvent:
+			if !registered {
+				return MatchSpec{}, false, ErrInvalidGameRuleState
+			}
+			spec = e.MatchSpec
+		default:
+			return MatchSpec{}, false, ErrInvalidGameRuleState
 		}
-		rule.Spec = e.PlayerSpec
-		return rule, nil
-	default:
-		return nil, ErrInvalidGameRuleState
 	}
-}
-
-func evolveGameRuleMatchSpec(state GameRuleState, event domain.Event) (GameRuleState, error) {
-	switch e := event.(type) {
-	case *GameRuleRegisteredEvent:
-		if _, ok := state.(UnregisteredGameRule); !ok {
-			return nil, ErrInvalidGameRuleState
-		}
-		return GameRuleMatchSpec{ID: e.GameRuleID, PublicID: e.PublicID, Spec: e.MatchSpec}, nil
-	case *GameRuleMatchSpecChangedEvent:
-		rule, ok := state.(GameRuleMatchSpec)
-		if !ok {
-			return nil, ErrInvalidGameRuleState
-		}
-		rule.Spec = e.MatchSpec
-		return rule, nil
-	default:
-		return nil, ErrInvalidGameRuleState
-	}
+	return spec, registered, nil
 }

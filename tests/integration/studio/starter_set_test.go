@@ -153,10 +153,19 @@ func retireStarterSetOnCleanup(t *testing.T, token string, starterSet map[string
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 10*time.Second)
 		defer cancel()
 		// 詳細の状態で決めると、投影が公開に追いつく前の準備中を見て使用不可にし損ねる。状態を見ずに送り、詳細が古くて
-		// 「先に変えられた」になる間は読み直して送り直す（準備中は状態の移り方の誤り、使用不可は変わらない操作で終わる）
+		// 「先に変えられた」になる間は読み直して送り直す（準備中は状態の移り方の誤り、使用不可は変わらない操作で終わる）。
+		// 投影が登録に追いつく前は見つからないので、そのときも読み直す（見つからないまま終えると、公開中のまま残り、
+		// 後のテストの公開が上限に当たった）
 		for ctx.Err() == nil {
 			latest, err := client.TryData(ctx, token, starterSetQuery, map[string]any{"id": starterSet["id"]}, "starterSet")
-			if err != nil || latest["__typename"] != "StarterSet" {
+			if err != nil {
+				return
+			}
+			if latest["__typename"] == "StarterSetNotFoundError" {
+				time.Sleep(20 * time.Millisecond)
+				continue
+			}
+			if latest["__typename"] != "StarterSet" {
 				return
 			}
 			retired, err := client.TryData(ctx, token, retireStarterSetMutation, map[string]any{"input": ref(latest)}, "retireStarterSet")

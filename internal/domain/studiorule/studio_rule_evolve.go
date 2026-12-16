@@ -4,54 +4,89 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態にイベントを順に当て、当てたイベントのタグの版と位置を持たせる。渡した状態は書き換えない。
-// ボードの spec のタグを持つイベントだけを当てる（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
-func EvolveStudioRuleBoardSpec(initial StudioRuleState, events []domain.RecordedEvent) (StudioRuleState, error) {
-	state := initial
-	versions := initial.GetVersions()
-	var position int64
-	if s, ok := initial.(StudioRuleBoardSpec); ok {
-		position = s.Position
+// コマンドごとの Evolve は、境界で読んだイベントから下の小さな部品で今の値を組み立て、判断に要る値だけを State に写す。
+// 複数のタグを 1 回で読むと、ほかのルールのイベントも並ぶので、部品は対象のタグを持つイベントだけを当てる
+
+// name は登録する名前（名前のタグを読むため）
+func EvolveStudioRuleRegister(
+	studioRuleID ID, name Name, events []domain.RecordedEvent,
+) (StudioRuleRegisterState, error) {
+	registered, err := evolveRegistered(studioRuleID, events)
+	if err != nil {
+		return StudioRuleRegisterState{}, err
 	}
-	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, studioRuleBoardSpecTagType) {
-			continue
-		}
-		next, err := evolveStudioRuleBoardSpec(state, recorded.Event)
-		if err != nil {
-			return nil, err
-		}
-		state = next
-		versions = versions.Refresh(recorded.Tags)
-		position = recorded.Position
+	// 自分の ID で名前を使っているのは、登録が済んでいるとき（Registered で断る）だけなので、使っているルールは見ない
+	_, used, err := evolveNameUser(name, events)
+	if err != nil {
+		return StudioRuleRegisterState{}, err
 	}
-	switch s := state.(type) {
-	case UnregisteredStudioRule:
-		s.Versions = versions
-		return s, nil
-	case StudioRuleBoardSpec:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	default:
-		return nil, ErrInvalidStudioRuleState
-	}
+	return StudioRuleRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-func evolveStudioRuleBoardSpec(state StudioRuleState, event domain.Event) (StudioRuleState, error) {
-	switch e := event.(type) {
-	case *StudioRuleRegisteredEvent:
-		if _, ok := state.(UnregisteredStudioRule); !ok {
-			return nil, ErrInvalidStudioRuleState
-		}
-		return StudioRuleBoardSpec{ID: e.StudioRuleID, PublicID: e.PublicID, Spec: e.BoardSpec}, nil
-	case *StudioRuleBoardSpecChangedEvent:
-		rule, ok := state.(StudioRuleBoardSpec)
-		if !ok {
-			return nil, ErrInvalidStudioRuleState
-		}
-		rule.Spec = e.BoardSpec
-		return rule, nil
-	default:
-		return nil, ErrInvalidStudioRuleState
+func EvolveStudioRuleChangeBoardSpec(
+	studioRuleID ID, events []domain.RecordedEvent,
+) (StudioRuleChangeBoardSpecState, error) {
+	spec, registered, err := evolveBoardSpec(studioRuleID, events)
+	if err != nil {
+		return StudioRuleChangeBoardSpecState{}, err
 	}
+	if !registered {
+		return StudioRuleChangeBoardSpecState{}, ErrStudioRuleNotFound
+	}
+	return StudioRuleChangeBoardSpecState{Spec: spec}, nil
+}
+
+func EvolveStudioRuleBoardSpecRead(
+	studioRuleID ID, events []domain.RecordedEvent,
+) (StudioRuleBoardSpecReadState, error) {
+	spec, registered, err := evolveBoardSpec(studioRuleID, events)
+	if err != nil {
+		return StudioRuleBoardSpecReadState{}, err
+	}
+	if !registered {
+		return StudioRuleBoardSpecReadState{}, ErrStudioRuleNotFound
+	}
+	return StudioRuleBoardSpecReadState{Spec: spec}, nil
+}
+
+// ライフサイクルのタグを持つイベントは、登録のイベントだけ
+func evolveRegistered(studioRuleID ID, events []domain.RecordedEvent) (bool, error) {
+	registered := false
+	tag := StudioRuleLifecycleTag(studioRuleID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		if _, ok := recorded.Event.(*StudioRuleRegisteredEvent); !ok || registered {
+			return false, ErrInvalidStudioRuleState
+		}
+		registered = true
+	}
+	return registered, nil
+}
+
+func evolveBoardSpec(studioRuleID ID, events []domain.RecordedEvent) (BoardSpec, bool, error) {
+	var spec BoardSpec
+	registered := false
+	tag := StudioRuleBoardSpecTag(studioRuleID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch e := recorded.Event.(type) {
+		case *StudioRuleRegisteredEvent:
+			if registered {
+				return BoardSpec{}, false, ErrInvalidStudioRuleState
+			}
+			spec, registered = e.BoardSpec, true
+		case *StudioRuleBoardSpecChangedEvent:
+			if !registered {
+				return BoardSpec{}, false, ErrInvalidStudioRuleState
+			}
+			spec = e.BoardSpec
+		default:
+			return BoardSpec{}, false, ErrInvalidStudioRuleState
+		}
+	}
+	return spec, registered, nil
 }

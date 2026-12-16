@@ -28,8 +28,11 @@ func TestStudioRuleHandler_RegisterStartsWithTheDefaultSpec(t *testing.T) {
 	registered, err := handler.Register(ctx, name)
 
 	require.NoError(t, err)
-	state := loadStudioRuleBoardSpec(t, ctx, store, studioRuleIDByName(t, ctx, store, name))
-	require.Equal(t, registered.ID, state.PublicID)
+	studioRuleID := studioRuleIDByName(t, ctx, store, name)
+	state, _ := loadStudioRule(t, ctx, store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleID))
+	publicID, err := identifier.New(loadRegistry(t, ctx), studiorule.NewID).PublicID(ctx, studioRuleID)
+	require.NoError(t, err)
+	require.Equal(t, registered.ID, publicID)
 	require.Equal(t, studiorule.DefaultBoardSpec(), state.Spec)
 	require.Positive(t, registered.Revision)
 }
@@ -83,10 +86,10 @@ func TestStudioRuleHandler_ChangeBoardSpecSavesTheSpec(t *testing.T) {
 	changed, err := handler.ChangeBoardSpec(ctx, registered.ID, registered.Revision, command.StudioRuleBoardSpecInput{MinSize: 4, MaxSize: 16})
 
 	require.NoError(t, err)
-	state := loadStudioRuleBoardSpec(t, ctx, store, studioRuleIDByName(t, ctx, store, name))
+	state, position := loadStudioRule(t, ctx, store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleIDByName(t, ctx, store, name)))
 	require.Equal(t, 4, state.Spec.Size.MinSize.Int())
 	require.Equal(t, 16, state.Spec.Size.MaxSize.Int())
-	require.Equal(t, state.Position, changed.Revision)
+	require.Equal(t, position, changed.Revision)
 }
 
 func TestStudioRuleHandler_ChangeBoardSpecRejectsInvalidInput(t *testing.T) {
@@ -172,7 +175,7 @@ func TestStudioRuleHandler_RegisterInitialOnlyWhenNoRulesWereRegistered(t *testi
 	require.NoError(t, err)
 	require.True(t, first)
 	require.False(t, second)
-	state := loadStudioRuleBoardSpec(t, ctx, store, studioRuleIDByName(t, ctx, store, domain.DefaultName))
+	state, _ := loadStudioRule(t, ctx, store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleIDByName(t, ctx, store, domain.DefaultName)))
 	require.Equal(t, studiorule.DefaultBoardSpec(), state.Spec)
 }
 
@@ -228,7 +231,8 @@ func TestStudioRuleHandler_GetDefaultReadsTheBoardSpecOfTheRuleNamedDefault(t *t
 	studioRuleID := studioRuleIDByName(t, ctx, store, domain.DefaultName)
 	publicID, err := identifier.New(loadRegistry(t, ctx), studiorule.NewID).PublicID(ctx, studioRuleID)
 	require.NoError(t, err)
-	_, err = handler.ChangeBoardSpec(ctx, publicID, loadStudioRuleBoardSpec(t, ctx, store, studioRuleID).Position, command.StudioRuleBoardSpecInput{MinSize: 4, MaxSize: 16})
+	_, position := loadStudioRule(t, ctx, store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleID))
+	_, err = handler.ChangeBoardSpec(ctx, publicID, position, command.StudioRuleBoardSpecInput{MinSize: 4, MaxSize: 16})
 	require.NoError(t, err)
 
 	spec, err := handler.GetDefault(ctx)
@@ -251,23 +255,20 @@ func studioRuleIDByName(t *testing.T, ctx context.Context, store domain.EventSto
 	t.Helper()
 	name, err := studiorule.NewName(nameValue)
 	require.NoError(t, err)
-	namesLoaded, err := store.Load(ctx, studiorule.StudioRuleNameTag(name))
+	loaded, err := store.Load(ctx, studiorule.StudioRuleNameTag(name))
 	require.NoError(t, err)
-	names, err := studiorule.EvolveStudioRuleName(name, namesLoaded)
+	state, err := studiorule.EvolveStudioRuleNameUser(name, loaded)
 	require.NoError(t, err)
-	studioRuleID, ok := names.Users[domain.NormalizeName(nameValue)]
-	require.True(t, ok)
-	return studioRuleID
+	require.True(t, state.Used)
+	return state.StudioRuleID
 }
 
-// コマンドと同じく、ボードの spec のタグで読む
-func loadStudioRuleBoardSpec(t *testing.T, ctx context.Context, store domain.EventStore, studioRuleID studiorule.ID) studiorule.StudioRuleBoardSpec {
+// コマンドと同じく、境界のタグで読んで State と、画面の revision と比べる位置を返す
+func loadStudioRule[S any](t *testing.T, ctx context.Context, store domain.EventStore, b domain.Boundary[S]) (S, int64) {
 	t.Helper()
-	loaded, err := store.Load(ctx, studiorule.StudioRuleBoardSpecTag(studioRuleID))
+	loaded, err := store.Load(ctx, b.Tags()...)
 	require.NoError(t, err)
-	state, err := studiorule.EvolveStudioRuleBoardSpec(studiorule.StudioRuleBoardSpecInitialState(studioRuleID), loaded)
+	state, err := b.Evolve(loaded)
 	require.NoError(t, err)
-	spec, ok := state.(studiorule.StudioRuleBoardSpec)
-	require.True(t, ok)
-	return spec
+	return state, b.Position(loaded)
 }

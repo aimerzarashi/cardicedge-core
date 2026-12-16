@@ -34,7 +34,7 @@ func TestBoardHandler_RegisterMakesAnEmptyDraftUnderTheName(t *testing.T) {
 	require.Empty(t, layout.Layout.Connections())
 	require.Equal(t, board.InitialDefaultRules(), b.loadDefaultRules(t, ctx, registered.ID).DefaultRules)
 	require.Equal(t, board.StatusDraft, b.loadLifecycle(t, ctx, registered.ID).Status)
-	nameState := b.loadName(t, ctx, layout.ID, name)
+	nameState := b.loadName(t, ctx, b.resolve(t, ctx, registered.ID), name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
 }
@@ -103,7 +103,7 @@ func TestBoardHandler_RenameReleasesThePreviousName(t *testing.T) {
 
 	require.Greater(t, renamed.Revision, registered.Revision)
 	require.NoError(t, reuseErr)
-	require.Equal(t, next, b.loadName(t, ctx, b.loadLayout(t, ctx, registered.ID).ID, next).Current.String())
+	require.Equal(t, next, b.loadName(t, ctx, b.resolve(t, ctx, registered.ID), next).Current.String())
 }
 
 func TestBoardHandler_RenameRejectsNameInUse(t *testing.T) {
@@ -697,54 +697,51 @@ func (b boardTest) resolve(t *testing.T, ctx context.Context, publicID uuid.UUID
 }
 
 // コマンドと同じく、レイアウトのタグで読む
-func (b boardTest) loadLayout(t *testing.T, ctx context.Context, publicID uuid.UUID) board.BoardLayout {
+func (b boardTest) loadLayout(t *testing.T, ctx context.Context, publicID uuid.UUID) board.BoardChangeLayoutState {
 	t.Helper()
-	boardID := b.resolve(t, ctx, publicID)
-	loaded, err := b.store.Load(ctx, board.BoardLayoutSpecTag(boardID))
-	require.NoError(t, err)
-	state, err := board.EvolveBoardLayout(board.BoardLayoutInitialState(boardID), loaded)
-	require.NoError(t, err)
-	layout, ok := state.(board.BoardLayout)
-	require.True(t, ok)
-	return layout
+	return loadBoardState(t, ctx, b, publicID, board.BoardChangeLayoutBoundary)
 }
 
 // コマンドと同じく、既定のルールのタグで読む
-func (b boardTest) loadDefaultRules(t *testing.T, ctx context.Context, publicID uuid.UUID) board.BoardDefaultRules {
+func (b boardTest) loadDefaultRules(t *testing.T, ctx context.Context, publicID uuid.UUID) board.BoardChangeDefaultRulesState {
 	t.Helper()
-	boardID := b.resolve(t, ctx, publicID)
-	loaded, err := b.store.Load(ctx, board.BoardDefaultRulesSpecTag(boardID))
-	require.NoError(t, err)
-	state, err := board.EvolveBoardDefaultRules(board.BoardDefaultRulesInitialState(boardID), loaded)
-	require.NoError(t, err)
-	defaultRules, ok := state.(board.BoardDefaultRules)
-	require.True(t, ok)
-	return defaultRules
+	return loadBoardState(t, ctx, b, publicID, board.BoardChangeDefaultRulesBoundary)
 }
 
 // コマンドと同じく、ライフサイクルの状態のタグで読む
-func (b boardTest) loadLifecycle(t *testing.T, ctx context.Context, publicID uuid.UUID) board.BoardLifecycle {
+func (b boardTest) loadLifecycle(t *testing.T, ctx context.Context, publicID uuid.UUID) board.BoardPublishState {
 	t.Helper()
-	boardID := b.resolve(t, ctx, publicID)
-	loaded, err := b.store.Load(ctx, board.BoardLifecycleTag(boardID))
-	require.NoError(t, err)
-	state, err := board.EvolveBoardLifecycle(board.BoardLifecycleInitialState(boardID), loaded)
-	require.NoError(t, err)
-	lifecycle, ok := state.(board.BoardLifecycle)
-	require.True(t, ok)
-	return lifecycle
+	return loadBoardState(t, ctx, b, publicID, board.BoardPublishBoundary)
 }
 
-// コマンドと同じく、ボードの名前のタグと 1 つの名前のタグで名簿を読む
-func (b boardTest) loadName(t *testing.T, ctx context.Context, boardID board.ID, nameValue string) board.BoardNameState {
+func loadBoardState[S any](
+	t *testing.T, ctx context.Context, b boardTest, publicID uuid.UUID, boundaryOf func(board.ID) domain.Boundary[S],
+) S {
+	t.Helper()
+	boardBoundary := boundaryOf(b.resolve(t, ctx, publicID))
+	loaded, err := b.store.Load(ctx, boardBoundary.Tags()...)
+	require.NoError(t, err)
+	state, err := boardBoundary.Evolve(loaded)
+	require.NoError(t, err)
+	return state
+}
+
+type boardNameInfo struct {
+	Current  board.Name
+	Position int64
+}
+
+// コマンドと同じく、ボードの名前のタグと 1 つの名前のタグで名簿を読む。Position はこのボードの名前のイベントの最後の位置
+func (b boardTest) loadName(t *testing.T, ctx context.Context, boardID board.ID, nameValue string) boardNameInfo {
 	t.Helper()
 	name, err := board.NewName(nameValue)
 	require.NoError(t, err)
-	loaded, err := b.store.Load(ctx, board.BoardNameOwnerTag(boardID), board.BoardNameTag(name))
+	nameBoundary := board.BoardRenameBoundary(boardID, name)
+	loaded, err := b.store.Load(ctx, nameBoundary.Tags()...)
 	require.NoError(t, err)
-	nameState, err := board.EvolveBoardName(boardID, name, loaded)
+	state, err := nameBoundary.Evolve(loaded)
 	require.NoError(t, err)
-	return nameState
+	return boardNameInfo{Current: state.Current, Position: nameBoundary.Position(loaded)}
 }
 
 // 土地には火属性を付ける（属性を確かめないテストで、属性の誤りが出ないように）

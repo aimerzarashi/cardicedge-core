@@ -9,240 +9,300 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 )
 
-// 初期状態にイベントを順に当て、当てたイベントのタグの版と位置を持たせる。渡した状態は書き換えない。
-// このスターターセットの配るデッキのタグを持つイベントだけを当てる（複数のタグを 1 回で Load すると、ほかの面・リソースのイベントも並ぶため。
-// タグの種類でなく値まで比べるのは、公開の枠のタグで読むと、ほかのスターターセットの公開・使用不可（同じ種類のライフサイクルのタグを持つ）も並ぶため）
-func EvolveStarterSetGrantDecks(initial StarterSetState, events []domain.RecordedEvent) (StarterSetState, error) {
-	return evolve(initial, events, StarterSetGrantDecksSpecTag, evolveStarterSetGrantDecks)
+// コマンドごとの Evolve は、境界で読んだイベントから下の小さな部品で今の割り当て・状態・名前を組み立て、判断に要る値だけを State に写す
+
+func EvolveStarterSetRegister(
+	starterSetID ID, name Name, events []domain.RecordedEvent,
+) (StarterSetRegisterState, error) {
+	_, registered, err := EvolveStarterSetLifecycleStatus(starterSetID, events)
+	if err != nil {
+		return StarterSetRegisterState{}, err
+	}
+	// 自分の ID で名前を使っているのは、登録が済んでいるとき（Registered で断る）だけなので、使っているスターターセットは見ない
+	_, used, err := evolveNameUse(name, events)
+	if err != nil {
+		return StarterSetRegisterState{}, err
+	}
+	return StarterSetRegisterState{Registered: registered, NameUsed: used}, nil
 }
 
-// EvolveStarterSetGrantDecks と同じ形で、解放するボードのタグを持つイベントだけを当てる
-func EvolveStarterSetUnlockBoards(initial StarterSetState, events []domain.RecordedEvent) (StarterSetState, error) {
-	return evolve(initial, events, StarterSetUnlockBoardsSpecTag, evolveStarterSetUnlockBoards)
+// grantDeckIDs は割り当てる配布デッキ（境界の読むタグ）
+func EvolveStarterSetSetGrantDecks(
+	starterSetID ID, grantDeckIDs []grantdeck.ID, events []domain.RecordedEvent,
+) (StarterSetSetGrantDecksState, error) {
+	assigned, exists, err := evolveGrantDecks(starterSetID, events)
+	if err != nil {
+		return StarterSetSetGrantDecksState{}, err
+	}
+	if !exists {
+		return StarterSetSetGrantDecksState{}, ErrStarterSetNotFound
+	}
+	statuses := make(map[grantdeck.ID]grantdeck.Status, len(grantDeckIDs))
+	for _, grantDeckID := range grantDeckIDs {
+		status, registered, statusErr := grantdeck.EvolveGrantDeckLifecycleStatus(grantDeckID, events)
+		if statusErr != nil {
+			return StarterSetSetGrantDecksState{}, statusErr
+		}
+		if registered {
+			statuses[grantDeckID] = status
+		}
+	}
+	return StarterSetSetGrantDecksState{GrantDeckIDs: assigned, GrantDeckStatuses: statuses}, nil
 }
 
-// EvolveStarterSetGrantDecks と同じ形で、解放する NPC のアバターのタグを持つイベントだけを当てる
-func EvolveStarterSetUnlockNPCAvatars(initial StarterSetState, events []domain.RecordedEvent) (StarterSetState, error) {
-	return evolve(initial, events, StarterSetUnlockNPCAvatarsSpecTag, evolveStarterSetUnlockNPCAvatars)
+// boardIDs は割り当てるボード（境界の読むタグ）
+func EvolveStarterSetSetUnlockBoards(
+	starterSetID ID, boardIDs []board.ID, events []domain.RecordedEvent,
+) (StarterSetSetUnlockBoardsState, error) {
+	assigned, exists, err := evolveUnlockBoards(starterSetID, events)
+	if err != nil {
+		return StarterSetSetUnlockBoardsState{}, err
+	}
+	if !exists {
+		return StarterSetSetUnlockBoardsState{}, ErrStarterSetNotFound
+	}
+	statuses := make(map[board.ID]board.Status, len(boardIDs))
+	for _, boardID := range boardIDs {
+		status, registered, statusErr := board.EvolveBoardLifecycleStatus(boardID, events)
+		if statusErr != nil {
+			return StarterSetSetUnlockBoardsState{}, statusErr
+		}
+		if registered {
+			statuses[boardID] = status
+		}
+	}
+	return StarterSetSetUnlockBoardsState{BoardIDs: assigned, BoardStatuses: statuses}, nil
 }
 
-// EvolveStarterSetGrantDecks と同じ形で、ライフサイクルの状態のタグを持つイベントだけを当てる
-func EvolveStarterSetLifecycle(initial StarterSetState, events []domain.RecordedEvent) (StarterSetState, error) {
-	return evolve(initial, events, StarterSetLifecycleTag, evolveStarterSetLifecycle)
+// npcAvatarIDs は割り当てる NPC のアバター（境界の読むタグ）
+func EvolveStarterSetSetUnlockNPCAvatars(
+	starterSetID ID, npcAvatarIDs []npcavatar.ID, events []domain.RecordedEvent,
+) (StarterSetSetUnlockNPCAvatarsState, error) {
+	assigned, exists, err := evolveUnlockNPCAvatars(starterSetID, events)
+	if err != nil {
+		return StarterSetSetUnlockNPCAvatarsState{}, err
+	}
+	if !exists {
+		return StarterSetSetUnlockNPCAvatarsState{}, ErrStarterSetNotFound
+	}
+	statuses := make(map[npcavatar.ID]npcavatar.Status, len(npcAvatarIDs))
+	for _, npcAvatarID := range npcAvatarIDs {
+		status, registered, statusErr := npcavatar.EvolveNPCAvatarLifecycleStatus(npcAvatarID, events)
+		if statusErr != nil {
+			return StarterSetSetUnlockNPCAvatarsState{}, statusErr
+		}
+		if registered {
+			statuses[npcAvatarID] = status
+		}
+	}
+	return StarterSetSetUnlockNPCAvatarsState{NPCAvatarIDs: assigned, NPCAvatarStatuses: statuses}, nil
 }
 
-func evolve(
-	initial StarterSetState, events []domain.RecordedEvent, tagOf func(ID) domain.Tag, apply func(StarterSetState, domain.Event) (StarterSetState, error),
-) (StarterSetState, error) {
-	tag := tagOf(idOf(initial))
-	state := initial
-	versions := initial.GetVersions()
-	position := positionOf(initial)
+// 公開・使用不可の Evolve は publication_evolve.go
+
+func EvolveStarterSetDelete(starterSetID ID, events []domain.RecordedEvent) (StarterSetDeleteState, error) {
+	status, err := existingStatus(starterSetID, events)
+	if err != nil {
+		return StarterSetDeleteState{}, err
+	}
+	current, registered, err := evolveCurrentName(starterSetID, events)
+	if err != nil {
+		return StarterSetDeleteState{}, err
+	}
+	// 登録はスターターセットと名前を 1 回で保存するので、スターターセットがあれば名前もある
+	if !registered {
+		return StarterSetDeleteState{}, ErrInvalidStarterSetNameState
+	}
+	return StarterSetDeleteState{Status: status, Name: current}, nil
+}
+
+// ライフサイクルの状態。ほかのリソースの判断も、スターターセットを読むのに使いうる。
+// このスターターセットのライフサイクルのタグを持つイベントだけを当てる（公開の枠のタグで読むと、ほかのスターターセットの公開・使用不可も並ぶため）。
+// 登録していない・削除したなら exists が false
+func EvolveStarterSetLifecycleStatus(starterSetID ID, events []domain.RecordedEvent) (Status, bool, error) {
+	var status Status
+	registered, deleted := false, false
+	tag := StarterSetLifecycleTag(starterSetID)
 	for _, recorded := range events {
-		if !slices.Contains(recorded.Event.Tags(), tag) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
-		next, err := apply(state, recorded.Event)
-		if err != nil {
-			return nil, err
+		if deleted {
+			return "", false, ErrInvalidStarterSetState
 		}
-		state = next
-		versions = versions.Refresh(recorded.Tags)
-		position = recorded.Position
+		switch recorded.Event.(type) {
+		case *StarterSetRegisteredEvent:
+			if registered {
+				return "", false, ErrInvalidStarterSetState
+			}
+			status, registered = StatusDraft, true
+		case *StarterSetPublishedEvent:
+			if !registered {
+				return "", false, ErrInvalidStarterSetState
+			}
+			next, _, err := status.Publish()
+			if err != nil {
+				return "", false, err
+			}
+			status = next
+		case *StarterSetRetiredEvent:
+			if !registered {
+				return "", false, ErrInvalidStarterSetState
+			}
+			next, _, err := status.Retire()
+			if err != nil {
+				return "", false, err
+			}
+			status = next
+		case *StarterSetDeletedEvent:
+			if !registered {
+				return "", false, ErrInvalidStarterSetState
+			}
+			deleted = true
+		default:
+			return "", false, ErrInvalidStarterSetState
+		}
 	}
-	switch s := state.(type) {
-	case UnregisteredStarterSet:
-		s.Versions = versions
-		return s, nil
-	case StarterSetGrantDecks:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case StarterSetUnlockBoards:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case StarterSetUnlockNPCAvatars:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case StarterSetLifecycle:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	case DeletedStarterSet:
-		s.Versions, s.Position = versions, position
-		return s, nil
-	default:
-		return nil, ErrInvalidStarterSetState
-	}
+	return status, registered && !deleted, nil
 }
 
-func idOf(state StarterSetState) ID {
-	switch s := state.(type) {
-	case UnregisteredStarterSet:
-		return s.ID
-	case StarterSetGrantDecks:
-		return s.ID
-	case StarterSetUnlockBoards:
-		return s.ID
-	case StarterSetUnlockNPCAvatars:
-		return s.ID
-	case StarterSetLifecycle:
-		return s.ID
-	case DeletedStarterSet:
-		return s.ID
-	default:
-		return 0
+func existingStatus(starterSetID ID, events []domain.RecordedEvent) (Status, error) {
+	status, exists, err := EvolveStarterSetLifecycleStatus(starterSetID, events)
+	if err != nil {
+		return "", err
 	}
+	if !exists {
+		return "", ErrStarterSetNotFound
+	}
+	return status, nil
 }
 
-func positionOf(state StarterSetState) int64 {
-	switch s := state.(type) {
-	case StarterSetGrantDecks:
-		return s.Position
-	case StarterSetUnlockBoards:
-		return s.Position
-	case StarterSetUnlockNPCAvatars:
-		return s.Position
-	case StarterSetLifecycle:
-		return s.Position
-	case DeletedStarterSet:
-		return s.Position
-	default:
-		return 0
-	}
-}
-
+// 配るデッキのタグを持つイベントを順に当てて、今の一覧を作る。登録していない・削除したなら exists が false。
 // 一覧は写して持つ（イベントのスライスと同じ配列を持つと、片方を書き換えたときにもう片方も変わるため）
-func evolveStarterSetGrantDecks(state StarterSetState, event domain.Event) (StarterSetState, error) {
-	switch e := event.(type) {
-	case *StarterSetRegisteredEvent:
-		if _, ok := state.(UnregisteredStarterSet); !ok {
-			return nil, ErrInvalidStarterSetState
+func evolveGrantDecks(starterSetID ID, events []domain.RecordedEvent) ([]grantdeck.ID, bool, error) {
+	var assigned []grantdeck.ID
+	registered, deleted := false, false
+	tag := StarterSetGrantDecksSpecTag(starterSetID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		return StarterSetGrantDecks{ID: e.StarterSetID, PublicID: e.PublicID}, nil
-	case *StarterSetGrantDecksUnassignedEvent:
-		set, ok := state.(StarterSetGrantDecks)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
+		if deleted {
+			return nil, false, ErrInvalidStarterSetState
 		}
-		set.GrantDeckIDs = slices.DeleteFunc(slices.Clone(set.GrantDeckIDs), func(id grantdeck.ID) bool { return slices.Contains(e.GrantDeckIDs, id) })
-		return set, nil
-	case *StarterSetGrantDecksAssignedEvent:
-		set, ok := state.(StarterSetGrantDecks)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
+		switch e := recorded.Event.(type) {
+		case *StarterSetRegisteredEvent:
+			if registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			registered = true
+		case *StarterSetGrantDecksUnassignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id grantdeck.ID) bool { return slices.Contains(e.GrantDeckIDs, id) },
+			)
+		case *StarterSetGrantDecksAssignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			assigned = append(slices.Clone(assigned), e.GrantDeckIDs...)
+		case *StarterSetDeletedEvent:
+			if !registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			deleted = true
+		default:
+			return nil, false, ErrInvalidStarterSetState
 		}
-		set.GrantDeckIDs = append(slices.Clone(set.GrantDeckIDs), e.GrantDeckIDs...)
-		return set, nil
-	case *StarterSetDeletedEvent:
-		set, ok := state.(StarterSetGrantDecks)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
-		}
-		return DeletedStarterSet{ID: set.ID}, nil
-	default:
-		return nil, ErrInvalidStarterSetState
 	}
+	return assigned, registered && !deleted, nil
 }
 
-func evolveStarterSetUnlockBoards(state StarterSetState, event domain.Event) (StarterSetState, error) {
-	switch e := event.(type) {
-	case *StarterSetRegisteredEvent:
-		if _, ok := state.(UnregisteredStarterSet); !ok {
-			return nil, ErrInvalidStarterSetState
+// 解放するボードのタグを持つイベントを順に当てる。持ち方は evolveGrantDecks と同じ
+func evolveUnlockBoards(starterSetID ID, events []domain.RecordedEvent) ([]board.ID, bool, error) {
+	var assigned []board.ID
+	registered, deleted := false, false
+	tag := StarterSetUnlockBoardsSpecTag(starterSetID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		return StarterSetUnlockBoards{ID: e.StarterSetID}, nil
-	case *StarterSetUnlockBoardsUnassignedEvent:
-		set, ok := state.(StarterSetUnlockBoards)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
+		if deleted {
+			return nil, false, ErrInvalidStarterSetState
 		}
-		set.BoardIDs = slices.DeleteFunc(slices.Clone(set.BoardIDs), func(id board.ID) bool { return slices.Contains(e.BoardIDs, id) })
-		return set, nil
-	case *StarterSetUnlockBoardsAssignedEvent:
-		set, ok := state.(StarterSetUnlockBoards)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
+		switch e := recorded.Event.(type) {
+		case *StarterSetRegisteredEvent:
+			if registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			registered = true
+		case *StarterSetUnlockBoardsUnassignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id board.ID) bool { return slices.Contains(e.BoardIDs, id) },
+			)
+		case *StarterSetUnlockBoardsAssignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			assigned = append(slices.Clone(assigned), e.BoardIDs...)
+		case *StarterSetDeletedEvent:
+			if !registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			deleted = true
+		default:
+			return nil, false, ErrInvalidStarterSetState
 		}
-		set.BoardIDs = append(slices.Clone(set.BoardIDs), e.BoardIDs...)
-		return set, nil
-	case *StarterSetDeletedEvent:
-		set, ok := state.(StarterSetUnlockBoards)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
-		}
-		return DeletedStarterSet{ID: set.ID}, nil
-	default:
-		return nil, ErrInvalidStarterSetState
 	}
+	return assigned, registered && !deleted, nil
 }
 
-func evolveStarterSetUnlockNPCAvatars(state StarterSetState, event domain.Event) (StarterSetState, error) {
-	switch e := event.(type) {
-	case *StarterSetRegisteredEvent:
-		if _, ok := state.(UnregisteredStarterSet); !ok {
-			return nil, ErrInvalidStarterSetState
+// 解放する NPC のアバターのタグを持つイベントを順に当てる。持ち方は evolveGrantDecks と同じ
+func evolveUnlockNPCAvatars(starterSetID ID, events []domain.RecordedEvent) ([]npcavatar.ID, bool, error) {
+	var assigned []npcavatar.ID
+	registered, deleted := false, false
+	tag := StarterSetUnlockNPCAvatarsSpecTag(starterSetID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
 		}
-		return StarterSetUnlockNPCAvatars{ID: e.StarterSetID}, nil
-	case *StarterSetUnlockNPCAvatarsUnassignedEvent:
-		set, ok := state.(StarterSetUnlockNPCAvatars)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
+		if deleted {
+			return nil, false, ErrInvalidStarterSetState
 		}
-		set.NPCAvatarIDs = slices.DeleteFunc(slices.Clone(set.NPCAvatarIDs), func(id npcavatar.ID) bool { return slices.Contains(e.NPCAvatarIDs, id) })
-		return set, nil
-	case *StarterSetUnlockNPCAvatarsAssignedEvent:
-		set, ok := state.(StarterSetUnlockNPCAvatars)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
+		switch e := recorded.Event.(type) {
+		case *StarterSetRegisteredEvent:
+			if registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			registered = true
+		case *StarterSetUnlockNPCAvatarsUnassignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			assigned = slices.DeleteFunc(
+				slices.Clone(assigned),
+				func(id npcavatar.ID) bool { return slices.Contains(e.NPCAvatarIDs, id) },
+			)
+		case *StarterSetUnlockNPCAvatarsAssignedEvent:
+			if !registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			assigned = append(slices.Clone(assigned), e.NPCAvatarIDs...)
+		case *StarterSetDeletedEvent:
+			if !registered {
+				return nil, false, ErrInvalidStarterSetState
+			}
+			deleted = true
+		default:
+			return nil, false, ErrInvalidStarterSetState
 		}
-		set.NPCAvatarIDs = append(slices.Clone(set.NPCAvatarIDs), e.NPCAvatarIDs...)
-		return set, nil
-	case *StarterSetDeletedEvent:
-		set, ok := state.(StarterSetUnlockNPCAvatars)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
-		}
-		return DeletedStarterSet{ID: set.ID}, nil
-	default:
-		return nil, ErrInvalidStarterSetState
 	}
-}
-
-func evolveStarterSetLifecycle(state StarterSetState, event domain.Event) (StarterSetState, error) {
-	switch e := event.(type) {
-	case *StarterSetRegisteredEvent:
-		if _, ok := state.(UnregisteredStarterSet); !ok {
-			return nil, ErrInvalidStarterSetState
-		}
-		return StarterSetLifecycle{ID: e.StarterSetID, Status: StatusDraft}, nil
-	case *StarterSetPublishedEvent:
-		set, ok := state.(StarterSetLifecycle)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
-		}
-		status, _, err := set.Status.Publish()
-		if err != nil {
-			return nil, err
-		}
-		set.Status = status
-		return set, nil
-	case *StarterSetRetiredEvent:
-		set, ok := state.(StarterSetLifecycle)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
-		}
-		status, _, err := set.Status.Retire()
-		if err != nil {
-			return nil, err
-		}
-		set.Status = status
-		return set, nil
-	case *StarterSetDeletedEvent:
-		set, ok := state.(StarterSetLifecycle)
-		if !ok {
-			return nil, ErrInvalidStarterSetState
-		}
-		return DeletedStarterSet{ID: set.ID}, nil
-	default:
-		return nil, ErrInvalidStarterSetState
-	}
+	return assigned, registered && !deleted, nil
 }

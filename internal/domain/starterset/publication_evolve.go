@@ -6,29 +6,53 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 初期状態を受け取らないのは、公開の枠には始まりが無いため。読んだイベントのうち、公開の枠のタグを持つものだけを集める
-func EvolveStarterSetPublication(events []domain.RecordedEvent) (StarterSetPublicationState, error) {
-	state := StarterSetPublicationState{Versions: domain.NewVersions(StarterSetPublicationTag())}
+func EvolveStarterSetPublish(starterSetID ID, events []domain.RecordedEvent) (StarterSetPublishState, error) {
+	status, err := existingStatus(starterSetID, events)
+	if err != nil {
+		return StarterSetPublishState{}, err
+	}
+	published, err := evolvePublished(events)
+	if err != nil {
+		return StarterSetPublishState{}, err
+	}
+	return StarterSetPublishState{Status: status, PublishedStarterSetIDs: published}, nil
+}
+
+func EvolveStarterSetRetire(starterSetID ID, events []domain.RecordedEvent) (StarterSetRetireState, error) {
+	status, err := existingStatus(starterSetID, events)
+	if err != nil {
+		return StarterSetRetireState{}, err
+	}
+	published, err := evolvePublished(events)
+	if err != nil {
+		return StarterSetRetireState{}, err
+	}
+	return StarterSetRetireState{Status: status, PublishedStarterSetIDs: published}, nil
+}
+
+// 公開の枠のタグを持つイベントを順に当てて、今公開中のスターターセットを作る（すべてのスターターセットの公開・使用不可が並ぶ）
+func evolvePublished(events []domain.RecordedEvent) ([]ID, error) {
+	var published []ID
+	tag := StarterSetPublicationTag()
 	for _, recorded := range events {
-		if !domain.HasTagOfType(recorded.Event, starterSetPublicationTagType) {
+		if !recorded.HasTag(tag) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
 		case *StarterSetPublishedEvent:
 			// 公開中にもう一度公開するときはイベントを作らないので、公開中のセットの公開が並ぶのは壊れた記録
-			if slices.Contains(state.PublishedStarterSetIDs, e.StarterSetID) {
-				return StarterSetPublicationState{}, ErrInvalidStarterSetPublicationState
+			if slices.Contains(published, e.StarterSetID) {
+				return nil, ErrInvalidStarterSetPublicationState
 			}
-			state.PublishedStarterSetIDs = append(slices.Clone(state.PublishedStarterSetIDs), e.StarterSetID)
+			published = append(slices.Clone(published), e.StarterSetID)
 		case *StarterSetRetiredEvent:
-			if !slices.Contains(state.PublishedStarterSetIDs, e.StarterSetID) {
-				return StarterSetPublicationState{}, ErrInvalidStarterSetPublicationState
+			if !slices.Contains(published, e.StarterSetID) {
+				return nil, ErrInvalidStarterSetPublicationState
 			}
-			state.PublishedStarterSetIDs = slices.DeleteFunc(slices.Clone(state.PublishedStarterSetIDs), func(id ID) bool { return id == e.StarterSetID })
+			published = slices.DeleteFunc(slices.Clone(published), func(id ID) bool { return id == e.StarterSetID })
 		default:
-			return StarterSetPublicationState{}, ErrInvalidStarterSetPublicationState
+			return nil, ErrInvalidStarterSetPublicationState
 		}
-		state.Versions = state.Versions.Refresh(recorded.Tags)
 	}
-	return state, nil
+	return published, nil
 }

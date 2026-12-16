@@ -2,7 +2,9 @@ package operator
 
 import "github.com/google/uuid"
 
-// 対象の ID は状態（初期状態）が持つので、コマンドには持たせない
+// ID と公開 ID は、識別子の発行で先に取る
 type OperatorRegisterCommand struct {
-	PublicID uuid.UUID
+	OperatorID ID
+	PublicID   uuid.UUID
+	Email      Email
 }

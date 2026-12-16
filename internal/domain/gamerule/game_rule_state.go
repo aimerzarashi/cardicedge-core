@@ -1,75 +1,24 @@
 package gamerule
 
-import (
-	"github.com/google/uuid"
+// コマンドごとに、判断に要る値だけを持つ State を 1 つ置く（grantdeck と同じ。core#228）。
+// 版・位置は持たない。対象が無い（登録していない）ことは State で表さず、Evolve が ErrGameRuleNotFound を返す
 
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
-)
-
-// domain.State を含めるのは、application 層が状態の型を確かめずに、読んだ版を Save へ渡せるようにするため
-type GameRuleState interface {
-	domain.State
-	isGameRuleState()
+type GameRuleRegisterState struct {
+	// 発行した ID のルールがもう登録されている（ID の使い回しで、コードの誤り）
+	Registered bool
+	// 名前をほかのルールが使っている
+	NameUsed bool
 }
 
-// ID は識別子の発行で先に取るので、登録の前から持つ
-type UnregisteredGameRule struct {
-	ID       ID
-	Versions domain.Versions
+type GameRuleChangePlayerSpecState struct {
+	Spec PlayerSpec
 }
 
-func (UnregisteredGameRule) isGameRuleState() {}
-
-func (s UnregisteredGameRule) GetVersions() domain.Versions {
-	return s.Versions
+type GameRuleChangeMatchSpecState struct {
+	Spec MatchSpec
 }
 
-// ルールのプレイヤーの spec（GameRulePlayerSpecTag の境界）
-type GameRulePlayerSpec struct {
-	ID       ID
-	PublicID uuid.UUID
-	Spec     PlayerSpec
-	Versions domain.Versions
-	// 最後に当てたイベントの位置。画面が見た時点（revision）より後かを比べる
-	Position int64
-}
-
-func (GameRulePlayerSpec) isGameRuleState() {}
-
-func (s GameRulePlayerSpec) GetVersions() domain.Versions {
-	return s.Versions
-}
-
-// ルールの対戦の spec（GameRuleMatchSpecTag の境界）
-type GameRuleMatchSpec struct {
-	ID       ID
-	PublicID uuid.UUID
-	Spec     MatchSpec
-	Versions domain.Versions
-	// 意味は GameRulePlayerSpec.Position と同じ
-	Position int64
-}
-
-func (GameRuleMatchSpec) isGameRuleState() {}
-
-func (s GameRuleMatchSpec) GetVersions() domain.Versions {
-	return s.Versions
-}
-
-// 登録するルールの初期状態。登録のイベントはライフサイクルと 2 つの spec を決めるので、3 つのタグの版 0 を持つ
-func GameRuleInitialState(gameRuleID ID) GameRuleState {
-	return UnregisteredGameRule{
-		ID:       gameRuleID,
-		Versions: domain.NewVersions(GameRuleLifecycleTag(gameRuleID), GameRulePlayerSpecTag(gameRuleID), GameRuleMatchSpecTag(gameRuleID)),
-	}
-}
-
-// プレイヤーの spec を読むときの初期状態（EvolveGameRulePlayerSpec に渡す）
-func GameRulePlayerSpecInitialState(gameRuleID ID) GameRuleState {
-	return UnregisteredGameRule{ID: gameRuleID, Versions: domain.NewVersions(GameRulePlayerSpecTag(gameRuleID))}
-}
-
-// 対戦の spec を読むときの初期状態（EvolveGameRuleMatchSpec に渡す）
-func GameRuleMatchSpecInitialState(gameRuleID ID) GameRuleState {
-	return UnregisteredGameRule{ID: gameRuleID, Versions: domain.NewVersions(GameRuleMatchSpecTag(gameRuleID))}
+// ほかのコマンドに渡すために対戦の spec を読む State（GetDefault）。判断も保存もしないので、コマンドとは対にしない
+type GameRuleMatchSpecReadState struct {
+	Spec MatchSpec
 }

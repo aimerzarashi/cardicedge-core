@@ -2,12 +2,19 @@ package starterset_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck/grantdecktest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset/startersettest"
 )
@@ -75,74 +82,105 @@ func TestNewStatus_RejectsAnUnknownValue(t *testing.T) {
 	require.ErrorIs(t, err, starterset.ErrStatusUnknown)
 }
 
-// 登録は空の割り当ての準備中で、4 つの境界のタグを書く
-func TestDecideStarterSetRegister_MakesADraftWithoutAssignments(t *testing.T) {
+// 登録は空の割り当ての準備中で、名前を一緒に名簿へ載せる
+func TestDecideStarterSetRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) {
 	f := newFixture(t)
 
-	events := f.registerEvents(t)
+	events := f.register(t, "スターターセット")
 
-	require.Equal(t, []domain.Event{&starterset.StarterSetRegisteredEvent{
-		EventMeta: domain.NewEventMeta(registeredAt), StarterSetID: f.id, PublicID: publicID, RegisteredByOperatorID: f.operatorID,
-	}}, events)
+	require.Equal(t, []domain.Event{
+		&starterset.StarterSetRegisteredEvent{
+			EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, PublicID: publicID, RegisteredByOperatorID: f.operatorID,
+		},
+		&starterset.StarterSetNameRegisteredEvent{
+			EventMeta: domain.NewEventMeta(changedAt), Name: startersettest.Name(t, "スターターセット"), StarterSetID: f.id,
+		},
+	}, events)
 	require.Equal(t, []domain.Tag{
 		starterset.StarterSetGrantDecksSpecTag(f.id), starterset.StarterSetUnlockBoardsSpecTag(f.id),
 		starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id), starterset.StarterSetLifecycleTag(f.id),
 	}, events[0].Tags())
-	require.Equal(t, starterset.StarterSetGrantDecks{
-		ID: f.id, PublicID: publicID, Versions: versionsOf(starterset.StarterSetGrantDecksSpecTag(f.id), 1), Position: 1,
-	}, f.grantDecksBoundary(t))
-	require.Equal(t, starterset.StarterSetUnlockBoards{
-		ID: f.id, Versions: versionsOf(starterset.StarterSetUnlockBoardsSpecTag(f.id), 1), Position: 1,
-	}, f.unlockBoardsBoundary(t))
-	require.Equal(t, starterset.StarterSetUnlockNPCAvatars{
-		ID: f.id, Versions: versionsOf(starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id), 1), Position: 1,
-	}, f.unlockNPCAvatarsBoundary(t))
-	require.Equal(t, starterset.StarterSetLifecycle{
-		ID: f.id, Status: starterset.StatusDraft, Versions: versionsOf(starterset.StarterSetLifecycleTag(f.id), 1), Position: 1,
-	}, f.draftLifecycle(t))
+	require.Equal(t, starterset.StatusDraft, f.status(t, events...))
+	require.Empty(t, f.grantDecks(t, events...))
+	require.Empty(t, f.unlockBoards(t, events...))
+	require.Empty(t, f.unlockNPCAvatars(t, events...))
 }
 
+// 発行した ID のスターターセットがもう登録されているのは、ID の使い回し（コードの誤り）
 func TestDecideStarterSetRegister_RejectsWhenAlreadyRegistered(t *testing.T) {
 	f := newFixture(t)
+	name := startersettest.Name(t, "別のセット")
 
-	_, err := starterset.DecideStarterSetRegister(f.grantDecksBoundary(t), starterset.StarterSetRegisterCommand{PublicID: publicID}, changedAt)
+	_, err := starterset.DecideStarterSetRegister(
+		evolve(t, starterset.StarterSetRegisterBoundary(f.id, name), f.draft(t)...),
+		starterset.StarterSetRegisterCommand{StarterSetID: f.id, Name: name}, changedAt,
+	)
 
 	require.ErrorIs(t, err, starterset.ErrInvalidStarterSetState)
+}
+
+// 名前は状態によらずすべてのスターターセットの中で一意で、正規化した名前で比べる
+func TestDecideStarterSetRegister_RejectsNameInUse(t *testing.T) {
+	f := newFixture(t)
+	other := f.other(t, 51)
+	name := startersettest.Name(t, "ＡＢＣ")
+
+	_, err := starterset.DecideStarterSetRegister(
+		evolve(t, starterset.StarterSetRegisterBoundary(other.id, name), f.register(t, "abc")...),
+		starterset.StarterSetRegisterCommand{StarterSetID: other.id, Name: name}, changedAt,
+	)
+
+	require.ErrorIs(t, err, starterset.ErrNameAlreadyRegistered)
 }
 
 // 外したものと割り当てたものを、外す → 割り当てるの順に 1 回の保存で出す。一覧の順は割り当てた順（残ったもの → 新しいもの）
 func TestDecideStarterSetSetGrantDecks_UnassignsThenAssignsTheDifference(t *testing.T) {
 	f := newFixture(t)
-	first, _ := apply(t, f.grantDecksBoundary(t), starterset.DecideStarterSetSetGrantDecks, f.setGrantDecksCommand(grantDeckIDs(t, 1, 2)...))
+	history := then(f.draft(t), publishedGrantDecks(t, 1, 2, 3))
+	history = then(history, f.setGrantDecks(t, f.setGrantDecksCommand(t, 1, 2), history...))
 
-	state, events := apply(t, first, starterset.DecideStarterSetSetGrantDecks, f.setGrantDecksCommand(grantDeckIDs(t, 3, 2)...))
+	events := f.setGrantDecks(t, f.setGrantDecksCommand(t, 3, 2), history...)
 
 	require.Equal(t, []domain.Event{
-		&starterset.StarterSetGrantDecksUnassignedEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, GrantDeckIDs: grantDeckIDs(t, 1), UnassignedByOperatorID: f.operatorID},
-		&starterset.StarterSetGrantDecksAssignedEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, GrantDeckIDs: grantDeckIDs(t, 3), AssignedByOperatorID: f.operatorID},
+		&starterset.StarterSetGrantDecksUnassignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, GrantDeckIDs: grantDeckIDs(t, 1), UnassignedByOperatorID: f.operatorID,
+		},
+		&starterset.StarterSetGrantDecksAssignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, GrantDeckIDs: grantDeckIDs(t, 3), AssignedByOperatorID: f.operatorID,
+		},
 	}, events)
 	for _, event := range events {
 		require.Equal(t, []domain.Tag{starterset.StarterSetGrantDecksSpecTag(f.id)}, event.Tags())
 	}
-	require.Equal(t, grantDeckIDs(t, 2, 3), grantDecksOf(t, state))
+	require.Equal(t, grantDeckIDs(t, 2, 3), f.grantDecks(t, then(history, events)...))
 }
 
 // 持ち方は配るデッキと同じで、それぞれ自分の境界のタグだけを書く
 func TestDecideStarterSetSetUnlocks_UnassignsThenAssignsTheDifference(t *testing.T) {
 	f := newFixture(t)
-	boards, _ := apply(t, f.unlockBoardsBoundary(t), starterset.DecideStarterSetSetUnlockBoards, f.setUnlockBoardsCommand(boardIDs(t, 1, 2)...))
-	npcAvatars, _ := apply(t, f.unlockNPCAvatarsBoundary(t), starterset.DecideStarterSetSetUnlockNPCAvatars, f.setUnlockNPCAvatarsCommand(npcAvatarIDs(t, 1)...))
+	history := then(f.draft(t), publishedBoards(t, 1, 2, 3))
+	history = then(history, publishedNPCAvatars(t, 1, 4))
+	history = then(history, f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1, 2), history...))
+	history = then(history, f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), history...))
 
-	boardsState, boardEvents := apply(t, boards, starterset.DecideStarterSetSetUnlockBoards, f.setUnlockBoardsCommand(boardIDs(t, 2, 3)...))
-	npcAvatarsState, npcAvatarEvents := apply(t, npcAvatars, starterset.DecideStarterSetSetUnlockNPCAvatars, f.setUnlockNPCAvatarsCommand(npcAvatarIDs(t, 4)...))
+	boardEvents := f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 2, 3), history...)
+	npcAvatarEvents := f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 4), history...)
 
 	require.Equal(t, []domain.Event{
-		&starterset.StarterSetUnlockBoardsUnassignedEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, BoardIDs: boardIDs(t, 1), UnassignedByOperatorID: f.operatorID},
-		&starterset.StarterSetUnlockBoardsAssignedEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, BoardIDs: boardIDs(t, 3), AssignedByOperatorID: f.operatorID},
+		&starterset.StarterSetUnlockBoardsUnassignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, BoardIDs: boardIDs(t, 1), UnassignedByOperatorID: f.operatorID,
+		},
+		&starterset.StarterSetUnlockBoardsAssignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, BoardIDs: boardIDs(t, 3), AssignedByOperatorID: f.operatorID,
+		},
 	}, boardEvents)
 	require.Equal(t, []domain.Event{
-		&starterset.StarterSetUnlockNPCAvatarsUnassignedEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, NPCAvatarIDs: npcAvatarIDs(t, 1), UnassignedByOperatorID: f.operatorID},
-		&starterset.StarterSetUnlockNPCAvatarsAssignedEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, NPCAvatarIDs: npcAvatarIDs(t, 4), AssignedByOperatorID: f.operatorID},
+		&starterset.StarterSetUnlockNPCAvatarsUnassignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, NPCAvatarIDs: npcAvatarIDs(t, 1), UnassignedByOperatorID: f.operatorID,
+		},
+		&starterset.StarterSetUnlockNPCAvatarsAssignedEvent{
+			EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, NPCAvatarIDs: npcAvatarIDs(t, 4), AssignedByOperatorID: f.operatorID,
+		},
 	}, npcAvatarEvents)
 	for _, event := range boardEvents {
 		require.Equal(t, []domain.Tag{starterset.StarterSetUnlockBoardsSpecTag(f.id)}, event.Tags())
@@ -150,20 +188,20 @@ func TestDecideStarterSetSetUnlocks_UnassignsThenAssignsTheDifference(t *testing
 	for _, event := range npcAvatarEvents {
 		require.Equal(t, []domain.Tag{starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id)}, event.Tags())
 	}
-	boardsSet, ok := boardsState.(starterset.StarterSetUnlockBoards)
-	require.True(t, ok)
-	require.Equal(t, boardIDs(t, 2, 3), boardsSet.BoardIDs)
-	npcAvatarsSet, ok := npcAvatarsState.(starterset.StarterSetUnlockNPCAvatars)
-	require.True(t, ok)
-	require.Equal(t, npcAvatarIDs(t, 4), npcAvatarsSet.NPCAvatarIDs)
+	require.Equal(t, boardIDs(t, 2, 3), f.unlockBoards(t, then(history, boardEvents)...))
+	require.Equal(t, npcAvatarIDs(t, 4), f.unlockNPCAvatars(t, then(history, npcAvatarEvents)...))
 }
 
 func TestDecideStarterSetSetAssignments_RejectsDuplicates(t *testing.T) {
 	f := newFixture(t)
+	grantDecksCmd, boardsCmd, npcAvatarsCmd := f.setGrantDecksCommand(t, 1, 1), f.setUnlockBoardsCommand(t, 2, 2), f.setUnlockNPCAvatarsCommand(t, 3, 3)
+	draft := f.draft(t)
 
-	_, grantDecksErr := starterset.DecideStarterSetSetGrantDecks(f.grantDecksBoundary(t), f.setGrantDecksCommand(grantDeckIDs(t, 1, 1)...), changedAt)
-	_, boardsErr := starterset.DecideStarterSetSetUnlockBoards(f.unlockBoardsBoundary(t), f.setUnlockBoardsCommand(boardIDs(t, 2, 2)...), changedAt)
-	_, npcAvatarsErr := starterset.DecideStarterSetSetUnlockNPCAvatars(f.unlockNPCAvatarsBoundary(t), f.setUnlockNPCAvatarsCommand(npcAvatarIDs(t, 3, 3)...), changedAt)
+	_, grantDecksErr := starterset.DecideStarterSetSetGrantDecks(evolve(t, f.setGrantDecksBoundary(grantDecksCmd), draft...), grantDecksCmd, changedAt)
+	_, boardsErr := starterset.DecideStarterSetSetUnlockBoards(evolve(t, f.setUnlockBoardsBoundary(boardsCmd), draft...), boardsCmd, changedAt)
+	_, npcAvatarsErr := starterset.DecideStarterSetSetUnlockNPCAvatars(
+		evolve(t, f.setUnlockNPCAvatarsBoundary(npcAvatarsCmd), draft...), npcAvatarsCmd, changedAt,
+	)
 
 	require.ErrorIs(t, grantDecksErr, starterset.ErrAssignmentDuplicated)
 	require.ErrorIs(t, boardsErr, starterset.ErrAssignmentDuplicated)
@@ -173,184 +211,301 @@ func TestDecideStarterSetSetAssignments_RejectsDuplicates(t *testing.T) {
 // 画面で見た revision を古くしないため
 func TestDecideStarterSet_EmitsNothingWhenNothingChanges(t *testing.T) {
 	f := newFixture(t)
-	assigned, _ := apply(t, f.grantDecksBoundary(t), starterset.DecideStarterSetSetGrantDecks, f.setGrantDecksCommand(grantDeckIDs(t, 1, 2)...))
-	published, publishEvents := f.publish(t)
-	retired, history := f.retire(t)
-	tests := map[string]func() ([]domain.Event, error){
-		"same_empty_grant_decks": func() ([]domain.Event, error) {
-			return starterset.DecideStarterSetSetGrantDecks(f.grantDecksBoundary(t), f.setGrantDecksCommand(), changedAt)
-		},
-		"reordered_grant_decks": func() ([]domain.Event, error) {
-			return starterset.DecideStarterSetSetGrantDecks(assigned, f.setGrantDecksCommand(grantDeckIDs(t, 2, 1)...), changedAt)
-		},
-		"same_empty_unlock_boards": func() ([]domain.Event, error) {
-			return starterset.DecideStarterSetSetUnlockBoards(f.unlockBoardsBoundary(t), f.setUnlockBoardsCommand(), changedAt)
-		},
-		"same_empty_unlock_npc_avatars": func() ([]domain.Event, error) {
-			return starterset.DecideStarterSetSetUnlockNPCAvatars(f.unlockNPCAvatarsBoundary(t), f.setUnlockNPCAvatarsCommand(), changedAt)
-		},
-		"publish_published": func() ([]domain.Event, error) {
-			return starterset.DecideStarterSetPublish(published, publication(t, publishEvents...), starterset.StarterSetPublishCommand{}, changedAt)
-		},
-		"retire_retired": func() ([]domain.Event, error) {
-			return starterset.DecideStarterSetRetire(retired, publication(t, history...), starterset.StarterSetRetireCommand{}, changedAt)
-		},
+	history := then(f.draft(t), publishedGrantDecks(t, 1, 2))
+	history = then(history, f.setGrantDecks(t, f.setGrantDecksCommand(t, 1, 2), history...))
+	published := f.published(t)
+	tests := map[string]func() []domain.Event{
+		"same_empty_grant_decks":        func() []domain.Event { return f.setGrantDecks(t, f.setGrantDecksCommand(t), f.draft(t)...) },
+		"reordered_grant_decks":         func() []domain.Event { return f.setGrantDecks(t, f.setGrantDecksCommand(t, 2, 1), history...) },
+		"same_empty_unlock_boards":      func() []domain.Event { return f.setUnlockBoards(t, f.setUnlockBoardsCommand(t), f.draft(t)...) },
+		"same_empty_unlock_npc_avatars": func() []domain.Event { return f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t), f.draft(t)...) },
+		"publish_published":             func() []domain.Event { return f.publish(t, published...) },
+		"retire_retired":                func() []domain.Event { return f.retire(t, then(published, f.retire(t, published...))...) },
 	}
-	for name, decide := range tests {
+	for name, run := range tests {
 		t.Run(name, func(t *testing.T) {
-			events, err := decide()
-
-			require.NoError(t, err)
-			require.Empty(t, events)
+			require.Empty(t, run())
 		})
 	}
 }
 
-// 状態を書き換えないよう、イベント・コマンドが持つ一覧と状態の一覧は別にする
-func TestStarterSetGrantDecks_AreNotSharedWithTheCommandOrTheEvent(t *testing.T) {
+// 新しく割り当てるものは公開中だけ。無いものと、準備中・使用不可のものを分けて、割り当てる一覧の順にまとめて返す（2026-12-14 オーナー）
+func TestDecideStarterSetSetGrantDecks_RejectsNewGrantDecksNotPublished(t *testing.T) {
 	f := newFixture(t)
-	requested := grantDeckIDs(t, 1, 2)
+	history := then(f.draft(t), registeredGrantDecks(t, 1))
+	history = then(history, publishedGrantDecks(t, 2, 4))
+	history = then(history, retiredGrantDecks(t, 2))
+	cmd := f.setGrantDecksCommand(t, 4, 3, 2, 1)
 
-	state, events := apply(t, f.grantDecksBoundary(t), starterset.DecideStarterSetSetGrantDecks, f.setGrantDecksCommand(requested...))
-	requested[0] = grantDeckIDs(t, 9)[0]
+	_, err := starterset.DecideStarterSetSetGrantDecks(evolve(t, f.setGrantDecksBoundary(cmd), history...), cmd, changedAt)
+
+	unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[grantdeck.ID]](err)
+	require.True(t, ok)
+	require.ErrorIs(t, err, starterset.ErrAssignmentUnavailable)
+	require.Equal(t, grantDeckIDs(t, 3), unavailable.NotFoundIDs)
+	require.Equal(t, grantDeckIDs(t, 2, 1), unavailable.UnavailableIDs)
+}
+
+func TestDecideStarterSetSetUnlockBoards_RejectsNewBoardsNotPublished(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), registeredBoards(t, 1))
+	history = then(history, publishedBoards(t, 2, 4))
+	history = then(history, retiredBoards(t, 2))
+	cmd := f.setUnlockBoardsCommand(t, 4, 3, 2, 1)
+
+	_, err := starterset.DecideStarterSetSetUnlockBoards(evolve(t, f.setUnlockBoardsBoundary(cmd), history...), cmd, changedAt)
+
+	unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[board.ID]](err)
+	require.True(t, ok)
+	require.ErrorIs(t, err, starterset.ErrAssignmentUnavailable)
+	require.Equal(t, boardIDs(t, 3), unavailable.NotFoundIDs)
+	require.Equal(t, boardIDs(t, 2, 1), unavailable.UnavailableIDs)
+}
+
+func TestDecideStarterSetSetUnlockNPCAvatars_RejectsNewNPCAvatarsNotPublished(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), registeredNPCAvatars(t, 1))
+	history = then(history, publishedNPCAvatars(t, 2, 4))
+	history = then(history, retiredNPCAvatars(t, 2))
+	cmd := f.setUnlockNPCAvatarsCommand(t, 4, 3, 2, 1)
+
+	_, err := starterset.DecideStarterSetSetUnlockNPCAvatars(evolve(t, f.setUnlockNPCAvatarsBoundary(cmd), history...), cmd, changedAt)
+
+	unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[npcavatar.ID]](err)
+	require.True(t, ok)
+	require.ErrorIs(t, err, starterset.ErrAssignmentUnavailable)
+	require.Equal(t, npcAvatarIDs(t, 3), unavailable.NotFoundIDs)
+	require.Equal(t, npcAvatarIDs(t, 2, 1), unavailable.UnavailableIDs)
+}
+
+// 今の一覧のものは、使用不可になっていても残せる（外さずに、ほかのものだけを変えられるように）
+func TestDecideStarterSetSetGrantDecks_KeepsGrantDecksAlreadyAssignedAfterTheyAreRetired(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedGrantDecks(t, 1, 2))
+	history = then(history, f.setGrantDecks(t, f.setGrantDecksCommand(t, 1), history...))
+	history = then(history, retiredGrantDecks(t, 1))
+
+	events := f.setGrantDecks(t, f.setGrantDecksCommand(t, 1, 2), history...)
+
+	require.Equal(t, []domain.Event{&starterset.StarterSetGrantDecksAssignedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, GrantDeckIDs: grantDeckIDs(t, 2), AssignedByOperatorID: f.operatorID,
+	}}, events)
+}
+
+// 割り当てるものの Lifecycle のタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書く版には入れない。
+// 画面の revision と比べる位置も、このスターターセットの割り当てのイベントだけ（相手の公開・使用不可で、画面が見たセットを古くしない）
+func TestStarterSetSetAssignmentsBoundaries_ReadTheCounterpartLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedGrantDecks(t, 1))
+	history = then(history, publishedBoards(t, 1))
+	history = then(history, publishedNPCAvatars(t, 1))
+	grantDecks := f.setGrantDecksBoundary(f.setGrantDecksCommand(t, 1))
+	unlockBoards := f.setUnlockBoardsBoundary(f.setUnlockBoardsCommand(t, 1))
+	unlockNPCAvatars := f.setUnlockNPCAvatarsBoundary(f.setUnlockNPCAvatarsCommand(t, 1))
+
+	grantDecksLoaded := load(grantDecks, history...)
+	unlockBoardsLoaded := load(unlockBoards, history...)
+	unlockNPCAvatarsLoaded := load(unlockNPCAvatars, history...)
+
+	grantDeckTag, boardTag, npcAvatarTag := grantdeck.GrantDeckLifecycleTag(grantdecktest.ID(t, 1)), board.BoardLifecycleTag(boardtest.ID(t, 1)),
+		npcavatar.NPCAvatarLifecycleTag(npcavatartest.ID(t, 1))
+	require.Equal(t, domain.Versions{grantDeckTag: 2}, grantDecks.Condition(grantDecksLoaded).Read)
+	require.Equal(t, domain.Versions{boardTag: 2}, unlockBoards.Condition(unlockBoardsLoaded).Read)
+	require.Equal(t, domain.Versions{npcAvatarTag: 2}, unlockNPCAvatars.Condition(unlockNPCAvatarsLoaded).Read)
+	require.NotContains(t, grantDecks.Condition(grantDecksLoaded).Write, grantDeckTag)
+	require.NotContains(t, unlockBoards.Condition(unlockBoardsLoaded).Write, boardTag)
+	require.NotContains(t, unlockNPCAvatars.Condition(unlockNPCAvatarsLoaded).Write, npcAvatarTag)
+	require.Equal(t, int64(1), grantDecks.Position(grantDecksLoaded))
+	require.Equal(t, int64(1), unlockBoards.Position(unlockBoardsLoaded))
+	require.Equal(t, int64(1), unlockNPCAvatars.Position(unlockNPCAvatarsLoaded))
+}
+
+// 状態を書き換えないよう、イベント・コマンドが持つ一覧と状態の一覧は別にする
+func TestEvolveStarterSetSetGrantDecks_DoesNotShareTheListWithTheCommandOrTheEvent(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedGrantDecks(t, 1, 2))
+	cmd := f.setGrantDecksCommand(t, 1, 2)
+	events := f.setGrantDecks(t, cmd, history...)
+	grantDecks := f.grantDecks(t, then(history, events)...)
+
+	cmd.GrantDeckIDs[0] = grantdecktest.ID(t, 9)
 	assigned, ok := events[0].(*starterset.StarterSetGrantDecksAssignedEvent)
 	require.True(t, ok)
-	assigned.GrantDeckIDs[1] = grantDeckIDs(t, 8)[0]
+	assigned.GrantDeckIDs[1] = grantdecktest.ID(t, 8)
 
-	require.Equal(t, grantDeckIDs(t, 1, 2), grantDecksOf(t, state))
+	require.Equal(t, grantDeckIDs(t, 1, 2), grantDecks)
 }
 
 // 公開に満たす中身の条件は持たない（配るデッキが無くても公開できる。core#227 の決定 H）。公開は公開の枠のタグも書く
 func TestDecideStarterSetPublish_PublishesTheDraftWithoutAssignments(t *testing.T) {
 	f := newFixture(t)
 
-	events, err := starterset.DecideStarterSetPublish(f.draftLifecycle(t), publication(t), starterset.StarterSetPublishCommand{PublishedByOperatorID: f.operatorID}, changedAt)
+	events := f.publish(t, f.draft(t)...)
 
-	require.NoError(t, err)
-	require.Equal(t, []domain.Event{&starterset.StarterSetPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, PublishedByOperatorID: f.operatorID}}, events)
+	require.Equal(t, []domain.Event{
+		&starterset.StarterSetPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, PublishedByOperatorID: f.operatorID},
+	}, events)
 	require.Equal(t, []domain.Tag{starterset.StarterSetLifecycleTag(f.id), starterset.StarterSetPublicationTag()}, events[0].Tags())
 }
 
 // 公開中は同時に MaxPublished まで（決定 J）。ほかのセットを使用不可にすれば枠が空く
 func TestDecideStarterSetPublish_RejectsWhileAnotherIsPublished(t *testing.T) {
 	f := newFixture(t)
-	other := fixture{id: startersettest.ID(t, 51), operatorID: f.operatorID}
-	_, otherPublished := other.publish(t)
-	_, otherRetired := other.retire(t)
+	other := f.other(t, 51)
+	otherPublished := other.published(t)
+	history := then(otherPublished, f.draft(t))
+	otherRetired := then(history, other.retire(t, history...))
+	publishBoundary := starterset.StarterSetPublishBoundary(f.id)
 
-	_, limitErr := starterset.DecideStarterSetPublish(f.draftLifecycle(t), publication(t, otherPublished...), starterset.StarterSetPublishCommand{}, changedAt)
-	events, err := starterset.DecideStarterSetPublish(f.draftLifecycle(t), publication(t, otherRetired...), starterset.StarterSetPublishCommand{}, changedAt)
+	_, limitErr := starterset.DecideStarterSetPublish(
+		evolve(t, publishBoundary, history...), starterset.StarterSetPublishCommand{StarterSetID: f.id}, changedAt,
+	)
+	events := f.publish(t, otherRetired...)
 
 	require.ErrorIs(t, limitErr, starterset.ErrLimitReached)
-	require.NoError(t, err)
 	require.Len(t, events, 1)
 }
 
 // 使用不可は公開の枠を空けるので、公開の枠のタグも書く。使用不可から公開し直せる
 func TestDecideStarterSetStatus_MovesBetweenPublishedAndRetired(t *testing.T) {
 	f := newFixture(t)
-	published, publishEvents := f.publish(t)
+	published := f.published(t)
 
-	retiredEvents, err := starterset.DecideStarterSetRetire(published, publication(t, publishEvents...), starterset.StarterSetRetireCommand{RetiredByOperatorID: f.operatorID}, changedAt)
-	require.NoError(t, err)
-	retired := saved(t, published, retiredEvents)
-	history := append(publishEvents, retiredEvents...)
-	republishedEvents, err := starterset.DecideStarterSetPublish(retired, publication(t, history...), starterset.StarterSetPublishCommand{}, changedAt)
-	require.NoError(t, err)
+	retiredEvents := f.retire(t, published...)
+	retired := then(published, retiredEvents)
+	republished := then(retired, f.publish(t, retired...))
 
-	require.Equal(t, starterset.StatusPublished, statusOf(t, published))
-	require.Equal(t, []domain.Event{&starterset.StarterSetRetiredEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, RetiredByOperatorID: f.operatorID}}, retiredEvents)
+	require.Equal(t, starterset.StatusPublished, f.status(t, published...))
+	require.Equal(t, []domain.Event{
+		&starterset.StarterSetRetiredEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, RetiredByOperatorID: f.operatorID},
+	}, retiredEvents)
 	require.Equal(t, []domain.Tag{starterset.StarterSetLifecycleTag(f.id), starterset.StarterSetPublicationTag()}, retiredEvents[0].Tags())
-	require.Equal(t, starterset.StatusRetired, statusOf(t, retired))
-	require.Len(t, republishedEvents, 1)
-	require.Equal(t, starterset.StatusPublished, statusOf(t, saved(t, retired, republishedEvents)))
+	require.Equal(t, starterset.StatusRetired, f.status(t, retired...))
+	require.Equal(t, starterset.StatusPublished, f.status(t, republished...))
 }
 
 func TestDecideStarterSetRetire_RejectsDraft(t *testing.T) {
 	f := newFixture(t)
 
-	_, err := starterset.DecideStarterSetRetire(f.draftLifecycle(t), publication(t), starterset.StarterSetRetireCommand{}, changedAt)
+	_, err := starterset.DecideStarterSetRetire(
+		evolve(t, starterset.StarterSetRetireBoundary(f.id), f.draft(t)...), starterset.StarterSetRetireCommand{StarterSetID: f.id}, changedAt,
+	)
 
 	require.ErrorIs(t, err, starterset.ErrInvalidStatusTransition)
 }
 
-// 公開の枠は公開・使用不可を順に集め直し、版は公開の枠のタグの最後の版
-func TestEvolveStarterSetPublication_TracksThePublishedSets(t *testing.T) {
+// 公開の枠は公開・使用不可を順に集め直す。ほかのスターターセットの記録も並ぶ
+func TestEvolveStarterSetPublish_TracksThePublishedSets(t *testing.T) {
 	first := newFixture(t)
-	second := fixture{id: startersettest.ID(t, 51), operatorID: first.operatorID}
-	_, history := first.retire(t)
-	_, secondPublished := second.publish(t)
-	history = append(history, secondPublished...)
+	second := first.other(t, 51)
+	history := first.published(t)
+	history = then(history, first.retire(t, history...))
+	history = then(history, second.draft(t))
+	history = then(history, second.publish(t, history...))
 
-	state := publication(t, history...)
+	state := evolve(t, starterset.StarterSetPublishBoundary(second.id), history...)
 
 	require.Equal(t, []starterset.ID{second.id}, state.PublishedStarterSetIDs)
-	require.Equal(t, domain.Versions{starterset.StarterSetPublicationTag(): 3}, state.Versions)
+	require.Equal(t, starterset.StatusPublished, state.Status)
 }
 
 // 公開の判定を通らずに、公開中のセットの公開・公開していないセットの使用不可が並ぶのは、壊れた記録
-func TestEvolveStarterSetPublication_RejectsABrokenHistory(t *testing.T) {
+func TestEvolveStarterSetPublish_RejectsABrokenHistory(t *testing.T) {
 	f := newFixture(t)
-	_, publishEvents := f.publish(t)
-	_, history := f.retire(t)
-	retireOnly := history[len(history)-1:]
+	published := f.published(t)
+	publishedTwice := then(published, published[len(published)-1:])
+	retiredOnly := then(f.draft(t), []domain.Event{
+		&starterset.StarterSetRetiredEvent{StarterSetID: startersettest.ID(t, 51)},
+	})
 
-	_, twiceErr := starterset.EvolveStarterSetPublication(loaded(append(publishEvents, publishEvents...), starterset.StarterSetPublicationTag()))
-	_, retireErr := starterset.EvolveStarterSetPublication(loaded(retireOnly, starterset.StarterSetPublicationTag()))
+	_, twiceErr := starterset.EvolveStarterSetPublish(f.id, recordedEvents(publishedTwice...))
+	_, retireErr := starterset.EvolveStarterSetPublish(f.id, recordedEvents(retiredOnly...))
 
 	require.ErrorIs(t, twiceErr, starterset.ErrInvalidStarterSetPublicationState)
 	require.ErrorIs(t, retireErr, starterset.ErrInvalidStarterSetPublicationState)
 }
 
-// どの操作も自分の境界の状態だけを受け付ける（境界を取り違えた読み方・登録の前・削除の後を止める）
-func TestDecideStarterSet_RejectsStatesOfOtherBoundaries(t *testing.T) {
+// 公開・使用不可の境界が画面の revision と比べる位置は、このスターターセットのライフサイクルのイベントだけ。
+// ほかのスターターセットの公開・使用不可（同じ公開の枠のタグを持つ）では古くならない。保存の条件には公開の枠の版が入る
+func TestStarterSetPublishBoundary_ComparesOnlyItsOwnLifecycleButWritesThePublicationTag(t *testing.T) {
 	f := newFixture(t)
-	grantDecks, unlockBoards, lifecycle := f.grantDecksBoundary(t), f.unlockBoardsBoundary(t), f.draftLifecycle(t)
-	setGrantDecks := func(state starterset.StarterSetState) error {
-		_, err := starterset.DecideStarterSetSetGrantDecks(state, f.setGrantDecksCommand(grantDeckIDs(t, 1)...), changedAt)
-		return err
-	}
-	setUnlockBoards := func(state starterset.StarterSetState) error {
-		_, err := starterset.DecideStarterSetSetUnlockBoards(state, f.setUnlockBoardsCommand(boardIDs(t, 1)...), changedAt)
-		return err
-	}
-	setUnlockNPCAvatars := func(state starterset.StarterSetState) error {
-		_, err := starterset.DecideStarterSetSetUnlockNPCAvatars(state, f.setUnlockNPCAvatarsCommand(npcAvatarIDs(t, 1)...), changedAt)
-		return err
-	}
-	publish := func(state starterset.StarterSetState) error {
-		_, err := starterset.DecideStarterSetPublish(state, publication(t), starterset.StarterSetPublishCommand{}, changedAt)
-		return err
-	}
-	tests := map[string]error{
-		"set_grant_decks_on_unlock_boards":      setGrantDecks(unlockBoards),
-		"set_grant_decks_on_lifecycle":          setGrantDecks(lifecycle),
-		"set_grant_decks_on_unregistered":       setGrantDecks(starterset.StarterSetGrantDecksInitialState(f.id)),
-		"set_grant_decks_on_deleted":            setGrantDecks(f.deletedGrantDecks(t)),
-		"set_unlock_boards_on_grant_decks":      setUnlockBoards(grantDecks),
-		"set_unlock_npc_avatars_on_lifecycle":   setUnlockNPCAvatars(lifecycle),
-		"publish_on_grant_decks":                publish(grantDecks),
-		"publish_on_unregistered":               publish(starterset.StarterSetLifecycleInitialState(f.id)),
-		"set_unlock_npc_avatars_on_grant_decks": setUnlockNPCAvatars(grantDecks),
-	}
-	for name, err := range tests {
-		t.Run(name, func(t *testing.T) {
-			require.ErrorIs(t, err, starterset.ErrInvalidStarterSetState)
-		})
+	other := f.other(t, 51)
+	history := then(f.draft(t), other.draft(t))
+	history = then(history, other.publish(t, history...))
+	history = then(history, other.retire(t, history...))
+	b := starterset.StarterSetPublishBoundary(f.id)
+
+	loaded := load(b, history...)
+
+	require.Equal(t, int64(1), b.Position(loaded))
+	require.Equal(t, int64(2), b.Condition(loaded).Write[starterset.StarterSetPublicationTag()])
+	require.Equal(t, int64(1), b.Condition(loaded).Write[starterset.StarterSetLifecycleTag(f.id)])
+}
+
+// 登録していない・削除したスターターセットは、どの境界でも見つからない
+func TestEvolveStarterSet_RejectsStarterSetNotRegisteredOrDeleted(t *testing.T) {
+	f := newFixture(t)
+	draft := f.draft(t)
+	deleted := then(draft, f.delete(t, draft...))
+	name := startersettest.Name(t, "別のセット")
+	setGrantDecks := starterset.StarterSetSetGrantDecksBoundary(f.id, nil)
+	setUnlockBoards := starterset.StarterSetSetUnlockBoardsBoundary(f.id, nil)
+	setUnlockNPCAvatars := starterset.StarterSetSetUnlockNPCAvatarsBoundary(f.id, nil)
+	publish := starterset.StarterSetPublishBoundary(f.id)
+	retire := starterset.StarterSetRetireBoundary(f.id)
+	rename := starterset.StarterSetRenameBoundary(f.id, name)
+	deleteBoundary := starterset.StarterSetDeleteBoundary(f.id)
+
+	for _, history := range [][]domain.Event{nil, deleted} {
+		_, grantDecksErr := setGrantDecks.Evolve(load(setGrantDecks, history...))
+		_, unlockBoardsErr := setUnlockBoards.Evolve(load(setUnlockBoards, history...))
+		_, unlockNPCAvatarsErr := setUnlockNPCAvatars.Evolve(load(setUnlockNPCAvatars, history...))
+		_, publishErr := publish.Evolve(load(publish, history...))
+		_, retireErr := retire.Evolve(load(retire, history...))
+		_, renameErr := rename.Evolve(load(rename, history...))
+		_, deleteErr := deleteBoundary.Evolve(load(deleteBoundary, history...))
+
+		require.ErrorIs(t, grantDecksErr, starterset.ErrStarterSetNotFound)
+		require.ErrorIs(t, unlockBoardsErr, starterset.ErrStarterSetNotFound)
+		require.ErrorIs(t, unlockNPCAvatarsErr, starterset.ErrStarterSetNotFound)
+		require.ErrorIs(t, publishErr, starterset.ErrStarterSetNotFound)
+		require.ErrorIs(t, retireErr, starterset.ErrStarterSetNotFound)
+		require.ErrorIs(t, renameErr, starterset.ErrStarterSetNotFound)
+		require.ErrorIs(t, deleteErr, starterset.ErrStarterSetNotFound)
 	}
 }
 
-// 削除は、4 つの面のタグと、名簿の持ち主・今の名前のタグを書く。以後の操作はどの境界でも止まり、名前は手放される
+// 1 回の Load にほかの面・リソースのイベントが並んでも、それぞれのタグを持つイベントだけを当てる
+func TestEvolveStarterSet_AppliesOnlyEventsWithItsTag(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), publishedGrantDecks(t, 1))
+	history = then(history, publishedBoards(t, 2))
+	history = then(history, publishedNPCAvatars(t, 3))
+	history = then(history, f.setGrantDecks(t, f.setGrantDecksCommand(t, 1), history...))
+	history = then(history, f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 2), history...))
+	history = then(history, f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 3), history...))
+	history = then(history, f.publish(t, history...))
+	recorded := recordedEvents(history...)
+
+	grantDecks, grantDecksErr := starterset.EvolveStarterSetSetGrantDecks(f.id, nil, recorded)
+	unlockBoards, unlockBoardsErr := starterset.EvolveStarterSetSetUnlockBoards(f.id, nil, recorded)
+	unlockNPCAvatars, unlockNPCAvatarsErr := starterset.EvolveStarterSetSetUnlockNPCAvatars(f.id, nil, recorded)
+	status, statusErr := starterset.EvolveStarterSetPublish(f.id, recorded)
+
+	require.NoError(t, errors.Join(grantDecksErr, unlockBoardsErr, unlockNPCAvatarsErr, statusErr))
+	require.Equal(t, grantDeckIDs(t, 1), grantDecks.GrantDeckIDs)
+	require.Equal(t, boardIDs(t, 2), unlockBoards.BoardIDs)
+	require.Equal(t, npcAvatarIDs(t, 3), unlockNPCAvatars.NPCAvatarIDs)
+	require.Equal(t, starterset.StatusPublished, status.Status)
+}
+
+// 削除は、3 つの割り当て・ライフサイクルの状態のタグと、名簿の持ち主・今の名前のタグを書く。名前を手放し、ほかのスターターセットが使える
 func TestDecideStarterSetDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 	f := newFixture(t)
-	grantDecks, unlockBoards, unlockNPCAvatars, lifecycle := f.grantDecksBoundary(t), f.unlockBoardsBoundary(t), f.unlockNPCAvatarsBoundary(t), f.draftLifecycle(t)
-	named := registerName(t, f.id, "スターターセット")
+	history := f.draft(t)
 
-	events, err := starterset.DecideStarterSetDelete(
-		grantDecks, unlockBoards, unlockNPCAvatars, lifecycle, ownerState(t, f.id, named...), starterset.StarterSetDeleteCommand{DeletedByOperatorID: f.operatorID}, changedAt,
-	)
+	events := f.delete(t, history...)
 
-	require.NoError(t, err)
 	require.Equal(t, []domain.Event{&starterset.StarterSetDeletedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, Name: startersettest.Name(t, "スターターセット"), DeletedByOperatorID: f.operatorID,
 	}}, events)
@@ -359,33 +514,39 @@ func TestDecideStarterSetDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) 
 		starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id), starterset.StarterSetLifecycleTag(f.id),
 		starterset.StarterSetNameTag(startersettest.Name(t, "スターターセット")), starterset.StarterSetNameOwnerTag(f.id),
 	}, events[0].Tags())
-	require.Equal(t, starterset.DeletedStarterSet{ID: f.id, Versions: versionsOf(starterset.StarterSetGrantDecksSpecTag(f.id), 2), Position: 2}, saved(t, grantDecks, events))
-	require.Equal(t, starterset.DeletedStarterSet{ID: f.id, Versions: versionsOf(starterset.StarterSetUnlockBoardsSpecTag(f.id), 2), Position: 2}, saved(t, unlockBoards, events))
-	require.Equal(t, starterset.DeletedStarterSet{ID: f.id, Versions: versionsOf(starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id), 2), Position: 2}, saved(t, unlockNPCAvatars, events))
-	require.Equal(t, starterset.DeletedStarterSet{ID: f.id, Versions: versionsOf(starterset.StarterSetLifecycleTag(f.id), 2), Position: 2}, saved(t, lifecycle, events))
-	other := startersettest.ID(t, 51)
-	_, reuseErr := starterset.DecideStarterSetNameRegister(
-		nameState(t, other, "スターターセット", append(named, events...)...), starterset.StarterSetNameRegisterCommand{StarterSetID: other, Name: startersettest.Name(t, "スターターセット")}, changedAt,
-	)
-	require.NoError(t, reuseErr)
-	_, renameErr := starterset.DecideStarterSetNameChange(
-		nameState(t, f.id, "別のセット", append(named, events...)...), starterset.StarterSetNameChangeCommand{StarterSetID: f.id, Name: startersettest.Name(t, "別のセット")}, changedAt,
-	)
-	require.ErrorIs(t, renameErr, starterset.ErrStarterSetNotFound)
+	f.other(t, 51).register(t, "スターターセット", then(history, events)...)
+}
+
+// 今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版で書く
+// （ほかのスターターセットが手放したあとに得た名前でも、手放したイベントの分まで数えた版になる）。比べる位置は持ち主のイベントまで含む
+func TestStarterSetDeleteBoundary_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
+	f := newFixture(t)
+	other := f.other(t, 51)
+	history := other.register(t, "セットA")
+	history = then(history, f.register(t, "セットB", history...))
+	history = then(history, other.rename(t, "セットC", history...))
+	history = then(history, f.rename(t, "セットA", history...))
+	b := starterset.StarterSetDeleteBoundary(f.id)
+
+	loaded := load(b, history...)
+
+	require.Equal(t, startersettest.Name(t, "セットA"), evolve(t, b, history...).Name)
+	require.Equal(t, int64(3), b.Condition(loaded).Write[starterset.StarterSetNameTag(startersettest.Name(t, "セットA"))])
+	require.Equal(t, int64(6), b.Position(loaded))
 }
 
 // 公開したものは game に写して配っているため、準備中だけ消せる
 func TestDecideStarterSetDelete_RejectsNotDraft(t *testing.T) {
 	f := newFixture(t)
-	named := registerName(t, f.id, "スターターセット")
-	tests := map[string]starterset.StarterSetState{
-		"published": f.publishedLifecycle(t),
-		"retired":   f.retiredLifecycle(t),
+	published := f.published(t)
+	tests := map[string][]domain.Event{
+		"published": published,
+		"retired":   then(published, f.retire(t, published...)),
 	}
-	for name, lifecycle := range tests {
+	for name, history := range tests {
 		t.Run(name, func(t *testing.T) {
 			_, err := starterset.DecideStarterSetDelete(
-				f.grantDecksBoundary(t), f.unlockBoardsBoundary(t), f.unlockNPCAvatarsBoundary(t), lifecycle, ownerState(t, f.id, named...), starterset.StarterSetDeleteCommand{}, changedAt,
+				evolve(t, starterset.StarterSetDeleteBoundary(f.id), history...), starterset.StarterSetDeleteCommand{StarterSetID: f.id}, changedAt,
 			)
 
 			require.ErrorIs(t, err, starterset.ErrNotDraft)
@@ -393,167 +554,87 @@ func TestDecideStarterSetDelete_RejectsNotDraft(t *testing.T) {
 	}
 }
 
-// 1 回の Load にほかの面・リソースのイベントが並んでも、その境界のタグを持つイベントだけを当てる
-func TestEvolveStarterSet_AppliesOnlyEventsWithTheTagOfTheBoundary(t *testing.T) {
-	f := newFixture(t)
-	history := f.registerEvents(t)
-	_, grantDeckEvents := apply(t, f.grantDecksBoundary(t), starterset.DecideStarterSetSetGrantDecks, f.setGrantDecksCommand(grantDeckIDs(t, 1)...))
-	_, boardEvents := apply(t, f.unlockBoardsBoundary(t), starterset.DecideStarterSetSetUnlockBoards, f.setUnlockBoardsCommand(boardIDs(t, 2)...))
-	_, npcAvatarEvents := apply(t, f.unlockNPCAvatarsBoundary(t), starterset.DecideStarterSetSetUnlockNPCAvatars, f.setUnlockNPCAvatarsCommand(npcAvatarIDs(t, 3)...))
-	_, publishEvents := f.publish(t)
-	for _, more := range [][]domain.Event{grantDeckEvents, boardEvents, npcAvatarEvents, publishEvents, registerName(t, f.id, "スターターセット")} {
-		history = append(history, more...)
-	}
-	recorded := recordedEvents(domain.Versions{}, 1, history...)
-
-	grantDecks, grantDecksErr := starterset.EvolveStarterSetGrantDecks(starterset.StarterSetGrantDecksInitialState(f.id), recorded)
-	unlockBoards, unlockBoardsErr := starterset.EvolveStarterSetUnlockBoards(starterset.StarterSetUnlockBoardsInitialState(f.id), recorded)
-	unlockNPCAvatars, unlockNPCAvatarsErr := starterset.EvolveStarterSetUnlockNPCAvatars(starterset.StarterSetUnlockNPCAvatarsInitialState(f.id), recorded)
-	lifecycle, lifecycleErr := starterset.EvolveStarterSetLifecycle(starterset.StarterSetLifecycleInitialState(f.id), recorded)
-
-	require.NoError(t, errors.Join(grantDecksErr, unlockBoardsErr, unlockNPCAvatarsErr, lifecycleErr))
-	require.Equal(t, starterset.StarterSetGrantDecks{
-		ID: f.id, PublicID: publicID, GrantDeckIDs: grantDeckIDs(t, 1), Versions: versionsOf(starterset.StarterSetGrantDecksSpecTag(f.id), 2), Position: 2,
-	}, grantDecks)
-	require.Equal(t, starterset.StarterSetUnlockBoards{
-		ID: f.id, BoardIDs: boardIDs(t, 2), Versions: versionsOf(starterset.StarterSetUnlockBoardsSpecTag(f.id), 2), Position: 3,
-	}, unlockBoards)
-	require.Equal(t, starterset.StarterSetUnlockNPCAvatars{
-		ID: f.id, NPCAvatarIDs: npcAvatarIDs(t, 3), Versions: versionsOf(starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id), 2), Position: 4,
-	}, unlockNPCAvatars)
-	require.Equal(t, starterset.StarterSetLifecycle{
-		ID: f.id, Status: starterset.StatusPublished, Versions: versionsOf(starterset.StarterSetLifecycleTag(f.id), 2), Position: 5,
-	}, lifecycle)
-}
-
-// 公開の枠のタグで読むと、ほかのスターターセットの公開・使用不可も並ぶ。ライフサイクルの状態はこのセットのタグを持つものだけを当てる
-func TestEvolveStarterSetLifecycle_IgnoresOtherStarterSetsReadByThePublicationTag(t *testing.T) {
-	f := newFixture(t)
-	other := fixture{id: startersettest.ID(t, 51), operatorID: f.operatorID}
-	_, otherHistory := other.retire(t)
-	history := append(f.registerEvents(t), otherHistory...)
-
-	state, err := starterset.EvolveStarterSetLifecycle(starterset.StarterSetLifecycleInitialState(f.id), recordedEvents(domain.Versions{}, 1, history...))
-
-	require.NoError(t, err)
-	require.Equal(t, starterset.StarterSetLifecycle{ID: f.id, Status: starterset.StatusDraft, Versions: versionsOf(starterset.StarterSetLifecycleTag(f.id), 1), Position: 1}, state)
-}
-
 func TestStarterSetNameTag_UsesTheNormalizedName(t *testing.T) {
-	require.Equal(t, starterset.StarterSetNameTag(startersettest.Name(t, " starter セット ")), starterset.StarterSetNameTag(startersettest.Name(t, "Ｓtarter セット")))
-}
-
-func TestDecideStarterSetNameRegister_RejectsANameInUse(t *testing.T) {
-	f := newFixture(t)
-	other := startersettest.ID(t, 51)
-	state := nameState(t, other, "ＡＢＣ", registerName(t, f.id, "abc")...)
-
-	_, err := starterset.DecideStarterSetNameRegister(state, starterset.StarterSetNameRegisterCommand{StarterSetID: other, Name: startersettest.Name(t, "ＡＢＣ")}, changedAt)
-
-	require.ErrorIs(t, err, starterset.ErrNameAlreadyRegistered)
+	require.Equal(
+		t,
+		starterset.StarterSetNameTag(startersettest.Name(t, " starter セット ")), starterset.StarterSetNameTag(startersettest.Name(t, "Ｓtarter セット")),
+	)
 }
 
 // 名前を変えると、前の名前は手放され、ほかのスターターセットが使える
-func TestDecideStarterSetNameChange_ReleasesThePreviousName(t *testing.T) {
+func TestDecideStarterSetRename_ReleasesThePreviousName(t *testing.T) {
 	f := newFixture(t)
-	registered := registerName(t, f.id, "スターターセット")
+	history := f.draft(t)
 
-	events, err := starterset.DecideStarterSetNameChange(
-		nameState(t, f.id, "別のセット", registered...),
-		starterset.StarterSetNameChangeCommand{StarterSetID: f.id, Name: startersettest.Name(t, "別のセット"), ChangedByOperatorID: f.operatorID}, changedAt,
-	)
+	events := f.rename(t, "別のセット", history...)
 
-	require.NoError(t, err)
 	require.Equal(t, []domain.Event{&starterset.StarterSetNameChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), PreviousName: startersettest.Name(t, "スターターセット"), Name: startersettest.Name(t, "別のセット"),
 		StarterSetID: f.id, ChangedByOperatorID: f.operatorID,
 	}}, events)
 	require.Equal(t, []domain.Tag{
-		starterset.StarterSetNameTag(startersettest.Name(t, "スターターセット")), starterset.StarterSetNameTag(startersettest.Name(t, "別のセット")), starterset.StarterSetNameOwnerTag(f.id),
+		starterset.StarterSetNameTag(startersettest.Name(t, "スターターセット")), starterset.StarterSetNameTag(startersettest.Name(t, "別のセット")),
+		starterset.StarterSetNameOwnerTag(f.id),
 	}, events[0].Tags())
-	other := startersettest.ID(t, 51)
-	_, reuseErr := starterset.DecideStarterSetNameRegister(
-		nameState(t, other, "スターターセット", append(registered, events...)...), starterset.StarterSetNameRegisterCommand{StarterSetID: other, Name: startersettest.Name(t, "スターターセット")}, changedAt,
-	)
-	require.NoError(t, reuseErr)
+	f.other(t, 51).register(t, "スターターセット", then(history, events)...)
 }
 
-func TestDecideStarterSetNameChange_RejectsANameUsedByAnotherStarterSet(t *testing.T) {
+func TestDecideStarterSetRename_RejectsNameUsedByAnotherStarterSet(t *testing.T) {
 	f := newFixture(t)
-	history := append(registerName(t, f.id, "スターターセット"), registerName(t, startersettest.ID(t, 51), "別のセット")...)
+	history := f.draft(t)
+	history = then(history, f.other(t, 51).register(t, "別のセット", history...))
+	name := startersettest.Name(t, "別のセット")
 
-	_, err := starterset.DecideStarterSetNameChange(nameState(t, f.id, "別のセット", history...), starterset.StarterSetNameChangeCommand{StarterSetID: f.id, Name: startersettest.Name(t, "別のセット")}, changedAt)
+	_, err := starterset.DecideStarterSetRename(
+		evolve(t, starterset.StarterSetRenameBoundary(f.id, name), history...),
+		starterset.StarterSetRenameCommand{StarterSetID: f.id, Name: name}, changedAt,
+	)
 
 	require.ErrorIs(t, err, starterset.ErrNameAlreadyRegistered)
 }
 
-func TestDecideStarterSetNameChange_IgnoresTheSameName(t *testing.T) {
+func TestDecideStarterSetRename_IgnoresTheSameName(t *testing.T) {
 	f := newFixture(t)
 
-	events, err := starterset.DecideStarterSetNameChange(
-		nameState(t, f.id, "スターターセット", registerName(t, f.id, "スターターセット")...), starterset.StarterSetNameChangeCommand{StarterSetID: f.id, Name: startersettest.Name(t, "スターターセット")}, changedAt,
-	)
+	events := f.rename(t, "スターターセット", f.draft(t)...)
 
-	require.NoError(t, err)
 	require.Empty(t, events)
-}
-
-func TestDecideStarterSetNameChange_RejectsAStarterSetNotInTheRoster(t *testing.T) {
-	f := newFixture(t)
-	other := startersettest.ID(t, 51)
-
-	_, err := starterset.DecideStarterSetNameChange(
-		nameState(t, other, "別のセット", registerName(t, f.id, "スターターセット")...), starterset.StarterSetNameChangeCommand{StarterSetID: other, Name: startersettest.Name(t, "別のセット")}, changedAt,
-	)
-
-	require.ErrorIs(t, err, starterset.ErrStarterSetNotFound)
-}
-
-// 名前のタグを読まなくても、今の名前のタグの版は、その名前を得たイベントから取る（削除で今の名前のタグを書くため）
-func TestEvolveStarterSetNameOwner_TakesTheVersionOfItsCurrentName(t *testing.T) {
-	f := newFixture(t)
-	other := startersettest.ID(t, 51)
-	history := append(registerName(t, other, "セットA"), registerName(t, f.id, "セットB")...)
-	history = append(history, renameName(t, other, "セットC", history...)...)
-	history = append(history, renameName(t, f.id, "セットA", history...)...)
-
-	state := ownerState(t, f.id, history...)
-
-	require.Equal(t, startersettest.Name(t, "セットA"), state.Current)
-	require.Equal(t, int64(4), state.Position)
-	require.Equal(t, domain.Versions{
-		starterset.StarterSetNameOwnerTag(f.id):                      2,
-		starterset.StarterSetNameTag(startersettest.Name(t, "セットA")): 3,
-	}, state.Versions)
 }
 
 // 保存した payload から同じイベントに戻る（名前は Go の項目名。項目名を変えると保存済みのイベントが読めなくなる）
 func TestStarterSetEvents_PayloadRoundTrips(t *testing.T) {
 	f := newFixture(t)
-	events := f.registerEvents(t)
-	grantDecks, _ := apply(t, f.grantDecksBoundary(t), starterset.DecideStarterSetSetGrantDecks, f.setGrantDecksCommand(grantDeckIDs(t, 1)...))
-	_, grantDeckEvents := apply(t, grantDecks, starterset.DecideStarterSetSetGrantDecks, f.setGrantDecksCommand(grantDeckIDs(t, 2)...))
-	boards, _ := apply(t, f.unlockBoardsBoundary(t), starterset.DecideStarterSetSetUnlockBoards, f.setUnlockBoardsCommand(boardIDs(t, 1)...))
-	_, boardEvents := apply(t, boards, starterset.DecideStarterSetSetUnlockBoards, f.setUnlockBoardsCommand(boardIDs(t, 2)...))
-	npcAvatars, _ := apply(t, f.unlockNPCAvatarsBoundary(t), starterset.DecideStarterSetSetUnlockNPCAvatars, f.setUnlockNPCAvatarsCommand(npcAvatarIDs(t, 1)...))
-	_, npcAvatarEvents := apply(t, npcAvatars, starterset.DecideStarterSetSetUnlockNPCAvatars, f.setUnlockNPCAvatarsCommand(npcAvatarIDs(t, 2)...))
-	_, statusEvents := f.retire(t)
-	named := registerName(t, f.id, "スターターセット")
-	renamed := renameName(t, f.id, "別のセット", named...)
-	deleted, err := starterset.DecideStarterSetDelete(
-		f.grantDecksBoundary(t), f.unlockBoardsBoundary(t), f.unlockNPCAvatarsBoundary(t), f.draftLifecycle(t), ownerState(t, f.id, append(named, renamed...)...),
-		starterset.StarterSetDeleteCommand{DeletedByOperatorID: f.operatorID}, changedAt,
+	draft := f.draft(t)
+	published := f.published(t)
+	withGrantDecks := then(draft, publishedGrantDecks(t, 1, 2))
+	withBoards := then(draft, publishedBoards(t, 1, 2))
+	withNPCAvatars := then(draft, publishedNPCAvatars(t, 1, 2))
+	assignedGrantDecks := then(withGrantDecks, f.setGrantDecks(t, f.setGrantDecksCommand(t, 1), withGrantDecks...))
+	assignedBoards := then(withBoards, f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1), withBoards...))
+	assignedNPCAvatars := then(withNPCAvatars, f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), withNPCAvatars...))
+	events := slices.Concat(
+		draft,
+		f.setGrantDecks(t, f.setGrantDecksCommand(t, 1), withGrantDecks...),
+		f.setGrantDecks(t, f.setGrantDecksCommand(t, 2), assignedGrantDecks...),
+		f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1), withBoards...),
+		f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 2), assignedBoards...),
+		f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), withNPCAvatars...),
+		f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 2), assignedNPCAvatars...),
+		f.publish(t, draft...),
+		f.retire(t, published...),
+		f.rename(t, "別のセット", draft...),
+		f.delete(t, draft...),
 	)
-	require.NoError(t, err)
-	for _, more := range [][]domain.Event{grantDeckEvents, boardEvents, npcAvatarEvents, statusEvents, named, renamed, deleted} {
-		events = append(events, more...)
-	}
 	decoders := map[domain.EventName]domain.EventDecoder{}
 	for _, def := range starterset.Types().EventTypes {
 		decoders[def.Name] = def.Decode
 	}
+	covered := map[domain.EventName]bool{}
+	for _, event := range events {
+		covered[event.EventType()] = true
+	}
 
-	require.Len(t, events, len(decoders))
+	require.Len(t, covered, len(decoders))
 	for _, event := range events {
 		t.Run(event.EventType().String(), func(t *testing.T) {
 			payload, err := domain.MarshalPayload(event)

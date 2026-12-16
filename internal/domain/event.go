@@ -74,10 +74,11 @@ type RecordedTag struct {
 type EventStore interface {
 	// 渡したタグを持つイベントを id の順に読む
 	Load(ctx context.Context, tags ...Tag) ([]RecordedEvent, error)
-	// 1 つの取引で入れ、書いたイベントを読んだときと同じ形で返す。versions は判定に使った状態を Load で読んだときのタグごとの最後の版で、
+	// 1 つの取引で入れ、書いたイベントを読んだときと同じ形で返す。condition.Write は判定に使ったイベントを Load で読んだときの書くタグごとの最後の版で、
 	// 書くイベントのタグの版はそこから 1 つずつ振る（保存の時点の最新から振ると、読んだ後にほかが書いていても空いた版に入り、古い状態での判定が通るため）。
-	// タグが versions に無ければ ErrUnreadTag、同じタグの同じ版がもうあれば ErrConflict
-	Save(ctx context.Context, versions Versions, events []Event) ([]RecordedEvent, error)
+	// タグが condition.Write に無ければ ErrUnreadTag、同じタグの同じ版がもうあれば ErrConflict。
+	// condition.Read のタグは書かず、読んだ版より後の版があれば ErrConflict
+	Save(ctx context.Context, condition SaveCondition, events []Event) ([]RecordedEvent, error)
 	// その種類のタグが一度でも書かれたか。値を決めずに種類だけで読み、衝突の確かめの外にあるので、
 	// 起動時の 1 回だけの判断（初期オペレーター）に限って使う
 	HasTagType(ctx context.Context, tagType TagType) (bool, error)
@@ -88,6 +89,17 @@ type EventStore interface {
 func HasTagOfType(event Event, tagType TagType) bool {
 	for _, tag := range event.Tags() {
 		if tag.Type == tagType {
+			return true
+		}
+	}
+	return false
+}
+
+// 読んだイベントが、渡したタグ（種類と値）を持つか。境界は複数のタグを 1 回で読むので、Evolve が対象のイベントを値で選ぶために使う
+// （種類で選ぶと、同じ種類のタグで読んだほかの対象のイベントも当ててしまう）
+func (r RecordedEvent) HasTag(tag Tag) bool {
+	for _, recorded := range r.Tags {
+		if recorded.Tag == tag {
 			return true
 		}
 	}

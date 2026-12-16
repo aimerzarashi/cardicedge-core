@@ -16,7 +16,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command/boundary"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
@@ -36,7 +35,13 @@ func NewNPCAvatarHandler(
 	npcMindsets domain.Identifier[npcmindset.ID],
 	now func() time.Time,
 ) *NPCAvatarHandler {
-	return &NPCAvatarHandler{store: store, identifier: identifier, npcDecks: npcDecks, npcMindsets: npcMindsets, now: now}
+	return &NPCAvatarHandler{
+		store:       store,
+		identifier:  identifier,
+		npcDecks:    npcDecks,
+		npcMindsets: npcMindsets,
+		now:         now,
+	}
 }
 
 // 操作の結果は、公開 ID と新しい revision だけにする（理由は ChangedNPCDeck と同じ）
@@ -57,76 +62,64 @@ func (c *NPCAvatarHandler) Register(ctx context.Context, nameValue string) (Chan
 	if invalid != nil {
 		return ChangedNPCAvatar{}, input.Errors{invalid}
 	}
-	// 名前のタグで衝突したら読み直して判断し直す（理由は CardHandler.register と同じ）
-	registered, err := boundary.RetryOnConflict(ctx, func() (ChangedNPCAvatar, error) {
-		return c.registerOnce(ctx, operatorID, name)
+	// 衝突のやり直しを取引の外で囲む理由と、名前のタグで衝突したら ID を発行し直して判断し直す理由は CardHandler.register と同じ
+	registered, err := domain.RetryOnConflict(ctx, func() (ChangedNPCAvatar, error) {
+		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
+		return rdb.Transact(ctx, func(ctx context.Context) (ChangedNPCAvatar, error) {
+			npcAvatarID, publicID, err := c.identifier.Issue(ctx)
+			if err != nil {
+				return ChangedNPCAvatar{}, err
+			}
+			saved, err := domain.ExecuteOnce(
+				ctx, c.store, npcavatar.NPCAvatarRegisterBoundary(npcAvatarID, name),
+				func(state npcavatar.NPCAvatarRegisterState) ([]domain.Event, error) {
+					return npcavatar.DecideNPCAvatarRegister(state, npcavatar.NPCAvatarRegisterCommand{
+						NPCAvatarID:            npcAvatarID,
+						PublicID:               publicID,
+						Name:                   name,
+						RegisteredByOperatorID: operatorID,
+					}, c.now())
+				},
+			)
+			if err != nil {
+				return ChangedNPCAvatar{}, err
+			}
+			return ChangedNPCAvatar{ID: publicID, Revision: saved[len(saved)-1].Position}, nil
+		})
 	})
-	if errors.Is(err, npcavatar.ErrNameAlreadyRegistered) {
-		return ChangedNPCAvatar{}, ErrNPCAvatarNameAlreadyInUse
-	}
-	return registered, err
-}
-
-func (c *NPCAvatarHandler) registerOnce(ctx context.Context, operatorID operator.ID, name npcavatar.Name) (ChangedNPCAvatar, error) {
-	// 取引の外で読む理由は OperatorHandler.register と同じ。持ち主のタグは読まない（これから発行する ID なので、イベントは無い）
-	loaded, err := c.store.Load(ctx, npcavatar.NPCAvatarNameTag(name))
 	if err != nil {
-		return ChangedNPCAvatar{}, err
+		return ChangedNPCAvatar{}, npcAvatarError(err)
 	}
-	now := c.now()
-	// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
-	return rdb.Transact(ctx, func(ctx context.Context) (ChangedNPCAvatar, error) {
-		npcAvatarID, publicID, err := c.identifier.Issue(ctx)
-		if err != nil {
-			return ChangedNPCAvatar{}, err
-		}
-		nameState, err := npcavatar.EvolveNPCAvatarName(npcAvatarID, name, loaded)
-		if err != nil {
-			return ChangedNPCAvatar{}, err
-		}
-		avatarState := npcavatar.NPCAvatarInitialState(npcAvatarID)
-		registered, err := npcavatar.DecideNPCAvatarRegister(avatarState, npcavatar.NPCAvatarRegisterCommand{PublicID: publicID, RegisteredByOperatorID: operatorID}, now)
-		if err != nil {
-			return ChangedNPCAvatar{}, err
-		}
-		nameRegistered, err := npcavatar.DecideNPCAvatarNameRegister(nameState, npcavatar.NPCAvatarNameRegisterCommand{NPCAvatarID: npcAvatarID, Name: name}, now)
-		if err != nil {
-			return ChangedNPCAvatar{}, err
-		}
-		versions, err := domain.MergeVersions(avatarState, nameState)
-		if err != nil {
-			return ChangedNPCAvatar{}, err
-		}
-		saved, err := c.store.Save(ctx, versions, append(registered, nameRegistered...))
-		if err != nil {
-			return ChangedNPCAvatar{}, err
-		}
-		return ChangedNPCAvatar{ID: publicID, Revision: saved[len(saved)-1].Position}, nil
-	})
+	return registered, nil
 }
 
-// 変える・消す操作は、どれも revision が画面で見た時点。無い・削除したなら ErrNPCAvatarNotFound、その時点より後に、操作が読む境界で
+// 変える・消す操作は、どれも revision が画面で見た時点。無い・削除したなら ErrNPCAvatarNotFound、その時点より後に、操作が書く境界で
 // この NPC のアバターが変わっていれば ErrRevisionConflict。変わらない操作（同じ名前・同じ割り当て等）は revision を進めない。
 // 名前・割り当ては状態によらず変えられる（core#226。ライフサイクルの状態をほかの情報と依存させないため）
 
 // 名前を変える。入力の誤りは input.Errors、ほかの NPC のアバターが使っている名前は ErrNPCAvatarNameAlreadyInUse。
 // 書くのは名簿のタグだけなので、割り当て・状態の変更とは衝突しない
-func (c *NPCAvatarHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, nameValue string) (ChangedNPCAvatar, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedNPCAvatar{}, ErrNotOperator
-	}
+func (c *NPCAvatarHandler) Rename(
+	ctx context.Context, id uuid.UUID, revision int64, nameValue string,
+) (ChangedNPCAvatar, error) {
 	name, invalid := newNPCAvatarName("name", nameValue)
 	if invalid != nil {
 		return ChangedNPCAvatar{}, input.Errors{invalid}
 	}
-	npcAvatarID, err := c.resolve(ctx, id)
+	operatorID, npcAvatarID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.NPCAvatarName(npcAvatarID, name), revision, func(state npcavatar.NPCAvatarNameState) ([]domain.Event, error) {
-		return npcavatar.DecideNPCAvatarNameChange(state, npcavatar.NPCAvatarNameChangeCommand{NPCAvatarID: npcAvatarID, Name: name, ChangedByOperatorID: operatorID}, c.now())
-	})
+	next, err := domain.ExecuteSince(
+		ctx, c.store, npcavatar.NPCAvatarRenameBoundary(npcAvatarID, name), revision,
+		func(state npcavatar.NPCAvatarRenameState) ([]domain.Event, error) {
+			return npcavatar.DecideNPCAvatarRename(state, npcavatar.NPCAvatarRenameCommand{
+				NPCAvatarID:         npcAvatarID,
+				Name:                name,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
 	}
@@ -137,26 +130,34 @@ func (c *NPCAvatarHandler) Rename(ctx context.Context, id uuid.UUID, revision in
 // （決まりから導ける値が無く、新しい決まりをここで作らないため）。入力の誤りはまとめて input.Errors で返す。項目名は deckIds.<番号>
 // （同じデッキの 2 つ目以降は input.Duplicated、無い・削除した・NPC のデッキでないものは input.NotFound、新しく割り当てるもので
 // 公開中でないものは input.Unavailable）。同じデッキの集まりなら（順番だけ違っても）変えずに成功する。
+// 新しく割り当てるデッキのライフサイクルのタグを読むタグで読み、保存までに使用不可になれば衝突して読み直す（2026-12-14 オーナー。core#228）。
 // 書くのは使うデッキのタグだけなので、思考パターン・名前・状態の変更とは衝突しない
-func (c *NPCAvatarHandler) SetDecks(ctx context.Context, id uuid.UUID, revision int64, deckIDs []uuid.UUID) (ChangedNPCAvatar, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedNPCAvatar{}, ErrNotOperator
-	}
+func (c *NPCAvatarHandler) SetDecks(
+	ctx context.Context, id uuid.UUID, revision int64, deckIDs []uuid.UUID,
+) (ChangedNPCAvatar, error) {
 	npcDeckIDs, err := parseAssignments(ctx, "deckIds", c.npcDecks, deckIDs)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	npcAvatarID, err := c.resolve(ctx, id)
+	operatorID, npcAvatarID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.NPCAvatarDecks(npcAvatarID), revision, func(state npcavatar.NPCAvatarDecks) ([]domain.Event, error) {
-		if err := requirePublished(ctx, "deckIds", state.NPCDeckIDs, npcDeckIDs, c.npcDeckAvailability); err != nil {
-			return nil, err
-		}
-		return npcavatar.DecideNPCAvatarSetDecks(state, npcavatar.NPCAvatarSetDecksCommand{NPCDeckIDs: npcDeckIDs, ChangedByOperatorID: operatorID}, c.now())
-	})
+	next, err := domain.ExecuteSince(
+		ctx, c.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, npcDeckIDs), revision,
+		func(state npcavatar.NPCAvatarSetDecksState) ([]domain.Event, error) {
+			return npcavatar.DecideNPCAvatarSetDecks(state, npcavatar.NPCAvatarSetDecksCommand{
+				NPCAvatarID:         npcAvatarID,
+				NPCDeckIDs:          npcDeckIDs,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	if unavailable, ok := errors.AsType[*npcavatar.AssignmentUnavailableError[npcdeck.ID]](err); ok {
+		return ChangedNPCAvatar{}, unavailableAssignments(
+			"deckIds", npcDeckIDs, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
+		)
+	}
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
 	}
@@ -165,25 +166,32 @@ func (c *NPCAvatarHandler) SetDecks(ctx context.Context, id uuid.UUID, revision 
 
 // 使う思考パターンの一覧を mindsetIDs（NPC の思考パターンの公開 ID）に置き換える。作りと誤りは SetDecks と同じで、項目名は mindsetIds.<番号>。
 // 書くのは使う思考パターンのタグだけなので、デッキ・名前・状態の変更とは衝突しない
-func (c *NPCAvatarHandler) SetMindsets(ctx context.Context, id uuid.UUID, revision int64, mindsetIDs []uuid.UUID) (ChangedNPCAvatar, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedNPCAvatar{}, ErrNotOperator
-	}
+func (c *NPCAvatarHandler) SetMindsets(
+	ctx context.Context, id uuid.UUID, revision int64, mindsetIDs []uuid.UUID,
+) (ChangedNPCAvatar, error) {
 	npcMindsetIDs, err := parseAssignments(ctx, "mindsetIds", c.npcMindsets, mindsetIDs)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	npcAvatarID, err := c.resolve(ctx, id)
+	operatorID, npcAvatarID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.NPCAvatarMindsets(npcAvatarID), revision, func(state npcavatar.NPCAvatarMindsets) ([]domain.Event, error) {
-		if err := requirePublished(ctx, "mindsetIds", state.NPCMindsetIDs, npcMindsetIDs, c.npcMindsetAvailability); err != nil {
-			return nil, err
-		}
-		return npcavatar.DecideNPCAvatarSetMindsets(state, npcavatar.NPCAvatarSetMindsetsCommand{NPCMindsetIDs: npcMindsetIDs, ChangedByOperatorID: operatorID}, c.now())
-	})
+	next, err := domain.ExecuteSince(
+		ctx, c.store, npcavatar.NPCAvatarSetMindsetsBoundary(npcAvatarID, npcMindsetIDs), revision,
+		func(state npcavatar.NPCAvatarSetMindsetsState) ([]domain.Event, error) {
+			return npcavatar.DecideNPCAvatarSetMindsets(state, npcavatar.NPCAvatarSetMindsetsCommand{
+				NPCAvatarID:         npcAvatarID,
+				NPCMindsetIDs:       npcMindsetIDs,
+				ChangedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	if unavailable, ok := errors.AsType[*npcavatar.AssignmentUnavailableError[npcmindset.ID]](err); ok {
+		return ChangedNPCAvatar{}, unavailableAssignments(
+			"mindsetIds", npcMindsetIDs, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
+		)
+	}
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
 	}
@@ -191,8 +199,10 @@ func (c *NPCAvatarHandler) SetMindsets(ctx context.Context, id uuid.UUID, revisi
 }
 
 // 公開 ID を内部 ID にする。誤りは最初の 1 つで止めず、まとめて返す（parseCardCounts と同じ）。
-// 削除したものも識別子は残るので、ここでは引ける（削除したかは requirePublished でライフサイクルを読んで見分ける）
-func parseAssignments[I domain.ID](ctx context.Context, field string, identifier domain.Identifier[I], publicIDs []uuid.UUID) ([]I, error) {
+// 削除したものも識別子は残るので、ここでは引ける（削除したかは Decide が、境界が読んだライフサイクルで見分ける）
+func parseAssignments[I domain.ID](
+	ctx context.Context, field string, identifier domain.Identifier[I], publicIDs []uuid.UUID,
+) ([]I, error) {
 	resolved, err := identifier.ResolveAll(ctx, publicIDs)
 	if err != nil {
 		return nil, err
@@ -220,181 +230,96 @@ func parseAssignments[I domain.ID](ctx context.Context, field string, identifier
 	return ids, nil
 }
 
-// 割り当てる相手の今のライフサイクル。削除した・登録されていないものは exists が false
-type availability struct {
-	exists    bool
-	published bool
-}
-
-// 新しく割り当てるもの（今の一覧に無いもの）が公開中か確かめる。位置は requested の並び（入力の番号）と同じ。
-// 今ある（その後に使用不可にした）ものは確かめない（外さずに、ほかのものだけを変えられるように）。
-// 相手のライフサイクルのタグは読むだけで、保存の衝突の条件には入れない（core#226 の決定 G。入れると、相手の公開・使用不可と
-// アバターの割り当てが互いに止め合うため）。読んでから保存するまでの間に使用不可にされる競合は許す（使えるかは選ぶときにも確かめる）
-func requirePublished[I domain.ID](ctx context.Context, field string, current, requested []I, availabilityOf func(context.Context, I) (availability, error)) error {
+// Decide が返した、使えない新しい割り当てを、入力の番号（requested の並び。parseAssignments の結果なので入力と同じ並び）の項目に写す。
+// 無い・削除したものは input.NotFound、公開中でないものは input.Unavailable
+func unavailableAssignments[I comparable](field string, requested, notFoundIDs, unavailableIDs []I) input.Errors {
 	invalid := input.Errors{}
 	for i, id := range requested {
-		if slices.Contains(current, id) {
-			continue
-		}
-		state, err := availabilityOf(ctx, id)
-		if err != nil {
-			return err
-		}
 		itemField := fmt.Sprintf("%s.%d", field, i)
 		switch {
-		case !state.exists:
+		case slices.Contains(notFoundIDs, id):
 			invalid = append(invalid, &input.NotFound{Field: itemField})
-		case !state.published:
+		case slices.Contains(unavailableIDs, id):
 			invalid = append(invalid, &input.Unavailable{Field: itemField})
 		}
 	}
-	if len(invalid) > 0 {
-		return invalid
-	}
-	return nil
-}
-
-// 1 つずつ読むのは、ライフサイクルの Evolve がタグの種類だけで絞り、ID では絞らないため（まとめて読むと、ほかのデッキのイベントが混ざる）
-func (c *NPCAvatarHandler) npcDeckAvailability(ctx context.Context, npcDeckID npcdeck.ID) (availability, error) {
-	loaded, err := c.store.Load(ctx, npcdeck.NPCDeckLifecycleTag(npcDeckID))
-	if err != nil {
-		return availability{}, err
-	}
-	state, err := npcdeck.EvolveNPCDeckLifecycle(npcdeck.NPCDeckLifecycleInitialState(npcDeckID), loaded)
-	if err != nil {
-		return availability{}, err
-	}
-	lifecycle, ok := state.(npcdeck.NPCDeckLifecycle)
-	if !ok {
-		return availability{}, nil
-	}
-	return availability{exists: true, published: lifecycle.Status == npcdeck.StatusPublished}, nil
-}
-
-// 1 つずつ読む理由は npcDeckAvailability と同じ
-func (c *NPCAvatarHandler) npcMindsetAvailability(ctx context.Context, npcMindsetID npcmindset.ID) (availability, error) {
-	loaded, err := c.store.Load(ctx, npcmindset.NPCMindsetLifecycleTag(npcMindsetID))
-	if err != nil {
-		return availability{}, err
-	}
-	state, err := npcmindset.EvolveNPCMindsetLifecycle(npcmindset.NPCMindsetLifecycleInitialState(npcMindsetID), loaded)
-	if err != nil {
-		return availability{}, err
-	}
-	lifecycle, ok := state.(npcmindset.NPCMindsetLifecycle)
-	if !ok {
-		return availability{}, nil
-	}
-	return availability{exists: true, published: lifecycle.Status == npcmindset.StatusPublished}, nil
+	return invalid
 }
 
 // 公開中にする（使用不可からの公開し直しも）。公開に満たす条件は無い（core#226 の決定 H。使うデッキが使えるかは選ぶときに確かめる）。
 // すでに公開中なら変えずに成功する
 func (c *NPCAvatarHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedNPCAvatar, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedNPCAvatar{}, ErrNotOperator
+	operatorID, npcAvatarID, err := c.prepare(ctx, id)
+	if err != nil {
+		return ChangedNPCAvatar{}, err
 	}
-	return c.changeLifecycle(ctx, id, revision, func(state npcavatar.NPCAvatarLifecycle) ([]domain.Event, error) {
-		return npcavatar.DecideNPCAvatarPublish(state, npcavatar.NPCAvatarPublishCommand{PublishedByOperatorID: operatorID}, c.now())
-	})
+	next, err := domain.ExecuteSince(
+		ctx, c.store, npcavatar.NPCAvatarPublishBoundary(npcAvatarID), revision,
+		func(state npcavatar.NPCAvatarPublishState) ([]domain.Event, error) {
+			return npcavatar.DecideNPCAvatarPublish(state, npcavatar.NPCAvatarPublishCommand{
+				NPCAvatarID:           npcAvatarID,
+				PublishedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	if err != nil {
+		return ChangedNPCAvatar{}, npcAvatarError(err)
+	}
+	return ChangedNPCAvatar{ID: id, Revision: next}, nil
 }
 
 // 使用不可にする。すでに使用不可なら変えずに成功する。準備中なら ErrInvalidNPCAvatarStatusTransition
 func (c *NPCAvatarHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedNPCAvatar, error) {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ChangedNPCAvatar{}, ErrNotOperator
-	}
-	return c.changeLifecycle(ctx, id, revision, func(state npcavatar.NPCAvatarLifecycle) ([]domain.Event, error) {
-		return npcavatar.DecideNPCAvatarRetire(state, npcavatar.NPCAvatarRetireCommand{RetiredByOperatorID: operatorID}, c.now())
-	})
-}
-
-// 準備中のものだけ消せる（公開したものはスターターセット等から使われうるため）。準備中でなければ ErrNPCAvatarNotDraft。
-// 名前も手放す（後でほかの NPC のアバターが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）
-func (c *NPCAvatarHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
-	operatorID, ok := authentication.Operator(ctx)
-	if !ok {
-		return ErrNotOperator
-	}
-	npcAvatarID, err := c.resolve(ctx, id)
-	if err != nil {
-		return err
-	}
-	_, err = boundary.RetryOnConflict(ctx, func() (struct{}, error) {
-		return struct{}{}, c.deleteOnce(ctx, npcAvatarID, revision, operatorID)
-	})
-	// 上限まで衝突し続けたのは、先に変えられたのと同じに扱う（boundary.Change と同じ）
-	if errors.Is(err, domain.ErrConflict) {
-		return ErrRevisionConflict
-	}
-	return npcAvatarError(err)
-}
-
-// 使うデッキ・使う思考パターン・ライフサイクルの状態・名簿の持ち主の 4 つの境界を 1 回で読み、どれかが画面の見た時点より後に
-// 変わっていれば断る（理由は NPCDeckHandler.deleteOnce と同じ）
-func (c *NPCAvatarHandler) deleteOnce(ctx context.Context, npcAvatarID npcavatar.ID, revision int64, operatorID operator.ID) error {
-	loaded, err := c.store.Load(ctx,
-		npcavatar.NPCAvatarDecksSpecTag(npcAvatarID), npcavatar.NPCAvatarMindsetsSpecTag(npcAvatarID),
-		npcavatar.NPCAvatarLifecycleTag(npcAvatarID), npcavatar.NPCAvatarNameOwnerTag(npcAvatarID),
-	)
-	if err != nil {
-		return err
-	}
-	decksState, err := npcavatar.EvolveNPCAvatarDecks(npcavatar.NPCAvatarDecksInitialState(npcAvatarID), loaded)
-	if err != nil {
-		return err
-	}
-	decks, ok := decksState.(npcavatar.NPCAvatarDecks)
-	if !ok {
-		return npcavatar.ErrNPCAvatarNotFound
-	}
-	mindsetsState, err := npcavatar.EvolveNPCAvatarMindsets(npcavatar.NPCAvatarMindsetsInitialState(npcAvatarID), loaded)
-	if err != nil {
-		return err
-	}
-	mindsets, ok := mindsetsState.(npcavatar.NPCAvatarMindsets)
-	if !ok {
-		return npcavatar.ErrNPCAvatarNotFound
-	}
-	lifecycleState, err := npcavatar.EvolveNPCAvatarLifecycle(npcavatar.NPCAvatarLifecycleInitialState(npcAvatarID), loaded)
-	if err != nil {
-		return err
-	}
-	lifecycle, ok := lifecycleState.(npcavatar.NPCAvatarLifecycle)
-	if !ok {
-		return npcavatar.ErrNPCAvatarNotFound
-	}
-	nameState, err := npcavatar.EvolveNPCAvatarNameOwner(npcAvatarID, loaded)
-	if err != nil {
-		return err
-	}
-	if decks.Position > revision || mindsets.Position > revision || lifecycle.Position > revision || nameState.Position > revision {
-		return ErrRevisionConflict
-	}
-	events, err := npcavatar.DecideNPCAvatarDelete(decks, mindsets, lifecycle, nameState, npcavatar.NPCAvatarDeleteCommand{DeletedByOperatorID: operatorID}, c.now())
-	if err != nil {
-		return err
-	}
-	versions, err := domain.MergeVersions(decks, mindsets, lifecycle, nameState)
-	if err != nil {
-		return err
-	}
-	_, err = c.store.Save(ctx, versions, events)
-	return err
-}
-
-func (c *NPCAvatarHandler) changeLifecycle(ctx context.Context, publicID uuid.UUID, revision int64, decide func(state npcavatar.NPCAvatarLifecycle) ([]domain.Event, error)) (ChangedNPCAvatar, error) {
-	npcAvatarID, err := c.resolve(ctx, publicID)
+	operatorID, npcAvatarID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := boundary.Change(ctx, c.store, boundary.NPCAvatarLifecycle(npcAvatarID), revision, decide)
+	next, err := domain.ExecuteSince(
+		ctx, c.store, npcavatar.NPCAvatarRetireBoundary(npcAvatarID), revision,
+		func(state npcavatar.NPCAvatarRetireState) ([]domain.Event, error) {
+			return npcavatar.DecideNPCAvatarRetire(state, npcavatar.NPCAvatarRetireCommand{
+				NPCAvatarID:         npcAvatarID,
+				RetiredByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
 	}
-	return ChangedNPCAvatar{ID: publicID, Revision: next}, nil
+	return ChangedNPCAvatar{ID: id, Revision: next}, nil
+}
+
+// 準備中のものだけ消せる（公開したものはスターターセット等から使われうるため）。準備中でなければ ErrNPCAvatarNotDraft。
+// 名前も手放す（後でほかの NPC のアバターが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）。
+// 使うデッキ・使う思考パターン・ライフサイクル・名前のどれかが画面の見た時点より後に変わっていれば断る（削除はすべての面を終えるため）
+func (c *NPCAvatarHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
+	operatorID, npcAvatarID, err := c.prepare(ctx, id)
+	if err != nil {
+		return err
+	}
+	_, executed := domain.ExecuteSince(
+		ctx, c.store, npcavatar.NPCAvatarDeleteBoundary(npcAvatarID), revision,
+		func(state npcavatar.NPCAvatarDeleteState) ([]domain.Event, error) {
+			return npcavatar.DecideNPCAvatarDelete(state, npcavatar.NPCAvatarDeleteCommand{
+				NPCAvatarID:         npcAvatarID,
+				DeletedByOperatorID: operatorID,
+			}, c.now())
+		},
+	)
+	return npcAvatarError(executed)
+}
+
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は CardHandler.prepare と同じ
+func (c *NPCAvatarHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, npcavatar.ID, error) {
+	operatorID, ok := authentication.Operator(ctx)
+	if !ok {
+		return 0, 0, ErrNotOperator
+	}
+	npcAvatarID, err := c.resolve(ctx, publicID)
+	if err != nil {
+		return 0, 0, err
+	}
+	return operatorID, npcAvatarID, nil
 }
 
 func (c *NPCAvatarHandler) resolve(ctx context.Context, publicID uuid.UUID) (npcavatar.ID, error) {
