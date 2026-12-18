@@ -11,6 +11,21 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
+var (
+	ownerTag  = domain.NewTag(domain.NewTagType("test.owner"), domain.NewTagValue("1"))
+	oldName   = domain.NewTag(domain.NewTagType("test.name"), domain.NewTagValue("old"))
+	newName   = domain.NewTag(domain.NewTagType("test.name"), domain.NewTagValue("new"))
+	targetTag = domain.NewTag(domain.NewTagType("test.target"), domain.NewTagValue("9"))
+)
+
+func recorded(position int64, tags ...domain.RecordedTag) domain.RecordedEvent {
+	return domain.RecordedEvent{Position: position, Tags: tags}
+}
+
+func at(tag domain.Tag, version int64) domain.RecordedTag {
+	return domain.RecordedTag{Tag: tag, Version: version}
+}
+
 type testEvent struct {
 	domain.EventMeta
 	tags []domain.Tag
@@ -134,4 +149,14 @@ func TestExecuteSince_ReturnsTheDecideErrorBeforeTheRevisionConflict(t *testing.
 	_, err := domain.ExecuteSince(t.Context(), store, command, 10, time.Unix(0, 0))
 
 	require.ErrorIs(t, err, deleted)
+}
+
+func TestLastPositionOf_IsTheLastEventWithAnyOfTheTags(t *testing.T) {
+	events := []domain.RecordedEvent{
+		recorded(10, at(ownerTag, 1)),
+		recorded(12, at(targetTag, 1)),
+		recorded(15, at(newName, 4)),
+	}
+
+	require.Equal(t, int64(12), domain.LastPositionOf([]domain.Tag{ownerTag, targetTag}, events))
 }

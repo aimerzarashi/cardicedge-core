@@ -415,7 +415,8 @@ func TestSetNpcAvatarDecks_KeepsAssignedDeckRetiredAfterAssignment(t *testing.T)
 	}, waitNpcAvatar(t, token, npcAvatar["id"], added["revision"])["decks"])
 }
 
-// 比べるのは操作が読む境界だけ。名前・デッキの割り当て・思考パターンの割り当て・状態のそれぞれの変更は、同じ境界の操作と削除の revision を古くする
+// 比べるのは操作が読むタグだけ。名前・デッキの割り当て・思考パターンの割り当ての変更は、同じタグの操作と削除の revision を古くし、
+// 状態の変更は、自分のライフサイクルのタグも読む公開・使用不可と割り当ての revision を古くする
 func TestNpcAvatarMutations_ReturnRevisionConflictWhenNpcAvatarChangedAfterRevision(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
@@ -446,7 +447,9 @@ func TestNpcAvatarMutations_ReturnRevisionConflictWhenNpcAvatarChangedAfterRevis
 		{name: "delete_after_mindsets", stale: mindsetsChanged, mutation: deleteNpcAvatarMutation, field: "deleteNpcAvatar"},
 		{name: "publish_after_status", stale: statusChanged, mutation: publishNpcAvatarMutation, field: "publishNpcAvatar"},
 		{name: "retire_after_status", stale: statusChanged, mutation: retireNpcAvatarMutation, field: "retireNpcAvatar"},
-		{name: "delete_after_status", stale: statusChanged, mutation: deleteNpcAvatarMutation, field: "deleteNpcAvatar"},
+		{name: "set_decks_after_status", stale: statusChanged, mutation: setNpcAvatarDecksMutation, field: "setNpcAvatarDecks", extra: map[string]any{"deckIds": []any{}}},
+		{name: "set_mindsets_after_status", stale: statusChanged, mutation: setNpcAvatarMindsetsMutation, field: "setNpcAvatarMindsets",
+			extra: map[string]any{"mindsetIds": []any{}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -554,4 +557,19 @@ func TestNpcAvatarOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testin
 			require.Equal(t, tt.want, body["data"].(map[string]any)[tt.field].(map[string]any)["__typename"])
 		})
 	}
+}
+
+// 削除した NPC のアバターへの操作は、削除の前に見た revision でも、登録していない ID と分けて削除済みを返す
+func TestNpcAvatarMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	id := npcAvatarUniqueID(t)
+	npcAvatar := registerNpcAvatar(t, token, "見習い-"+id)
+	require.Equal(t, "DeleteNpcAvatarSuccess", deleteNpcAvatar(t, token, npcAvatar)["__typename"])
+
+	renamed := renameNpcAvatar(t, token, npcAvatar, "番人-"+id)
+	published := publishNpcAvatar(t, token, npcAvatar)
+
+	require.Equal(t, "NpcAvatarDeletedError", renamed["__typename"])
+	require.Equal(t, "NpcAvatarDeletedError", published["__typename"])
 }

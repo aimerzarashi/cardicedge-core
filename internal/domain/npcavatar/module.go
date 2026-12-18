@@ -7,20 +7,20 @@ func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
 		TagTypes: []domain.TagType{
-			npcAvatarDecksSpecTagType, npcAvatarMindsetsSpecTagType, npcAvatarLifecycleTagType,
-			npcAvatarNameTagType, npcAvatarNameOwnerTagType,
+			decksSpecTagType, mindsetsSpecTagType, lifecycleTagType,
+			nameTagType, nameOwnerTagType,
 		},
 		EventTypes: []domain.EventTypeDef{
-			{Name: npcAvatarRegisteredEventName, Decode: decodeNPCAvatarRegisteredEvent},
-			{Name: npcAvatarDecksUnassignedEventName, Decode: decodeNPCAvatarDecksUnassignedEvent},
-			{Name: npcAvatarDecksAssignedEventName, Decode: decodeNPCAvatarDecksAssignedEvent},
-			{Name: npcAvatarMindsetsUnassignedEventName, Decode: decodeNPCAvatarMindsetsUnassignedEvent},
-			{Name: npcAvatarMindsetsAssignedEventName, Decode: decodeNPCAvatarMindsetsAssignedEvent},
-			{Name: npcAvatarPublishedEventName, Decode: decodeNPCAvatarPublishedEvent},
-			{Name: npcAvatarRetiredEventName, Decode: decodeNPCAvatarRetiredEvent},
-			{Name: npcAvatarDeletedEventName, Decode: decodeNPCAvatarDeletedEvent},
-			{Name: npcAvatarNameRegisteredEventName, Decode: decodeNPCAvatarNameRegisteredEvent},
-			{Name: npcAvatarNameChangedEventName, Decode: decodeNPCAvatarNameChangedEvent},
+			{Name: registeredEventName, Decode: decodeNPCAvatarRegisteredEvent},
+			{Name: decksUnassignedEventName, Decode: decodeNPCAvatarDecksUnassignedEvent},
+			{Name: decksAssignedEventName, Decode: decodeNPCAvatarDecksAssignedEvent},
+			{Name: mindsetsUnassignedEventName, Decode: decodeNPCAvatarMindsetsUnassignedEvent},
+			{Name: mindsetsAssignedEventName, Decode: decodeNPCAvatarMindsetsAssignedEvent},
+			{Name: publishedEventName, Decode: decodeNPCAvatarPublishedEvent},
+			{Name: retiredEventName, Decode: decodeNPCAvatarRetiredEvent},
+			{Name: deletedEventName, Decode: decodeNPCAvatarDeletedEvent},
+			{Name: nameRegisteredEventName, Decode: decodeNPCAvatarNameRegisteredEvent},
+			{Name: nameChangedEventName, Decode: decodeNPCAvatarNameChangedEvent},
 		},
 	}
 }

@@ -30,10 +30,10 @@ func TestNPCAvatar_RegisteredAndNameEventsMakeDraftRowWithoutAssignments(t *test
 	npcAvatarID := npcavatartest.ID(t, 1)
 
 	state := readmodel.NPCAvatar{}.
-		Evolve(5, &npcavatar.NPCAvatarRegisteredEvent{
+		Evolve(5, &npcavatar.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), NPCAvatarID: npcAvatarID, PublicID: publicID, RegisteredByOperatorID: by,
 		}).
-		Evolve(6, &npcavatar.NPCAvatarNameRegisteredEvent{EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), Name: npcavatartest.Name(t, "Ｇorigan"), NPCAvatarID: npcAvatarID})
+		Evolve(6, &npcavatar.NameRegisteredEvent{EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), Name: npcavatartest.Name(t, "Ｇorigan"), NPCAvatarID: npcAvatarID})
 
 	require.Equal(t, publicID, state.NPCAvatarID)
 	require.Equal(t, "gorigan", state.SortName)
@@ -60,42 +60,42 @@ func TestNPCAvatar_LaterEventsAdvanceRevision(t *testing.T) {
 		mindsets []npcmindset.ID
 	}{
 		"name_changed": {
-			event: &npcavatar.NPCAvatarNameChangedEvent{
+			event: &npcavatar.NameChangedEvent{
 				EventMeta: domain.NewEventMeta(npcAvatarChangedAt), PreviousName: npcavatartest.Name(t, "ゴリガン"), Name: npcavatartest.Name(t, "Ｆorest"),
 				NPCAvatarID: npcAvatarID, ChangedByOperatorID: by,
 			},
 			status: readmodel.NPCAvatarStatusDraft, name: "Ｆorest", decks: npcDeckIDs(t, 1, 2), mindsets: npcMindsetIDs(t, 3),
 		},
 		"decks_unassigned": {
-			event: &npcavatar.NPCAvatarDecksUnassignedEvent{
+			event: &npcavatar.DecksUnassignedEvent{
 				EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, NPCDeckIDs: npcDeckIDs(t, 1), UnassignedByOperatorID: by,
 			},
 			status: readmodel.NPCAvatarStatusDraft, name: "ゴリガン", decks: npcDeckIDs(t, 2), mindsets: npcMindsetIDs(t, 3),
 		},
 		"decks_assigned": {
-			event: &npcavatar.NPCAvatarDecksAssignedEvent{
+			event: &npcavatar.DecksAssignedEvent{
 				EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, NPCDeckIDs: npcDeckIDs(t, 4), AssignedByOperatorID: by,
 			},
 			status: readmodel.NPCAvatarStatusDraft, name: "ゴリガン", decks: npcDeckIDs(t, 1, 2, 4), mindsets: npcMindsetIDs(t, 3),
 		},
 		"mindsets_unassigned": {
-			event: &npcavatar.NPCAvatarMindsetsUnassignedEvent{
+			event: &npcavatar.MindsetsUnassignedEvent{
 				EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, NPCMindsetIDs: npcMindsetIDs(t, 3), UnassignedByOperatorID: by,
 			},
 			status: readmodel.NPCAvatarStatusDraft, name: "ゴリガン", decks: npcDeckIDs(t, 1, 2), mindsets: []npcmindset.ID{},
 		},
 		"mindsets_assigned": {
-			event: &npcavatar.NPCAvatarMindsetsAssignedEvent{
+			event: &npcavatar.MindsetsAssignedEvent{
 				EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, NPCMindsetIDs: npcMindsetIDs(t, 5), AssignedByOperatorID: by,
 			},
 			status: readmodel.NPCAvatarStatusDraft, name: "ゴリガン", decks: npcDeckIDs(t, 1, 2), mindsets: npcMindsetIDs(t, 3, 5),
 		},
 		"published": {
-			event:  &npcavatar.NPCAvatarPublishedEvent{EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, PublishedByOperatorID: by},
+			event:  &npcavatar.PublishedEvent{EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, PublishedByOperatorID: by},
 			status: readmodel.NPCAvatarStatusPublished, name: "ゴリガン", decks: npcDeckIDs(t, 1, 2), mindsets: npcMindsetIDs(t, 3),
 		},
 		"retired": {
-			event:  &npcavatar.NPCAvatarRetiredEvent{EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, RetiredByOperatorID: by},
+			event:  &npcavatar.RetiredEvent{EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, RetiredByOperatorID: by},
 			status: readmodel.NPCAvatarStatusRetired, name: "ゴリガン", decks: npcDeckIDs(t, 1, 2), mindsets: npcMindsetIDs(t, 3),
 		},
 	}
@@ -121,7 +121,7 @@ func TestNPCAvatar_AssignmentsDoNotChangeTheGivenState(t *testing.T) {
 	npcAvatarID := npcavatartest.ID(t, 1)
 	before := assignedNPCAvatar(t, npcAvatarID)
 
-	after := before.Evolve(20, &npcavatar.NPCAvatarDecksUnassignedEvent{
+	after := before.Evolve(20, &npcavatar.DecksUnassignedEvent{
 		EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, NPCDeckIDs: npcDeckIDs(t, 1), UnassignedByOperatorID: mustOperatorID(t, 10),
 	})
 
@@ -132,7 +132,7 @@ func TestNPCAvatar_AssignmentsDoNotChangeTheGivenState(t *testing.T) {
 func TestNPCAvatar_DeletedMarksRowDeleted(t *testing.T) {
 	npcAvatarID := npcavatartest.ID(t, 1)
 
-	state := assignedNPCAvatar(t, npcAvatarID).Evolve(20, &npcavatar.NPCAvatarDeletedEvent{
+	state := assignedNPCAvatar(t, npcAvatarID).Evolve(20, &npcavatar.DeletedEvent{
 		EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, Name: npcavatartest.Name(t, "ゴリガン"), DeletedByOperatorID: mustOperatorID(t, 10),
 	})
 
@@ -152,14 +152,14 @@ func assignedNPCAvatar(t *testing.T, npcAvatarID npcavatar.ID) readmodel.NPCAvat
 	t.Helper()
 	by := mustOperatorID(t, 10)
 	return readmodel.NPCAvatar{}.
-		Evolve(5, &npcavatar.NPCAvatarRegisteredEvent{
+		Evolve(5, &npcavatar.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), NPCAvatarID: npcAvatarID, PublicID: uuid.New(), RegisteredByOperatorID: by,
 		}).
-		Evolve(6, &npcavatar.NPCAvatarNameRegisteredEvent{EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), Name: npcavatartest.Name(t, "ゴリガン"), NPCAvatarID: npcAvatarID}).
-		Evolve(7, &npcavatar.NPCAvatarDecksAssignedEvent{
+		Evolve(6, &npcavatar.NameRegisteredEvent{EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), Name: npcavatartest.Name(t, "ゴリガン"), NPCAvatarID: npcAvatarID}).
+		Evolve(7, &npcavatar.DecksAssignedEvent{
 			EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), NPCAvatarID: npcAvatarID, NPCDeckIDs: npcDeckIDs(t, 1, 2), AssignedByOperatorID: by,
 		}).
-		Evolve(8, &npcavatar.NPCAvatarMindsetsAssignedEvent{
+		Evolve(8, &npcavatar.MindsetsAssignedEvent{
 			EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), NPCAvatarID: npcAvatarID, NPCMindsetIDs: npcMindsetIDs(t, 3), AssignedByOperatorID: by,
 		})
 }

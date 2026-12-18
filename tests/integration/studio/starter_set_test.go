@@ -531,7 +531,8 @@ func TestDeleteStarterSet_IsRejectedUnlessDraft(t *testing.T) {
 	}
 }
 
-// 比べるのは操作が読む境界だけ。名前・3 つの割り当て・状態のそれぞれの変更は、同じ境界の操作と削除の revision を古くする。
+// 比べるのは操作が読むタグだけ。名前・3 つの割り当ての変更は、同じタグの操作と削除の revision を古くし、
+// 状態の変更は、自分のライフサイクルのタグも読む公開・使用不可と割り当ての revision を古くする。
 // 状態を変えるため並列にしない
 func TestStarterSetMutations_ReturnRevisionConflictWhenStarterSetChangedAfterRevision(t *testing.T) {
 	token := operators.Token(t)
@@ -570,7 +571,12 @@ func TestStarterSetMutations_ReturnRevisionConflictWhenStarterSetChangedAfterRev
 		{name: "delete_after_unlock_npc_avatars", stale: avatarsChanged, mutation: deleteStarterSetMutation, field: "deleteStarterSet"},
 		{name: "publish_after_status", stale: statusChanged, mutation: publishStarterSetMutation, field: "publishStarterSet"},
 		{name: "retire_after_status", stale: statusChanged, mutation: retireStarterSetMutation, field: "retireStarterSet"},
-		{name: "delete_after_status", stale: statusChanged, mutation: deleteStarterSetMutation, field: "deleteStarterSet"},
+		{name: "set_grant_decks_after_status", stale: statusChanged, mutation: setStarterSetGrantDecksMutation, field: "setStarterSetGrantDecks",
+			extra: map[string]any{"grantDeckIds": []any{}}},
+		{name: "set_unlock_boards_after_status", stale: statusChanged, mutation: setStarterSetUnlockBoardsMutation, field: "setStarterSetUnlockBoards",
+			extra: map[string]any{"unlockBoardIds": []any{}}},
+		{name: "set_unlock_npc_avatars_after_status", stale: statusChanged, mutation: setStarterSetUnlockNpcAvatarsMutation,
+			field: "setStarterSetUnlockNpcAvatars", extra: map[string]any{"unlockNpcAvatarIds": []any{}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -687,4 +693,20 @@ func TestStarterSetOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testi
 			require.Equal(t, tt.want, body["data"].(map[string]any)[tt.field].(map[string]any)["__typename"])
 		})
 	}
+}
+
+// 削除したスターターセットへの操作は、削除の前に見た revision でも、登録していない ID と分けて削除済みを返す。
+// 公開の枠を使わないよう、公開の代わりに削除し直す
+func TestStarterSetMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	id := starterSetUniqueID(t)
+	starterSet := registerStarterSet(t, token, "基本-"+id)
+	require.Equal(t, "DeleteStarterSetSuccess", deleteStarterSet(t, token, starterSet)["__typename"])
+
+	renamed := renameStarterSet(t, token, starterSet, "応用-"+id)
+	deletedAgain := deleteStarterSet(t, token, starterSet)
+
+	require.Equal(t, "StarterSetDeletedError", renamed["__typename"])
+	require.Equal(t, "StarterSetDeletedError", deletedAgain["__typename"])
 }

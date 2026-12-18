@@ -7,11 +7,13 @@ var (
 	ErrInvalidStarterSetNameState        = errors.New("starter set: invalid name state")
 	ErrInvalidStarterSetPublicationState = errors.New("starter set: invalid publication state")
 	ErrNameAlreadyRegistered             = errors.New("starter set: name already registered")
-	// 登録していない・削除したスターターセットを操作しようとした
+	// 登録していないスターターセットを操作しようとした
 	ErrStarterSetNotFound = errors.New("starter set: not found")
-	ErrNameEmpty          = errors.New("starter set: name is empty")
-	ErrNameTooLong        = errors.New("starter set: name is too long")
-	ErrStatusUnknown      = errors.New("starter set: unknown status")
+	// 削除したスターターセットを操作しようとした（登録していないのとは分ける。画面が「もう消えた」と「そんな ID は無い」を出し分けるため）
+	ErrStarterSetDeleted = errors.New("starter set: deleted")
+	ErrNameEmpty         = errors.New("starter set: name is empty")
+	ErrNameTooLong       = errors.New("starter set: name is too long")
+	ErrStatusUnknown     = errors.New("starter set: unknown status")
 	// 準備中のスターターセットを使用不可にしようとした
 	ErrInvalidStatusTransition = errors.New("starter set: invalid status transition")
 	// 準備中でないスターターセットを削除しようとした

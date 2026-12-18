@@ -30,16 +30,6 @@ func EvolveLifecycle(boardID ID, events []domain.RecordedEvent) (Lifecycle, erro
 	return lifecycle, nil
 }
 
-// まだ新しい形に移していないパッケージ（starterset）が使う。2 段目で移したら消す（core#229）
-func EvolveLifecycleStatus(boardID ID, events []domain.RecordedEvent) (Status, bool, error) {
-	lifecycle, err := EvolveLifecycle(boardID, events)
-	if err != nil {
-		return "", false, err
-	}
-	registered, ok := lifecycle.(Registered)
-	return registered.Status, ok, nil
-}
-
 // 1 つのボードの今の名前。持ち主のタグを持つイベントだけを当てる。登録していなければ空（有るかはライフサイクルで見る）。
 // 削除した後も、手放した名前のまま返す
 func evolveCurrentName(boardID ID, events []domain.RecordedEvent) (Name, error) {

@@ -38,7 +38,7 @@ func TestStarterSetHandler_RegisterMakesADraftWithoutAssignmentsUnderTheName(t *
 	require.Empty(t, s.loadGrantDecks(t, ctx, starterSetID).GrantDeckIDs)
 	require.Empty(t, s.loadUnlockBoards(t, ctx, starterSetID).BoardIDs)
 	require.Empty(t, s.loadUnlockNPCAvatars(t, ctx, starterSetID).NPCAvatarIDs)
-	require.Equal(t, starterset.StatusDraft, s.loadLifecycle(t, ctx, starterSetID).Status)
+	require.Equal(t, starterset.StatusDraft, s.loadStatus(t, ctx, starterSetID))
 	nameState := s.loadName(t, ctx, starterSetID, name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -209,25 +209,25 @@ func TestStarterSetHandler_SetGrantDecksKeepsARetiredDeckAlreadyAssigned(t *test
 	require.Equal(t, s.grantDeckIDs(t, ctx, kept.ID, added), s.loadGrantDecks(t, ctx, s.resolve(t, ctx, registered.ID)).GrantDeckIDs)
 }
 
-// 3 つの割り当て・名前・ライフサイクルの状態は別の境界なので、互いの書き込みで画面の revision を古くしない
-func TestStarterSetHandler_AssignmentsNameAndLifecycleDoNotConflict(t *testing.T) {
+// 3 つの割り当てと名前は別のタグなので、互いの書き込みで画面の revision を古くしない。公開はどれのタグも読まないので、最後でも通る
+func TestStarterSetHandler_AssignmentsAndNameDoNotConflict(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
 	registered, err := s.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	grantDeck, boardID, npcAvatar := s.publishedGrantDeck(t, ctx), s.publishedBoard(t, ctx), s.publishedNPCAvatar(t, ctx)
 
-	_, publishErr := s.handler.Publish(ctx, registered.ID, registered.Revision)
 	_, grantDecksErr := s.handler.SetGrantDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{grantDeck})
 	_, boardsErr := s.handler.SetUnlockBoards(ctx, registered.ID, registered.Revision, []uuid.UUID{boardID})
 	_, npcAvatarsErr := s.handler.SetUnlockNPCAvatars(ctx, registered.ID, registered.Revision, []uuid.UUID{npcAvatar})
 	_, renameErr := s.handler.Rename(ctx, registered.ID, registered.Revision, uniqueRulesName())
+	_, publishErr := s.handler.Publish(ctx, registered.ID, registered.Revision)
 
-	require.NoError(t, publishErr)
 	require.NoError(t, grantDecksErr)
 	require.NoError(t, boardsErr)
 	require.NoError(t, npcAvatarsErr)
 	require.NoError(t, renameErr)
+	require.NoError(t, publishErr)
 }
 
 // 新しく割り当てる配布デッキが、読んでから保存するまでの間に使用不可になれば衝突し、読み直して使えないものとして断る
@@ -243,16 +243,14 @@ func TestStarterSetHandler_SetGrantDecksConflictsWithTheNewDeckRetiredBeforeSavi
 	grantDeckPublished, err := s.grantDecks.Publish(ctx, grantDeck.ID, grantDeck.Revision)
 	require.NoError(t, err)
 	grantDeckIDs := s.grantDeckIDs(t, ctx, grantDeck.ID)
-	cmd := starterset.StarterSetSetGrantDecksCommand{StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs}
+	cmd := starterset.SetGrantDecksCommand{StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs}
 
-	_, saveErr := domain.ExecuteBoundaryOnce(
-		ctx, s.store, starterset.StarterSetSetGrantDecksBoundary(starterSetID, grantDeckIDs),
-		func(state starterset.StarterSetSetGrantDecksState) ([]domain.Event, error) {
-			_, retireErr := s.grantDecks.Retire(ctx, grantDeck.ID, grantDeckPublished.Revision)
-			require.NoError(t, retireErr)
-			return starterset.DecideStarterSetSetGrantDecks(state, cmd, time.Now())
-		},
-	)
+	retireFirst := retireBeforeDecidingStarterSet{SetGrantDecksCommand: cmd, retire: func() {
+		_, retireErr := s.grantDecks.Retire(ctx, grantDeck.ID, grantDeckPublished.Revision)
+		require.NoError(t, retireErr)
+	}}
+
+	_, saveErr := domain.ExecuteOnce(ctx, s.store, retireFirst, time.Now())
 	_, retried := s.handler.SetGrantDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{grantDeck.ID})
 
 	require.ErrorIs(t, saveErr, domain.ErrConflict)
@@ -281,7 +279,7 @@ func TestStarterSetHandler_SetGrantDecksAndRenameChangeThePublishedStarterSet(t 
 	starterSetID := s.resolve(t, ctx, registered.ID)
 	require.Equal(t, s.grantDeckIDs(t, ctx, grantDeck), s.loadGrantDecks(t, ctx, starterSetID).GrantDeckIDs)
 	require.Equal(t, name, s.loadName(t, ctx, starterSetID, name).Current.String())
-	require.Equal(t, starterset.StatusPublished, s.loadLifecycle(t, ctx, starterSetID).Status)
+	require.Equal(t, starterset.StatusPublished, s.loadStatus(t, ctx, starterSetID))
 }
 
 // 公開に満たす中身の条件は無く、配るデッキが無くても公開できる（core#227 の決定 H）
@@ -300,7 +298,7 @@ func TestStarterSetHandler_PublishAndRetireMoveTheStatusWithoutAssignments(t *te
 
 	require.Equal(t, published, again)
 	require.Greater(t, retired.Revision, published.Revision)
-	require.Equal(t, starterset.StatusRetired, s.loadLifecycle(t, ctx, s.resolve(t, ctx, registered.ID)).Status)
+	require.Equal(t, starterset.StatusRetired, s.loadStatus(t, ctx, s.resolve(t, ctx, registered.ID)))
 }
 
 // 公開中は同時に 1 つまでで、2 つ目は上限の値つきで断る。今のものを使用不可にすれば、ほかのものを公開できる（core#227 の決定 J）
@@ -355,7 +353,7 @@ func TestStarterSetHandler_RetireRejectsDraft(t *testing.T) {
 	require.ErrorIs(t, retireErr, command.ErrInvalidStarterSetStatusTransition)
 }
 
-// 削除すると以後の操作は見つからないになり、名前はほかのスターターセットが使える
+// 削除すると以後の操作は、画面が削除の前に見た revision でも削除済みになり、名前はほかのスターターセットが使える
 func TestStarterSetHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
@@ -364,20 +362,20 @@ func TestStarterSetHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testi
 	require.NoError(t, err)
 
 	require.NoError(t, s.handler.Delete(ctx, registered.ID, registered.Revision))
-	_, renameErr := s.handler.Rename(ctx, registered.ID, registered.Revision+100, uniqueRulesName())
-	_, grantDecksErr := s.handler.SetGrantDecks(ctx, registered.ID, registered.Revision+100, nil)
-	_, boardsErr := s.handler.SetUnlockBoards(ctx, registered.ID, registered.Revision+100, nil)
-	_, npcAvatarsErr := s.handler.SetUnlockNPCAvatars(ctx, registered.ID, registered.Revision+100, nil)
-	_, publishErr := s.handler.Publish(ctx, registered.ID, registered.Revision+100)
-	deleteErr := s.handler.Delete(ctx, registered.ID, registered.Revision+100)
+	_, renameErr := s.handler.Rename(ctx, registered.ID, registered.Revision, uniqueRulesName())
+	_, grantDecksErr := s.handler.SetGrantDecks(ctx, registered.ID, registered.Revision, nil)
+	_, boardsErr := s.handler.SetUnlockBoards(ctx, registered.ID, registered.Revision, nil)
+	_, npcAvatarsErr := s.handler.SetUnlockNPCAvatars(ctx, registered.ID, registered.Revision, nil)
+	_, publishErr := s.handler.Publish(ctx, registered.ID, registered.Revision)
+	deleteErr := s.handler.Delete(ctx, registered.ID, registered.Revision)
 	_, reuseErr := s.handler.Register(ctx, name)
 
-	require.ErrorIs(t, renameErr, command.ErrStarterSetNotFound)
-	require.ErrorIs(t, grantDecksErr, command.ErrStarterSetNotFound)
-	require.ErrorIs(t, boardsErr, command.ErrStarterSetNotFound)
-	require.ErrorIs(t, npcAvatarsErr, command.ErrStarterSetNotFound)
-	require.ErrorIs(t, publishErr, command.ErrStarterSetNotFound)
-	require.ErrorIs(t, deleteErr, command.ErrStarterSetNotFound)
+	require.ErrorIs(t, renameErr, command.ErrStarterSetDeleted)
+	require.ErrorIs(t, grantDecksErr, command.ErrStarterSetDeleted)
+	require.ErrorIs(t, boardsErr, command.ErrStarterSetDeleted)
+	require.ErrorIs(t, npcAvatarsErr, command.ErrStarterSetDeleted)
+	require.ErrorIs(t, publishErr, command.ErrStarterSetDeleted)
+	require.ErrorIs(t, deleteErr, command.ErrStarterSetDeleted)
 	require.NoError(t, reuseErr)
 }
 
@@ -512,40 +510,53 @@ func resolveAll[I domain.ID](t *testing.T, ctx context.Context, ids domain.Ident
 	return resolved
 }
 
-// コマンドと同じ境界で読む（境界が読むタグ・Evolve・対象の位置をそのまま使う）
-func loadStarterSetBoundary[S any](t *testing.T, ctx context.Context, store domain.EventStore, b domain.Boundary[S]) (S, int64) {
-	t.Helper()
-	loaded, err := store.Load(ctx, b.Tags()...)
-	require.NoError(t, err)
-	state, err := b.Evolve(loaded)
-	require.NoError(t, err)
-	return state, b.Position(loaded)
+// 読んだ後・判断の前に配布デッキを使用不可にする配るデッキの割り当て（読んでから保存するまでの間の変更を作る）
+type retireBeforeDecidingStarterSet struct {
+	starterset.SetGrantDecksCommand
+	retire func()
 }
 
-func (s starterSetTest) loadGrantDecks(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetSetGrantDecksState {
+func (c retireBeforeDecidingStarterSet) Decide(state starterset.SetGrantDecksState, now time.Time) ([]domain.Event, error) {
+	c.retire()
+	return c.SetGrantDecksCommand.Decide(state, now)
+}
+
+// コマンドと同じタグで読む（読むタグ・Evolve・revision のタグの最後の位置をそのまま使う）
+func loadStarterSetState[S any](t *testing.T, ctx context.Context, store domain.EventStore, command domain.Command[S]) (S, int64) {
 	t.Helper()
-	state, _ := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetSetGrantDecksBoundary(starterSetID, nil))
+	loaded, err := store.Load(ctx, append(command.RevisionTags(), command.ReferenceTags()...)...)
+	require.NoError(t, err)
+	state, err := command.Evolve(loaded)
+	require.NoError(t, err)
+	return state, domain.LastPositionOf(command.RevisionTags(), loaded)
+}
+
+func (s starterSetTest) loadGrantDecks(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.SetGrantDecksState {
+	t.Helper()
+	state, _ := loadStarterSetState(t, ctx, s.store, starterset.SetGrantDecksCommand{StarterSetID: starterSetID})
 	return state
 }
 
-func (s starterSetTest) loadUnlockBoards(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetSetUnlockBoardsState {
+func (s starterSetTest) loadUnlockBoards(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.SetUnlockBoardsState {
 	t.Helper()
-	state, _ := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetSetUnlockBoardsBoundary(starterSetID, nil))
+	state, _ := loadStarterSetState(t, ctx, s.store, starterset.SetUnlockBoardsCommand{StarterSetID: starterSetID})
 	return state
 }
 
 func (s starterSetTest) loadUnlockNPCAvatars(
 	t *testing.T, ctx context.Context, starterSetID starterset.ID,
-) starterset.StarterSetSetUnlockNPCAvatarsState {
+) starterset.SetUnlockNPCAvatarsState {
 	t.Helper()
-	state, _ := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetSetUnlockNPCAvatarsBoundary(starterSetID, nil))
+	state, _ := loadStarterSetState(t, ctx, s.store, starterset.SetUnlockNPCAvatarsCommand{StarterSetID: starterSetID})
 	return state
 }
 
-func (s starterSetTest) loadLifecycle(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.StarterSetPublishState {
+func (s starterSetTest) loadStatus(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.Status {
 	t.Helper()
-	state, _ := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetPublishBoundary(starterSetID))
-	return state
+	state, _ := loadStarterSetState(t, ctx, s.store, starterset.PublishCommand{StarterSetID: starterSetID})
+	registered, ok := state.Lifecycle.(starterset.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
 type loadedStarterSetName struct {
@@ -557,6 +568,6 @@ func (s starterSetTest) loadName(t *testing.T, ctx context.Context, starterSetID
 	t.Helper()
 	name, err := starterset.NewName(nameValue)
 	require.NoError(t, err)
-	state, position := loadStarterSetBoundary(t, ctx, s.store, starterset.StarterSetRenameBoundary(starterSetID, name))
+	state, position := loadStarterSetState(t, ctx, s.store, starterset.RenameCommand{StarterSetID: starterSetID, Name: name})
 	return loadedStarterSetName{Current: state.Current, Position: position}
 }
