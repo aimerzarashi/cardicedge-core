@@ -147,18 +147,14 @@ func (c *BoardHandler) Register(ctx context.Context, nameValue string) (ChangedB
 			if err != nil {
 				return ChangedBoard{}, err
 			}
-			saved, err := domain.ExecuteBoundaryOnce(
-				ctx, c.store, board.BoardRegisterBoundary(boardID, name),
-				func(state board.BoardRegisterState) ([]domain.Event, error) {
-					return board.DecideBoardRegister(state, board.BoardRegisterCommand{
-						BoardID:                boardID,
-						PublicID:               publicID,
-						Name:                   name,
-						Rules:                  rules.Size,
-						RegisteredByOperatorID: operatorID,
-					}, c.now())
-				},
-			)
+			command := board.RegisterCommand{
+				BoardID:                boardID,
+				PublicID:               publicID,
+				Name:                   name,
+				Rules:                  rules.Size,
+				RegisteredByOperatorID: operatorID,
+			}
+			saved, err := domain.ExecuteOnce(ctx, c.store, command, c.now())
 			if err != nil {
 				return ChangedBoard{}, err
 			}
@@ -191,16 +187,12 @@ func (c *BoardHandler) Rename(
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, board.BoardRenameBoundary(boardID, name), revision,
-		func(state board.BoardRenameState) ([]domain.Event, error) {
-			return board.DecideBoardRename(state, board.BoardRenameCommand{
-				BoardID:             boardID,
-				Name:                name,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := board.RenameCommand{
+		BoardID:             boardID,
+		Name:                name,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedBoard{}, boardError(err)
 	}
@@ -227,16 +219,12 @@ func (c *BoardHandler) ChangeLayout(
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, board.BoardChangeLayoutBoundary(boardID), revision,
-		func(state board.BoardChangeLayoutState) ([]domain.Event, error) {
-			return board.DecideBoardChangeLayout(state, board.BoardChangeLayoutCommand{
-				BoardID:             boardID,
-				Layout:              layout,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := board.ChangeLayoutCommand{
+		BoardID:             boardID,
+		Layout:              layout,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedBoard{}, boardError(err)
 	}
@@ -277,16 +265,12 @@ func (c *BoardHandler) ChangeDefaultRules(
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, board.BoardChangeDefaultRulesBoundary(boardID), revision,
-		func(state board.BoardChangeDefaultRulesState) ([]domain.Event, error) {
-			return board.DecideBoardChangeDefaultRules(state, board.BoardChangeDefaultRulesCommand{
-				BoardID:             boardID,
-				DefaultRules:        defaultRules,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := board.ChangeDefaultRulesCommand{
+		BoardID:             boardID,
+		DefaultRules:        defaultRules,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedBoard{}, boardError(err)
 	}
@@ -299,15 +283,11 @@ func (c *BoardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, board.BoardPublishBoundary(boardID), revision,
-		func(state board.BoardPublishState) ([]domain.Event, error) {
-			return board.DecideBoardPublish(state, board.BoardPublishCommand{
-				BoardID:               boardID,
-				PublishedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := board.PublishCommand{
+		BoardID:               boardID,
+		PublishedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedBoard{}, boardError(err)
 	}
@@ -320,15 +300,11 @@ func (c *BoardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64)
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, board.BoardRetireBoundary(boardID), revision,
-		func(state board.BoardRetireState) ([]domain.Event, error) {
-			return board.DecideBoardRetire(state, board.BoardRetireCommand{
-				BoardID:             boardID,
-				RetiredByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := board.RetireCommand{
+		BoardID:             boardID,
+		RetiredByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedBoard{}, boardError(err)
 	}
@@ -343,15 +319,11 @@ func (c *BoardHandler) Delete(ctx context.Context, id uuid.UUID, revision int64)
 	if err != nil {
 		return err
 	}
-	_, executed := domain.ExecuteBoundarySince(
-		ctx, c.store, board.BoardDeleteBoundary(boardID), revision,
-		func(state board.BoardDeleteState) ([]domain.Event, error) {
-			return board.DecideBoardDelete(state, board.BoardDeleteCommand{
-				BoardID:             boardID,
-				DeletedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := board.DeleteCommand{
+		BoardID:             boardID,
+		DeletedByOperatorID: operatorID,
+	}
+	_, executed := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	return boardError(executed)
 }
 
@@ -381,6 +353,8 @@ func boardError(err error) error {
 	switch {
 	case errors.Is(err, board.ErrBoardNotFound):
 		return ErrBoardNotFound
+	case errors.Is(err, board.ErrBoardDeleted):
+		return ErrBoardDeleted
 	case errors.Is(err, board.ErrNameAlreadyRegistered):
 		return ErrBoardNameAlreadyInUse
 	case errors.Is(err, board.ErrNotDraft):

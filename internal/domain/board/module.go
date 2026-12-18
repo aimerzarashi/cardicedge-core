@@ -7,17 +7,17 @@ func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
 		TagTypes: []domain.TagType{
-			boardLayoutSpecTagType, boardDefaultRulesSpecTagType, boardLifecycleTagType, boardNameTagType, boardNameOwnerTagType,
+			layoutSpecTagType, defaultRulesSpecTagType, lifecycleTagType, nameTagType, nameOwnerTagType,
 		},
 		EventTypes: []domain.EventTypeDef{
-			{Name: boardRegisteredEventName, Decode: decodeBoardRegisteredEvent},
-			{Name: boardLayoutChangedEventName, Decode: decodeBoardLayoutChangedEvent},
-			{Name: boardDefaultRulesChangedEventName, Decode: decodeBoardDefaultRulesChangedEvent},
-			{Name: boardPublishedEventName, Decode: decodeBoardPublishedEvent},
-			{Name: boardRetiredEventName, Decode: decodeBoardRetiredEvent},
-			{Name: boardDeletedEventName, Decode: decodeBoardDeletedEvent},
-			{Name: boardNameRegisteredEventName, Decode: decodeBoardNameRegisteredEvent},
-			{Name: boardNameChangedEventName, Decode: decodeBoardNameChangedEvent},
+			{Name: registeredEventName, Decode: decodeBoardRegisteredEvent},
+			{Name: layoutChangedEventName, Decode: decodeBoardLayoutChangedEvent},
+			{Name: defaultRulesChangedEventName, Decode: decodeBoardDefaultRulesChangedEvent},
+			{Name: publishedEventName, Decode: decodeBoardPublishedEvent},
+			{Name: retiredEventName, Decode: decodeBoardRetiredEvent},
+			{Name: deletedEventName, Decode: decodeBoardDeletedEvent},
+			{Name: nameRegisteredEventName, Decode: decodeBoardNameRegisteredEvent},
+			{Name: nameChangedEventName, Decode: decodeBoardNameChangedEvent},
 		},
 	}
 }

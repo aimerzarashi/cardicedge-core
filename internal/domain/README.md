@@ -160,7 +160,7 @@ Go の名前にもパッケージのリソースの頭を付けない（`grantde
 
 ## DCB の制御
 
-2026-12-18 オーナー（core#229）。card・grantdeck・operator・gamerule・studiorule が新しい形で、ほかのパッケージは移している途中（境界 `Boundary` の形。2 段目で移して `Boundary` を消す）。
+2026-12-18 オーナー（core#229）。card・grantdeck・operator・gamerule・studiorule・board・npcdeck・npcmindset が新しい形で、ほかのパッケージは移している途中（境界 `Boundary` の形。2 段目で移して `Boundary` を消す）。
 
 矢印は「もとにするもの」への向き（A → B は、A が B から作られる・B をもとに動く）、番号は流れの順。load・save は domain の外（イベントストア）で、流れ（`ExecuteSince`・`ExecuteOnce`）がつなぐ。
 

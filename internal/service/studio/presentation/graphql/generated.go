@@ -106,6 +106,10 @@ type ComplexityRoot struct {
 		TargetMagic          func(childComplexity int) int
 	}
 
+	BoardDeletedError struct {
+		Message func(childComplexity int) int
+	}
+
 	BoardNameAlreadyInUseError struct {
 		Message func(childComplexity int) int
 	}
@@ -699,6 +703,10 @@ type ComplexityRoot struct {
 		PageInfo func(childComplexity int) int
 	}
 
+	NpcDeckDeletedError struct {
+		Message func(childComplexity int) int
+	}
+
 	NpcDeckEdge struct {
 		Cursor func(childComplexity int) int
 		Node   func(childComplexity int) int
@@ -740,6 +748,10 @@ type ComplexityRoot struct {
 	NpcMindsetCriterionWeight struct {
 		Criterion func(childComplexity int) int
 		Weight    func(childComplexity int) int
+	}
+
+	NpcMindsetDeletedError struct {
+		Message func(childComplexity int) int
 	}
 
 	NpcMindsetEdge struct {
@@ -1541,6 +1553,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.BoardDefaultRules.TargetMagic(childComplexity), true
+
+	case "BoardDeletedError.message":
+		if e.ComplexityRoot.BoardDeletedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BoardDeletedError.Message(childComplexity), true
 
 	case "BoardNameAlreadyInUseError.message":
 		if e.ComplexityRoot.BoardNameAlreadyInUseError.Message == nil {
@@ -3688,6 +3707,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.NpcDeckConnection.PageInfo(childComplexity), true
 
+	case "NpcDeckDeletedError.message":
+		if e.ComplexityRoot.NpcDeckDeletedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcDeckDeletedError.Message(childComplexity), true
+
 	case "NpcDeckEdge.cursor":
 		if e.ComplexityRoot.NpcDeckEdge.Cursor == nil {
 			break
@@ -3809,6 +3835,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcMindsetCriterionWeight.Weight(childComplexity), true
+
+	case "NpcMindsetDeletedError.message":
+		if e.ComplexityRoot.NpcMindsetDeletedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcMindsetDeletedError.Message(childComplexity), true
 
 	case "NpcMindsetEdge.cursor":
 		if e.ComplexityRoot.NpcMindsetEdge.Cursor == nil {
@@ -8390,6 +8423,29 @@ func (ec *executionContext) _BoardDefaultRules_lapBonusPerTerritory(ctx context.
 }
 func (ec *executionContext) fieldContext_BoardDefaultRules_lapBonusPerTerritory(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("BoardDefaultRules", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BoardDeletedError_message(ctx context.Context, field graphql.CollectedField, obj *model.BoardDeletedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BoardDeletedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BoardDeletedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BoardDeletedError", field, false, false, "String")
 }
 
 func (ec *executionContext) _BoardNameAlreadyInUseError_message(ctx context.Context, field graphql.CollectedField, obj *model.BoardNameAlreadyInUseError) (ret graphql.Marshaler) {
@@ -16604,6 +16660,29 @@ func (ec *executionContext) fieldContext_NpcDeckConnection_pageInfo(_ context.Co
 	return fc, nil
 }
 
+func (ec *executionContext) _NpcDeckDeletedError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeckDeletedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NpcDeckDeletedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NpcDeckDeletedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcDeckDeletedError", field, false, false, "String")
+}
+
 func (ec *executionContext) _NpcDeckEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeckEdge) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -17084,6 +17163,29 @@ func (ec *executionContext) _NpcMindsetCriterionWeight_weight(ctx context.Contex
 }
 func (ec *executionContext) fieldContext_NpcMindsetCriterionWeight_weight(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("NpcMindsetCriterionWeight", field, false, false, "Int")
+}
+
+func (ec *executionContext) _NpcMindsetDeletedError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindsetDeletedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NpcMindsetDeletedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NpcMindsetDeletedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcMindsetDeletedError", field, false, false, "String")
 }
 
 func (ec *executionContext) _NpcMindsetEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindsetEdge) (ret graphql.Marshaler) {
@@ -28273,6 +28375,13 @@ func (ec *executionContext) _ChangeBoardDefaultRulesResult(ctx context.Context, 
 			return graphql.Null
 		}
 		return ec._BoardNotFoundError(ctx, sel, obj)
+	case model.BoardDeletedError:
+		return ec._BoardDeletedError(ctx, sel, &obj)
+	case *model.BoardDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardDeletedError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -28321,6 +28430,13 @@ func (ec *executionContext) _ChangeBoardLayoutResult(ctx context.Context, sel as
 			return graphql.Null
 		}
 		return ec._BoardNotFoundError(ctx, sel, obj)
+	case model.BoardDeletedError:
+		return ec._BoardDeletedError(ctx, sel, &obj)
+	case *model.BoardDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardDeletedError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -28986,6 +29102,13 @@ func (ec *executionContext) _DeleteBoardResult(ctx context.Context, sel ast.Sele
 			return graphql.Null
 		}
 		return ec._BoardNotDraftError(ctx, sel, obj)
+	case model.BoardDeletedError:
+		return ec._BoardDeletedError(ctx, sel, &obj)
+	case *model.BoardDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardDeletedError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -29123,6 +29246,13 @@ func (ec *executionContext) _DeleteNpcDeckResult(ctx context.Context, sel ast.Se
 			return graphql.Null
 		}
 		return ec._NpcDeckNotDraftError(ctx, sel, obj)
+	case model.NpcDeckDeletedError:
+		return ec._NpcDeckDeletedError(ctx, sel, &obj)
+	case *model.NpcDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcDeckDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -29171,6 +29301,13 @@ func (ec *executionContext) _DeleteNpcMindsetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotDraftError(ctx, sel, obj)
+	case model.NpcMindsetDeletedError:
+		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
+	case *model.NpcMindsetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcMindsetDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -29945,6 +30082,13 @@ func (ec *executionContext) _PublishBoardResult(ctx context.Context, sel ast.Sel
 			return graphql.Null
 		}
 		return ec._BoardNotFoundError(ctx, sel, obj)
+	case model.BoardDeletedError:
+		return ec._BoardDeletedError(ctx, sel, &obj)
+	case *model.BoardDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardDeletedError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -30116,6 +30260,13 @@ func (ec *executionContext) _PublishNpcDeckResult(ctx context.Context, sel ast.S
 			return graphql.Null
 		}
 		return ec._NpcDeckNotFoundError(ctx, sel, obj)
+	case model.NpcDeckDeletedError:
+		return ec._NpcDeckDeletedError(ctx, sel, &obj)
+	case *model.NpcDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcDeckDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -30157,6 +30308,13 @@ func (ec *executionContext) _PublishNpcMindsetResult(ctx context.Context, sel as
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
+	case model.NpcMindsetDeletedError:
+		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
+	case *model.NpcMindsetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcMindsetDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -30718,6 +30876,13 @@ func (ec *executionContext) _RenameBoardResult(ctx context.Context, sel ast.Sele
 			return graphql.Null
 		}
 		return ec._BoardNameAlreadyInUseError(ctx, sel, obj)
+	case model.BoardDeletedError:
+		return ec._BoardDeletedError(ctx, sel, &obj)
+	case *model.BoardDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardDeletedError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -30938,6 +31103,13 @@ func (ec *executionContext) _RenameNpcDeckResult(ctx context.Context, sel ast.Se
 			return graphql.Null
 		}
 		return ec._NpcDeckNameAlreadyInUseError(ctx, sel, obj)
+	case model.NpcDeckDeletedError:
+		return ec._NpcDeckDeletedError(ctx, sel, &obj)
+	case *model.NpcDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcDeckDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -30993,6 +31165,13 @@ func (ec *executionContext) _RenameNpcMindsetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._NpcMindsetNameAlreadyInUseError(ctx, sel, obj)
+	case model.NpcMindsetDeletedError:
+		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
+	case *model.NpcMindsetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcMindsetDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31103,6 +31282,13 @@ func (ec *executionContext) _RetireBoardResult(ctx context.Context, sel ast.Sele
 			return graphql.Null
 		}
 		return ec._BoardNotFoundError(ctx, sel, obj)
+	case model.BoardDeletedError:
+		return ec._BoardDeletedError(ctx, sel, &obj)
+	case *model.BoardDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardDeletedError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -31288,6 +31474,13 @@ func (ec *executionContext) _RetireNpcDeckResult(ctx context.Context, sel ast.Se
 			return graphql.Null
 		}
 		return ec._NpcDeckNotFoundError(ctx, sel, obj)
+	case model.NpcDeckDeletedError:
+		return ec._NpcDeckDeletedError(ctx, sel, &obj)
+	case *model.NpcDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcDeckDeletedError(ctx, sel, obj)
 	case model.InvalidNpcDeckStatusTransitionError:
 		return ec._InvalidNpcDeckStatusTransitionError(ctx, sel, &obj)
 	case *model.InvalidNpcDeckStatusTransitionError:
@@ -31336,6 +31529,13 @@ func (ec *executionContext) _RetireNpcMindsetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
+	case model.NpcMindsetDeletedError:
+		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
+	case *model.NpcMindsetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcMindsetDeletedError(ctx, sel, obj)
 	case model.InvalidNpcMindsetStatusTransitionError:
 		return ec._InvalidNpcMindsetStatusTransitionError(ctx, sel, &obj)
 	case *model.InvalidNpcMindsetStatusTransitionError:
@@ -31590,6 +31790,13 @@ func (ec *executionContext) _SetNpcDeckCardCountsResult(ctx context.Context, sel
 			return graphql.Null
 		}
 		return ec._NpcDeckNotFoundError(ctx, sel, obj)
+	case model.NpcDeckDeletedError:
+		return ec._NpcDeckDeletedError(ctx, sel, &obj)
+	case *model.NpcDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcDeckDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31638,6 +31845,13 @@ func (ec *executionContext) _SetNpcMindsetActionWeightsResult(ctx context.Contex
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
+	case model.NpcMindsetDeletedError:
+		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
+	case *model.NpcMindsetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcMindsetDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31686,6 +31900,13 @@ func (ec *executionContext) _SetNpcMindsetCriterionWeightsResult(ctx context.Con
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
+	case model.NpcMindsetDeletedError:
+		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
+	case *model.NpcMindsetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcMindsetDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -32429,6 +32650,39 @@ func (ec *executionContext) _BoardDefaultRules(ctx context.Context, sel ast.Sele
 			}
 		case "lapBonusPerTerritory":
 			out.Values[i] = ec._BoardDefaultRules_lapBonusPerTerritory(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var boardDeletedErrorImplementors = []string{"BoardDeletedError", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "PublishBoardResult", "RetireBoardResult"}
+
+func (ec *executionContext) _BoardDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.BoardDeletedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, boardDeletedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BoardDeletedError")
+		case "message":
+			out.Values[i] = ec._BoardDeletedError_message(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -36861,6 +37115,39 @@ func (ec *executionContext) _NpcDeckConnection(ctx context.Context, sel ast.Sele
 	return out
 }
 
+var npcDeckDeletedErrorImplementors = []string{"NpcDeckDeletedError", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "PublishNpcDeckResult", "RetireNpcDeckResult"}
+
+func (ec *executionContext) _NpcDeckDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcDeckDeletedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, npcDeckDeletedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NpcDeckDeletedError")
+		case "message":
+			out.Values[i] = ec._NpcDeckDeletedError_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var npcDeckEdgeImplementors = []string{"NpcDeckEdge"}
 
 func (ec *executionContext) _NpcDeckEdge(ctx context.Context, sel ast.SelectionSet, obj *model.NpcDeckEdge) graphql.Marshaler {
@@ -37160,6 +37447,39 @@ func (ec *executionContext) _NpcMindsetCriterionWeight(ctx context.Context, sel 
 			}
 		case "weight":
 			out.Values[i] = ec._NpcMindsetCriterionWeight_weight(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var npcMindsetDeletedErrorImplementors = []string{"NpcMindsetDeletedError", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "PublishNpcMindsetResult", "RetireNpcMindsetResult"}
+
+func (ec *executionContext) _NpcMindsetDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcMindsetDeletedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, npcMindsetDeletedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NpcMindsetDeletedError")
+		case "message":
+			out.Values[i] = ec._NpcMindsetDeletedError_message(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

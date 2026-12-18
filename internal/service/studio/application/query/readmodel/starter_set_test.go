@@ -155,7 +155,7 @@ func TestStarterSet_DeletedMarksRowDeleted(t *testing.T) {
 }
 
 func TestStarterSet_IgnoresEventsOfOtherResources(t *testing.T) {
-	state := readmodel.StarterSet{}.Evolve(5, &board.BoardNameRegisteredEvent{
+	state := readmodel.StarterSet{}.Evolve(5, &board.NameRegisteredEvent{
 		EventMeta: domain.NewEventMeta(starterSetRegisteredAt), Name: boardtest.Name(t, "草原"), BoardID: boardtest.ID(t, 1),
 	})
 

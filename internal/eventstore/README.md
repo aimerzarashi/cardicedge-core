@@ -104,7 +104,7 @@ DDL と、人が調べるための view（`domain_events_view` 等。タグを `
 → Decide（イベントを作る。版は付けない）→ store.Save(ctx, 読んだイベントと出すイベントから作った保存の条件, events)
 ```
 
-2026-12-18 に、境界（`domain.Boundary`）と Decide の関数を分ける形から、コマンドがタグ・Evolve・Decide を持つ形に変えた（core#229。考え方は [domain の README](../domain/README.md) の「DCB の制御」）。card・grantdeck・operator・gamerule・studiorule が新しい形で、ほかのパッケージは移している途中（境界と `ExecuteBoundarySince`・`ExecuteBoundary`・`ExecuteBoundaryOnce`。core#228 の形）。
+2026-12-18 に、境界（`domain.Boundary`）と Decide の関数を分ける形から、コマンドがタグ・Evolve・Decide を持つ形に変えた（core#229。考え方は [domain の README](../domain/README.md) の「DCB の制御」）。card・grantdeck・operator・gamerule・studiorule・board・npcdeck・npcmindset が新しい形で、ほかのパッケージは移している途中（境界と `ExecuteBoundarySince`・`ExecuteBoundary`・`ExecuteBoundaryOnce`。core#228 の形）。
 
 - コマンドと State・Evolve・Decide は 1 対 1 対 1。コマンド（`domain.Command[S]`）は、ドメインのパッケージの `dcb_<コマンド>.go` に、State と並べて置く（ファイルの分け方は [domain の README](../domain/README.md) の「パッケージの中のファイル」）（`card.PublishCommand`・`grantdeck.SetCardCountsCommand` 等）
 - コマンドは、読むタグを 2 つに分けて持つ: revision のタグ（自分の entity のタグ。画面の revision と比べる）と参照のタグ（ほかの entity のイベントも載るタグ。比べない）。流れは 2 つを合わせて 1 回で読む。書くタグはコマンドに言わせず、イベントの型が `WriteTags()` で決める
@@ -193,7 +193,7 @@ registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) 
 - 確かめるのは、書くタグの行を入れた後。書くタグで先の取引の確定を待った後に確かめるので、読んでから確定するまでの隙間が狭まる。隙間は残る（同時に確定する取引どうしは、互いの行を見ずに通りうる）。取引の分離のレベルは READ COMMITTED のままにし、すり抜けは保存の時点で無くそうとしない。最終的に対象を選ぶとき（選べないようにする）・使う直前のコマンドを最後の確かめとして、そこで弾く（2026-12-14 オーナー）。読むタグは、その手前で狭める役目
 - 読むタグに書こうとするのはコードの誤りで、`ErrUnreadTag` にする（書くタグと読むタグは重ねない）
 - どの判断に使うかは、境界を決めるときに 1 つずつ決める。今使っているのは、別のリソースを新しく入れる・割り当てる操作で、相手のライフサイクルのタグを読み、新しく入れるものが公開中かを確かめる（core#228。2026-12-14 オーナー）
-  - 配布デッキ・NPC のデッキの枚数の変更（`grantdeck.SetCardCountsCommand` の参照のタグ・`npcdeck.NPCDeckSetCardCountsBoundary`）: 入れるカードの `card.LifecycleTag`
+  - 配布デッキ・NPC のデッキの枚数の変更（`grantdeck.SetCardCountsCommand` の参照のタグ・`npcdeck.SetCardCountsCommand` の参照のタグ）: 入れるカードの `card.LifecycleTag`
   - NPC のアバターの割り当て（`npcavatar.NPCAvatarSetDecksBoundary`・`NPCAvatarSetMindsetsBoundary`）: NPC のデッキ・思考パターンのライフサイクルのタグ
   - スターターセットの割り当て（`starterset.StarterSetSetGrantDecksBoundary` 等）: 配布デッキ・ボード・NPC のアバターのライフサイクルのタグ
 - どれが新しく入れるものかは読んだ後でないと分からないので、入力のものをすべて読む。すでに入っているものは使用不可でも残せるので、その状態が変わって衝突しても、読み直せば同じ判断になる（やり直しが 1 回増えるだけ）

@@ -307,7 +307,7 @@ func TestStarterSetSetAssignmentsBoundaries_ReadTheCounterpartLifecycleWithoutWr
 	unlockBoardsLoaded := load(unlockBoards, history...)
 	unlockNPCAvatarsLoaded := load(unlockNPCAvatars, history...)
 
-	grantDeckTag, boardTag, npcAvatarTag := grantdeck.LifecycleTag(grantdecktest.ID(t, 1)), board.BoardLifecycleTag(boardtest.ID(t, 1)),
+	grantDeckTag, boardTag, npcAvatarTag := grantdeck.LifecycleTag(grantdecktest.ID(t, 1)), board.LifecycleTag(boardtest.ID(t, 1)),
 		npcavatar.NPCAvatarLifecycleTag(npcavatartest.ID(t, 1))
 	require.Equal(t, domain.Versions{grantDeckTag: 2}, grantDecks.Condition(grantDecksLoaded).Read)
 	require.Equal(t, domain.Versions{boardTag: 2}, unlockBoards.Condition(unlockBoardsLoaded).Read)

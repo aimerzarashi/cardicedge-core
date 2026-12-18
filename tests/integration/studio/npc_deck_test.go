@@ -415,7 +415,7 @@ func TestNpcDeckMutations_ReturnRevisionConflictWhenNpcDeckChangedAfterRevision(
 		{name: "delete_after_counts", stale: countsChanged, mutation: deleteNpcDeckMutation, field: "deleteNpcDeck"},
 		{name: "publish_after_status", stale: statusChanged, mutation: publishNpcDeckMutation, field: "publishNpcDeck"},
 		{name: "retire_after_status", stale: statusChanged, mutation: retireNpcDeckMutation, field: "retireNpcDeck"},
-		{name: "delete_after_status", stale: statusChanged, mutation: deleteNpcDeckMutation, field: "deleteNpcDeck"},
+		{name: "set_card_counts_after_status", stale: statusChanged, mutation: setNpcDeckCardCountsMutation, field: "setNpcDeckCardCounts", extra: map[string]any{"cards": []any{cardCount(cardID, 1)}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -426,19 +426,19 @@ func TestNpcDeckMutations_ReturnRevisionConflictWhenNpcDeckChangedAfterRevision(
 	}
 }
 
-// 枚数と状態は別の境界なので、互いの変更で revision を古くしない
-func TestNpcDeckMutations_CountsAndStatusDoNotConflict(t *testing.T) {
+// 公開は枚数のタグを読まないので、枚数の変更で revision を古くしない
+func TestNpcDeckMutations_CountsChangeDoesNotStalePublish(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
 	cardID := registerPublishedCreature(t, token, "ドラゴン-"+id)["id"]
 	npcDeck := registerNpcDeck(t, token, "初心者-"+id)
 
-	published := publishNpcDeck(t, token, npcDeck)
 	counted := setNpcDeckCardCounts(t, token, npcDeck, cardCount(cardID, 1))
+	published := publishNpcDeck(t, token, npcDeck)
 
-	require.Equal(t, "PublishNpcDeckSuccess", published["__typename"])
 	require.Equal(t, "SetNpcDeckCardCountsSuccess", counted["__typename"])
+	require.Equal(t, "PublishNpcDeckSuccess", published["__typename"])
 }
 
 // 名前の変更は、名前を変える操作と削除の revision を古くする
@@ -542,4 +542,19 @@ func TestNpcDeckOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testing.
 			require.Equal(t, tt.want, body["data"].(map[string]any)[tt.field].(map[string]any)["__typename"])
 		})
 	}
+}
+
+// 削除した NPC のデッキへの操作は、削除の前に見た revision でも、登録していない ID と分けて削除済みを返す
+func TestNpcDeckMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	id := testhelper.UniqueID(t)
+	npcDeck := registerNpcDeck(t, token, "初心者-"+id)
+	require.Equal(t, "DeleteNpcDeckSuccess", deleteNpcDeck(t, token, npcDeck)["__typename"])
+
+	renamed := renameNpcDeck(t, token, npcDeck, "中級者-"+id)
+	published := publishNpcDeck(t, token, npcDeck)
+
+	require.Equal(t, "NpcDeckDeletedError", renamed["__typename"])
+	require.Equal(t, "NpcDeckDeletedError", published["__typename"])
 }

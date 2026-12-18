@@ -56,45 +56,54 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	return recorded
 }
 
-// Load と同じく、境界のタグのどれかを持つイベントだけを返す
-func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+// Load と同じく、コマンドが読むタグのどれかを持つイベントだけを返す
+func load[S any](command domain.Command[S], history ...domain.Event) []domain.RecordedEvent {
+	readTags := slices.Concat(command.RevisionTags(), command.ReferenceTags())
 	var events []domain.RecordedEvent
 	for _, recorded := range recordedEvents(history...) {
-		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(readTags, tag) }) {
 			events = append(events, recorded)
 		}
 	}
 	return events
 }
 
-func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
+func evolve[S any](t *testing.T, command domain.Command[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := b.Evolve(load(b, history...))
+	state, err := command.Evolve(load(command, history...))
 	require.NoError(t, err)
 	return state
 }
 
-// history の後に、境界を読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
-func decide[S, C any](t *testing.T, b domain.Boundary[S], decideFunc func(S, C, time.Time) ([]domain.Event, error), cmd C, history ...domain.Event) []domain.Event {
+// history の後に、コマンドが読んで判断する（判断の誤りを確かめるテストは decideError）
+func decide[S any](t *testing.T, command domain.Command[S], history ...domain.Event) []domain.Event {
 	t.Helper()
-	events, err := decideFunc(evolve(t, b, history...), cmd, changedAt)
+	events, err := command.Decide(evolve(t, command, history...), changedAt)
 	require.NoError(t, err)
 	return events
+}
+
+func decideError[S any](t *testing.T, command domain.Command[S], history ...domain.Event) error {
+	t.Helper()
+	_, err := command.Decide(evolve(t, command, history...), changedAt)
+	return err
 }
 
 func then(history []domain.Event, events []domain.Event) []domain.Event {
 	return append(slices.Clone(history), events...)
 }
 
-func (f fixture) registerCommand(name npcmindset.Name) npcmindset.NPCMindsetRegisterCommand {
-	return npcmindset.NPCMindsetRegisterCommand{NPCMindsetID: f.id, PublicID: publicID, Name: name, RegisteredByOperatorID: f.operatorID}
-}
-
 // 登録した後の記録（登録と名前の登録の 2 つのイベント）
 func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	mindsetName := npcmindsettest.Name(t, name)
-	return decide(t, npcmindset.NPCMindsetRegisterBoundary(f.id, mindsetName), npcmindset.DecideNPCMindsetRegister, f.registerCommand(mindsetName), history...)
+	return decide(t, f.registerCommand(t, name), history...)
+}
+
+func (f fixture) registerCommand(t *testing.T, name string) npcmindset.RegisterCommand {
+	t.Helper()
+	return npcmindset.RegisterCommand{
+		NPCMindsetID: f.id, PublicID: publicID, Name: npcmindsettest.Name(t, name), RegisteredByOperatorID: f.operatorID,
+	}
 }
 
 func (f fixture) draft(t *testing.T) []domain.Event {
@@ -108,68 +117,103 @@ func (f fixture) published(t *testing.T) []domain.Event {
 	return then(history, f.publish(t, history...))
 }
 
+func (f fixture) retired(t *testing.T) []domain.Event {
+	t.Helper()
+	history := f.published(t)
+	return then(history, f.retire(t, history...))
+}
+
+// 削除した後の記録
+func (f fixture) deleted(t *testing.T) []domain.Event {
+	t.Helper()
+	history := f.draft(t)
+	return then(history, f.delete(t, history...))
+}
+
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(
-		t, npcmindset.NPCMindsetPublishBoundary(f.id), npcmindset.DecideNPCMindsetPublish,
-		npcmindset.NPCMindsetPublishCommand{NPCMindsetID: f.id, PublishedByOperatorID: f.operatorID}, history...,
-	)
+	return decide(t, f.publishCommand(), history...)
+}
+
+func (f fixture) publishCommand() npcmindset.PublishCommand {
+	return npcmindset.PublishCommand{NPCMindsetID: f.id, PublishedByOperatorID: f.operatorID}
 }
 
 func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(
-		t, npcmindset.NPCMindsetRetireBoundary(f.id), npcmindset.DecideNPCMindsetRetire,
-		npcmindset.NPCMindsetRetireCommand{NPCMindsetID: f.id, RetiredByOperatorID: f.operatorID}, history...,
-	)
+	return decide(t, f.retireCommand(), history...)
+}
+
+func (f fixture) retireCommand() npcmindset.RetireCommand {
+	return npcmindset.RetireCommand{NPCMindsetID: f.id, RetiredByOperatorID: f.operatorID}
 }
 
 func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(
-		t, npcmindset.NPCMindsetDeleteBoundary(f.id), npcmindset.DecideNPCMindsetDelete,
-		npcmindset.NPCMindsetDeleteCommand{NPCMindsetID: f.id, DeletedByOperatorID: f.operatorID}, history...,
-	)
+	return decide(t, f.deleteCommand(), history...)
+}
+
+func (f fixture) deleteCommand() npcmindset.DeleteCommand {
+	return npcmindset.DeleteCommand{NPCMindsetID: f.id, DeletedByOperatorID: f.operatorID}
 }
 
 func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	mindsetName := npcmindsettest.Name(t, name)
-	return decide(
-		t, npcmindset.NPCMindsetRenameBoundary(f.id, mindsetName), npcmindset.DecideNPCMindsetRename,
-		npcmindset.NPCMindsetRenameCommand{NPCMindsetID: f.id, Name: mindsetName, ChangedByOperatorID: f.operatorID}, history...,
-	)
+	return decide(t, f.renameCommand(t, name), history...)
 }
 
-func (f fixture) setActionWeights(t *testing.T, weights npcmindset.ActionWeights, history ...domain.Event) []domain.Event {
+func (f fixture) renameCommand(t *testing.T, name string) npcmindset.RenameCommand {
 	t.Helper()
-	return decide(
-		t, npcmindset.NPCMindsetSetActionWeightsBoundary(f.id), npcmindset.DecideNPCMindsetSetActionWeights,
-		npcmindset.NPCMindsetSetActionWeightsCommand{NPCMindsetID: f.id, ActionWeights: weights, ChangedByOperatorID: f.operatorID}, history...,
-	)
+	return npcmindset.RenameCommand{
+		NPCMindsetID: f.id, Name: npcmindsettest.Name(t, name), ChangedByOperatorID: f.operatorID,
+	}
 }
 
-func (f fixture) setCriterionWeights(t *testing.T, weights npcmindset.CriterionWeights, history ...domain.Event) []domain.Event {
+func (f fixture) setActionWeights(
+	t *testing.T, weights npcmindset.ActionWeights, history ...domain.Event,
+) []domain.Event {
 	t.Helper()
-	return decide(
-		t, npcmindset.NPCMindsetSetCriterionWeightsBoundary(f.id), npcmindset.DecideNPCMindsetSetCriterionWeights,
-		npcmindset.NPCMindsetSetCriterionWeightsCommand{NPCMindsetID: f.id, CriterionWeights: weights, ChangedByOperatorID: f.operatorID}, history...,
-	)
+	return decide(t, f.setActionWeightsCommand(weights), history...)
+}
+
+func (f fixture) setActionWeightsCommand(weights npcmindset.ActionWeights) npcmindset.SetActionWeightsCommand {
+	return npcmindset.SetActionWeightsCommand{
+		NPCMindsetID: f.id, ActionWeights: weights, ChangedByOperatorID: f.operatorID,
+	}
+}
+
+func (f fixture) setCriterionWeights(
+	t *testing.T, weights npcmindset.CriterionWeights, history ...domain.Event,
+) []domain.Event {
+	t.Helper()
+	return decide(t, f.setCriterionWeightsCommand(weights), history...)
+}
+
+func (f fixture) setCriterionWeightsCommand(
+	weights npcmindset.CriterionWeights,
+) npcmindset.SetCriterionWeightsCommand {
+	return npcmindset.SetCriterionWeightsCommand{
+		NPCMindsetID: f.id, CriterionWeights: weights, ChangedByOperatorID: f.operatorID,
+	}
 }
 
 func (f fixture) status(t *testing.T, history ...domain.Event) npcmindset.Status {
 	t.Helper()
-	return evolve(t, npcmindset.NPCMindsetPublishBoundary(f.id), history...).Status
+	lifecycle, err := npcmindset.EvolveLifecycle(f.id, recordedEvents(history...))
+	require.NoError(t, err)
+	registered, ok := lifecycle.(npcmindset.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
 func (f fixture) actionWeights(t *testing.T, history ...domain.Event) npcmindset.ActionWeights {
 	t.Helper()
-	return evolve(t, npcmindset.NPCMindsetSetActionWeightsBoundary(f.id), history...).ActionWeights
+	return evolve(t, f.setActionWeightsCommand(nil), history...).ActionWeights
 }
 
 func (f fixture) criterionWeights(t *testing.T, history ...domain.Event) npcmindset.CriterionWeights {
 	t.Helper()
-	return evolve(t, npcmindset.NPCMindsetSetCriterionWeightsBoundary(f.id), history...).CriterionWeights
+	return evolve(t, f.setCriterionWeightsCommand(nil), history...).CriterionWeights
 }
 
 // 重みを変えた、種類のすべてを持つ重み

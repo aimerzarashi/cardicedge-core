@@ -36,7 +36,7 @@ func EvolveNPCAvatarSetDecks(
 	}
 	statuses := make(map[npcdeck.ID]npcdeck.Status, len(npcDeckIDs))
 	for _, npcDeckID := range npcDeckIDs {
-		status, registered, statusErr := npcdeck.EvolveNPCDeckLifecycleStatus(npcDeckID, events)
+		status, registered, statusErr := npcdeck.EvolveLifecycleStatus(npcDeckID, events)
 		if statusErr != nil {
 			return NPCAvatarSetDecksState{}, statusErr
 		}
@@ -60,7 +60,7 @@ func EvolveNPCAvatarSetMindsets(
 	}
 	statuses := make(map[npcmindset.ID]npcmindset.Status, len(npcMindsetIDs))
 	for _, npcMindsetID := range npcMindsetIDs {
-		status, registered, statusErr := npcmindset.EvolveNPCMindsetLifecycleStatus(npcMindsetID, events)
+		status, registered, statusErr := npcmindset.EvolveLifecycleStatus(npcMindsetID, events)
 		if statusErr != nil {
 			return NPCAvatarSetMindsetsState{}, statusErr
 		}

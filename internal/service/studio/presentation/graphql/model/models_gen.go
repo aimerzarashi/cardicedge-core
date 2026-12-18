@@ -647,6 +647,24 @@ type BoardDefaultRules struct {
 	LapBonusPerTerritory int `json:"lapBonusPerTerritory"`
 }
 
+// ボードはもう削除されている（既にあるボードを指す操作でだけ返す。削除した後は、どの操作も受け付けない）
+type BoardDeletedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (BoardDeletedError) IsRenameBoardResult() {}
+
+func (BoardDeletedError) IsChangeBoardLayoutResult() {}
+
+func (BoardDeletedError) IsChangeBoardDefaultRulesResult() {}
+
+func (BoardDeletedError) IsDeleteBoardResult() {}
+
+func (BoardDeletedError) IsPublishBoardResult() {}
+
+func (BoardDeletedError) IsRetireBoardResult() {}
+
 // ボードの一覧の絞り込み
 type BoardFilter struct {
 	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
@@ -673,7 +691,7 @@ type BoardNotDraftError struct {
 
 func (BoardNotDraftError) IsDeleteBoardResult() {}
 
-// ボードが無い（削除したものを含む）
+// ボードが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）
 type BoardNotFoundError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
@@ -2430,6 +2448,22 @@ type NpcDeckConnection struct {
 
 func (NpcDeckConnection) IsNpcDecksResult() {}
 
+// NPC のデッキはもう削除されている（既にあるNPC のデッキを指す操作でだけ返す。削除した後は、どの操作も受け付けない）
+type NpcDeckDeletedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (NpcDeckDeletedError) IsRenameNpcDeckResult() {}
+
+func (NpcDeckDeletedError) IsSetNpcDeckCardCountsResult() {}
+
+func (NpcDeckDeletedError) IsDeleteNpcDeckResult() {}
+
+func (NpcDeckDeletedError) IsPublishNpcDeckResult() {}
+
+func (NpcDeckDeletedError) IsRetireNpcDeckResult() {}
+
 // NPC のデッキの一覧の 1 件と、その位置
 type NpcDeckEdge struct {
 	// この 1 件の位置（次のページを取るときに after に渡す）
@@ -2464,7 +2498,7 @@ type NpcDeckNotDraftError struct {
 
 func (NpcDeckNotDraftError) IsDeleteNpcDeckResult() {}
 
-// NPC のデッキが無い（削除したものを含む）
+// NPC のデッキが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）
 type NpcDeckNotFoundError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
@@ -2546,6 +2580,24 @@ type NpcMindsetCriterionWeightInput struct {
 	Weight int `json:"weight"`
 }
 
+// NPC の思考パターンはもう削除されている（既にあるNPC の思考パターンを指す操作でだけ返す。削除した後は、どの操作も受け付けない）
+type NpcMindsetDeletedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (NpcMindsetDeletedError) IsRenameNpcMindsetResult() {}
+
+func (NpcMindsetDeletedError) IsSetNpcMindsetActionWeightsResult() {}
+
+func (NpcMindsetDeletedError) IsSetNpcMindsetCriterionWeightsResult() {}
+
+func (NpcMindsetDeletedError) IsDeleteNpcMindsetResult() {}
+
+func (NpcMindsetDeletedError) IsPublishNpcMindsetResult() {}
+
+func (NpcMindsetDeletedError) IsRetireNpcMindsetResult() {}
+
 // NPC の思考パターンの一覧の 1 件と、その位置
 type NpcMindsetEdge struct {
 	// この 1 件の位置（次のページを取るときに after に渡す）
@@ -2580,7 +2632,7 @@ type NpcMindsetNotDraftError struct {
 
 func (NpcMindsetNotDraftError) IsDeleteNpcMindsetResult() {}
 
-// NPC の思考パターンが無い（削除したものを含む）
+// NPC の思考パターンが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）
 type NpcMindsetNotFoundError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`

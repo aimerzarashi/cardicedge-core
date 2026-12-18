@@ -271,8 +271,8 @@ func TestNPCAvatarSetDecksBoundary_ReadsTheDeckLifecycleWithoutWritingOrComparin
 
 	loaded := load(b, history...)
 
-	require.Equal(t, domain.Versions{npcdeck.NPCDeckLifecycleTag(npcdecktest.ID(t, 1)): 2}, b.Condition(loaded).Read)
-	require.NotContains(t, b.Condition(loaded).Write, npcdeck.NPCDeckLifecycleTag(npcdecktest.ID(t, 1)))
+	require.Equal(t, domain.Versions{npcdeck.LifecycleTag(npcdecktest.ID(t, 1)): 2}, b.Condition(loaded).Read)
+	require.NotContains(t, b.Condition(loaded).Write, npcdeck.LifecycleTag(npcdecktest.ID(t, 1)))
 	require.Equal(t, int64(1), b.Condition(loaded).Write[npcavatar.NPCAvatarDecksSpecTag(f.id)])
 	require.Equal(t, int64(1), b.Position(loaded))
 }
@@ -284,8 +284,8 @@ func TestNPCAvatarSetMindsetsBoundary_ReadsTheMindsetLifecycleWithoutWritingOrCo
 
 	loaded := load(b, history...)
 
-	require.Equal(t, domain.Versions{npcmindset.NPCMindsetLifecycleTag(npcmindsettest.ID(t, 1)): 2}, b.Condition(loaded).Read)
-	require.NotContains(t, b.Condition(loaded).Write, npcmindset.NPCMindsetLifecycleTag(npcmindsettest.ID(t, 1)))
+	require.Equal(t, domain.Versions{npcmindset.LifecycleTag(npcmindsettest.ID(t, 1)): 2}, b.Condition(loaded).Read)
+	require.NotContains(t, b.Condition(loaded).Write, npcmindset.LifecycleTag(npcmindsettest.ID(t, 1)))
 	require.Equal(t, int64(1), b.Condition(loaded).Write[npcavatar.NPCAvatarMindsetsSpecTag(f.id)])
 	require.Equal(t, int64(1), b.Position(loaded))
 }

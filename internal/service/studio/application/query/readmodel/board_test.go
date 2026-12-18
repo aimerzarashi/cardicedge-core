@@ -27,11 +27,11 @@ func TestBoard_RegisteredAndNameEventsMakeEmptyDraftRow(t *testing.T) {
 	boardID := boardtest.ID(t, 1)
 
 	state := readmodel.Board{}.
-		Evolve(5, &board.BoardRegisteredEvent{
+		Evolve(5, &board.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(boardRegisteredAt), BoardID: boardID, PublicID: publicID,
 			Width: boardtest.Width(t, 8), Height: boardtest.Height(t, 6), DefaultRules: board.InitialDefaultRules(), RegisteredByOperatorID: by,
 		}).
-		Evolve(6, &board.BoardNameRegisteredEvent{EventMeta: domain.NewEventMeta(boardRegisteredAt), Name: boardtest.Name(t, "Ｆire 草原"), BoardID: boardID})
+		Evolve(6, &board.NameRegisteredEvent{EventMeta: domain.NewEventMeta(boardRegisteredAt), Name: boardtest.Name(t, "Ｆire 草原"), BoardID: boardID})
 
 	require.Equal(t, publicID, state.BoardID)
 	require.Equal(t, "fire 草原", state.SortName)
@@ -66,7 +66,7 @@ func TestBoard_LaterEventsAdvanceRevision(t *testing.T) {
 		rules  board.DefaultRules
 	}{
 		"name_changed": {
-			event: &board.BoardNameChangedEvent{
+			event: &board.NameChangedEvent{
 				EventMeta: domain.NewEventMeta(boardChangedAt), PreviousName: boardtest.Name(t, "草原"), Name: boardtest.Name(t, "Ｓand"),
 				BoardID: boardID, ChangedByOperatorID: by,
 			},
@@ -75,7 +75,7 @@ func TestBoard_LaterEventsAdvanceRevision(t *testing.T) {
 			rules:  board.InitialDefaultRules(),
 		},
 		"default_rules_changed": {
-			event: &board.BoardDefaultRulesChangedEvent{
+			event: &board.DefaultRulesChangedEvent{
 				EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, DefaultRules: rules, ChangedByOperatorID: by,
 			},
 			status: readmodel.BoardStatusDraft,
@@ -83,13 +83,13 @@ func TestBoard_LaterEventsAdvanceRevision(t *testing.T) {
 			rules:  rules,
 		},
 		"published": {
-			event:  &board.BoardPublishedEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, PublishedByOperatorID: by},
+			event:  &board.PublishedEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, PublishedByOperatorID: by},
 			status: readmodel.BoardStatusPublished,
 			name:   "草原",
 			rules:  board.InitialDefaultRules(),
 		},
 		"retired": {
-			event:  &board.BoardRetiredEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, RetiredByOperatorID: by},
+			event:  &board.RetiredEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, RetiredByOperatorID: by},
 			status: readmodel.BoardStatusRetired,
 			name:   "草原",
 			rules:  board.InitialDefaultRules(),
@@ -210,7 +210,7 @@ func TestBoard_LayoutChangeDoesNotChangeTheGivenState(t *testing.T) {
 func TestBoard_DeletedMarksRowDeleted(t *testing.T) {
 	boardID := boardtest.ID(t, 1)
 
-	state := registeredBoard(t, boardID).Evolve(9, &board.BoardDeletedEvent{
+	state := registeredBoard(t, boardID).Evolve(9, &board.DeletedEvent{
 		EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, Name: boardtest.Name(t, "草原"), DeletedByOperatorID: mustOperatorID(t, 10),
 	})
 
@@ -229,24 +229,23 @@ func TestBoard_IgnoresEventsOfOtherResources(t *testing.T) {
 func registeredBoard(t *testing.T, boardID board.ID) readmodel.Board {
 	t.Helper()
 	return readmodel.Board{}.
-		Evolve(5, &board.BoardRegisteredEvent{
+		Evolve(5, &board.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(boardRegisteredAt), BoardID: boardID, PublicID: uuid.New(),
 			Width: boardtest.Width(t, 8), Height: boardtest.Height(t, 8), DefaultRules: board.InitialDefaultRules(), RegisteredByOperatorID: mustOperatorID(t, 10),
 		}).
-		Evolve(6, &board.BoardNameRegisteredEvent{EventMeta: domain.NewEventMeta(boardRegisteredAt), Name: boardtest.Name(t, "草原"), BoardID: boardID})
+		Evolve(6, &board.NameRegisteredEvent{EventMeta: domain.NewEventMeta(boardRegisteredAt), Name: boardtest.Name(t, "草原"), BoardID: boardID})
 }
 
 // 前と後のレイアウトの差分のイベントを、domain の Decide で作る（差分の作り方を書き写さないため）
-func layoutChanged(t *testing.T, boardID board.ID, before, after board.Layout, by operator.ID) *board.BoardLayoutChangedEvent {
+func layoutChanged(t *testing.T, boardID board.ID, before, after board.Layout, by operator.ID) *board.LayoutChangedEvent {
 	t.Helper()
-	events, err := board.DecideBoardChangeLayout(
-		board.BoardChangeLayoutState{Layout: before},
-		board.BoardChangeLayoutCommand{BoardID: boardID, Layout: after, ChangedByOperatorID: by},
-		boardChangedAt,
-	)
+	command := board.ChangeLayoutCommand{BoardID: boardID, Layout: after, ChangedByOperatorID: by}
+	draft := board.Registered{Status: board.StatusDraft}
+	state := board.ChangeLayoutState{Lifecycle: draft, Layout: before}
+	events, err := command.Decide(state, boardChangedAt)
 	require.NoError(t, err)
 	require.Len(t, events, 1)
-	changed, ok := events[0].(*board.BoardLayoutChangedEvent)
+	changed, ok := events[0].(*board.LayoutChangedEvent)
 	require.True(t, ok)
 	return changed
 }

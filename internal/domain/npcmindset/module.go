@@ -7,18 +7,18 @@ func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
 		TagTypes: []domain.TagType{
-			npcMindsetActionWeightsSpecTagType, npcMindsetCriterionWeightsSpecTagType, npcMindsetLifecycleTagType,
-			npcMindsetNameTagType, npcMindsetNameOwnerTagType,
+			actionWeightsSpecTagType, criterionWeightsSpecTagType, lifecycleTagType,
+			nameTagType, nameOwnerTagType,
 		},
 		EventTypes: []domain.EventTypeDef{
-			{Name: npcMindsetRegisteredEventName, Decode: decodeNPCMindsetRegisteredEvent},
-			{Name: npcMindsetActionWeightsChangedEventName, Decode: decodeNPCMindsetActionWeightsChangedEvent},
-			{Name: npcMindsetCriterionWeightsChangedEventName, Decode: decodeNPCMindsetCriterionWeightsChangedEvent},
-			{Name: npcMindsetPublishedEventName, Decode: decodeNPCMindsetPublishedEvent},
-			{Name: npcMindsetRetiredEventName, Decode: decodeNPCMindsetRetiredEvent},
-			{Name: npcMindsetDeletedEventName, Decode: decodeNPCMindsetDeletedEvent},
-			{Name: npcMindsetNameRegisteredEventName, Decode: decodeNPCMindsetNameRegisteredEvent},
-			{Name: npcMindsetNameChangedEventName, Decode: decodeNPCMindsetNameChangedEvent},
+			{Name: registeredEventName, Decode: decodeNPCMindsetRegisteredEvent},
+			{Name: actionWeightsChangedEventName, Decode: decodeNPCMindsetActionWeightsChangedEvent},
+			{Name: criterionWeightsChangedEventName, Decode: decodeNPCMindsetCriterionWeightsChangedEvent},
+			{Name: publishedEventName, Decode: decodeNPCMindsetPublishedEvent},
+			{Name: retiredEventName, Decode: decodeNPCMindsetRetiredEvent},
+			{Name: deletedEventName, Decode: decodeNPCMindsetDeletedEvent},
+			{Name: nameRegisteredEventName, Decode: decodeNPCMindsetNameRegisteredEvent},
+			{Name: nameChangedEventName, Decode: decodeNPCMindsetNameChangedEvent},
 		},
 	}
 }
