@@ -17,25 +17,26 @@ func TestDecideRegister_RecordsDefaultSpecAndTheName(t *testing.T) {
 	require.Equal(t, []domain.Event{
 		&studiorule.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(changedAt), StudioRuleID: f.id, PublicID: publicID,
+			Name:      name(t, "デフォルト"),
 			BoardSpec: studiorule.DefaultBoardSpec(),
-		},
-		&studiorule.NameRegisteredEvent{
-			EventMeta: domain.NewEventMeta(changedAt), Name: name(t, "デフォルト"), StudioRuleID: f.id,
 		},
 	}, events)
 }
 
-func TestDecideRegister_TagsTheRuleWithLifecycleAndBoardSpec(t *testing.T) {
+func TestDecideRegister_TagsTheRuleWithLifecycleBoardSpecAndName(t *testing.T) {
 	f := newFixture(t)
 
 	events := f.registered(t)
 
 	require.ElementsMatch(
 		t,
-		[]domain.Tag{studiorule.LifecycleTag(f.id), studiorule.BoardSpecTag(f.id)},
+		[]domain.Tag{
+			studiorule.LifecycleTag(f.id),
+			studiorule.BoardSpecTag(f.id),
+			studiorule.NameTag(name(t, "デフォルト")),
+		},
 		events[0].WriteTags(),
 	)
-	require.Equal(t, []domain.Tag{studiorule.NameTag(name(t, "デフォルト"))}, events[1].WriteTags())
 }
 
 // 発行した ID のルールがもう登録されているのは、ID の使い回し（コードの誤り）

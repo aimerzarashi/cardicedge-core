@@ -17,19 +17,18 @@ func TestOperator_EvolveKeepsEmailsAndSubjectsNewestFirst(t *testing.T) {
 	publicID := uuid.New()
 	registeredAt := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
 	firstEmail := mustEmail(t, "first@example.com")
-	secondEmail := mustEmail(t, "second@example.com")
 	issuer, err := operator.NewIssuer("https://studio.example.com")
 	require.NoError(t, err)
 	subject, err := operator.NewSubject("subject-1")
 	require.NoError(t, err)
 	events := []domain.Event{
-		&operator.RegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), OperatorID: operatorID, PublicID: publicID},
-		&operator.EmailRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Email: firstEmail, OperatorID: operatorID},
+		&operator.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(registeredAt), OperatorID: operatorID, PublicID: publicID, Email: firstEmail,
+		},
 		&operator.AccountLinkedEvent{
 			EventMeta: domain.NewEventMeta(registeredAt.Add(time.Hour)),
 			Email:     firstEmail, Issuer: issuer, Subject: subject, OperatorID: operatorID,
 		},
-		&operator.EmailRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt.Add(2 * time.Hour)), Email: secondEmail, OperatorID: operatorID},
 	}
 
 	var state readmodel.Operator
@@ -37,12 +36,11 @@ func TestOperator_EvolveKeepsEmailsAndSubjectsNewestFirst(t *testing.T) {
 		state = state.Evolve(event)
 	}
 
-	updatedAt := registeredAt.Add(2 * time.Hour)
+	updatedAt := registeredAt.Add(time.Hour)
 	metadata := readmodel.OperatorMetadata{
 		RegisteredAt: registeredAt,
 		UpdatedAt:    updatedAt,
 		Emails: []readmodel.OperatorEmail{
-			{Email: "second@example.com", RegisteredAt: updatedAt},
 			{Email: "first@example.com", RegisteredAt: registeredAt},
 		},
 		Subjects: []readmodel.OperatorSubject{
@@ -57,17 +55,17 @@ func TestOperator_EvolveKeepsEmailsAndSubjectsNewestFirst(t *testing.T) {
 	}, state)
 }
 
-func TestOperator_EvolveRegisteredStartsWithEmptyLists(t *testing.T) {
+func TestOperator_EvolveRegisteredStartsWithTheEmailAndEmptySubjects(t *testing.T) {
 	registeredAt := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
 
 	state := readmodel.Operator{}.Evolve(&operator.RegisteredEvent{
 		EventMeta: domain.NewEventMeta(registeredAt), OperatorID: mustOperatorID(t, 1), PublicID: uuid.New(),
+		Email: mustEmail(t, "first@example.com"),
 	})
 
 	// 空の配列は null でなく [] で書く（読む側が null を区別しなくて済むように）
-	require.NotNil(t, state.Metadata.Emails)
+	require.Equal(t, []readmodel.OperatorEmail{{Email: "first@example.com", RegisteredAt: registeredAt}}, state.Metadata.Emails)
 	require.NotNil(t, state.Metadata.Subjects)
-	require.Empty(t, state.Metadata.Emails)
 	require.Empty(t, state.Metadata.Subjects)
 }
 

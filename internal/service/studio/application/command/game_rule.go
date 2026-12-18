@@ -63,7 +63,7 @@ type ChangedGameRule struct {
 }
 
 // 入力は名前だけで、spec は既定の値で始める（2026-12-12 オーナー。core#223）。入力の誤りは input.Errors、
-// 名前が使われていれば ErrGameRuleNameAlreadyInUse。revision は保存した最後のイベント（名前の登録）の位置
+// 名前が使われていれば ErrGameRuleNameAlreadyInUse。revision は名前も持つ登録のイベントの位置
 func (c *GameRuleHandler) Register(ctx context.Context, nameValue string) (ChangedGameRule, error) {
 	name, err := newGameRuleName(nameValue)
 	if err != nil {
@@ -202,7 +202,7 @@ func (c *GameRuleHandler) GetDefault(ctx context.Context) (gamerule.MatchSpec, e
 	if err != nil {
 		return gamerule.MatchSpec{}, err
 	}
-	// 名前を使っているルールは登録済み（名前の登録は登録と同じ保存で書く）なので、ライフサイクルは読まない
+	// 名前を使っているルールは登録済み（名前は登録のイベントが持つ）なので、ライフサイクルは読まない
 	return gamerule.EvolveMatchSpec(nameUser.GameRuleID, specLoaded)
 }
 

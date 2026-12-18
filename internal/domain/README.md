@@ -150,7 +150,7 @@ DCB で作り直したパッケージは、コマンドごとに 1 ファイル�
 | `vo.go`・`tag.go`・`error.go`・`module.go` | 値オブジェクト・タグ・エラー・種別の宣言（今までどおり） |
 | `dcb_<コマンド>_test.go` | そのコマンドのテスト。共通の部品のテストは `evolve_test.go`・`decide_test.go`・`vo_test.go` 等の対のファイル、イベントの payload の往復は `event_test.go`、道具は `helper_test.go` |
 
-Go の名前にもパッケージのリソースの頭を付けない（`grantdeck.PublishCommand`・`grantdeck.RegisteredEvent`・`grantdeck.SpecTag`。使う側はパッケージ名と合わせて読むので、頭を付けると `grantdeck.GrantDeck...` と重なるため。名前の名簿も `grantdeck.NameRegisteredEvent`・`NameTag`）。DB とログに出る文字列の名前（イベントの種別名 `"GrantDeckRegisteredEvent"`・タグの種類名 `"GrantDeckSpecTag"`）は、全体で一意にするため頭を付けたまま宣言する（2026-12-16 オーナー。core#229。2026-12-07 の「Go の名前にもリソースの名前を含める」から変えた。1 つのパッケージに複数のリソースが入る前提だったが、ファイルをコマンドごとにまとめてリソースで分けなくなったため）。
+Go の名前にもパッケージのリソースの頭を付けない（`grantdeck.PublishCommand`・`grantdeck.RegisteredEvent`・`grantdeck.SpecTag`。使う側はパッケージ名と合わせて読むので、頭を付けると `grantdeck.GrantDeck...` と重なるため。名前の名簿も `grantdeck.NameChangedEvent`・`NameTag`）。DB とログに出る文字列の名前（イベントの種別名 `"GrantDeckRegisteredEvent"`・タグの種類名 `"GrantDeckSpecTag"`）は、全体で一意にするため頭を付けたまま宣言する（2026-12-16 オーナー。core#229。2026-12-07 の「Go の名前にもリソースの名前を含める」から変えた。1 つのパッケージに複数のリソースが入る前提だったが、ファイルをコマンドごとにまとめてリソースで分けなくなったため）。
 
 どのコマンドにも共通の書き方（各ファイルに書き写さない）:
 

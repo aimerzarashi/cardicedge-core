@@ -52,9 +52,8 @@ func (o *Operators) Register(t *testing.T, emailValue string) operator.ID {
 	require.NoError(t, err)
 	loaded, err := o.store.Load(ctx, operator.EmailTag(email))
 	require.NoError(t, err)
-	// 登録のイベントのうち、アドレスの名簿のイベントが登録したオペレーターを持つ
 	for _, recorded := range loaded {
-		if registered, ok := recorded.Event.(*operator.EmailRegisteredEvent); ok {
+		if registered, ok := recorded.Event.(*operator.RegisteredEvent); ok {
 			return registered.OperatorID
 		}
 	}

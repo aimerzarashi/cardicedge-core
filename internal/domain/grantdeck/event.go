@@ -13,29 +13,36 @@ var (
 	publishedEventName         = domain.NewEventName("GrantDeckPublishedEvent")
 	retiredEventName           = domain.NewEventName("GrantDeckRetiredEvent")
 	deletedEventName           = domain.NewEventName("GrantDeckDeletedEvent")
-	nameRegisteredEventName    = domain.NewEventName("GrantDeckNameRegisteredEvent")
 	nameChangedEventName       = domain.NewEventName("GrantDeckNameChangedEvent")
 )
 
-// 配布デッキのイベントは、変える面のタグを付ける（登録は性能とライフサイクルの状態、枚数の変更は性能、公開・使用不可はライフサイクルの状態、
-// 削除はライフサイクルの状態と名簿のタグ）。名前は名簿の事実（NameRegisteredEvent）なので持たない
+// 配布デッキのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、枚数の変更は性能、公開・使用不可はライフサイクルの状態、
+// 削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）
 type Event interface {
 	domain.Event
 	isGrantDeckEvent()
 }
 
-// 空のデッキを作る（プリセットデッキから写して作る形は、プリセットデッキと一緒に無くした。core#223）
+// 名前を付けて空のデッキを作る（プリセットデッキから写して作る形は、プリセットデッキと一緒に無くした。core#223）。
+// 名前の登録を別のイベントにしないのは、1 回の登録は 1 つの事実で、分けると投影が 2 つのイベントの順に頼り、
+// 名前のイベントでも revision を進める決まりが要ったため（core#230）
 type RegisteredEvent struct {
 	domain.EventMeta
 	GrantDeckID            ID
 	PublicID               uuid.UUID
+	Name                   Name
 	RegisteredByOperatorID operator.ID
 }
 
 func (*RegisteredEvent) isGrantDeckEvent() {}
 
 func (e *RegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{SpecTag(e.GrantDeckID), LifecycleTag(e.GrantDeckID)}
+	return []domain.Tag{
+		SpecTag(e.GrantDeckID),
+		LifecycleTag(e.GrantDeckID),
+		NameTag(e.Name),
+		NameOwnerTag(e.GrantDeckID),
+	}
 }
 
 func (*RegisteredEvent) EventType() domain.EventName {
@@ -177,36 +184,6 @@ func (*DeletedEvent) SchemaVersion() int {
 
 func decodeGrantDeckDeletedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &DeletedEvent{EventMeta: meta}
-	if err := domain.UnmarshalPayload(payload, event); err != nil {
-		return nil, err
-	}
-	return event, nil
-}
-
-// 名前の名簿に、この名前をこの配布デッキが使うと載せた事実
-type NameRegisteredEvent struct {
-	domain.EventMeta
-	Name        Name
-	GrantDeckID ID
-}
-
-func (*NameRegisteredEvent) isGrantDeckEvent() {}
-
-// 配布デッキのタグを付けないのは、名簿の操作と枚数・状態の操作を衝突させないため
-func (e *NameRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{NameTag(e.Name), NameOwnerTag(e.GrantDeckID)}
-}
-
-func (*NameRegisteredEvent) EventType() domain.EventName {
-	return nameRegisteredEventName
-}
-
-func (*NameRegisteredEvent) SchemaVersion() int {
-	return 1
-}
-
-func decodeGrantDeckNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &NameRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

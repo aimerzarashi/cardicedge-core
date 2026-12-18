@@ -36,7 +36,7 @@ func TestPolicy_HandlesEachEventOfUnitOnceInOrder(t *testing.T) {
 		return f.inboxCount(t, 2) == 0
 	}, waitFor, tick)
 	time.Sleep(10 * options.FullPollInterval)
-	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"}, recorder.eventTypesOf(operatorID))
+	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"}, recorder.eventTypesOf(operatorID))
 }
 
 func TestPolicy_LogsProcessedEventWithResult(t *testing.T) {
@@ -59,7 +59,7 @@ func TestPolicy_LogsProcessedEventWithResult(t *testing.T) {
 	assert.Equal(t, eventdriven.KindPolicy, processed[0].Attrs["subscriber_kind"])
 	assert.Equal(t, "OperatorRegisteredEvent", processed[0].Attrs["event_type"])
 	assert.Equal(t, "success", processed[0].Attrs["result"])
-	assert.Equal(t, "OperatorEmailRegisteredEvent", processed[1].Attrs["event_type"])
+	assert.Equal(t, "OperatorAccountLinkedEvent", processed[1].Attrs["event_type"])
 	assert.Equal(t, "failure", processed[1].Attrs["result"])
 	assert.GreaterOrEqual(t, processed[1].Attrs["duration_ms"], int64(0))
 	assert.GreaterOrEqual(t, processed[1].Attrs["lag_ms"], int64(0))
@@ -138,9 +138,9 @@ func TestPolicy_RetriesFailedEventAfterInterval(t *testing.T) {
 	received := recorder.all()
 	require.Len(t, received, 3)
 	assert.Equal(t, "OperatorRegisteredEvent", received[0].eventType)
-	assert.Equal(t, "OperatorEmailRegisteredEvent", received[1].eventType)
+	assert.Equal(t, "OperatorAccountLinkedEvent", received[1].eventType)
 	assert.True(t, received[1].failed)
-	assert.Equal(t, "OperatorEmailRegisteredEvent", received[2].eventType)
+	assert.Equal(t, "OperatorAccountLinkedEvent", received[2].eventType)
 	assert.False(t, received[2].failed)
 	assert.GreaterOrEqual(t, received[2].at.Sub(received[1].at), retryInterval)
 }
@@ -239,7 +239,7 @@ func TestPolicy_ResumesWhenFailureRecordIsRemoved(t *testing.T) {
 		return f.inboxCount(t, 2) == 0
 	}, waitFor, tick)
 	require.Equal(t,
-		[]string{"OperatorRegisteredEvent", "OperatorRegisteredEvent", "OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"},
+		[]string{"OperatorRegisteredEvent", "OperatorRegisteredEvent", "OperatorRegisteredEvent", "OperatorAccountLinkedEvent"},
 		recorder.eventTypesOf(operatorID))
 	require.Zero(t, f.failureCount(t, 2))
 }
@@ -258,8 +258,8 @@ func TestPolicy_RunsAlongsideProjection(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return f.inboxCount(t, 1) == 0 && f.inboxCount(t, 2) == 0
 	}, waitFor, tick)
-	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"}, recorder.eventTypesOf(operatorID))
-	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"},
+	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"}, recorder.eventTypesOf(operatorID))
+	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"},
 		queryStrings(t, f.ctx, `SELECT event_type FROM applied WHERE unit = $1 ORDER BY seq`, unitOf(operatorID).String()))
 }
 
@@ -287,8 +287,8 @@ func TestPolicy_ResumesAfterRestartWithoutDuplicatesOrGaps(t *testing.T) {
 		return f.inboxCount(t, 2) == 0
 	}, waitFor, tick)
 	time.Sleep(2 * testOptions().FullPollInterval)
-	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"}, recorder.eventTypesOf(before))
-	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"}, recorder.eventTypesOf(during))
+	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"}, recorder.eventTypesOf(before))
+	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"}, recorder.eventTypesOf(during))
 }
 
 func TestPolicy_SpanIsChildOfSavedTrace(t *testing.T) {

@@ -21,23 +21,25 @@ var (
 	publishedEventName                  = domain.NewEventName("StarterSetPublishedEvent")
 	retiredEventName                    = domain.NewEventName("StarterSetRetiredEvent")
 	deletedEventName                    = domain.NewEventName("StarterSetDeletedEvent")
-	nameRegisteredEventName             = domain.NewEventName("StarterSetNameRegisteredEvent")
 	nameChangedEventName                = domain.NewEventName("StarterSetNameChangedEvent")
 )
 
-// スターターセットのイベントは、変える面のタグを付ける（登録は 3 つの割り当て・ライフサイクルの状態、割り当てはそれぞれの一覧、
-// 公開・使用不可はライフサイクルの状態と公開の枠、削除はライフサイクルの状態と名簿のタグ）。名前は名簿の事実
-// （NameRegisteredEvent）なので持たない。割り当てた相手のタグは付けない（相手は公開中なら消せないため。core#227 の決定 G）
+// スターターセットのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、割り当てはそれぞれの一覧、
+// 公開・使用不可はライフサイクルの状態と公開の枠、削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）。
+// 割り当てた相手のタグは付けない（相手は公開中なら消せないため。core#227 の決定 G）
 type Event interface {
 	domain.Event
 	isStarterSetEvent()
 }
 
-// 配るデッキ・解放するボード・解放する NPC のアバターは空で始まる（既定の値が空なので、明示して持つ値が無い）
+// 配るデッキ・解放するボード・解放する NPC のアバターは空で始まる（既定の値が空なので、明示して持つ値が無い）。
+// 名前の登録を別のイベントにしないのは、1 回の登録は 1 つの事実で、分けると投影が 2 つのイベントの順に頼り、
+// 名前のイベントでも revision を進める決まりが要ったため（core#230）
 type RegisteredEvent struct {
 	domain.EventMeta
 	StarterSetID           ID
 	PublicID               uuid.UUID
+	Name                   Name
 	RegisteredByOperatorID operator.ID
 }
 
@@ -49,6 +51,8 @@ func (e *RegisteredEvent) WriteTags() []domain.Tag {
 		UnlockBoardsSpecTag(e.StarterSetID),
 		UnlockNPCAvatarsSpecTag(e.StarterSetID),
 		LifecycleTag(e.StarterSetID),
+		NameTag(e.Name),
+		NameOwnerTag(e.StarterSetID),
 	}
 }
 
@@ -343,36 +347,6 @@ func (*DeletedEvent) SchemaVersion() int {
 
 func decodeStarterSetDeletedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &DeletedEvent{EventMeta: meta}
-	if err := domain.UnmarshalPayload(payload, event); err != nil {
-		return nil, err
-	}
-	return event, nil
-}
-
-// 名前の名簿に、この名前をこのスターターセットが使うと載せた事実
-type NameRegisteredEvent struct {
-	domain.EventMeta
-	Name         Name
-	StarterSetID ID
-}
-
-func (*NameRegisteredEvent) isStarterSetEvent() {}
-
-// スターターセットのタグを付けないのは、名簿の操作と割り当て・状態の操作を衝突させないため
-func (e *NameRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{NameTag(e.Name), NameOwnerTag(e.StarterSetID)}
-}
-
-func (*NameRegisteredEvent) EventType() domain.EventName {
-	return nameRegisteredEventName
-}
-
-func (*NameRegisteredEvent) SchemaVersion() int {
-	return 1
-}
-
-func decodeStarterSetNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &NameRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

@@ -54,7 +54,8 @@ func TestDecideLinkAccount_RejectsUnlinkableState(t *testing.T) {
 	}
 }
 
-// アドレスは登録で版 1 まで進み、アカウントはまだ書かれていない
+// アドレスは登録で版 1 まで進み、アカウントはまだ書かれていない。登録のイベントが持つライフサイクルのタグも書く版に入るが、
+// 紐づけはそのタグを書かないので確かめには使わない
 func TestLinkAccountCommand_WritesAccountAndEmailTags(t *testing.T) {
 	id := operatorID(t, 1)
 	address := email(t, "a@example.com")
@@ -64,7 +65,9 @@ func TestLinkAccountCommand_WritesAccountAndEmailTags(t *testing.T) {
 
 	condition := domain.NewSaveCondition(readTags(command), load(command, history...), decide(t, command, history...))
 
-	want := domain.Versions{operator.AccountTag(acc): 0, operator.EmailTag(address): 1}
+	want := domain.Versions{
+		operator.AccountTag(acc): 0, operator.EmailTag(address): 1, operator.LifecycleTag(id): 1,
+	}
 	require.Equal(t, want, condition.Write)
 	require.Empty(t, condition.Read)
 }

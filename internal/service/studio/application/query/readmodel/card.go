@@ -288,23 +288,17 @@ func (state Card) Evolve(position int64, event domain.Event) Card {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
 	case *card.CreatureRegisteredEvent:
-		state = registeredCard(e.PublicID, CardTypeCreature, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
+		state = registeredCard(e.PublicID, e.Name.String(), CardTypeCreature, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
 		state.Metadata.Creature = &CreatureMetadata{
 			Elements: e.Elements.Strings(), Attack: e.Attack.Int(), HitPoints: e.HitPoints.Int(),
 			ItemRestrictions: e.ItemRestrictions.Strings(), PlacementRestrictions: e.PlacementRestrictions.Strings(), Effects: effectsMetadata(e.Effects),
 		}
 	case *card.ItemRegisteredEvent:
-		state = registeredCard(e.PublicID, CardTypeItem, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
+		state = registeredCard(e.PublicID, e.Name.String(), CardTypeItem, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
 		state.Metadata.Item = &ItemMetadata{Category: e.Category.String(), Effects: effectsMetadata(e.Effects)}
 	case *card.SpellRegisteredEvent:
-		state = registeredCard(e.PublicID, CardTypeSpell, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
+		state = registeredCard(e.PublicID, e.Name.String(), CardTypeSpell, e.Cost, e.Rarity, position, occurredAt, e.RegisteredByOperatorID)
 		state.Metadata.Spell = &SpellMetadata{Effect: spellEffectMetadata(e.Effect)}
-	case *card.NameRegisteredEvent:
-		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが、
-		// このカードの名前のイベントの位置を画面が見た時点と比べるため。進め忘れると、名前を見た画面がいつまでも断られる）
-		state.SortName = domain.NormalizeName(e.Name.String())
-		state.Metadata.Name = e.Name.String()
-		state.Metadata.Revision = position
 	case *card.NameChangedEvent:
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
@@ -358,14 +352,17 @@ func (state Card) Evolve(position int64, event domain.Event) Card {
 	return state
 }
 
-// 名前は名簿のイベントで入る（登録のイベントは名前を持たない）
-func registeredCard(publicID uuid.UUID, cardType CardType, cost card.Cost, rarity card.Rarity, position int64, occurredAt time.Time, by operator.ID) Card {
+func registeredCard(
+	publicID uuid.UUID, name string, cardType CardType, cost card.Cost, rarity card.Rarity,
+	position int64, occurredAt time.Time, by operator.ID,
+) Card {
 	return Card{
 		CardID:   publicID,
 		CardType: cardType,
 		Status:   CardStatusDraft,
+		SortName: domain.NormalizeName(name),
 		Metadata: CardMetadata{
-			ID: publicID, Status: CardStatusDraft, Cost: cost.Int(), Rarity: rarity.String(),
+			ID: publicID, Name: name, Status: CardStatusDraft, Cost: cost.Int(), Rarity: rarity.String(),
 			Revision: position, RegisteredAt: occurredAt, UpdatedAt: occurredAt,
 		},
 		RegisteredBy: by,

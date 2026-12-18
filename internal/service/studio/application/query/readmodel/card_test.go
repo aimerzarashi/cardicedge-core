@@ -17,7 +17,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 )
 
-func TestCard_RegisteredAndNameEventsMakeDraftRowOfTheKind(t *testing.T) {
+func TestCard_RegisteredMakesDraftRowOfTheKindWithTheName(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	unregistered := card.Unregistered{}
 	tests := map[string]struct {
@@ -29,21 +29,21 @@ func TestCard_RegisteredAndNameEventsMakeDraftRowOfTheKind(t *testing.T) {
 	}{
 		"creature": {
 			decide: func(cardID card.ID, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
-				return card.RegisterCreatureCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}.Decide(card.RegisterCreatureState{Lifecycle: unregistered}, at)
+				return card.RegisterCreatureCommand{CardID: cardID, PublicID: publicID, Name: cardtest.Name(t, "Ｄragon"), RegisteredByOperatorID: by}.Decide(card.RegisterCreatureState{Lifecycle: unregistered}, at)
 			},
 			cardType: readmodel.CardTypeCreature,
 			creature: &readmodel.CreatureMetadata{Elements: []string{"neutral"}, Attack: 10, HitPoints: 10, ItemRestrictions: []string{}, PlacementRestrictions: []string{}, Effects: []readmodel.EffectMetadata{}},
 		},
 		"item": {
 			decide: func(cardID card.ID, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
-				return card.RegisterItemCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}.Decide(card.RegisterItemState{Lifecycle: unregistered}, at)
+				return card.RegisterItemCommand{CardID: cardID, PublicID: publicID, Name: cardtest.Name(t, "Ｄragon"), RegisteredByOperatorID: by}.Decide(card.RegisterItemState{Lifecycle: unregistered}, at)
 			},
 			cardType: readmodel.CardTypeItem,
 			item:     &readmodel.ItemMetadata{Category: "weapon", Effects: []readmodel.EffectMetadata{}},
 		},
 		"spell": {
 			decide: func(cardID card.ID, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
-				return card.RegisterSpellCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}.Decide(card.RegisterSpellState{Lifecycle: unregistered}, at)
+				return card.RegisterSpellCommand{CardID: cardID, PublicID: publicID, Name: cardtest.Name(t, "Ｄragon"), RegisteredByOperatorID: by}.Decide(card.RegisterSpellState{Lifecycle: unregistered}, at)
 			},
 			cardType: readmodel.CardTypeSpell,
 			spell:    &readmodel.SpellMetadata{},
@@ -56,12 +56,11 @@ func TestCard_RegisteredAndNameEventsMakeDraftRowOfTheKind(t *testing.T) {
 			registered, err := tt.decide(cardtest.ID(t, 1), publicID, by)
 			require.NoError(t, err)
 
-			state := readmodel.Card{}.Evolve(5, registered[0]).Evolve(6, cardNameRegistered(t, "Ｄragon", at))
+			state := readmodel.Card{}.Evolve(6, registered[0])
 
 			metadata := readmodel.CardMetadata{
 				ID: publicID, Name: "Ｄragon", Status: readmodel.CardStatusDraft, Cost: 10, Rarity: "normal",
 				Creature: tt.creature, Item: tt.item, Spell: tt.spell,
-				// 名前のイベントでも進める（名前の変更のコマンドが、このカードの名前のイベントの位置と比べるため）
 				Revision:     6,
 				RegisteredAt: at, UpdatedAt: at,
 			}
@@ -263,16 +262,13 @@ func TestSpellMetadata_EffectJSONMatchesTheDomainEffect(t *testing.T) {
 	}
 }
 
-// 位置 5 で登録し、位置 6 で名前を付けたクリーチャーの行
+// 位置 6 で名前を付けて登録したクリーチャーの行
 func registeredCreatureRow(t *testing.T, at time.Time) readmodel.Card {
 	t.Helper()
 	unregistered := card.Unregistered{}
-	events, err := card.RegisterCreatureCommand{CardID: cardtest.ID(t, 1), PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}.Decide(card.RegisterCreatureState{Lifecycle: unregistered}, at)
+	events, err := card.RegisterCreatureCommand{
+		CardID: cardtest.ID(t, 1), PublicID: uuid.New(), Name: cardtest.Name(t, "Dragon"), RegisteredByOperatorID: mustOperatorID(t, 10),
+	}.Decide(card.RegisterCreatureState{Lifecycle: unregistered}, at)
 	require.NoError(t, err)
-	return readmodel.Card{}.Evolve(5, events[0]).Evolve(6, cardNameRegistered(t, "Dragon", at))
-}
-
-func cardNameRegistered(t *testing.T, name string, at time.Time) *card.NameRegisteredEvent {
-	t.Helper()
-	return &card.NameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: cardtest.Name(t, name), CardID: cardtest.ID(t, 1)}
+	return readmodel.Card{}.Evolve(6, events[0])
 }

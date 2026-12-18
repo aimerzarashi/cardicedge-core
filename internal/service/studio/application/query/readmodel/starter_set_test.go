@@ -24,16 +24,16 @@ var (
 	starterSetChangedAt    = time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 )
 
-func TestStarterSet_RegisteredAndNameEventsMakeDraftRowWithoutAssignments(t *testing.T) {
+func TestStarterSet_RegisteredMakesDraftRowWithTheNameAndWithoutAssignments(t *testing.T) {
 	publicID := uuid.New()
 	by := mustOperatorID(t, 10)
 	starterSetID := startersettest.ID(t, 1)
 
 	state := readmodel.StarterSet{}.
-		Evolve(5, &starterset.RegisteredEvent{
-			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, PublicID: publicID, RegisteredByOperatorID: by,
-		}).
-		Evolve(6, &starterset.NameRegisteredEvent{EventMeta: domain.NewEventMeta(starterSetRegisteredAt), Name: startersettest.Name(t, "Ｓtarter"), StarterSetID: starterSetID})
+		Evolve(6, &starterset.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, PublicID: publicID,
+			Name: startersettest.Name(t, "Ｓtarter"), RegisteredByOperatorID: by,
+		})
 
 	require.Equal(t, publicID, state.StarterSetID)
 	require.Equal(t, "starter", state.SortName)
@@ -155,22 +155,22 @@ func TestStarterSet_DeletedMarksRowDeleted(t *testing.T) {
 }
 
 func TestStarterSet_IgnoresEventsOfOtherResources(t *testing.T) {
-	state := readmodel.StarterSet{}.Evolve(5, &board.NameRegisteredEvent{
+	state := readmodel.StarterSet{}.Evolve(5, &board.RegisteredEvent{
 		EventMeta: domain.NewEventMeta(starterSetRegisteredAt), Name: boardtest.Name(t, "草原"), BoardID: boardtest.ID(t, 1),
 	})
 
 	require.Equal(t, readmodel.StarterSet{}, state)
 }
 
-// 登録と名前「スターター」を当て、配布デッキ 1・2、ボード 3、NPC のアバター 4 を割り当てた行（revision は 9）
+// 名前「スターター」で登録し、配布デッキ 1・2、ボード 3、NPC のアバター 4 を割り当てた行（revision は 9）
 func assignedStarterSet(t *testing.T, starterSetID starterset.ID) readmodel.StarterSet {
 	t.Helper()
 	by := mustOperatorID(t, 10)
 	return readmodel.StarterSet{}.
-		Evolve(5, &starterset.RegisteredEvent{
-			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, PublicID: uuid.New(), RegisteredByOperatorID: by,
+		Evolve(6, &starterset.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, PublicID: uuid.New(),
+			Name: startersettest.Name(t, "スターター"), RegisteredByOperatorID: by,
 		}).
-		Evolve(6, &starterset.NameRegisteredEvent{EventMeta: domain.NewEventMeta(starterSetRegisteredAt), Name: startersettest.Name(t, "スターター"), StarterSetID: starterSetID}).
 		Evolve(7, &starterset.GrantDecksAssignedEvent{
 			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs(t, 1, 2), AssignedByOperatorID: by,
 		}).

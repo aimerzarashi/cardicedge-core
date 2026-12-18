@@ -125,7 +125,7 @@ func (c *StudioRuleHandler) GetDefault(ctx context.Context) (studiorule.BoardSpe
 	if err != nil {
 		return studiorule.BoardSpec{}, err
 	}
-	// 名前を使っているルールは登録済み（名前の登録は登録と同じ保存で書く）なので、ライフサイクルは読まない
+	// 名前を使っているルールは登録済み（名前は登録のイベントが持つ）なので、ライフサイクルは読まない
 	return studiorule.EvolveBoardSpec(nameUser.StudioRuleID, specLoaded)
 }
 

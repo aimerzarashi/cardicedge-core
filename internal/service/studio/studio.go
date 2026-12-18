@@ -175,10 +175,9 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 	return errors.Join(
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Operators,
-			// 単位はオペレーター。登録とアドレスの登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			// 単位はオペレーター。登録が先に当たり、紐づけはその後になる
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *operator.RegisteredEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
-				eventdriven.On(func(e *operator.EmailRegisteredEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
 				eventdriven.On(func(e *operator.AccountLinkedEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
 			},
 			Apply: func(ctx context.Context, _ int64, event domain.Event) error {
@@ -187,10 +186,9 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.GameRule,
-			// 単位はルール。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			// 単位はルール。同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *gamerule.RegisteredEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
-				eventdriven.On(func(e *gamerule.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
 				eventdriven.On(func(e *gamerule.PlayerSpecChangedEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
 				eventdriven.On(func(e *gamerule.MatchSpecChangedEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
 			},
@@ -203,7 +201,6 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			// 単位の決め方は game_rules と同じ
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *studiorule.RegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
-				eventdriven.On(func(e *studiorule.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
 				eventdriven.On(func(e *studiorule.BoardSpecChangedEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
@@ -212,7 +209,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Cards,
-			// 単位はカード。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			// 単位はカード。同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: cardSubscriptions(),
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
 				return applyCard(ctx, cards, position, event)
@@ -220,10 +217,9 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.GrantDecks,
-			// 単位はデッキ。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			// 単位はデッキ。同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *grantdeck.RegisteredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
 				eventdriven.On(func(e *grantdeck.NameChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
 				eventdriven.On(func(e *grantdeck.CardCountsChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
 				eventdriven.On(func(e *grantdeck.PublishedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
@@ -248,7 +244,6 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			// 単位の決め方は grant_decks と同じ
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *npcdeck.RegisteredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
-				eventdriven.On(func(e *npcdeck.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
 				eventdriven.On(func(e *npcdeck.NameChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
 				eventdriven.On(func(e *npcdeck.CardCountsChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
 				eventdriven.On(func(e *npcdeck.PublishedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
@@ -270,10 +265,9 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Boards,
-			// 単位はボード。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
+			// 単位はボード。同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *board.RegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
-				eventdriven.On(func(e *board.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
 				eventdriven.On(func(e *board.NameChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
 				eventdriven.On(func(e *board.LayoutChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
 				eventdriven.On(func(e *board.DefaultRulesChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
@@ -290,7 +284,6 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			// 単位の決め方は boards と同じ
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *npcmindset.RegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
-				eventdriven.On(func(e *npcmindset.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
 				eventdriven.On(func(e *npcmindset.NameChangedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
 				eventdriven.On(func(e *npcmindset.ActionWeightsChangedEvent) eventdriven.Unit {
 					return idUnit(e.NPCMindsetID)
@@ -311,7 +304,6 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			// 単位の決め方は boards と同じ
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *npcavatar.RegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
 				eventdriven.On(func(e *npcavatar.NameChangedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
 				eventdriven.On(func(e *npcavatar.DecksUnassignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
 				eventdriven.On(func(e *npcavatar.DecksAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
@@ -332,7 +324,6 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			// 単位の決め方は boards と同じ。公開・使用不可のイベントは公開の枠のタグも持つが、単位はそのイベントのセット
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *starterset.RegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
-				eventdriven.On(func(e *starterset.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
 				eventdriven.On(func(e *starterset.NameChangedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
 				eventdriven.On(func(e *starterset.GrantDecksUnassignedEvent) eventdriven.Unit {
 					return idUnit(e.StarterSetID)
@@ -384,8 +375,6 @@ func applyStarterSet(ctx context.Context, starterSets *repository.StarterSetWrit
 // 登録より後のスターターセットのイベントが指すセット（共通の口を持たせない理由は cardIDOf と同じ）
 func starterSetIDOf(event domain.Event) (starterset.ID, bool) {
 	switch e := event.(type) {
-	case *starterset.NameRegisteredEvent:
-		return e.StarterSetID, true
 	case *starterset.NameChangedEvent:
 		return e.StarterSetID, true
 	case *starterset.GrantDecksUnassignedEvent:
@@ -433,8 +422,6 @@ func applyNPCAvatar(ctx context.Context, npcAvatars *repository.NPCAvatarWriter,
 // 登録より後の NPC のアバターのイベントが指すアバター（共通の口を持たせない理由は cardIDOf と同じ）
 func npcAvatarIDOf(event domain.Event) (npcavatar.ID, bool) {
 	switch e := event.(type) {
-	case *npcavatar.NameRegisteredEvent:
-		return e.NPCAvatarID, true
 	case *npcavatar.NameChangedEvent:
 		return e.NPCAvatarID, true
 	case *npcavatar.DecksUnassignedEvent:
@@ -478,8 +465,6 @@ func applyNPCMindset(ctx context.Context, npcMindsets *repository.NPCMindsetWrit
 // 登録より後の思考パターンのイベントが指す思考パターン（共通の口を持たせない理由は cardIDOf と同じ）
 func npcMindsetIDOf(event domain.Event) (npcmindset.ID, bool) {
 	switch e := event.(type) {
-	case *npcmindset.NameRegisteredEvent:
-		return e.NPCMindsetID, true
 	case *npcmindset.NameChangedEvent:
 		return e.NPCMindsetID, true
 	case *npcmindset.ActionWeightsChangedEvent:
@@ -520,8 +505,6 @@ func applyBoard(ctx context.Context, boards *repository.BoardWriter, position in
 // 登録より後のボードのイベントが指すボード（共通の口を持たせない理由は cardIDOf と同じ）
 func boardIDOf(event domain.Event) (board.ID, bool) {
 	switch e := event.(type) {
-	case *board.NameRegisteredEvent:
-		return e.BoardID, true
 	case *board.NameChangedEvent:
 		return e.BoardID, true
 	case *board.LayoutChangedEvent:
@@ -554,8 +537,6 @@ func evolveDeck[I domain.ID](ctx context.Context, decks *repository.DeckWriter[I
 // 登録より後の配布デッキのイベントが指すデッキ（共通の口を持たせない理由は cardIDOf と同じ）
 func grantDeckIDOf(event domain.Event) (grantdeck.ID, bool) {
 	switch e := event.(type) {
-	case *grantdeck.NameRegisteredEvent:
-		return e.GrantDeckID, true
 	case *grantdeck.NameChangedEvent:
 		return e.GrantDeckID, true
 	case *grantdeck.CardCountsChangedEvent:
@@ -572,8 +553,6 @@ func grantDeckIDOf(event domain.Event) (grantdeck.ID, bool) {
 
 func npcDeckIDOf(event domain.Event) (npcdeck.ID, bool) {
 	switch e := event.(type) {
-	case *npcdeck.NameRegisteredEvent:
-		return e.NPCDeckID, true
 	case *npcdeck.NameChangedEvent:
 		return e.NPCDeckID, true
 	case *npcdeck.CardCountsChangedEvent:
@@ -593,7 +572,6 @@ func cardSubscriptions() []eventdriven.Subscription {
 		eventdriven.On(func(e *card.CreatureRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.ItemRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.SpellRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.NameChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.PublishedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.RetiredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
@@ -629,8 +607,6 @@ func applyCard(ctx context.Context, cards *repository.CardWriter, position int64
 // 登録より後のカードのイベントが指すカード。イベントに共通の口を持たせないのは、payload の型をイベントごとの素の構造体に保つため
 func cardIDOf(event domain.Event) (card.ID, bool) {
 	switch e := event.(type) {
-	case *card.NameRegisteredEvent:
-		return e.CardID, true
 	case *card.NameChangedEvent:
 		return e.CardID, true
 	case *card.PublishedEvent:
@@ -664,8 +640,6 @@ func applyOperator(ctx context.Context, operators *repository.OperatorWriter, ev
 	switch e := event.(type) {
 	case *operator.RegisteredEvent:
 		return operators.Upsert(ctx, readmodel.Operator{}.Evolve(e))
-	case *operator.EmailRegisteredEvent:
-		return evolveOperator(ctx, operators, e.OperatorID, e)
 	case *operator.AccountLinkedEvent:
 		return evolveOperator(ctx, operators, e.OperatorID, e)
 	default:
@@ -716,8 +690,6 @@ func applyStudioRule(ctx context.Context, studioRule *repository.StudioRuleWrite
 // 登録より後のルールのイベントが指すルール（共通の口を持たせない理由は cardIDOf と同じ）
 func gameRuleIDOf(event domain.Event) (gamerule.ID, bool) {
 	switch e := event.(type) {
-	case *gamerule.NameRegisteredEvent:
-		return e.GameRuleID, true
 	case *gamerule.PlayerSpecChangedEvent:
 		return e.GameRuleID, true
 	case *gamerule.MatchSpecChangedEvent:
@@ -728,8 +700,6 @@ func gameRuleIDOf(event domain.Event) (gamerule.ID, bool) {
 
 func studioRuleIDOf(event domain.Event) (studiorule.ID, bool) {
 	switch e := event.(type) {
-	case *studiorule.NameRegisteredEvent:
-		return e.StudioRuleID, true
 	case *studiorule.BoardSpecChangedEvent:
 		return e.StudioRuleID, true
 	}

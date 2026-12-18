@@ -20,21 +20,20 @@ func TestDecideRegister_EmitsRegisteredEventWithDefaultsAndTheName(t *testing.T)
 
 	require.Equal(t, []domain.Event{
 		&card.CreatureRegisteredEvent{
-			EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID,
+			EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID, Name: cardtest.Name(t, "ドラゴン"),
 			Cost: card.DefaultCost, Rarity: card.DefaultRarity,
 			Elements: card.DefaultCreatureElements(), Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints,
 			ItemRestrictions: card.DefaultItemRestrictions(), PlacementRestrictions: card.DefaultPlacementRestrictions(), Effects: effect.DefaultEffects(),
 			RegisteredByOperatorID: f.operatorID,
 		},
-		&card.NameRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Name: cardtest.Name(t, "ドラゴン"), CardID: f.id},
 	}, creature)
 	require.Equal(t, &card.ItemRegisteredEvent{
-		EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID,
+		EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID, Name: cardtest.Name(t, "剣"),
 		Cost: card.DefaultCost, Rarity: card.DefaultRarity, Category: card.DefaultItemCategory, Effects: effect.DefaultEffects(),
 		RegisteredByOperatorID: f.operatorID,
 	}, item[0])
 	require.Equal(t, &card.SpellRegisteredEvent{
-		EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID,
+		EventMeta: domain.NewEventMeta(registeredAt), CardID: f.id, PublicID: publicID, Name: cardtest.Name(t, "雷"),
 		Cost: card.DefaultCost, Rarity: card.DefaultRarity, Effect: effect.NoSpellEffect(),
 		RegisteredByOperatorID: f.operatorID,
 	}, spell[0])

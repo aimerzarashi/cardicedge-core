@@ -34,8 +34,8 @@ func TestCardHandler_RegisterSavesTheCardOfTheKindWithDefaults(t *testing.T) {
 	spell, err := handler.RegisterSpell(ctx, uniqueCardName())
 	require.NoError(t, err)
 
-	// revision は名前の登録（カードのイベントと同じ保存の最後）の位置。画面は名前まで投影されるのを待つ
-	require.Greater(t, creature.Revision, loadCardPosition(t, ctx, store, creature.ID))
+	// revision は名前も持つ登録のイベントの位置
+	require.Equal(t, creature.Revision, loadCardPosition(t, ctx, store, creature.ID))
 	require.Equal(t, []string{"neutral"}, creature.Elements)
 	require.Equal(t, card.DefaultAttack.Int(), creature.Attack)
 	require.Equal(t, card.DefaultItemCategory.String(), item.Category)

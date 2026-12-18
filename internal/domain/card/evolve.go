@@ -172,6 +172,20 @@ func withItemSpec(current currentSpec, change func(ItemSpec) ItemSpec) (currentS
 	return current, nil
 }
 
+// 登録のイベントは種類ごとに型が分かれるので、名簿に載せる持ち主と名前を取り出す部分だけを 1 か所にまとめる
+func registeredNameOf(event domain.Event) (ID, Name, bool) {
+	switch e := event.(type) {
+	case *CreatureRegisteredEvent:
+		return e.CardID, e.Name, true
+	case *ItemRegisteredEvent:
+		return e.CardID, e.Name, true
+	case *SpellRegisteredEvent:
+		return e.CardID, e.Name, true
+	default:
+		return 0, "", false
+	}
+}
+
 // 読んだイベントのうち、名簿のイベントだけを集める（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）。
 // 名前の重なり・二重の登録は確かめない（出させないのは Decide）
 func evolveNameRoster(cardID ID, name Name, events []domain.RecordedEvent) (nameRoster, error) {
@@ -181,14 +195,16 @@ func evolveNameRoster(cardID ID, name Name, events []domain.RecordedEvent) (name
 		if !domain.HasTagOfType(recorded.Event, nameOwnerTagType) {
 			continue
 		}
+		if ownerID, registeredName, ok := registeredNameOf(recorded.Event); ok {
+			if ownerID == cardID {
+				roster.current, roster.registered = registeredName, true
+			}
+			if NameTag(registeredName) == nameTag {
+				roster.user, roster.used = ownerID, true
+			}
+			continue
+		}
 		switch e := recorded.Event.(type) {
-		case *NameRegisteredEvent:
-			if e.CardID == cardID {
-				roster.current, roster.registered = e.Name, true
-			}
-			if NameTag(e.Name) == nameTag {
-				roster.user, roster.used = e.CardID, true
-			}
 		case *NameChangedEvent:
 			if e.CardID == cardID {
 				roster.current = e.Name

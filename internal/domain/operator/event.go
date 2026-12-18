@@ -6,28 +6,34 @@ import (
 )
 
 var (
-	registeredEventName      = domain.NewEventName("OperatorRegisteredEvent")
-	emailRegisteredEventName = domain.NewEventName("OperatorEmailRegisteredEvent")
-	accountLinkedEventName   = domain.NewEventName("OperatorAccountLinkedEvent")
+	registeredEventName    = domain.NewEventName("OperatorRegisteredEvent")
+	accountLinkedEventName = domain.NewEventName("OperatorAccountLinkedEvent")
 )
 
+// オペレーターのイベントは、登録がライフサイクルの状態とメールアドレスの名簿のタグを付け、紐づけがメールアドレスと
+// (iss, sub) の名簿のタグを付ける
 type Event interface {
 	domain.Event
 	isOperatorEvent()
 }
 
-// オペレーター自身の属性だけを持つ。メールアドレスは名簿の事実（OperatorEmailRegisteredEvent）なので持たない。
-// ID を payload に持つのは、タグを中身から決めるため（domain_events は entity の ID を持たない）
+// ID を payload に持つのは、タグを中身から決めるため（domain_events は entity の ID を持たない）。
+// メールアドレスの登録を別のイベントにしないのは、1 回の登録は 1 つの事実で、分けると投影が 2 つのイベントの順に頼り、
+// アドレスのイベントでも revision を進める決まりが要ったため（core#230）
 type RegisteredEvent struct {
 	domain.EventMeta
 	OperatorID ID
 	PublicID   uuid.UUID
+	Email      Email
 }
 
 func (*RegisteredEvent) isOperatorEvent() {}
 
 func (e *RegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.OperatorID)}
+	return []domain.Tag{
+		LifecycleTag(e.OperatorID),
+		EmailTag(e.Email),
+	}
 }
 
 func (*RegisteredEvent) EventType() domain.EventName {
@@ -41,36 +47,6 @@ func (*RegisteredEvent) SchemaVersion() int {
 // payload の形を変えるときは SchemaVersion を上げ、ここで古い版を読み替える（1.0.0 までは版を上げずに書き直す）
 func decodeOperatorRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &RegisteredEvent{EventMeta: meta}
-	if err := domain.UnmarshalPayload(payload, event); err != nil {
-		return nil, err
-	}
-	return event, nil
-}
-
-// メールアドレスの名簿に、このアドレスをこのオペレーターが使うと載せた事実
-type EmailRegisteredEvent struct {
-	domain.EventMeta
-	Email      Email
-	OperatorID ID
-}
-
-func (*EmailRegisteredEvent) isOperatorEvent() {}
-
-// オペレーターのタグを付けないのは、オペレーターの判断がアドレスを使わず、名簿の操作とオペレーターの操作を衝突させないため
-func (e *EmailRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{EmailTag(e.Email)}
-}
-
-func (*EmailRegisteredEvent) EventType() domain.EventName {
-	return emailRegisteredEventName
-}
-
-func (*EmailRegisteredEvent) SchemaVersion() int {
-	return 1
-}
-
-func decodeOperatorEmailRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &EmailRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

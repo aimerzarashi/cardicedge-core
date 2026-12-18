@@ -35,11 +35,11 @@ func TestCommand_LastPositionFollowsTheTagsItReads(t *testing.T) {
 	cost := card.ChangeCostCommand{CardID: f.id}
 	publish := card.PublishCommand{CardID: f.id}
 
-	require.Equal(t, int64(3), domain.LastPositionOf(cost.RevisionTags(), load(cost, history...)))
+	require.Equal(t, int64(2), domain.LastPositionOf(cost.RevisionTags(), load(cost, history...)))
 	require.Equal(t, int64(1), domain.LastPositionOf(publish.RevisionTags(), load(publish, history...)))
 
 	history = then(history, f.publish(t, history...))
 
-	require.Equal(t, int64(4), domain.LastPositionOf(cost.RevisionTags(), load(cost, history...)))
-	require.Equal(t, int64(4), domain.LastPositionOf(publish.RevisionTags(), load(publish, history...)))
+	require.Equal(t, int64(3), domain.LastPositionOf(cost.RevisionTags(), load(cost, history...)))
+	require.Equal(t, int64(3), domain.LastPositionOf(publish.RevisionTags(), load(publish, history...)))
 }

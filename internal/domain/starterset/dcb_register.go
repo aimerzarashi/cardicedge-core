@@ -9,8 +9,8 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 3 つの割り当ては空で始まる。登録はスターターセットと名前を 1 つの事実として決める（登録のイベントと名前の登録のイベントを
-// 1 回で保存する）。ID は識別子を発行してから決まるので、登録は ID を発行した後にコマンドを作る
+// 3 つの割り当ては空で始まる。登録はスターターセットと名前を 1 つの事実として決める（名前も持つ登録のイベント 1 つ）。
+// ID は識別子を発行してから決まるので、登録は ID を発行した後にコマンドを作る
 type RegisterCommand struct {
 	StarterSetID           ID
 	PublicID               uuid.UUID
@@ -18,8 +18,8 @@ type RegisterCommand struct {
 	RegisteredByOperatorID operator.ID
 }
 
-// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書く 3 つの割り当て・ライフサイクルと、
-// 名前の登録が書く名前の持ち主）を revision のタグにそろえる
+// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書く 3 つの割り当て・ライフサイクル・
+// 名前の持ち主）を revision のタグにそろえる
 func (c RegisterCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{
 		GrantDecksSpecTag(c.StarterSetID),
@@ -51,7 +51,6 @@ func (c RegisterCommand) Evolve(events []domain.RecordedEvent) (RegisterState, e
 	return RegisterState{Lifecycle: lifecycle, NameUsed: used}, nameErr
 }
 
-// 登録は、スターターセットの登録と名前の登録の 2 つのイベントを返す（1 つの事実なので 1 つの Decide にする）。
 // 発行した ID のスターターセットがもう登録されている・削除されているのは、ID の使い回し（コードの誤り）
 func (c RegisterCommand) Decide(state RegisterState, now time.Time) ([]domain.Event, error) {
 	if _, ok := state.Lifecycle.(Unregistered); !ok {
@@ -65,12 +64,8 @@ func (c RegisterCommand) Decide(state RegisterState, now time.Time) ([]domain.Ev
 			EventMeta:              domain.NewEventMeta(now),
 			StarterSetID:           c.StarterSetID,
 			PublicID:               c.PublicID,
+			Name:                   c.Name,
 			RegisteredByOperatorID: c.RegisteredByOperatorID,
-		},
-		&NameRegisteredEvent{
-			EventMeta:    domain.NewEventMeta(now),
-			Name:         c.Name,
-			StarterSetID: c.StarterSetID,
 		},
 	}, nil
 }

@@ -43,7 +43,7 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
 	require.Equal(t, int64(3), condition.Write[grantdeck.NameTag(grantdecktest.Name(t, "火のデッキ"))])
-	require.Equal(t, int64(6), domain.LastPositionOf(command.RevisionTags(), loaded))
+	require.Equal(t, int64(4), domain.LastPositionOf(command.RevisionTags(), loaded))
 	require.Equal(t, int64(1), condition.Read[grantdeck.SpecTag(f.id)])
 }
 

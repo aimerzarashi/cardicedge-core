@@ -37,7 +37,7 @@ func TestHub_ProjectionAppliesEachEventOnceInOrderOfUnit(t *testing.T) {
 	time.Sleep(2 * testOptions().FullPollInterval)
 	for _, operatorID := range []operator.ID{first, second} {
 		require.Equal(t,
-			[]string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"},
+			[]string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"},
 			queryStrings(t, f.ctx, `SELECT event_type FROM applied WHERE unit = $1 ORDER BY seq`, unitOf(operatorID).String()))
 	}
 	processed := logs.Find("eventdriven: event processed")
@@ -183,7 +183,7 @@ func TestHub_ProjectsInboxLeftBeforeStart(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return f.inboxCount(t, 1) == 0
 	}, waitFor, tick)
-	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"},
+	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"},
 		queryStrings(t, f.ctx, `SELECT event_type FROM applied WHERE unit = $1 ORDER BY seq`, unitOf(operatorID).String()))
 }
 
@@ -229,8 +229,8 @@ func TestHub_RequeuesUnitFromLeftRowsWhenNewRowArrives(t *testing.T) {
 	}, waitFor, tick)
 	require.Equal(t,
 		[]string{
-			unitOf(first).String() + " OperatorRegisteredEvent", unitOf(first).String() + " OperatorEmailRegisteredEvent",
-			unitOf(second).String() + " OperatorRegisteredEvent", unitOf(second).String() + " OperatorEmailRegisteredEvent",
+			unitOf(first).String() + " OperatorRegisteredEvent", unitOf(first).String() + " OperatorAccountLinkedEvent",
+			unitOf(second).String() + " OperatorRegisteredEvent", unitOf(second).String() + " OperatorAccountLinkedEvent",
 		},
 		queryStrings(t, f.ctx, `SELECT unit || ' ' || event_type FROM applied ORDER BY seq`))
 }
@@ -250,7 +250,7 @@ func TestHub_FullPollingRetriesFailedProjection(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return f.inboxCount(t, 1) == 0
 	}, waitFor, tick)
-	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"},
+	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"},
 		queryStrings(t, f.ctx, `SELECT event_type FROM applied WHERE unit = $1 ORDER BY seq`, unitOf(operatorID).String()))
 }
 
@@ -283,7 +283,7 @@ func TestHub_RebuildProcedureReappliesAllEvents(t *testing.T) {
 		return f.inboxCount(t, 1) == 0 && len(queryStrings(t, f.ctx, `SELECT event_type FROM applied`)) == 4
 	}, waitFor, tick)
 	for _, operatorID := range []operator.ID{first, second} {
-		require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"},
+		require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"},
 			queryStrings(t, f.ctx, `SELECT event_type FROM applied WHERE unit = $1 ORDER BY seq`, unitOf(operatorID).String()))
 	}
 }

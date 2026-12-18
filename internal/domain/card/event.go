@@ -22,12 +22,11 @@ var (
 	itemCategoryChangedEventName         = domain.NewEventName("CardItemCategoryChangedEvent")
 	itemEffectsChangedEventName          = domain.NewEventName("CardItemEffectsChangedEvent")
 	spellEffectChangedEventName          = domain.NewEventName("CardSpellEffectChangedEvent")
-	nameRegisteredEventName              = domain.NewEventName("CardNameRegisteredEvent")
 	nameChangedEventName                 = domain.NewEventName("CardNameChangedEvent")
 )
 
-// カードのイベントは、変える面のタグを付ける。登録は性能とライフサイクルの状態の両方（SpecTag・LifecycleTag）、
-// 公開・使用不可はライフサイクルの状態だけ、性能の変更は性能だけ。名前は名簿の事実（NameRegisteredEvent）なので持たない。
+// カードのイベントは、変える面のタグを付ける。登録はすべての面（SpecTag・LifecycleTag）と名簿のタグ、
+// 公開・使用不可はライフサイクルの状態だけ、性能の変更は性能だけ、名前の変更は名簿のタグだけ。
 // カードの ID を payload に持つのは、タグを中身から決めるため（domain_events は entity の ID を持たない）。
 // 登録は種類ごとに分け（初めの性能の形が違うため）、状態・コスト・希少度は種類を問わない 1 つにする（決まりが 3 種類で同じため）
 type Event interface {
@@ -35,11 +34,14 @@ type Event interface {
 	isCardEvent()
 }
 
-// 性能は登録の直後の値を明示して持つ（既定の値を変えても、過去のカードの意味が変わらないため）
+// 性能は登録の直後の値を明示して持つ（既定の値を変えても、過去のカードの意味が変わらないため）。
+// 名前の登録を別のイベントにしないのは、1 回の登録は 1 つの事実で、分けると投影が 2 つのイベントの順に頼り、
+// 名前のイベントでも revision を進める決まりが要ったため（core#230。アイテム・スペルも同じ）。名簿は種類によらない 1 つ
 type CreatureRegisteredEvent struct {
 	domain.EventMeta
 	CardID                 ID
 	PublicID               uuid.UUID
+	Name                   Name
 	Cost                   Cost
 	Rarity                 Rarity
 	Elements               CreatureElements
@@ -54,7 +56,12 @@ type CreatureRegisteredEvent struct {
 func (*CreatureRegisteredEvent) isCardEvent() {}
 
 func (e *CreatureRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{SpecTag(e.CardID), LifecycleTag(e.CardID)}
+	return []domain.Tag{
+		SpecTag(e.CardID),
+		LifecycleTag(e.CardID),
+		NameTag(e.Name),
+		NameOwnerTag(e.CardID),
+	}
 }
 
 func (*CreatureRegisteredEvent) EventType() domain.EventName {
@@ -78,6 +85,7 @@ type ItemRegisteredEvent struct {
 	domain.EventMeta
 	CardID                 ID
 	PublicID               uuid.UUID
+	Name                   Name
 	Cost                   Cost
 	Rarity                 Rarity
 	Category               ItemCategory
@@ -88,7 +96,12 @@ type ItemRegisteredEvent struct {
 func (*ItemRegisteredEvent) isCardEvent() {}
 
 func (e *ItemRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{SpecTag(e.CardID), LifecycleTag(e.CardID)}
+	return []domain.Tag{
+		SpecTag(e.CardID),
+		LifecycleTag(e.CardID),
+		NameTag(e.Name),
+		NameOwnerTag(e.CardID),
+	}
 }
 
 func (*ItemRegisteredEvent) EventType() domain.EventName {
@@ -111,6 +124,7 @@ type SpellRegisteredEvent struct {
 	domain.EventMeta
 	CardID                 ID
 	PublicID               uuid.UUID
+	Name                   Name
 	Cost                   Cost
 	Rarity                 Rarity
 	Effect                 effect.SpellEffect
@@ -120,7 +134,12 @@ type SpellRegisteredEvent struct {
 func (*SpellRegisteredEvent) isCardEvent() {}
 
 func (e *SpellRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{SpecTag(e.CardID), LifecycleTag(e.CardID)}
+	return []domain.Tag{
+		SpecTag(e.CardID),
+		LifecycleTag(e.CardID),
+		NameTag(e.Name),
+		NameOwnerTag(e.CardID),
+	}
 }
 
 func (*SpellRegisteredEvent) EventType() domain.EventName {
@@ -464,36 +483,6 @@ func decodeCardSpellEffectChangedEvent(meta domain.EventMeta, _ int, payload []b
 	return event, nil
 }
 
-// 名前の名簿に、この名前をこのカードが使うと載せた事実。種類（クリーチャー・アイテム・スペル）によらない 1 つの名簿
-type NameRegisteredEvent struct {
-	domain.EventMeta
-	Name   Name
-	CardID ID
-}
-
-func (*NameRegisteredEvent) isCardEvent() {}
-
-// カードのタグを付けないのは、カードの判断が名前を使わず、名簿の操作とカードの操作を衝突させないため
-func (e *NameRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{NameTag(e.Name), NameOwnerTag(e.CardID)}
-}
-
-func (*NameRegisteredEvent) EventType() domain.EventName {
-	return nameRegisteredEventName
-}
-
-func (*NameRegisteredEvent) SchemaVersion() int {
-	return 1
-}
-
-func decodeCardNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &NameRegisteredEvent{EventMeta: meta}
-	if err := domain.UnmarshalPayload(payload, event); err != nil {
-		return nil, err
-	}
-	return event, nil
-}
-
 // 名簿の上で、このカードの名前を変えた事実。前の名前は手放され、ほかのカードが使える。
 // 前の名前を持つのは、手放したことを前の名前のタグにも残すため（後でその名前を登録する操作は、前の名前のタグだけを読む）
 type NameChangedEvent struct {
@@ -506,7 +495,7 @@ type NameChangedEvent struct {
 
 func (*NameChangedEvent) isCardEvent() {}
 
-// カードのタグを付けない理由は NameRegisteredEvent と同じ（性能の変更と衝突させない）。
+// カードのタグを付けないのは、名簿の操作と性能の変更を衝突させないため。
 // 比べ方をそろえると同じ名前への変更（書き方だけを直す）は、名前のタグを 1 つにする（同じタグを 1 つのイベントに 2 度書かないため）
 func (e *NameChangedEvent) WriteTags() []domain.Tag {
 	previous, next := NameTag(e.PreviousName), NameTag(e.Name)

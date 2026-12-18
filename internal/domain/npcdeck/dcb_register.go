@@ -8,7 +8,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 登録は NPC のデッキと名前を 1 つの事実として決める（登録のイベントと名前の登録のイベントを 1 回で保存する）。
+// 登録は NPC のデッキと名前を 1 つの事実として決める（名前も持つ登録のイベント 1 つ）。
 // ID は識別子を発行してから決まるので、登録は ID を発行した後にコマンドを作る
 type RegisterCommand struct {
 	NPCDeckID              ID
@@ -17,7 +17,7 @@ type RegisterCommand struct {
 	RegisteredByOperatorID operator.ID
 }
 
-// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書く性能・ライフサイクルと、名前の登録が書く名前の持ち主）を
+// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書く性能・ライフサイクル・名前の持ち主）を
 // revision のタグにそろえる
 func (c RegisterCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(c.NPCDeckID), SpecTag(c.NPCDeckID), NameOwnerTag(c.NPCDeckID)}
@@ -44,7 +44,6 @@ func (c RegisterCommand) Evolve(events []domain.RecordedEvent) (RegisterState, e
 	return RegisterState{Lifecycle: lifecycle, NameUsed: used}, nameErr
 }
 
-// 登録は、NPC のデッキの登録と名前の登録の 2 つのイベントを返す（1 つの事実なので 1 つの Decide にする）。
 // 発行した ID の NPC のデッキがもう登録されている・削除されているのは、ID の使い回し（コードの誤り）
 func (c RegisterCommand) Decide(state RegisterState, now time.Time) ([]domain.Event, error) {
 	if _, ok := state.Lifecycle.(Unregistered); !ok {
@@ -58,12 +57,8 @@ func (c RegisterCommand) Decide(state RegisterState, now time.Time) ([]domain.Ev
 			EventMeta:              domain.NewEventMeta(now),
 			NPCDeckID:              c.NPCDeckID,
 			PublicID:               c.PublicID,
+			Name:                   c.Name,
 			RegisteredByOperatorID: c.RegisteredByOperatorID,
-		},
-		&NameRegisteredEvent{
-			EventMeta: domain.NewEventMeta(now),
-			Name:      c.Name,
-			NPCDeckID: c.NPCDeckID,
 		},
 	}, nil
 }

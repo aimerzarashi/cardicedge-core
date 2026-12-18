@@ -45,7 +45,7 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
 	require.Equal(t, int64(3), condition.Write[npcavatar.NameTag(npcavatartest.Name(t, "ゴリガン"))])
-	require.Equal(t, int64(6), domain.LastPositionOf(command.RevisionTags(), loaded))
+	require.Equal(t, int64(4), domain.LastPositionOf(command.RevisionTags(), loaded))
 	require.Equal(t, int64(1), condition.Read[npcavatar.DecksSpecTag(f.id)])
 	require.Equal(t, int64(1), condition.Read[npcavatar.MindsetsSpecTag(f.id)])
 }

@@ -73,7 +73,8 @@ func queryStrings(t *testing.T, ctx context.Context, query string, args ...any) 
 	return values
 }
 
-// オペレーターを登録し、OperatorRegisteredEvent・OperatorEmailRegisteredEvent の 2 つを保存する
+// オペレーターを登録してアカウントに紐づけ、OperatorRegisteredEvent・OperatorAccountLinkedEvent の 2 つを順に保存する
+// （1 つの単位に 2 種類のイベントを並べるため）
 func (f fixture) registerOperator(t *testing.T) operator.ID {
 	t.Helper()
 	return f.registerOperatorIn(t, f.ctx)
@@ -96,20 +97,40 @@ func (f fixture) registerOperatorIn(t *testing.T, ctx context.Context) operator.
 	require.NoError(t, decideErr)
 	_, saveErr := f.store.Save(ctx, domain.NewSaveCondition(readTags, loaded, events), events)
 	require.NoError(t, saveErr)
+	f.linkAccount(t, ctx, email)
 	return operatorID
+}
+
+func (f fixture) linkAccount(t *testing.T, ctx context.Context, email operator.Email) {
+	t.Helper()
+	issuer, err := operator.NewIssuer("https://issuer.example.com")
+	require.NoError(t, err)
+	subject, err := operator.NewSubject(uuid.NewString())
+	require.NoError(t, err)
+	account := operator.Account{Issuer: issuer, Subject: subject}
+	command := operator.LinkAccountCommand{Account: account, Email: email}
+	readTags := slices.Concat(command.RevisionTags(), command.ReferenceTags())
+	loaded, loadErr := f.store.Load(ctx, readTags...)
+	require.NoError(t, loadErr)
+	state, evolveErr := command.Evolve(loaded)
+	require.NoError(t, evolveErr)
+	events, decideErr := command.Decide(state, time.Now())
+	require.NoError(t, decideErr)
+	_, saveErr := f.store.Save(ctx, domain.NewSaveCondition(readTags, loaded, events), events)
+	require.NoError(t, saveErr)
 }
 
 func unitOf(operatorID operator.ID) eventdriven.Unit {
 	return eventdriven.NewUnit(strconv.FormatInt(operatorID.Int64(), 10))
 }
 
-// 2 つのイベントを、どちらもオペレーターの ID を単位にして購読する
+// 登録と紐づけの 2 つのイベントを、どちらもオペレーターの ID を単位にして購読する
 func operatorSubscriptions() []eventdriven.Subscription {
 	return []eventdriven.Subscription{
 		eventdriven.On(func(event *operator.RegisteredEvent) eventdriven.Unit {
 			return unitOf(event.OperatorID)
 		}),
-		eventdriven.On(func(event *operator.EmailRegisteredEvent) eventdriven.Unit {
+		eventdriven.On(func(event *operator.AccountLinkedEvent) eventdriven.Unit {
 			return unitOf(event.OperatorID)
 		}),
 	}
@@ -128,7 +149,7 @@ func sharedUnitSubscriptions() []eventdriven.Subscription {
 		eventdriven.On(func(*operator.RegisteredEvent) eventdriven.Unit {
 			return sharedUnit
 		}),
-		eventdriven.On(func(*operator.EmailRegisteredEvent) eventdriven.Unit {
+		eventdriven.On(func(*operator.AccountLinkedEvent) eventdriven.Unit {
 			return sharedUnit
 		}),
 	}
@@ -160,7 +181,7 @@ func operatorIDOf(event domain.Event) string {
 	switch e := event.(type) {
 	case *operator.RegisteredEvent:
 		return unitOf(e.OperatorID).String()
-	case *operator.EmailRegisteredEvent:
+	case *operator.AccountLinkedEvent:
 		return unitOf(e.OperatorID).String()
 	}
 	return ""

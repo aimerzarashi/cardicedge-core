@@ -17,7 +17,6 @@ func Types() domain.ModuleTypes {
 			{Name: publishedEventName, Decode: decodeNPCMindsetPublishedEvent},
 			{Name: retiredEventName, Decode: decodeNPCMindsetRetiredEvent},
 			{Name: deletedEventName, Decode: decodeNPCMindsetDeletedEvent},
-			{Name: nameRegisteredEventName, Decode: decodeNPCMindsetNameRegisteredEvent},
 			{Name: nameChangedEventName, Decode: decodeNPCMindsetNameChangedEvent},
 		},
 	}

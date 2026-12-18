@@ -13,7 +13,6 @@ func Types() domain.ModuleTypes {
 			{Name: publishedEventName, Decode: decodeNPCDeckPublishedEvent},
 			{Name: retiredEventName, Decode: decodeNPCDeckRetiredEvent},
 			{Name: deletedEventName, Decode: decodeNPCDeckDeletedEvent},
-			{Name: nameRegisteredEventName, Decode: decodeNPCDeckNameRegisteredEvent},
 			{Name: nameChangedEventName, Decode: decodeNPCDeckNameChangedEvent},
 		},
 	}

@@ -21,17 +21,16 @@ var (
 	boardChangedAt    = time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
 )
 
-func TestBoard_RegisteredAndNameEventsMakeEmptyDraftRow(t *testing.T) {
+func TestBoard_RegisteredMakesEmptyDraftRowWithTheName(t *testing.T) {
 	publicID := uuid.New()
 	by := mustOperatorID(t, 10)
 	boardID := boardtest.ID(t, 1)
 
 	state := readmodel.Board{}.
-		Evolve(5, &board.RegisteredEvent{
-			EventMeta: domain.NewEventMeta(boardRegisteredAt), BoardID: boardID, PublicID: publicID,
+		Evolve(6, &board.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(boardRegisteredAt), BoardID: boardID, PublicID: publicID, Name: boardtest.Name(t, "Ｆire 草原"),
 			Width: boardtest.Width(t, 8), Height: boardtest.Height(t, 6), DefaultRules: board.InitialDefaultRules(), RegisteredByOperatorID: by,
-		}).
-		Evolve(6, &board.NameRegisteredEvent{EventMeta: domain.NewEventMeta(boardRegisteredAt), Name: boardtest.Name(t, "Ｆire 草原"), BoardID: boardID})
+		})
 
 	require.Equal(t, publicID, state.BoardID)
 	require.Equal(t, "fire 草原", state.SortName)
@@ -218,22 +217,22 @@ func TestBoard_DeletedMarksRowDeleted(t *testing.T) {
 }
 
 func TestBoard_IgnoresEventsOfOtherResources(t *testing.T) {
-	state := readmodel.Board{}.Evolve(5, &grantdeck.NameRegisteredEvent{
-		EventMeta: domain.NewEventMeta(boardRegisteredAt), Name: grantdecktest.Name(t, "Starter"), GrantDeckID: grantdecktest.ID(t, 1),
+	state := readmodel.Board{}.Evolve(5, &grantdeck.NameChangedEvent{
+		EventMeta: domain.NewEventMeta(boardRegisteredAt), PreviousName: grantdecktest.Name(t, "Old"),
+		Name: grantdecktest.Name(t, "Starter"), GrantDeckID: grantdecktest.ID(t, 1), ChangedByOperatorID: mustOperatorID(t, 10),
 	})
 
 	require.Equal(t, readmodel.Board{}, state)
 }
 
-// 登録と名前「草原」を当てた 8×8 の行（revision は 6）
+// 名前「草原」で登録した 8×8 の行（revision は 6）
 func registeredBoard(t *testing.T, boardID board.ID) readmodel.Board {
 	t.Helper()
 	return readmodel.Board{}.
-		Evolve(5, &board.RegisteredEvent{
-			EventMeta: domain.NewEventMeta(boardRegisteredAt), BoardID: boardID, PublicID: uuid.New(),
+		Evolve(6, &board.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(boardRegisteredAt), BoardID: boardID, PublicID: uuid.New(), Name: boardtest.Name(t, "草原"),
 			Width: boardtest.Width(t, 8), Height: boardtest.Height(t, 8), DefaultRules: board.InitialDefaultRules(), RegisteredByOperatorID: mustOperatorID(t, 10),
-		}).
-		Evolve(6, &board.NameRegisteredEvent{EventMeta: domain.NewEventMeta(boardRegisteredAt), Name: boardtest.Name(t, "草原"), BoardID: boardID})
+		})
 }
 
 // 前と後のレイアウトの差分のイベントを、domain の Decide で作る（差分の作り方を書き写さないため）

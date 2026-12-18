@@ -48,7 +48,7 @@ func evolveEmailRoster(email Email, events []domain.RecordedEvent) (emailRoster,
 			continue
 		}
 		switch e := recorded.Event.(type) {
-		case *EmailRegisteredEvent:
+		case *RegisteredEvent:
 			roster = emailRoster{user: e.OperatorID, registered: true}
 		case *AccountLinkedEvent:
 			roster.linked = true

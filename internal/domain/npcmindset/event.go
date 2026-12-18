@@ -13,24 +13,25 @@ var (
 	publishedEventName               = domain.NewEventName("NPCMindsetPublishedEvent")
 	retiredEventName                 = domain.NewEventName("NPCMindsetRetiredEvent")
 	deletedEventName                 = domain.NewEventName("NPCMindsetDeletedEvent")
-	nameRegisteredEventName          = domain.NewEventName("NPCMindsetNameRegisteredEvent")
 	nameChangedEventName             = domain.NewEventName("NPCMindsetNameChangedEvent")
 )
 
-// 思考パターンのイベントは、変える面のタグを付ける（登録は行動の種類ごとの重み・採点基準ごとの重み・ライフサイクルの状態、重みの変更は
-// それぞれの重み、公開・使用不可はライフサイクルの状態、削除はライフサイクルの状態と名簿のタグ）。
-// 名前は名簿の事実（NameRegisteredEvent）なので持たない
+// 思考パターンのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、重みの変更はそれぞれの重み、
+// 公開・使用不可はライフサイクルの状態、削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）
 type Event interface {
 	domain.Event
 	isNPCMindsetEvent()
 }
 
 // 登録したときの重み（既定の値）を明示して持つ。既定の値を後で変えても、過去の登録のイベントから作る状態が変わらないようにするため
-// （ボードの既定のルール・カードの性能の登録のイベントと同じ）
+// （ボードの既定のルール・カードの性能の登録のイベントと同じ）。
+// 名前の登録を別のイベントにしないのは、1 回の登録は 1 つの事実で、分けると投影が 2 つのイベントの順に頼り、
+// 名前のイベントでも revision を進める決まりが要ったため（core#230）
 type RegisteredEvent struct {
 	domain.EventMeta
 	NPCMindsetID           ID
 	PublicID               uuid.UUID
+	Name                   Name
 	ActionWeights          ActionWeights
 	CriterionWeights       CriterionWeights
 	RegisteredByOperatorID operator.ID
@@ -40,7 +41,11 @@ func (*RegisteredEvent) isNPCMindsetEvent() {}
 
 func (e *RegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
-		ActionWeightsSpecTag(e.NPCMindsetID), CriterionWeightsSpecTag(e.NPCMindsetID), LifecycleTag(e.NPCMindsetID),
+		ActionWeightsSpecTag(e.NPCMindsetID),
+		CriterionWeightsSpecTag(e.NPCMindsetID),
+		LifecycleTag(e.NPCMindsetID),
+		NameTag(e.Name),
+		NameOwnerTag(e.NPCMindsetID),
 	}
 }
 
@@ -207,36 +212,6 @@ func (*DeletedEvent) SchemaVersion() int {
 
 func decodeNPCMindsetDeletedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &DeletedEvent{EventMeta: meta}
-	if err := domain.UnmarshalPayload(payload, event); err != nil {
-		return nil, err
-	}
-	return event, nil
-}
-
-// 名前の名簿に、この名前をこの思考パターンが使うと載せた事実
-type NameRegisteredEvent struct {
-	domain.EventMeta
-	Name         Name
-	NPCMindsetID ID
-}
-
-func (*NameRegisteredEvent) isNPCMindsetEvent() {}
-
-// 思考パターンのタグを付けないのは、名簿の操作と重み・状態の操作を衝突させないため
-func (e *NameRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{NameTag(e.Name), NameOwnerTag(e.NPCMindsetID)}
-}
-
-func (*NameRegisteredEvent) EventType() domain.EventName {
-	return nameRegisteredEventName
-}
-
-func (*NameRegisteredEvent) SchemaVersion() int {
-	return 1
-}
-
-func decodeNPCMindsetNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &NameRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

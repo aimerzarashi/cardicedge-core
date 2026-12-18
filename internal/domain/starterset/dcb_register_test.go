@@ -18,16 +18,20 @@ func TestDecideRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) 
 
 	require.Equal(t, []domain.Event{
 		&starterset.RegisteredEvent{
-			EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, PublicID: publicID,
+			EventMeta:              domain.NewEventMeta(changedAt),
+			StarterSetID:           f.id,
+			PublicID:               publicID,
+			Name:                   startersettest.Name(t, "スターターセット"),
 			RegisteredByOperatorID: f.operatorID,
-		},
-		&starterset.NameRegisteredEvent{
-			EventMeta: domain.NewEventMeta(changedAt), Name: startersettest.Name(t, "スターターセット"), StarterSetID: f.id,
 		},
 	}, events)
 	require.Equal(t, []domain.Tag{
-		starterset.GrantDecksSpecTag(f.id), starterset.UnlockBoardsSpecTag(f.id),
-		starterset.UnlockNPCAvatarsSpecTag(f.id), starterset.LifecycleTag(f.id),
+		starterset.GrantDecksSpecTag(f.id),
+		starterset.UnlockBoardsSpecTag(f.id),
+		starterset.UnlockNPCAvatarsSpecTag(f.id),
+		starterset.LifecycleTag(f.id),
+		starterset.NameTag(startersettest.Name(t, "スターターセット")),
+		starterset.NameOwnerTag(f.id),
 	}, events[0].WriteTags())
 	require.Equal(t, starterset.StatusDraft, f.status(t, events...))
 	require.Empty(t, f.grantDecks(t, events...))

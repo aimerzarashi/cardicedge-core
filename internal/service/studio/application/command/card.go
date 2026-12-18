@@ -94,12 +94,12 @@ func (c *CardHandler) RegisterCreature(ctx context.Context, nameValue string) (R
 	if err != nil {
 		return RegisteredCreature{}, err
 	}
-	e, name, revision, err := registeredOf[*card.CreatureRegisteredEvent](saved)
+	e, revision, err := registeredOf[*card.CreatureRegisteredEvent](saved)
 	if err != nil {
 		return RegisteredCreature{}, err
 	}
 	return RegisteredCreature{
-		ID: e.PublicID, Name: name.String(), Cost: e.Cost.Int(), Rarity: e.Rarity.String(),
+		ID: e.PublicID, Name: e.Name.String(), Cost: e.Cost.Int(), Rarity: e.Rarity.String(),
 		Elements: e.Elements.Strings(), Attack: e.Attack.Int(), HitPoints: e.HitPoints.Int(),
 		ItemRestrictions: e.ItemRestrictions.Strings(), PlacementRestrictions: e.PlacementRestrictions.Strings(),
 		Effects:      effectsOf(e.Effects),
@@ -122,12 +122,12 @@ func (c *CardHandler) RegisterItem(ctx context.Context, nameValue string) (Regis
 	if err != nil {
 		return RegisteredItem{}, err
 	}
-	e, name, revision, err := registeredOf[*card.ItemRegisteredEvent](saved)
+	e, revision, err := registeredOf[*card.ItemRegisteredEvent](saved)
 	if err != nil {
 		return RegisteredItem{}, err
 	}
 	return RegisteredItem{
-		ID: e.PublicID, Name: name.String(), Cost: e.Cost.Int(), Rarity: e.Rarity.String(),
+		ID: e.PublicID, Name: e.Name.String(), Cost: e.Cost.Int(), Rarity: e.Rarity.String(),
 		Category: e.Category.String(), Effects: effectsOf(e.Effects),
 		RegisteredAt: e.OccurredAt, UpdatedAt: e.OccurredAt, Revision: revision,
 	}, nil
@@ -148,12 +148,12 @@ func (c *CardHandler) RegisterSpell(ctx context.Context, nameValue string) (Regi
 	if err != nil {
 		return RegisteredSpell{}, err
 	}
-	e, name, revision, err := registeredOf[*card.SpellRegisteredEvent](saved)
+	e, revision, err := registeredOf[*card.SpellRegisteredEvent](saved)
 	if err != nil {
 		return RegisteredSpell{}, err
 	}
 	return RegisteredSpell{
-		ID: e.PublicID, Name: name.String(), Cost: e.Cost.Int(), Rarity: e.Rarity.String(),
+		ID: e.PublicID, Name: e.Name.String(), Cost: e.Cost.Int(), Rarity: e.Rarity.String(),
 		Effect:       spellEffectOf(e.Effect),
 		RegisteredAt: e.OccurredAt, UpdatedAt: e.OccurredAt, Revision: revision,
 	}, nil
@@ -193,24 +193,15 @@ func (c *CardHandler) register(
 	return saved, err
 }
 
-// 保存した登録のイベントから結果を作る（結果の性能を Decide の分岐から作り直さないため）。revision は保存した最後のイベント
-// （名前の登録）の位置。画面はここまで投影が進むのを待つ（カードのイベントの位置だと、名前の無い行を読みうるため）
-func registeredOf[E domain.Event](saved []domain.RecordedEvent) (E, card.Name, int64, error) {
-	var registered E
-	var named *card.NameRegisteredEvent
-	found := false
+// 保存した登録のイベントから結果を作る（結果の性能を Decide の分岐から作り直さないため）。revision は登録のイベントの位置
+func registeredOf[E domain.Event](saved []domain.RecordedEvent) (E, int64, error) {
 	for _, recorded := range saved {
-		switch e := recorded.Event.(type) {
-		case E:
-			registered, found = e, true
-		case *card.NameRegisteredEvent:
-			named = e
+		if e, ok := recorded.Event.(E); ok {
+			return e, recorded.Position, nil
 		}
 	}
-	if !found || named == nil {
-		return registered, "", 0, fmt.Errorf("command: registered card events are missing: %d saved", len(saved))
-	}
-	return registered, named.Name, saved[len(saved)-1].Position, nil
+	var missing E
+	return missing, 0, fmt.Errorf("command: registered card event is missing: %d saved", len(saved))
 }
 
 // 変える操作は、どれも revision が画面で見た時点。無いカードは ErrCardNotFound、その時点より後に、操作が読む境界で

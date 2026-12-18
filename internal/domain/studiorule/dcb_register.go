@@ -7,7 +7,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 登録はルールと名前を 1 つの事実として決める（登録のイベントと名前の登録のイベントを 1 回で保存する）。
+// 登録はルールと名前を 1 つの事実として決める（名前も持つ登録のイベント 1 つ）。
 // 入力は名前だけで、spec は既定の値で始め、変更のコマンドで入れる（2026-12-12 オーナー。core#223）。
 // ID は識別子を発行してから決まるので、登録は ID を発行した後にコマンドを作る
 type RegisterCommand struct {
@@ -56,12 +56,8 @@ func (c RegisterCommand) Decide(state RegisterState, now time.Time) ([]domain.Ev
 			EventMeta:    domain.NewEventMeta(now),
 			StudioRuleID: c.StudioRuleID,
 			PublicID:     c.PublicID,
-			BoardSpec:    DefaultBoardSpec(),
-		},
-		&NameRegisteredEvent{
-			EventMeta:    domain.NewEventMeta(now),
 			Name:         c.Name,
-			StudioRuleID: c.StudioRuleID,
+			BoardSpec:    DefaultBoardSpec(),
 		},
 	}, nil
 }

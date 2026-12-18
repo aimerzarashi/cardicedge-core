@@ -76,7 +76,7 @@ func decide[S any](t *testing.T, command domain.Command[S], history ...domain.Ev
 	return events
 }
 
-// 登録した後の記録（登録と名前の登録の 2 つのイベント）
+// 登録した後の記録（名前も含む 1 つのイベント）
 func (f fixture) registerCreature(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	cardName := cardtest.Name(t, name)

@@ -83,7 +83,7 @@ func evolveCurrentName(npcMindsetID ID, events []domain.RecordedEvent) (Name, er
 			continue
 		}
 		switch e := recorded.Event.(type) {
-		case *NameRegisteredEvent:
+		case *RegisteredEvent:
 			current = e.Name
 		case *NameChangedEvent:
 			current = e.Name
@@ -105,7 +105,7 @@ func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
-		case *NameRegisteredEvent:
+		case *RegisteredEvent:
 			user, used = e.NPCMindsetID, true
 		case *NameChangedEvent:
 			// 書き方だけを変えた（同じタグの）変更は、手放してすぐ同じ思考パターンが使う

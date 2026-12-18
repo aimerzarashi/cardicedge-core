@@ -44,7 +44,7 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
 	require.Equal(t, int64(3), condition.Write[npcmindset.NameTag(npcmindsettest.Name(t, "バランス"))])
-	require.Equal(t, int64(6), domain.LastPositionOf(command.RevisionTags(), loaded))
+	require.Equal(t, int64(4), domain.LastPositionOf(command.RevisionTags(), loaded))
 	require.Equal(t, int64(1), condition.Read[npcmindset.ActionWeightsSpecTag(f.id)])
 	require.Equal(t, int64(1), condition.Read[npcmindset.CriterionWeightsSpecTag(f.id)])
 }
@@ -59,7 +59,7 @@ func TestDecideDelete_ComparesTheWeightsPositions(t *testing.T) {
 
 	position := domain.LastPositionOf(command.RevisionTags(), load(command, history...))
 
-	require.Equal(t, int64(4), position)
+	require.Equal(t, int64(3), position)
 }
 
 // 公開したものは NPC のアバターから使われうるため、準備中だけ消せる

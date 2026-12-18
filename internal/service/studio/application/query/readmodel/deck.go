@@ -86,9 +86,7 @@ func (state Deck) EvolveGrantDeck(position int64, event domain.Event) Deck {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
 	case *grantdeck.RegisteredEvent:
-		state = registeredDeck(e.PublicID, position, occurredAt, e.RegisteredByOperatorID)
-	case *grantdeck.NameRegisteredEvent:
-		state = state.nameRegistered(e.Name.String(), position)
+		state = registeredDeck(e.PublicID, e.Name.String(), position, occurredAt, e.RegisteredByOperatorID)
 	case *grantdeck.NameChangedEvent:
 		state = state.nameChanged(e.Name.String(), position, occurredAt, e.ChangedByOperatorID)
 	case *grantdeck.CardCountsChangedEvent:
@@ -112,9 +110,7 @@ func (state Deck) EvolveNPCDeck(position int64, event domain.Event) Deck {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
 	case *npcdeck.RegisteredEvent:
-		state = registeredDeck(e.PublicID, position, occurredAt, e.RegisteredByOperatorID)
-	case *npcdeck.NameRegisteredEvent:
-		state = state.nameRegistered(e.Name.String(), position)
+		state = registeredDeck(e.PublicID, e.Name.String(), position, occurredAt, e.RegisteredByOperatorID)
 	case *npcdeck.NameChangedEvent:
 		state = state.nameChanged(e.Name.String(), position, occurredAt, e.ChangedByOperatorID)
 	case *npcdeck.CardCountsChangedEvent:
@@ -133,26 +129,18 @@ func (state Deck) EvolveNPCDeck(position int64, event domain.Event) Deck {
 	return state
 }
 
-// 名前は名簿のイベントで入る（登録のイベントは名前を持たない）
-func registeredDeck(publicID uuid.UUID, position int64, occurredAt time.Time, by operator.ID) Deck {
+func registeredDeck(publicID uuid.UUID, name string, position int64, occurredAt time.Time, by operator.ID) Deck {
 	return Deck{
-		DeckID: publicID,
-		Status: DeckStatusDraft,
+		DeckID:   publicID,
+		Status:   DeckStatusDraft,
+		SortName: domain.NormalizeName(name),
 		Metadata: DeckMetadata{
-			ID: publicID, Status: DeckStatusDraft, Revision: position, RegisteredAt: occurredAt, UpdatedAt: occurredAt,
+			ID: publicID, Name: name, Status: DeckStatusDraft, Revision: position, RegisteredAt: occurredAt, UpdatedAt: occurredAt,
 		},
 		RegisteredBy: by,
 		UpdatedBy:    by,
 		Cards:        map[card.ID]int{},
 	}
-}
-
-// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが名簿の位置と比べるため）
-func (state Deck) nameRegistered(name string, position int64) Deck {
-	state.SortName = domain.NormalizeName(name)
-	state.Metadata.Name = name
-	state.Metadata.Revision = position
-	return state
 }
 
 func (state Deck) nameChanged(name string, position int64, occurredAt time.Time, by operator.ID) Deck {

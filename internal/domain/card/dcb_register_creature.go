@@ -9,7 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 登録はカードと名前を 1 つの事実として決める（登録のイベントと名前の登録のイベントを 1 回で保存する）。
+// 登録はカードと名前を 1 つの事実として決める（名前も持つ登録のイベント 1 つ）。
 // ID は識別子を発行してから決まるので、登録は ID を発行した後にコマンドを作る
 type RegisterCreatureCommand struct {
 	CardID                 ID
@@ -42,7 +42,6 @@ func (c RegisterCreatureCommand) Evolve(events []domain.RecordedEvent) (Register
 	return RegisterCreatureState{Lifecycle: lifecycle, NameUsed: roster.used}, rosterErr
 }
 
-// 登録は、カードの登録と名前の登録の 2 つのイベントを返す（1 つの事実なので 1 つの Decide にする）。
 // 名簿は種類をまたいで 1 つなので、クリーチャーが使う名前はアイテム・スペルにも使えない
 func (c RegisterCreatureCommand) Decide(state RegisterCreatureState, now time.Time) ([]domain.Event, error) {
 	if err := checkRegistration(state.Lifecycle, state.NameUsed); err != nil {
@@ -52,6 +51,7 @@ func (c RegisterCreatureCommand) Decide(state RegisterCreatureState, now time.Ti
 		EventMeta:              domain.NewEventMeta(now),
 		CardID:                 c.CardID,
 		PublicID:               c.PublicID,
+		Name:                   c.Name,
 		Cost:                   DefaultCost,
 		Rarity:                 DefaultRarity,
 		Elements:               DefaultCreatureElements(),
@@ -62,5 +62,5 @@ func (c RegisterCreatureCommand) Decide(state RegisterCreatureState, now time.Ti
 		Effects:                effect.DefaultEffects(),
 		RegisteredByOperatorID: c.RegisteredByOperatorID,
 	}
-	return []domain.Event{event, nameRegistered(c.CardID, c.Name, now)}, nil
+	return []domain.Event{event}, nil
 }

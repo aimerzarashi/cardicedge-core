@@ -10,7 +10,7 @@ import (
 )
 
 // 形は四角形、大きさは DefaultSize を Rules の範囲に収めた値、マスもつながりも無い準備中になる。名前も同じ 1 つの事実として載せる
-// （登録のイベントと名前の登録のイベントを 1 回で保存する）。範囲は、ドメインが既定の値を読まず、コマンドを動かす側が
+// （名前も持つ登録のイベント 1 つ）。範囲は、ドメインが既定の値を読まず、コマンドを動かす側が
 // studio_rules を読んで渡す。ID は識別子を発行してから決まるので、登録は ID を発行した後にコマンドを作る
 type RegisterCommand struct {
 	BoardID                ID
@@ -20,8 +20,8 @@ type RegisterCommand struct {
 	RegisteredByOperatorID operator.ID
 }
 
-// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書くレイアウト・既定のルール・ライフサイクルと、
-// 名前の登録が書く名前の持ち主）を revision のタグにそろえる
+// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書くレイアウト・既定のルール・ライフサイクル・
+// 名前の持ち主）を revision のタグにそろえる
 func (c RegisterCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{
 		LifecycleTag(c.BoardID), LayoutSpecTag(c.BoardID), DefaultRulesSpecTag(c.BoardID), NameOwnerTag(c.BoardID),
@@ -49,7 +49,6 @@ func (c RegisterCommand) Evolve(events []domain.RecordedEvent) (RegisterState, e
 	return RegisterState{Lifecycle: lifecycle, NameUsed: used}, nameErr
 }
 
-// 登録は、ボードの登録と名前の登録の 2 つのイベントを返す（1 つの事実なので 1 つの Decide にする）。
 // 発行した ID のボードがもう登録されている・削除されているのは、ID の使い回し（コードの誤り）
 func (c RegisterCommand) Decide(state RegisterState, now time.Time) ([]domain.Event, error) {
 	if _, ok := state.Lifecycle.(Unregistered); !ok {
@@ -71,15 +70,11 @@ func (c RegisterCommand) Decide(state RegisterState, now time.Time) ([]domain.Ev
 			EventMeta:              domain.NewEventMeta(now),
 			BoardID:                c.BoardID,
 			PublicID:               c.PublicID,
+			Name:                   c.Name,
 			Width:                  width,
 			Height:                 height,
 			DefaultRules:           InitialDefaultRules(),
 			RegisteredByOperatorID: c.RegisteredByOperatorID,
-		},
-		&NameRegisteredEvent{
-			EventMeta: domain.NewEventMeta(now),
-			Name:      c.Name,
-			BoardID:   c.BoardID,
 		},
 	}, nil
 }

@@ -93,7 +93,7 @@ func then(history []domain.Event, events []domain.Event) []domain.Event {
 	return append(slices.Clone(history), events...)
 }
 
-// 登録した後の記録（登録と名前の登録の 2 つのイベント）
+// 登録した後の記録（名前も持つ登録のイベント 1 つ）
 func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	return decide(t, f.registerCommand(t, name), history...)

@@ -64,5 +64,5 @@ func TestChangePlayerSpecCommand_PositionIsTheLastPlayerSpecChange(t *testing.T)
 
 	require.NoError(t, err)
 	require.Equal(t, 3, state.Spec.MaxDecks.Int())
-	require.Equal(t, int64(3), domain.LastPositionOf(command.RevisionTags(), loaded))
+	require.Equal(t, int64(2), domain.LastPositionOf(command.RevisionTags(), loaded))
 }
