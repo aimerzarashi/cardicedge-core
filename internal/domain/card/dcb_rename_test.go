@@ -27,8 +27,9 @@ func TestDecideRename_RejectsNameUsedByAnotherCard(t *testing.T) {
 	history := f.draft(t)
 	history = then(history, f.other(t, 21).registerItem(t, "剣", history...))
 	name := cardtest.Name(t, " 剣 ")
+	command := card.RenameCommand{CardID: f.id, Name: name}
 
-	_, err := card.DecideRename(evolve(t, card.RenameBoundary(f.id, name), history...), card.RenameCommand{CardID: f.id, Name: name}, changedAt)
+	_, err := command.Decide(evolve(t, command, history...), changedAt)
 
 	require.ErrorIs(t, err, card.ErrCardNameAlreadyRegistered)
 }
@@ -40,7 +41,7 @@ func TestDecideRename_AcceptsAnotherNotationOfItsOwnName(t *testing.T) {
 	events := f.rename(t, "ABC", f.registerCreature(t, "ＡＢＣ")...)
 
 	require.Len(t, events, 1)
-	require.Equal(t, []domain.Tag{card.NameTag(cardtest.Name(t, "ABC")), card.NameOwnerTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{card.NameTag(cardtest.Name(t, "ABC")), card.NameOwnerTag(f.id)}, events[0].WriteTags())
 }
 
 func TestDecideRename_IgnoresTheSameName(t *testing.T) {
@@ -54,7 +55,7 @@ func TestDecideRename_IgnoresTheSameName(t *testing.T) {
 // 位置は対象のカードの最後の名前のイベントのもの（ほかのカードの名前の変更で、画面の revision を古くしない）。
 // 書く版は、読む前に分からない今の名前のタグも、カードがその名前を得たイベントから取る
 // （ほかのカードが手放したあとに得た名前でも、手放したイベントの分まで数えた版になる）
-func TestRenameBoundary_TakesThePositionOfTheCardAndTheVersionOfItsCurrentName(t *testing.T) {
+func TestRenameCommand_TakesThePositionOfTheCardAndTheVersionOfItsCurrentName(t *testing.T) {
 	f := newFixture(t)
 	other := f.other(t, 21)
 	history := f.draft(t)
@@ -62,16 +63,16 @@ func TestRenameBoundary_TakesThePositionOfTheCardAndTheVersionOfItsCurrentName(t
 	history = then(history, f.rename(t, "竜", history...))
 	history = then(history, other.rename(t, "ドラゴン", history...))
 	history = then(history, f.rename(t, "炎竜", history...))
-	b := card.RenameBoundary(other.id, cardtest.Name(t, "槍"))
+	command := card.RenameCommand{CardID: other.id, Name: cardtest.Name(t, "槍")}
 
-	loaded := load(b, history...)
+	loaded := load(command, history...)
+	readTags := append(command.RevisionTags(), command.ReferenceTags()...)
+	write := domain.NewSaveCondition(readTags, loaded, nil).Write
 
-	require.Equal(t, cardtest.Name(t, "ドラゴン"), evolve(t, b, history...).Current)
-	require.Equal(t, int64(6), b.Position(loaded))
-	require.Equal(t, domain.Versions{
-		card.NameOwnerTag(other.id):            2,
-		card.NameTag(cardtest.Name(t, "槍")):    0,
-		card.NameTag(cardtest.Name(t, "剣")):    2,
-		card.NameTag(cardtest.Name(t, "ドラゴン")): 3,
-	}, b.Condition(loaded).Write)
+	require.Equal(t, cardtest.Name(t, "ドラゴン"), evolve(t, command, history...).Current)
+	require.Equal(t, int64(6), domain.LastPositionOf(command.RevisionTags(), loaded))
+	require.Equal(t, int64(2), write[card.NameOwnerTag(other.id)])
+	require.Equal(t, int64(0), write[card.NameTag(cardtest.Name(t, "槍"))])
+	require.Equal(t, int64(2), write[card.NameTag(cardtest.Name(t, "剣"))])
+	require.Equal(t, int64(3), write[card.NameTag(cardtest.Name(t, "ドラゴン"))])
 }

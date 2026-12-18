@@ -31,7 +31,7 @@ type Event interface {
 	GetMeta() EventMeta
 	// タグはイベントの型が中身から決める。同じ種類のイベントは、いつも同じ付き方になる。
 	// そのタグで Load して判断するコマンドが使うイベントに付け、書くときに衝突を確かめる
-	Tags() []Tag
+	WriteTags() []Tag
 	// 種別名を型名からリフレクションで取り出さず宣言させるのは、型の名前を変えただけで domain_event_types と食い違うのを防ぐため
 	EventType() EventName
 	SchemaVersion() int
@@ -87,7 +87,7 @@ type EventStore interface {
 // イベントが、渡した種類のタグを持つか。複数のタグを 1 回で Load したときに、
 // リソースの Evolve が自分の判断に使うイベントだけを選ぶために使う
 func HasTagOfType(event Event, tagType TagType) bool {
-	for _, tag := range event.Tags() {
+	for _, tag := range event.WriteTags() {
 		if tag.Type == tagType {
 			return true
 		}

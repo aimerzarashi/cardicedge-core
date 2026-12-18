@@ -7,36 +7,46 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func ChangeRarityBoundary(cardID ID) domain.Boundary[ChangeRarityState] {
-	return specBoundary(cardID, EvolveChangeRarity)
-}
-
 type ChangeRarityCommand struct {
 	CardID              ID
 	Rarity              Rarity
 	ChangedByOperatorID operator.ID
 }
 
+func (c ChangeRarityCommand) RevisionTags() []domain.Tag {
+	return []domain.Tag{LifecycleTag(c.CardID), SpecTag(c.CardID)}
+}
+
+func (c ChangeRarityCommand) ReferenceTags() []domain.Tag {
+	return nil
+}
+
 type ChangeRarityState struct {
-	Rarity Rarity
+	Lifecycle Lifecycle
+	Rarity    Rarity
 }
 
-func EvolveChangeRarity(cardID ID, events []domain.RecordedEvent) (ChangeRarityState, error) {
-	current, err := existingSpec(cardID, events)
-	return ChangeRarityState{Rarity: current.rarity}, err
+func (c ChangeRarityCommand) Evolve(events []domain.RecordedEvent) (ChangeRarityState, error) {
+	lifecycle, err := EvolveLifecycle(c.CardID, events)
+	if err != nil {
+		return ChangeRarityState{}, err
+	}
+	current, specErr := evolveSpec(c.CardID, events)
+	return ChangeRarityState{Lifecycle: lifecycle, Rarity: current.rarity}, specErr
 }
 
-func DecideChangeRarity(
-	state ChangeRarityState, cmd ChangeRarityCommand, now time.Time,
-) ([]domain.Event, error) {
-	if state.Rarity == cmd.Rarity {
+func (c ChangeRarityCommand) Decide(state ChangeRarityState, now time.Time) ([]domain.Event, error) {
+	if _, ok := state.Lifecycle.(Registered); !ok {
+		return nil, ErrCardNotFound
+	}
+	if state.Rarity == c.Rarity {
 		return nil, nil
 	}
 	event := &RarityChangedEvent{
 		EventMeta:           domain.NewEventMeta(now),
-		CardID:              cmd.CardID,
-		Rarity:              cmd.Rarity,
-		ChangedByOperatorID: cmd.ChangedByOperatorID,
+		CardID:              c.CardID,
+		Rarity:              c.Rarity,
+		ChangedByOperatorID: c.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }

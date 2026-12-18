@@ -11,10 +11,12 @@ import (
 
 func TestDecideChangeCreatureEffects_RejectsEffectsNotAllowedForCreatures(t *testing.T) {
 	f := newFixture(t)
-	state := evolve(t, card.ChangeCreatureEffectsBoundary(f.id), f.draft(t)...)
+	history := f.draft(t)
 
 	for _, notAllowed := range []effect.Effect{effecttest.AttackMultiplier(t, 150), effect.NewNullifyOpponentTerrainEffect()} {
-		_, err := card.DecideChangeCreatureEffects(state, card.ChangeCreatureEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, notAllowed)}, changedAt)
+		command := card.ChangeCreatureEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, notAllowed)}
+
+		_, err := command.Decide(evolve(t, command, history...), changedAt)
 
 		require.ErrorIs(t, err, card.ErrCreatureEffectNotAllowed)
 	}
@@ -24,11 +26,12 @@ func TestDecideChangeCreatureEffects_RejectsEffectsNotAllowedForCreatures(t *tes
 func TestDecideChangeCreatureEffects_RejectsStrikeFirstWithStrikeLastButAllowsTheSameKindTwice(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)
+	conflicted := card.ChangeCreatureEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, effect.NewStrikeFirstEffect(), effect.NewStrikeLastEffect())}
 
-	_, err := card.DecideChangeCreatureEffects(evolve(t, card.ChangeCreatureEffectsBoundary(f.id), history...), card.ChangeCreatureEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, effect.NewStrikeFirstEffect(), effect.NewStrikeLastEffect())}, changedAt)
+	_, err := conflicted.Decide(evolve(t, conflicted, history...), changedAt)
 	require.ErrorIs(t, err, card.ErrCreatureEffectsConflicted)
 
 	twice := effecttest.Effects(t, effecttest.NullifyReceivedDamage(t, "fire"), effecttest.NullifyReceivedDamage(t, "water"))
-	events := decide(t, card.ChangeCreatureEffectsBoundary(f.id), card.DecideChangeCreatureEffects, card.ChangeCreatureEffectsCommand{CardID: f.id, Effects: twice}, history...)
+	events := decide(t, card.ChangeCreatureEffectsCommand{CardID: f.id, Effects: twice}, history...)
 	require.Len(t, events, 1)
 }

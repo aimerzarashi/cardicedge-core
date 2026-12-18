@@ -24,7 +24,7 @@ func (e *OperatorAccountLinkedEvent) Account() Account {
 
 // 「1 つの (iss, sub) は 1 人に」は (iss, sub) の名簿、「名簿のアドレスは 1 回だけ紐づけられる」はメールアドレスの名簿の決まりなので、
 // 両方のタグを付ける。オペレーターのタグを付けないのは、紐づけの決まりがオペレーターの判断に入らないため（README の「境界の決め方」）
-func (e *OperatorAccountLinkedEvent) Tags() []domain.Tag {
+func (e *OperatorAccountLinkedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{OperatorEmailTag(e.Email), OperatorAccountTag(e.Account())}
 }
 

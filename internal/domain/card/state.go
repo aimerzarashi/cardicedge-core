@@ -4,6 +4,27 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 )
 
+// ライフサイクル（登録・公開・使用不可）の状態。状態ごとの型の和で、Decide が型で「無い」を見分ける（有るかを bool で
+// 持つと、無いときの Status が意味の無い値になるため）。カードは削除が無いので、終わりの状態は無い
+type Lifecycle interface {
+	IsTerminal() bool
+}
+
+// まだ登録されていない（initialState）
+type Unregistered struct{}
+
+func (Unregistered) IsTerminal() bool {
+	return false
+}
+
+type Registered struct {
+	Status Status
+}
+
+func (Registered) IsTerminal() bool {
+	return false
+}
+
 // 種類ごとの性能。CreatureSpec・ItemSpec・SpellSpec のどれか。Evolve の中で今の性能を組み立てるのに使う
 type Spec interface {
 	isSpec()
@@ -42,13 +63,4 @@ type nameRoster struct {
 	// 読んだ名前を今使っているカード。誰も使っていなければ used が false
 	user ID
 	used bool
-}
-
-// 名簿の判定を通らずに、ほかのカードが使っている名前が入るのは、壊れた記録
-func (r *nameRoster) use(cardID ID) error {
-	if r.used && r.user != cardID {
-		return ErrInvalidCardNameState
-	}
-	r.user, r.used = cardID, true
-	return nil
 }

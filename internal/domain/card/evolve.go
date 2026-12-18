@@ -4,24 +4,11 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// 発行した ID のカードがもう登録されているか、名前をほかのカードが使っているか
-func evolveRegistration(cardID ID, name Name, events []domain.RecordedEvent) (bool, bool, error) {
-	_, exists, specErr := evolveSpec(cardID, events)
-	if specErr != nil {
-		return false, false, specErr
-	}
-	roster, rosterErr := evolveNameRoster(cardID, name, events)
-	if rosterErr != nil {
-		return false, false, rosterErr
-	}
-	return exists, roster.used, nil
-}
-
 // ライフサイクルの状態。ほかのリソースの Evolve も、カードが使えるかを読むのに使う（配布デッキに新しく入れるカード等）。
-// 登録されていなければ exists が false
-func EvolveLifecycleStatus(cardID ID, events []domain.RecordedEvent) (Status, bool, error) {
-	var status Status
-	exists := false
+// 保存済みのイベントを信じて当てるだけで、並び（登録の前の公開・二重の登録）は確かめない（壊れたイベントを出させないのは Decide。
+// 2026-12-17 オーナー）。エラーにするのは、ライフサイクルのタグに来るはずのない種類のイベント（コードの誤り）だけ
+func EvolveLifecycle(cardID ID, events []domain.RecordedEvent) (Lifecycle, error) {
+	var lifecycle Lifecycle = Unregistered{}
 	tag := LifecycleTag(cardID)
 	for _, recorded := range events {
 		if !recorded.HasTag(tag) {
@@ -29,44 +16,26 @@ func EvolveLifecycleStatus(cardID ID, events []domain.RecordedEvent) (Status, bo
 		}
 		switch recorded.Event.(type) {
 		case *CreatureRegisteredEvent, *ItemRegisteredEvent, *SpellRegisteredEvent:
-			if exists {
-				return "", false, ErrInvalidCardState
-			}
-			status, exists = StatusDraft, true
+			lifecycle = Registered{Status: StatusDraft}
 		case *PublishedEvent:
-			if !exists {
-				return "", false, ErrInvalidCardState
-			}
-			next, _, err := status.Publish()
-			if err != nil {
-				return "", false, err
-			}
-			status = next
+			lifecycle = Registered{Status: StatusPublished}
 		case *RetiredEvent:
-			if !exists {
-				return "", false, ErrInvalidCardState
-			}
-			next, _, err := status.Retire()
-			if err != nil {
-				return "", false, err
-			}
-			status = next
+			lifecycle = Registered{Status: StatusRetired}
 		default:
-			return "", false, ErrInvalidCardState
+			return nil, ErrInvalidCardState
 		}
 	}
-	return status, exists, nil
+	return lifecycle, nil
 }
 
-func existingStatus(cardID ID, events []domain.RecordedEvent) (Status, error) {
-	status, exists, err := EvolveLifecycleStatus(cardID, events)
+// まだ新しい形に移していないパッケージ（npcdeck）が使う。2 段目で移したら消す（core#229）
+func EvolveLifecycleStatus(cardID ID, events []domain.RecordedEvent) (Status, bool, error) {
+	lifecycle, err := EvolveLifecycle(cardID, events)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
-	if !exists {
-		return "", ErrCardNotFound
-	}
-	return status, nil
+	registered, ok := lifecycle.(Registered)
+	return registered.Status, ok, nil
 }
 
 // 今の性能（3 種類に共通の値と、種類ごとの性能）
@@ -76,19 +45,9 @@ type currentSpec struct {
 	spec   Spec
 }
 
-func existingSpec(cardID ID, events []domain.RecordedEvent) (currentSpec, error) {
-	current, exists, err := evolveSpec(cardID, events)
-	if err != nil {
-		return currentSpec{}, err
-	}
-	if !exists {
-		return currentSpec{}, ErrCardNotFound
-	}
-	return current, nil
-}
-
-func existingCreature(cardID ID, events []domain.RecordedEvent) (CreatureSpec, bool, error) {
-	current, err := existingSpec(cardID, events)
+// 今の性能がクリーチャーでなければ ok が false（種類だけの変更を、違う種類のカードに出させないため）
+func evolveCreature(cardID ID, events []domain.RecordedEvent) (CreatureSpec, bool, error) {
+	current, err := evolveSpec(cardID, events)
 	if err != nil {
 		return CreatureSpec{}, false, err
 	}
@@ -96,8 +55,8 @@ func existingCreature(cardID ID, events []domain.RecordedEvent) (CreatureSpec, b
 	return spec, ok, nil
 }
 
-func existingItem(cardID ID, events []domain.RecordedEvent) (ItemSpec, bool, error) {
-	current, err := existingSpec(cardID, events)
+func evolveItem(cardID ID, events []domain.RecordedEvent) (ItemSpec, bool, error) {
+	current, err := evolveSpec(cardID, events)
 	if err != nil {
 		return ItemSpec{}, false, err
 	}
@@ -105,32 +64,35 @@ func existingItem(cardID ID, events []domain.RecordedEvent) (ItemSpec, bool, err
 	return spec, ok, nil
 }
 
-// 性能のタグを持つイベントを順に当てる。種類だけのイベントが違う種類のカードに付くのは、壊れた記録なので ErrInvalidCardState にする
-func evolveSpec(cardID ID, events []domain.RecordedEvent) (currentSpec, bool, error) {
+func evolveSpell(cardID ID, events []domain.RecordedEvent) (SpellSpec, bool, error) {
+	current, err := evolveSpec(cardID, events)
+	if err != nil {
+		return SpellSpec{}, false, err
+	}
+	spec, ok := current.spec.(SpellSpec)
+	return spec, ok, nil
+}
+
+// 性能のタグを持つイベントを順に当てる。登録されていなければゼロの値（有るかはライフサイクルで見る）。
+// 種類だけの変更が違う種類のカードに付いていても確かめない（出させないのは Decide）
+func evolveSpec(cardID ID, events []domain.RecordedEvent) (currentSpec, error) {
 	tag := SpecTag(cardID)
 	var current currentSpec
-	exists := false
 	for _, recorded := range events {
 		if !recorded.HasTag(tag) {
 			continue
 		}
 		if registered, ok := registeredSpec(recorded.Event); ok {
-			if exists {
-				return currentSpec{}, false, ErrInvalidCardState
-			}
-			current, exists = registered, true
+			current = registered
 			continue
-		}
-		if !exists {
-			return currentSpec{}, false, ErrInvalidCardState
 		}
 		next, err := changedSpec(current, recorded.Event)
 		if err != nil {
-			return currentSpec{}, false, err
+			return currentSpec{}, err
 		}
 		current = next
 	}
-	return current, exists, nil
+	return current, nil
 }
 
 func registeredSpec(event domain.Event) (currentSpec, bool) {
@@ -176,13 +138,9 @@ func changedSpec(current currentSpec, event domain.Event) (currentSpec, error) {
 			spec.HitPoints = e.HitPoints
 			return spec
 		})
-	case *CreatureItemRestrictionsChangedEvent:
+	case *CreatureRestrictionsChangedEvent:
 		return withCreatureSpec(current, func(spec CreatureSpec) CreatureSpec {
 			spec.ItemRestrictions = e.ItemRestrictions
-			return spec
-		})
-	case *CreaturePlacementRestrictionsChangedEvent:
-		return withCreatureSpec(current, func(spec CreatureSpec) CreatureSpec {
 			spec.PlacementRestrictions = e.PlacementRestrictions
 			return spec
 		})
@@ -202,9 +160,6 @@ func changedSpec(current currentSpec, event domain.Event) (currentSpec, error) {
 			return spec
 		})
 	case *SpellEffectChangedEvent:
-		if _, ok := current.spec.(SpellSpec); !ok {
-			return currentSpec{}, ErrInvalidCardState
-		}
 		current.spec = SpellSpec{Effect: e.Effect}
 		return current, nil
 	default:
@@ -212,25 +167,23 @@ func changedSpec(current currentSpec, event domain.Event) (currentSpec, error) {
 	}
 }
 
+// 違う種類のカードには来ない（Decide が出させない）ので、来ても今の性能のまま
 func withCreatureSpec(current currentSpec, change func(CreatureSpec) CreatureSpec) (currentSpec, error) {
-	spec, ok := current.spec.(CreatureSpec)
-	if !ok {
-		return currentSpec{}, ErrInvalidCardState
+	if spec, ok := current.spec.(CreatureSpec); ok {
+		current.spec = change(spec)
 	}
-	current.spec = change(spec)
 	return current, nil
 }
 
 func withItemSpec(current currentSpec, change func(ItemSpec) ItemSpec) (currentSpec, error) {
-	spec, ok := current.spec.(ItemSpec)
-	if !ok {
-		return currentSpec{}, ErrInvalidCardState
+	if spec, ok := current.spec.(ItemSpec); ok {
+		current.spec = change(spec)
 	}
-	current.spec = change(spec)
 	return current, nil
 }
 
-// 読んだイベントのうち、名簿のイベントだけを集める（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）
+// 読んだイベントのうち、名簿のイベントだけを集める（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）。
+// 名前の重なり・二重の登録は確かめない（出させないのは Decide）
 func evolveNameRoster(cardID ID, name Name, events []domain.RecordedEvent) (nameRoster, error) {
 	nameTag := NameTag(name)
 	var roster nameRoster
@@ -241,31 +194,20 @@ func evolveNameRoster(cardID ID, name Name, events []domain.RecordedEvent) (name
 		switch e := recorded.Event.(type) {
 		case *NameRegisteredEvent:
 			if e.CardID == cardID {
-				// 1 枚に名前の登録は 1 回だけ
-				if roster.registered {
-					return nameRoster{}, ErrInvalidCardNameState
-				}
 				roster.current, roster.registered = e.Name, true
 			}
 			if NameTag(e.Name) == nameTag {
-				if err := roster.use(e.CardID); err != nil {
-					return nameRoster{}, err
-				}
+				roster.user, roster.used = e.CardID, true
 			}
 		case *NameChangedEvent:
 			if e.CardID == cardID {
-				if !roster.registered {
-					return nameRoster{}, ErrInvalidCardNameState
-				}
 				roster.current = e.Name
 			}
 			if NameTag(e.PreviousName) == nameTag && roster.used && roster.user == e.CardID {
 				roster.used = false
 			}
 			if NameTag(e.Name) == nameTag {
-				if err := roster.use(e.CardID); err != nil {
-					return nameRoster{}, err
-				}
+				roster.user, roster.used = e.CardID, true
 			}
 		default:
 			return nameRoster{}, ErrInvalidCardNameState

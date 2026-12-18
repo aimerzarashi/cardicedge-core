@@ -69,7 +69,7 @@ func (c *OperatorHandler) register(ctx context.Context, email operator.Email) er
 			if err != nil {
 				return nil, err
 			}
-			return domain.ExecuteOnce(ctx, c.store, operator.OperatorRegisterBoundary(operatorID, email),
+			return domain.ExecuteBoundaryOnce(ctx, c.store, operator.OperatorRegisterBoundary(operatorID, email),
 				func(state operator.OperatorRegisterState) ([]domain.Event, error) {
 					return operator.DecideOperatorRegister(
 						state,
@@ -118,7 +118,7 @@ func (c *OperatorHandler) Authenticate(
 	// ② 紐づけの境界。① の後に同じアカウントの紐づけに先を越されても、境界がアカウントのタグも読むので、読み直せば紐づけ済みが見える
 	// 紐づいたオペレーター。nil ならオペレーターではない（decide は読み直すたびに呼ばれるので、毎回入れ直す）
 	var linked *operator.ID
-	if err := domain.Execute(ctx, c.store, operator.OperatorAccountLinkBoundary(account, email),
+	if err := domain.ExecuteBoundary(ctx, c.store, operator.OperatorAccountLinkBoundary(account, email),
 		func(state operator.OperatorAccountLinkState) ([]domain.Event, error) {
 			linked = nil
 			if state.Account.Linked {

@@ -9,15 +9,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func RegisterSpellBoundary(cardID ID, name Name) domain.Boundary[RegisterSpellState] {
-	return domain.NewBoundary(
-		registrationTags(cardID, name), nil,
-		func(events []domain.RecordedEvent) (RegisterSpellState, error) {
-			return EvolveRegisterSpell(cardID, name, events)
-		},
-	)
-}
-
 type RegisterSpellCommand struct {
 	CardID                 ID
 	PublicID               uuid.UUID
@@ -25,30 +16,40 @@ type RegisterSpellCommand struct {
 	RegisteredByOperatorID operator.ID
 }
 
+func (c RegisterSpellCommand) RevisionTags() []domain.Tag {
+	return registrationRevisionTags(c.CardID)
+}
+
+func (c RegisterSpellCommand) ReferenceTags() []domain.Tag {
+	return []domain.Tag{NameTag(c.Name)}
+}
+
 type RegisterSpellState struct {
-	Registered bool
-	NameUsed   bool
+	Lifecycle Lifecycle
+	NameUsed  bool
 }
 
-func EvolveRegisterSpell(cardID ID, name Name, events []domain.RecordedEvent) (RegisterSpellState, error) {
-	registered, nameUsed, err := evolveRegistration(cardID, name, events)
-	return RegisterSpellState{Registered: registered, NameUsed: nameUsed}, err
+func (c RegisterSpellCommand) Evolve(events []domain.RecordedEvent) (RegisterSpellState, error) {
+	lifecycle, err := EvolveLifecycle(c.CardID, events)
+	if err != nil {
+		return RegisterSpellState{}, err
+	}
+	roster, rosterErr := evolveNameRoster(c.CardID, c.Name, events)
+	return RegisterSpellState{Lifecycle: lifecycle, NameUsed: roster.used}, rosterErr
 }
 
-func DecideRegisterSpell(
-	state RegisterSpellState, cmd RegisterSpellCommand, now time.Time,
-) ([]domain.Event, error) {
-	if err := checkRegistration(state.Registered, state.NameUsed); err != nil {
+func (c RegisterSpellCommand) Decide(state RegisterSpellState, now time.Time) ([]domain.Event, error) {
+	if err := checkRegistration(state.Lifecycle, state.NameUsed); err != nil {
 		return nil, err
 	}
 	event := &SpellRegisteredEvent{
 		EventMeta:              domain.NewEventMeta(now),
-		CardID:                 cmd.CardID,
-		PublicID:               cmd.PublicID,
+		CardID:                 c.CardID,
+		PublicID:               c.PublicID,
 		Cost:                   DefaultCost,
 		Rarity:                 DefaultRarity,
 		Effect:                 effect.NoSpellEffect(),
-		RegisteredByOperatorID: cmd.RegisteredByOperatorID,
+		RegisteredByOperatorID: c.RegisteredByOperatorID,
 	}
-	return []domain.Event{event, nameRegistered(cmd.CardID, cmd.Name, now)}, nil
+	return []domain.Event{event, nameRegistered(c.CardID, c.Name, now)}, nil
 }

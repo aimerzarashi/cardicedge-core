@@ -99,7 +99,7 @@ func TestDecideStarterSetRegister_MakesADraftWithoutAssignmentsUnderTheName(t *t
 	require.Equal(t, []domain.Tag{
 		starterset.StarterSetGrantDecksSpecTag(f.id), starterset.StarterSetUnlockBoardsSpecTag(f.id),
 		starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id), starterset.StarterSetLifecycleTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	require.Equal(t, starterset.StatusDraft, f.status(t, events...))
 	require.Empty(t, f.grantDecks(t, events...))
 	require.Empty(t, f.unlockBoards(t, events...))
@@ -150,7 +150,7 @@ func TestDecideStarterSetSetGrantDecks_UnassignsThenAssignsTheDifference(t *test
 		},
 	}, events)
 	for _, event := range events {
-		require.Equal(t, []domain.Tag{starterset.StarterSetGrantDecksSpecTag(f.id)}, event.Tags())
+		require.Equal(t, []domain.Tag{starterset.StarterSetGrantDecksSpecTag(f.id)}, event.WriteTags())
 	}
 	require.Equal(t, grantDeckIDs(t, 2, 3), f.grantDecks(t, then(history, events)...))
 }
@@ -183,10 +183,10 @@ func TestDecideStarterSetSetUnlocks_UnassignsThenAssignsTheDifference(t *testing
 		},
 	}, npcAvatarEvents)
 	for _, event := range boardEvents {
-		require.Equal(t, []domain.Tag{starterset.StarterSetUnlockBoardsSpecTag(f.id)}, event.Tags())
+		require.Equal(t, []domain.Tag{starterset.StarterSetUnlockBoardsSpecTag(f.id)}, event.WriteTags())
 	}
 	for _, event := range npcAvatarEvents {
-		require.Equal(t, []domain.Tag{starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id)}, event.Tags())
+		require.Equal(t, []domain.Tag{starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id)}, event.WriteTags())
 	}
 	require.Equal(t, boardIDs(t, 2, 3), f.unlockBoards(t, then(history, boardEvents)...))
 	require.Equal(t, npcAvatarIDs(t, 4), f.unlockNPCAvatars(t, then(history, npcAvatarEvents)...))
@@ -345,7 +345,7 @@ func TestDecideStarterSetPublish_PublishesTheDraftWithoutAssignments(t *testing.
 	require.Equal(t, []domain.Event{
 		&starterset.StarterSetPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, PublishedByOperatorID: f.operatorID},
 	}, events)
-	require.Equal(t, []domain.Tag{starterset.StarterSetLifecycleTag(f.id), starterset.StarterSetPublicationTag()}, events[0].Tags())
+	require.Equal(t, []domain.Tag{starterset.StarterSetLifecycleTag(f.id), starterset.StarterSetPublicationTag()}, events[0].WriteTags())
 }
 
 // 公開中は同時に MaxPublished まで（決定 J）。ほかのセットを使用不可にすれば枠が空く
@@ -379,7 +379,7 @@ func TestDecideStarterSetStatus_MovesBetweenPublishedAndRetired(t *testing.T) {
 	require.Equal(t, []domain.Event{
 		&starterset.StarterSetRetiredEvent{EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, RetiredByOperatorID: f.operatorID},
 	}, retiredEvents)
-	require.Equal(t, []domain.Tag{starterset.StarterSetLifecycleTag(f.id), starterset.StarterSetPublicationTag()}, retiredEvents[0].Tags())
+	require.Equal(t, []domain.Tag{starterset.StarterSetLifecycleTag(f.id), starterset.StarterSetPublicationTag()}, retiredEvents[0].WriteTags())
 	require.Equal(t, starterset.StatusRetired, f.status(t, retired...))
 	require.Equal(t, starterset.StatusPublished, f.status(t, republished...))
 }
@@ -513,7 +513,7 @@ func TestDecideStarterSetDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) 
 		starterset.StarterSetGrantDecksSpecTag(f.id), starterset.StarterSetUnlockBoardsSpecTag(f.id),
 		starterset.StarterSetUnlockNPCAvatarsSpecTag(f.id), starterset.StarterSetLifecycleTag(f.id),
 		starterset.StarterSetNameTag(startersettest.Name(t, "スターターセット")), starterset.StarterSetNameOwnerTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	f.other(t, 51).register(t, "スターターセット", then(history, events)...)
 }
 
@@ -575,7 +575,7 @@ func TestDecideStarterSetRename_ReleasesThePreviousName(t *testing.T) {
 	require.Equal(t, []domain.Tag{
 		starterset.StarterSetNameTag(startersettest.Name(t, "スターターセット")), starterset.StarterSetNameTag(startersettest.Name(t, "別のセット")),
 		starterset.StarterSetNameOwnerTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	f.other(t, 51).register(t, "スターターセット", then(history, events)...)
 }
 

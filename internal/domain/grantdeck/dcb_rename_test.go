@@ -19,7 +19,7 @@ func TestDecideRename_ReleasesThePreviousName(t *testing.T) {
 	require.Equal(t, []domain.Event{&grantdeck.NameChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), PreviousName: grantdecktest.Name(t, "火のデッキ"), Name: grantdecktest.Name(t, "炎のデッキ"), GrantDeckID: f.id, ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{grantdeck.NameTag(grantdecktest.Name(t, "火のデッキ")), grantdeck.NameTag(grantdecktest.Name(t, "炎のデッキ")), grantdeck.NameOwnerTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{grantdeck.NameTag(grantdecktest.Name(t, "火のデッキ")), grantdeck.NameTag(grantdecktest.Name(t, "炎のデッキ")), grantdeck.NameOwnerTag(f.id)}, events[0].WriteTags())
 	f.other(t, 21).register(t, "火のデッキ", then(history, events)...)
 }
 
@@ -27,9 +27,8 @@ func TestDecideRename_RejectsNameUsedByAnotherGrantDeck(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)
 	history = then(history, f.other(t, 21).register(t, "水のデッキ", history...))
-	name := grantdecktest.Name(t, "水のデッキ")
 
-	_, err := grantdeck.DecideRename(evolve(t, grantdeck.RenameBoundary(f.id, name), history...), grantdeck.RenameCommand{GrantDeckID: f.id, Name: name}, changedAt)
+	err := decideError(t, f.renameCommand(t, "水のデッキ"), history...)
 
 	require.ErrorIs(t, err, grantdeck.ErrNameAlreadyRegistered)
 }
@@ -40,4 +39,23 @@ func TestDecideRename_IgnoresTheSameName(t *testing.T) {
 	events := f.rename(t, "火のデッキ", f.draft(t)...)
 
 	require.Empty(t, events)
+}
+
+func TestDecideRename_RejectsUnregisteredAndDeleted(t *testing.T) {
+	tests := map[string]struct {
+		history func(f fixture, t *testing.T) []domain.Event
+		want    error
+	}{
+		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: grantdeck.ErrGrantDeckNotFound},
+		"deleted":      {history: fixture.deleted, want: grantdeck.ErrGrantDeckDeleted},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+
+			err := decideError(t, f.renameCommand(t, "水のデッキ"), tt.history(f, t)...)
+
+			require.ErrorIs(t, err, tt.want)
+		})
+	}
 }

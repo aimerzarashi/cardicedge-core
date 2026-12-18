@@ -1,6 +1,7 @@
 package grantdeck_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -9,7 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck/grantdecktest"
 )
 
-// 削除は、性能・ライフサイクルの状態のタグと、名簿の持ち主・今の名前のタグを書く。名前を手放し、ほかの配布デッキが使える
+// 削除は、ライフサイクルの状態のタグと、名簿の持ち主・今の名前のタグを書く（性能のタグは書かない）。名前を手放し、ほかの配布デッキが使える
 func TestDecideDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)
@@ -20,33 +21,55 @@ func TestDecideDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 		EventMeta: domain.NewEventMeta(changedAt), GrantDeckID: f.id, Name: grantdecktest.Name(t, "火のデッキ"), DeletedByOperatorID: f.operatorID,
 	}}, events)
 	require.Equal(t, []domain.Tag{
-		grantdeck.SpecTag(f.id), grantdeck.LifecycleTag(f.id), grantdeck.NameTag(grantdecktest.Name(t, "火のデッキ")), grantdeck.NameOwnerTag(f.id),
-	}, events[0].Tags())
+		grantdeck.LifecycleTag(f.id), grantdeck.NameTag(grantdecktest.Name(t, "火のデッキ")), grantdeck.NameOwnerTag(f.id),
+	}, events[0].WriteTags())
 	f.other(t, 21).register(t, "火のデッキ", then(history, events)...)
 }
 
 // 今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版で書く
-// （ほかの配布デッキが手放したあとに得た名前でも、手放したイベントの分まで数えた版になる）。比べる位置は持ち主のイベントまで含む
-func TestDeleteBoundary_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
+// （ほかの配布デッキが手放したあとに得た名前でも、手放したイベントの分まで数えた版になる）。比べる位置は持ち主のイベントまで含む。
+// 性能のタグは読むだけで、書く版には入れず、進んでいないことだけを確かめる
+func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 	f := newFixture(t)
 	other := f.other(t, 21)
 	history := other.register(t, "火のデッキ")
 	history = then(history, f.register(t, "水のデッキ", history...))
 	history = then(history, other.rename(t, "炎のデッキ", history...))
 	history = then(history, f.rename(t, "火のデッキ", history...))
-	b := grantdeck.DeleteBoundary(f.id)
+	command := f.deleteCommand()
+	loaded := load(command, history...)
+	events := decide(t, command, history...)
 
-	loaded := load(b, history...)
+	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
-	require.Equal(t, grantdecktest.Name(t, "火のデッキ"), evolve(t, b, history...).Name)
-	require.Equal(t, int64(3), b.Condition(loaded).Write[grantdeck.NameTag(grantdecktest.Name(t, "火のデッキ"))])
-	require.Equal(t, int64(6), b.Position(loaded))
+	require.Equal(t, int64(3), condition.Write[grantdeck.NameTag(grantdecktest.Name(t, "火のデッキ"))])
+	require.Equal(t, int64(6), domain.LastPositionOf(command.RevisionTags(), loaded))
+	require.Equal(t, int64(1), condition.Read[grantdeck.SpecTag(f.id)])
 }
 
 func TestDecideDelete_RejectsNotDraft(t *testing.T) {
 	f := newFixture(t)
 
-	_, err := grantdeck.DecideDelete(evolve(t, grantdeck.DeleteBoundary(f.id), f.published(t)...), grantdeck.DeleteCommand{GrantDeckID: f.id}, changedAt)
+	err := decideError(t, f.deleteCommand(), f.published(t)...)
 
 	require.ErrorIs(t, err, grantdeck.ErrNotDraft)
+}
+
+func TestDecideDelete_RejectsUnregisteredAndDeleted(t *testing.T) {
+	tests := map[string]struct {
+		history func(f fixture, t *testing.T) []domain.Event
+		want    error
+	}{
+		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: grantdeck.ErrGrantDeckNotFound},
+		"deleted":      {history: fixture.deleted, want: grantdeck.ErrGrantDeckDeleted},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+
+			err := decideError(t, f.deleteCommand(), tt.history(f, t)...)
+
+			require.ErrorIs(t, err, tt.want)
+		})
+	}
 }

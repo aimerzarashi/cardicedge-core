@@ -7,61 +7,51 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 削除はすべての面を終えるので、性能・ライフサイクル・名前の持ち主のタグに書き、どれかが画面の見た時点より後に変わっていれば断る。
-// 今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版から書く（domain.WriteVersions）
-func DeleteBoundary(grantDeckID ID) domain.Boundary[DeleteState] {
-	writeTags := []domain.Tag{
-		SpecTag(grantDeckID),
-		LifecycleTag(grantDeckID),
-		NameOwnerTag(grantDeckID),
-	}
-	return domain.NewBoundary(
-		writeTags, nil,
-		func(events []domain.RecordedEvent) (DeleteState, error) {
-			return EvolveDelete(grantDeckID, events)
-		},
-	)
-}
-
 type DeleteCommand struct {
 	GrantDeckID         ID
 	DeletedByOperatorID operator.ID
 }
 
-// 削除は準備中かを見て、今の名前を手放す
-type DeleteState struct {
-	Status Status
-	Name   Name
+// 削除はすべての面を終えるので、ライフサイクル・名前の持ち主のタグに加えて、性能のタグも読んで、どれかが画面の見た時点より後に
+// 変わっていれば断る。性能のタグは書かない（削除のイベントは付けない）。今の名前のタグは読む前に分からないが、
+// 持ち主のタグで読んだ名前のイベントに付いた版から書く（domain.NewSaveCondition）
+func (c DeleteCommand) RevisionTags() []domain.Tag {
+	return []domain.Tag{LifecycleTag(c.GrantDeckID), NameOwnerTag(c.GrantDeckID), SpecTag(c.GrantDeckID)}
 }
 
-func EvolveDelete(grantDeckID ID, events []domain.RecordedEvent) (DeleteState, error) {
-	status, err := existingStatus(grantDeckID, events)
+func (c DeleteCommand) ReferenceTags() []domain.Tag {
+	return nil
+}
+
+// 削除は準備中かを見て、今の名前を手放す
+type DeleteState struct {
+	Lifecycle Lifecycle
+	Name      Name
+}
+
+func (c DeleteCommand) Evolve(events []domain.RecordedEvent) (DeleteState, error) {
+	lifecycle, err := EvolveLifecycle(c.GrantDeckID, events)
 	if err != nil {
 		return DeleteState{}, err
 	}
-	current, registered, err := evolveCurrentName(grantDeckID, events)
-	if err != nil {
-		return DeleteState{}, err
-	}
-	// 登録は配布デッキと名前を 1 回で保存するので、配布デッキがあれば名前もある
-	if !registered {
-		return DeleteState{}, ErrInvalidGrantDeckNameState
-	}
-	return DeleteState{Status: status, Name: current}, nil
+	current, nameErr := evolveCurrentName(c.GrantDeckID, events)
+	return DeleteState{Lifecycle: lifecycle, Name: current}, nameErr
 }
 
 // 準備中だけ消せる（公開したものはスターターセットから使われうるため）。名前も手放す
-func DecideDelete(
-	state DeleteState, cmd DeleteCommand, now time.Time,
-) ([]domain.Event, error) {
-	if state.Status != StatusDraft {
+func (c DeleteCommand) Decide(state DeleteState, now time.Time) ([]domain.Event, error) {
+	registered, err := requireRegistered(state.Lifecycle)
+	if err != nil {
+		return nil, err
+	}
+	if registered.Status != StatusDraft {
 		return nil, ErrNotDraft
 	}
 	event := &DeletedEvent{
 		EventMeta:           domain.NewEventMeta(now),
-		GrantDeckID:         cmd.GrantDeckID,
+		GrantDeckID:         c.GrantDeckID,
 		Name:                state.Name,
-		DeletedByOperatorID: cmd.DeletedByOperatorID,
+		DeletedByOperatorID: c.DeletedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }

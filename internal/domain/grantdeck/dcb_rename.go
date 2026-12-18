@@ -7,65 +7,63 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 名前を変える境界（card.RenameBoundary と同じ形）。書くタグは配布デッキの持ち主のタグと新しい名前のタグ。
-// 前の名前のタグは読む前に分からないが、持ち主のタグで読んだイベントに付いた版から書く。
-// 画面の revision と比べるのは、この配布デッキの名前のイベントだけ（新しい名前のタグには、ほかの配布デッキのイベントも並ぶため）
-func RenameBoundary(grantDeckID ID, name Name) domain.Boundary[RenameState] {
-	owner := []domain.Tag{NameOwnerTag(grantDeckID)}
-	return domain.NewBoundary(
-		[]domain.Tag{owner[0], NameTag(name)}, nil,
-		func(events []domain.RecordedEvent) (RenameState, error) {
-			return EvolveRename(grantDeckID, name, events)
-		},
-	).WithPosition(func(events []domain.RecordedEvent) int64 {
-		return domain.LastPositionOf(owner, events)
-	})
-}
-
 type RenameCommand struct {
 	GrantDeckID         ID
 	Name                Name
 	ChangedByOperatorID operator.ID
 }
 
-// 名前を変える State（card.RenameState と同じ形）
+// 変える前の名前のタグも書くが、読む前には値が分からないので並べない。その版は、名前の持ち主のタグで読んだ名前のイベントに
+// 付いているので、流れが読んだイベントから拾う（domain.NewSaveCondition）
+func (c RenameCommand) RevisionTags() []domain.Tag {
+	return []domain.Tag{LifecycleTag(c.GrantDeckID), NameOwnerTag(c.GrantDeckID)}
+}
+
+// 新しい名前のタグには、ほかの配布デッキのイベントも載るので、revision と比べない
+func (c RenameCommand) ReferenceTags() []domain.Tag {
+	return []domain.Tag{NameTag(c.Name)}
+}
+
 type RenameState struct {
+	Lifecycle Lifecycle
+	// 変える配布デッキの今の名前
 	Current Name
 	// 新しい名前を今使っている配布デッキ。誰も使っていなければ NameUsed が false
 	NameUser ID
 	NameUsed bool
 }
 
-// 名簿に無い（登録していない・削除した）配布デッキは、無い配布デッキ
-func EvolveRename(grantDeckID ID, name Name, events []domain.RecordedEvent) (RenameState, error) {
-	current, registered, err := evolveCurrentName(grantDeckID, events)
+func (c RenameCommand) Evolve(events []domain.RecordedEvent) (RenameState, error) {
+	lifecycle, err := EvolveLifecycle(c.GrantDeckID, events)
 	if err != nil {
 		return RenameState{}, err
 	}
-	if !registered {
-		return RenameState{}, ErrGrantDeckNotFound
+	current, currentErr := evolveCurrentName(c.GrantDeckID, events)
+	if currentErr != nil {
+		return RenameState{}, currentErr
 	}
-	user, used, err := evolveNameUse(name, events)
-	if err != nil {
-		return RenameState{}, err
-	}
-	return RenameState{Current: current, NameUser: user, NameUsed: used}, nil
+	user, used, useErr := evolveNameUse(c.Name, events)
+	return RenameState{Lifecycle: lifecycle, Current: current, NameUser: user, NameUsed: used}, useErr
 }
 
 // 配布デッキの状態（準備中・公開中・使用不可）によらず変えられる。名前は状態によらずすべての配布デッキの中で一意。
 // 比べ方をそろえると同じでも書き方が違えば変える。そのとき使っているのは自分なので、重なりにしない
-func DecideRename(
-	state RenameState, cmd RenameCommand, now time.Time,
-) ([]domain.Event, error) {
-	if state.Current == cmd.Name {
+func (c RenameCommand) Decide(state RenameState, now time.Time) ([]domain.Event, error) {
+	if _, err := requireRegistered(state.Lifecycle); err != nil {
+		return nil, err
+	}
+	if state.Current == c.Name {
 		return nil, nil
 	}
-	if state.NameUsed && state.NameUser != cmd.GrantDeckID {
+	if state.NameUsed && state.NameUser != c.GrantDeckID {
 		return nil, ErrNameAlreadyRegistered
 	}
 	event := &NameChangedEvent{
-		EventMeta: domain.NewEventMeta(now), PreviousName: state.Current, Name: cmd.Name, GrantDeckID: cmd.GrantDeckID,
-		ChangedByOperatorID: cmd.ChangedByOperatorID,
+		EventMeta:           domain.NewEventMeta(now),
+		PreviousName:        state.Current,
+		Name:                c.Name,
+		GrantDeckID:         c.GrantDeckID,
+		ChangedByOperatorID: c.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }

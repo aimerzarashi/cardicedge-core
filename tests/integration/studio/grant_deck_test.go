@@ -394,7 +394,8 @@ func TestPublishGrantDeck_HasNoLimitAndSameStatusOperationsKeepRevision(t *testi
 	require.Equal(t, "PUBLISHED", detail["status"])
 }
 
-// 比べるのは操作が読む境界だけ。枚数の変更は枚数と削除の操作の、状態の変更は状態と削除の操作の revision を古くする
+// 比べるのは操作の revision のタグだけ。枚数の変更は枚数と削除の操作の、状態の変更は状態と枚数の操作の revision を古くする
+// （削除は今の状態から決まる「準備中でない」を先に返すので、公開の後の削除はここに入れない）
 func TestGrantDeckMutations_ReturnRevisionConflictWhenGrantDeckChangedAfterRevision(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
@@ -415,7 +416,7 @@ func TestGrantDeckMutations_ReturnRevisionConflictWhenGrantDeckChangedAfterRevis
 		{name: "delete_after_counts", stale: countsChanged, mutation: deleteGrantDeckMutation, field: "deleteGrantDeck"},
 		{name: "publish_after_status", stale: statusChanged, mutation: publishGrantDeckMutation, field: "publishGrantDeck"},
 		{name: "retire_after_status", stale: statusChanged, mutation: retireGrantDeckMutation, field: "retireGrantDeck"},
-		{name: "delete_after_status", stale: statusChanged, mutation: deleteGrantDeckMutation, field: "deleteGrantDeck"},
+		{name: "set_card_counts_after_status", stale: statusChanged, mutation: setGrantDeckCardCountsMutation, field: "setGrantDeckCardCounts", extra: map[string]any{"cards": []any{cardCount(cardID, 1)}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -426,19 +427,19 @@ func TestGrantDeckMutations_ReturnRevisionConflictWhenGrantDeckChangedAfterRevis
 	}
 }
 
-// 枚数と状態は別の境界なので、互いの変更で revision を古くしない
-func TestGrantDeckMutations_CountsAndStatusDoNotConflict(t *testing.T) {
+// 公開は枚数のタグを読まないので、枚数の変更で revision を古くしない
+func TestGrantDeckMutations_CountsChangeDoesNotStalePublish(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
 	cardID := registerPublishedCreature(t, token, "ドラゴン-"+id)["id"]
 	grantDeck := registerGrantDeck(t, token, "初心者-"+id)
 
-	published := publishGrantDeck(t, token, grantDeck)
 	counted := setGrantDeckCardCounts(t, token, grantDeck, cardCount(cardID, 1))
+	published := publishGrantDeck(t, token, grantDeck)
 
-	require.Equal(t, "PublishGrantDeckSuccess", published["__typename"])
 	require.Equal(t, "SetGrantDeckCardCountsSuccess", counted["__typename"])
+	require.Equal(t, "PublishGrantDeckSuccess", published["__typename"])
 }
 
 // 名前の変更は、名前を変える操作と削除の revision を古くする
@@ -495,6 +496,21 @@ func TestDeleteGrantDeck_RemovesDraftGrantDeck(t *testing.T) {
 			assert.Equal(c, "GrantDeckNotFoundError", found["__typename"])
 		}
 	})
+}
+
+// 削除した配布デッキへの操作は、削除の前に見た revision でも、登録していない ID と分けて削除済みを返す
+func TestGrantDeckMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	id := testhelper.UniqueID(t)
+	grantDeck := registerGrantDeck(t, token, "初心者-"+id)
+	require.Equal(t, "DeleteGrantDeckSuccess", deleteGrantDeck(t, token, grantDeck)["__typename"])
+
+	renamed := renameGrantDeck(t, token, grantDeck, "中級者-"+id)
+	published := publishGrantDeck(t, token, grantDeck)
+
+	require.Equal(t, "GrantDeckDeletedError", renamed["__typename"])
+	require.Equal(t, "GrantDeckDeletedError", published["__typename"])
 }
 
 func TestGrantDeckOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testing.T) {

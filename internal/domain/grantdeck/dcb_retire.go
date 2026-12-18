@@ -7,41 +7,42 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 使用不可はライフサイクルのタグだけに書く（枚数の変更と衝突させず、互いの revision も古くしない）
-func RetireBoundary(grantDeckID ID) domain.Boundary[RetireState] {
-	return domain.NewBoundary(
-		[]domain.Tag{LifecycleTag(grantDeckID)}, nil,
-		func(events []domain.RecordedEvent) (RetireState, error) {
-			return EvolveRetire(grantDeckID, events)
-		},
-	)
-}
-
 type RetireCommand struct {
 	GrantDeckID         ID
 	RetiredByOperatorID operator.ID
 }
 
+// 使用不可もライフサイクルのタグだけを読む（枚数の変更と衝突させず、互いの revision も古くしない）
+func (c RetireCommand) RevisionTags() []domain.Tag {
+	return []domain.Tag{LifecycleTag(c.GrantDeckID)}
+}
+
+func (c RetireCommand) ReferenceTags() []domain.Tag {
+	return nil
+}
+
 type RetireState struct {
-	Status Status
+	Lifecycle Lifecycle
 }
 
-func EvolveRetire(grantDeckID ID, events []domain.RecordedEvent) (RetireState, error) {
-	status, err := existingStatus(grantDeckID, events)
-	return RetireState{Status: status}, err
+func (c RetireCommand) Evolve(events []domain.RecordedEvent) (RetireState, error) {
+	lifecycle, err := EvolveLifecycle(c.GrantDeckID, events)
+	return RetireState{Lifecycle: lifecycle}, err
 }
 
-func DecideRetire(
-	state RetireState, cmd RetireCommand, now time.Time,
-) ([]domain.Event, error) {
-	_, changed, err := state.Status.Retire()
+func (c RetireCommand) Decide(state RetireState, now time.Time) ([]domain.Event, error) {
+	registered, lifecycleErr := requireRegistered(state.Lifecycle)
+	if lifecycleErr != nil {
+		return nil, lifecycleErr
+	}
+	_, changed, err := registered.Status.Retire()
 	if err != nil || !changed {
 		return nil, err
 	}
 	event := &RetiredEvent{
 		EventMeta:           domain.NewEventMeta(now),
-		GrantDeckID:         cmd.GrantDeckID,
-		RetiredByOperatorID: cmd.RetiredByOperatorID,
+		GrantDeckID:         c.GrantDeckID,
+		RetiredByOperatorID: c.RetiredByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }

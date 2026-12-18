@@ -8,7 +8,7 @@ import (
 )
 
 // 配布デッキのイベントは、変える面のタグを付ける（登録は性能とライフサイクルの状態、枚数の変更は性能、公開・使用不可はライフサイクルの状態、
-// 削除はそれらと名簿のタグ）。名前は名簿の事実（NameRegisteredEvent）なので持たない
+// 削除はライフサイクルの状態と名簿のタグ）。名前は名簿の事実（NameRegisteredEvent）なので持たない
 type Event interface {
 	domain.Event
 	isGrantDeckEvent()
@@ -24,7 +24,7 @@ type RegisteredEvent struct {
 
 func (*RegisteredEvent) isGrantDeckEvent() {}
 
-func (e *RegisteredEvent) Tags() []domain.Tag {
+func (e *RegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.GrantDeckID), LifecycleTag(e.GrantDeckID)}
 }
 
@@ -56,7 +56,7 @@ type CardCountsChangedEvent struct {
 
 func (*CardCountsChangedEvent) isGrantDeckEvent() {}
 
-func (e *CardCountsChangedEvent) Tags() []domain.Tag {
+func (e *CardCountsChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.GrantDeckID)}
 }
 
@@ -92,7 +92,7 @@ type PublishedEvent struct {
 
 func (*PublishedEvent) isGrantDeckEvent() {}
 
-func (e *PublishedEvent) Tags() []domain.Tag {
+func (e *PublishedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(e.GrantDeckID)}
 }
 
@@ -122,7 +122,7 @@ type RetiredEvent struct {
 
 func (*RetiredEvent) isGrantDeckEvent() {}
 
-func (e *RetiredEvent) Tags() []domain.Tag {
+func (e *RetiredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(e.GrantDeckID)}
 }
 
@@ -144,7 +144,9 @@ func decodeGrantDeckRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (
 	return event, nil
 }
 
-// 削除は、以後の操作を止めることと名前を手放すことの両方なので、性能・ライフサイクルの状態のタグと名簿のタグ（持ち主・今の名前）を付ける。
+// 削除は、以後の操作を止めることと名前を手放すことの両方なので、ライフサイクルの状態のタグと名簿のタグ（持ち主・今の名前）を付ける。
+// 性能のタグを付けないのは、削除の後に性能は読まれず（有るかはライフサイクルで見る）、書く理由が無いため。
+// 削除は性能のタグを書かないが、画面が見た後に中身が変わっていれば断るために、読んで比べる。
 // 名前を持つのは、名前のタグを中身から決め、後でその名前を登録する操作に手放したことを見せるため
 type DeletedEvent struct {
 	domain.EventMeta
@@ -155,9 +157,8 @@ type DeletedEvent struct {
 
 func (*DeletedEvent) isGrantDeckEvent() {}
 
-func (e *DeletedEvent) Tags() []domain.Tag {
+func (e *DeletedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
-		SpecTag(e.GrantDeckID),
 		LifecycleTag(e.GrantDeckID),
 		NameTag(e.Name),
 		NameOwnerTag(e.GrantDeckID),
@@ -192,7 +193,7 @@ type NameRegisteredEvent struct {
 func (*NameRegisteredEvent) isGrantDeckEvent() {}
 
 // 配布デッキのタグを付けないのは、名簿の操作と枚数・状態の操作を衝突させないため
-func (e *NameRegisteredEvent) Tags() []domain.Tag {
+func (e *NameRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NameTag(e.Name), NameOwnerTag(e.GrantDeckID)}
 }
 
@@ -227,7 +228,7 @@ type NameChangedEvent struct {
 func (*NameChangedEvent) isGrantDeckEvent() {}
 
 // 比べ方をそろえると同じ名前への変更（書き方だけを直す）は、名前のタグを 1 つにする（同じタグを 1 つのイベントに 2 度書かないため）
-func (e *NameChangedEvent) Tags() []domain.Tag {
+func (e *NameChangedEvent) WriteTags() []domain.Tag {
 	previous, next := NameTag(e.PreviousName), NameTag(e.Name)
 	if previous == next {
 		return []domain.Tag{next, NameOwnerTag(e.GrantDeckID)}

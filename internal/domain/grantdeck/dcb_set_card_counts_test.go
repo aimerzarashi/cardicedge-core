@@ -2,6 +2,7 @@ package grantdeck_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -49,9 +50,8 @@ func TestDecideSetCardCounts_RejectsInvalidChanges(t *testing.T) {
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			cmd := f.setCountsCommand(t, tt.set, tt.remove...)
 
-			_, err := grantdeck.DecideSetCardCounts(evolve(t, f.setCountsBoundary(cmd), then(f.draft(t), publishedCards(t, 1, 2))...), cmd, changedAt)
+			err := decideError(t, f.setCountsCommand(t, tt.set, tt.remove...), then(f.draft(t), publishedCards(t, 1, 2))...)
 
 			require.ErrorIs(t, err, tt.want)
 		})
@@ -64,9 +64,8 @@ func TestDecideSetCardCounts_RejectsNewCardsNotPublished(t *testing.T) {
 	history := then(f.draft(t), registeredCards(t, 1))
 	history = then(history, publishedCards(t, 2, 4))
 	history = then(history, retiredCards(t, 2))
-	cmd := f.setCountsCommand(t, map[int64]int{4: 1, 3: 1, 2: 1, 1: 1})
 
-	_, err := grantdeck.DecideSetCardCounts(evolve(t, f.setCountsBoundary(cmd), history...), cmd, changedAt)
+	err := decideError(t, f.setCountsCommand(t, map[int64]int{4: 1, 3: 1, 2: 1, 1: 1}), history...)
 
 	unavailable, ok := errors.AsType[*grantdeck.CardsUnavailableError](err)
 	require.True(t, ok)
@@ -86,18 +85,37 @@ func TestDecideSetCardCounts_KeepsCardsAlreadyInTheDeckAfterTheyAreRetired(t *te
 	require.Equal(t, []grantdeck.CardCountChange{{CardID: cardtest.ID(t, 1), Delta: 1}, {CardID: cardtest.ID(t, 2), Delta: 1}}, events[0].(*grantdeck.CardCountsChangedEvent).Changes)
 }
 
-// 枚数を決めるカードのライフサイクルのタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書く版には入れない。
-// 画面の revision と比べる位置も、配布デッキの性能のイベントだけ（カードの公開・使用不可で、画面が見た配布デッキを古くしない）
-func TestSetCardCountsBoundary_ReadsTheCardLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+func TestDecideSetCardCounts_RejectsUnregisteredAndDeleted(t *testing.T) {
+	tests := map[string]struct {
+		history func(f fixture, t *testing.T) []domain.Event
+		want    error
+	}{
+		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: grantdeck.ErrGrantDeckNotFound},
+		"deleted":      {history: fixture.deleted, want: grantdeck.ErrGrantDeckDeleted},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+
+			err := decideError(t, f.setCountsCommand(t, map[int64]int{1: 1}), tt.history(f, t)...)
+
+			require.ErrorIs(t, err, tt.want)
+		})
+	}
+}
+
+// 枚数を決めるカードのライフサイクルのタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書くのは性能のタグだけ。
+// 画面の revision と比べる位置は、配布デッキのライフサイクルと性能のイベントだけ（カードの公開・使用不可で、画面が見た配布デッキを古くしない）
+func TestSetCardCountsCommand_ReadsTheCardLifecycleWithoutWritingOrComparingIt(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedCards(t, 1))
-	cmd := f.setCountsCommand(t, map[int64]int{1: 1})
-	b := f.setCountsBoundary(cmd)
+	command := f.setCountsCommand(t, map[int64]int{1: 1})
+	loaded := load(command, history...)
+	events := decide(t, command, history...)
 
-	loaded := load(b, history...)
+	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
-	require.Equal(t, domain.Versions{card.LifecycleTag(cardtest.ID(t, 1)): 2}, b.Condition(loaded).Read)
-	require.NotContains(t, b.Condition(loaded).Write, card.LifecycleTag(cardtest.ID(t, 1)))
-	require.Equal(t, int64(1), b.Condition(loaded).Write[grantdeck.SpecTag(f.id)])
-	require.Equal(t, int64(1), b.Position(loaded))
+	require.Equal(t, domain.Versions{grantdeck.LifecycleTag(f.id): 1, card.LifecycleTag(cardtest.ID(t, 1)): 2}, condition.Read)
+	require.Equal(t, int64(1), condition.Write[grantdeck.SpecTag(f.id)])
+	require.Equal(t, int64(1), domain.LastPositionOf(command.RevisionTags(), loaded))
 }

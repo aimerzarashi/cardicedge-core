@@ -15,7 +15,9 @@ func TestDecideRegister_RejectsNameInUseAcrossKinds(t *testing.T) {
 	history := f.registerCreature(t, "ドラゴン")
 	name := cardtest.Name(t, " ドラゴン ")
 
-	_, err := card.DecideRegisterItem(evolve(t, card.RegisterItemBoundary(other.id, name), history...), card.RegisterItemCommand{CardID: other.id, Name: name}, changedAt)
+	command := card.RegisterItemCommand{CardID: other.id, Name: name}
+
+	_, err := command.Decide(evolve(t, command, history...), changedAt)
 
 	require.ErrorIs(t, err, card.ErrCardNameAlreadyRegistered)
 }

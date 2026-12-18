@@ -8,10 +8,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func ChangeCreatureEffectsBoundary(cardID ID) domain.Boundary[ChangeCreatureEffectsState] {
-	return specBoundary(cardID, EvolveChangeCreatureEffects)
-}
-
 // 変えた後の並びの全体
 type ChangeCreatureEffectsCommand struct {
 	CardID              ID
@@ -19,35 +15,47 @@ type ChangeCreatureEffectsCommand struct {
 	ChangedByOperatorID operator.ID
 }
 
+func (c ChangeCreatureEffectsCommand) RevisionTags() []domain.Tag {
+	return []domain.Tag{LifecycleTag(c.CardID), SpecTag(c.CardID)}
+}
+
+func (c ChangeCreatureEffectsCommand) ReferenceTags() []domain.Tag {
+	return nil
+}
+
 type ChangeCreatureEffectsState struct {
-	Creature bool
-	Effects  effect.Effects
+	Lifecycle Lifecycle
+	Creature  bool
+	Effects   effect.Effects
 }
 
-func EvolveChangeCreatureEffects(
-	cardID ID, events []domain.RecordedEvent,
-) (ChangeCreatureEffectsState, error) {
-	spec, creature, err := existingCreature(cardID, events)
-	return ChangeCreatureEffectsState{Creature: creature, Effects: spec.Effects}, err
+func (c ChangeCreatureEffectsCommand) Evolve(events []domain.RecordedEvent) (ChangeCreatureEffectsState, error) {
+	lifecycle, err := EvolveLifecycle(c.CardID, events)
+	if err != nil {
+		return ChangeCreatureEffectsState{}, err
+	}
+	spec, creature, specErr := evolveCreature(c.CardID, events)
+	return ChangeCreatureEffectsState{Lifecycle: lifecycle, Creature: creature, Effects: spec.Effects}, specErr
 }
 
-func DecideChangeCreatureEffects(
-	state ChangeCreatureEffectsState, cmd ChangeCreatureEffectsCommand, now time.Time,
-) ([]domain.Event, error) {
+func (c ChangeCreatureEffectsCommand) Decide(state ChangeCreatureEffectsState, now time.Time) ([]domain.Event, error) {
+	if _, ok := state.Lifecycle.(Registered); !ok {
+		return nil, ErrCardNotFound
+	}
 	if !state.Creature {
 		return nil, ErrNotCreature
 	}
-	if state.Effects.Equal(cmd.Effects) {
+	if state.Effects.Equal(c.Effects) {
 		return nil, nil
 	}
-	if err := checkCreatureEffects(cmd.Effects); err != nil {
+	if err := checkCreatureEffects(c.Effects); err != nil {
 		return nil, err
 	}
 	event := &CreatureEffectsChangedEvent{
 		EventMeta:           domain.NewEventMeta(now),
-		CardID:              cmd.CardID,
-		Effects:             cmd.Effects,
-		ChangedByOperatorID: cmd.ChangedByOperatorID,
+		CardID:              c.CardID,
+		Effects:             c.Effects,
+		ChangedByOperatorID: c.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }

@@ -31,6 +31,15 @@ func TestDecidePublish_EmitsPublishedEventFromDraftAndRetired(t *testing.T) {
 	}
 }
 
+func TestDecidePublish_RejectsCardNotRegistered(t *testing.T) {
+	f := newFixture(t)
+	command := card.PublishCommand{CardID: f.id}
+
+	_, err := command.Decide(evolve(t, command), changedAt)
+
+	require.ErrorIs(t, err, card.ErrCardNotFound)
+}
+
 // 公開は性能を見ない（効果の無いスペルも公開できる。使えるかは選ぶときに確かめる。core#223）
 func TestDecidePublish_PublishesSpellWithoutEffect(t *testing.T) {
 	f := newFixture(t)

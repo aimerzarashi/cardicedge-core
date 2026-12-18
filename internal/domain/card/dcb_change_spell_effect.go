@@ -8,10 +8,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func ChangeSpellEffectBoundary(cardID ID) domain.Boundary[ChangeSpellEffectState] {
-	return specBoundary(cardID, EvolveChangeSpellEffect)
-}
-
 // 変えた後の効果の全体（効果なしも含む）
 type ChangeSpellEffectCommand struct {
 	CardID              ID
@@ -19,34 +15,44 @@ type ChangeSpellEffectCommand struct {
 	ChangedByOperatorID operator.ID
 }
 
-type ChangeSpellEffectState struct {
-	Spell  bool
-	Effect effect.SpellEffect
+func (c ChangeSpellEffectCommand) RevisionTags() []domain.Tag {
+	return []domain.Tag{LifecycleTag(c.CardID), SpecTag(c.CardID)}
 }
 
-func EvolveChangeSpellEffect(cardID ID, events []domain.RecordedEvent) (ChangeSpellEffectState, error) {
-	current, err := existingSpec(cardID, events)
+func (c ChangeSpellEffectCommand) ReferenceTags() []domain.Tag {
+	return nil
+}
+
+type ChangeSpellEffectState struct {
+	Lifecycle Lifecycle
+	Spell     bool
+	Effect    effect.SpellEffect
+}
+
+func (c ChangeSpellEffectCommand) Evolve(events []domain.RecordedEvent) (ChangeSpellEffectState, error) {
+	lifecycle, err := EvolveLifecycle(c.CardID, events)
 	if err != nil {
 		return ChangeSpellEffectState{}, err
 	}
-	spec, spell := current.spec.(SpellSpec)
-	return ChangeSpellEffectState{Spell: spell, Effect: spec.Effect}, nil
+	spec, spell, specErr := evolveSpell(c.CardID, events)
+	return ChangeSpellEffectState{Lifecycle: lifecycle, Spell: spell, Effect: spec.Effect}, specErr
 }
 
-func DecideChangeSpellEffect(
-	state ChangeSpellEffectState, cmd ChangeSpellEffectCommand, now time.Time,
-) ([]domain.Event, error) {
+func (c ChangeSpellEffectCommand) Decide(state ChangeSpellEffectState, now time.Time) ([]domain.Event, error) {
+	if _, ok := state.Lifecycle.(Registered); !ok {
+		return nil, ErrCardNotFound
+	}
 	if !state.Spell {
 		return nil, ErrNotSpell
 	}
-	if state.Effect.Equal(cmd.Effect) {
+	if state.Effect.Equal(c.Effect) {
 		return nil, nil
 	}
 	event := &SpellEffectChangedEvent{
 		EventMeta:           domain.NewEventMeta(now),
-		CardID:              cmd.CardID,
-		Effect:              cmd.Effect,
-		ChangedByOperatorID: cmd.ChangedByOperatorID,
+		CardID:              c.CardID,
+		Effect:              c.Effect,
+		ChangedByOperatorID: c.ChangedByOperatorID,
 	}
 	return []domain.Event{event}, nil
 }

@@ -34,7 +34,7 @@ type CreatureRegisteredEvent struct {
 
 func (*CreatureRegisteredEvent) isCardEvent() {}
 
-func (e *CreatureRegisteredEvent) Tags() []domain.Tag {
+func (e *CreatureRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID), LifecycleTag(e.CardID)}
 }
 
@@ -70,7 +70,7 @@ type ItemRegisteredEvent struct {
 
 func (*ItemRegisteredEvent) isCardEvent() {}
 
-func (e *ItemRegisteredEvent) Tags() []domain.Tag {
+func (e *ItemRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID), LifecycleTag(e.CardID)}
 }
 
@@ -104,7 +104,7 @@ type SpellRegisteredEvent struct {
 
 func (*SpellRegisteredEvent) isCardEvent() {}
 
-func (e *SpellRegisteredEvent) Tags() []domain.Tag {
+func (e *SpellRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID), LifecycleTag(e.CardID)}
 }
 
@@ -135,7 +135,7 @@ type PublishedEvent struct {
 
 func (*PublishedEvent) isCardEvent() {}
 
-func (e *PublishedEvent) Tags() []domain.Tag {
+func (e *PublishedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(e.CardID)}
 }
 
@@ -166,7 +166,7 @@ type RetiredEvent struct {
 
 func (*RetiredEvent) isCardEvent() {}
 
-func (e *RetiredEvent) Tags() []domain.Tag {
+func (e *RetiredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(e.CardID)}
 }
 
@@ -198,7 +198,7 @@ type CostChangedEvent struct {
 
 func (*CostChangedEvent) isCardEvent() {}
 
-func (e *CostChangedEvent) Tags() []domain.Tag {
+func (e *CostChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID)}
 }
 
@@ -229,7 +229,7 @@ type RarityChangedEvent struct {
 
 func (*RarityChangedEvent) isCardEvent() {}
 
-func (e *RarityChangedEvent) Tags() []domain.Tag {
+func (e *RarityChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID)}
 }
 
@@ -260,7 +260,7 @@ type CreatureElementsChangedEvent struct {
 
 func (*CreatureElementsChangedEvent) isCardEvent() {}
 
-func (e *CreatureElementsChangedEvent) Tags() []domain.Tag {
+func (e *CreatureElementsChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID)}
 }
 
@@ -293,7 +293,7 @@ type CreatureStatsChangedEvent struct {
 
 func (*CreatureStatsChangedEvent) isCardEvent() {}
 
-func (e *CreatureStatsChangedEvent) Tags() []domain.Tag {
+func (e *CreatureStatsChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID)}
 }
 
@@ -315,68 +315,34 @@ func decodeCardCreatureStatsChangedEvent(meta domain.EventMeta, _ int, payload [
 	return event, nil
 }
 
-type CreatureItemRestrictionsChangedEvent struct {
-	domain.EventMeta
-	CardID              ID
-	ItemRestrictions    ItemRestrictions
-	ChangedByOperatorID operator.ID
-}
-
-func (*CreatureItemRestrictionsChangedEvent) isCardEvent() {}
-
-func (e *CreatureItemRestrictionsChangedEvent) Tags() []domain.Tag {
-	return []domain.Tag{SpecTag(e.CardID)}
-}
-
-func (*CreatureItemRestrictionsChangedEvent) EventType() domain.EventName {
-	return creatureItemRestrictionsChangedEventName
-}
-
-func (*CreatureItemRestrictionsChangedEvent) SchemaVersion() int {
-	return 1
-}
-
-var creatureItemRestrictionsChangedEventName = domain.NewEventName("CardCreatureItemRestrictionsChangedEvent")
-
-func decodeCardCreatureItemRestrictionsChangedEvent(
-	meta domain.EventMeta, _ int, payload []byte,
-) (domain.Event, error) {
-	event := &CreatureItemRestrictionsChangedEvent{EventMeta: meta}
-	if err := domain.UnmarshalPayload(payload, event); err != nil {
-		return nil, err
-	}
-	return event, nil
-}
-
-type CreaturePlacementRestrictionsChangedEvent struct {
+// アイテム制限と配置制限は、どちらも変えた後の全体を持つ（画面が 1 つの操作で両方を決めるため。片方だけ変えても両方を残す。
+// 2026-12-18 オーナー。core#229）
+type CreatureRestrictionsChangedEvent struct {
 	domain.EventMeta
 	CardID                ID
+	ItemRestrictions      ItemRestrictions
 	PlacementRestrictions PlacementRestrictions
 	ChangedByOperatorID   operator.ID
 }
 
-func (*CreaturePlacementRestrictionsChangedEvent) isCardEvent() {}
+func (*CreatureRestrictionsChangedEvent) isCardEvent() {}
 
-func (e *CreaturePlacementRestrictionsChangedEvent) Tags() []domain.Tag {
+func (e *CreatureRestrictionsChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID)}
 }
 
-func (*CreaturePlacementRestrictionsChangedEvent) EventType() domain.EventName {
-	return creaturePlacementRestrictionsChangedEventName
+func (*CreatureRestrictionsChangedEvent) EventType() domain.EventName {
+	return creatureRestrictionsChangedEventName
 }
 
-func (*CreaturePlacementRestrictionsChangedEvent) SchemaVersion() int {
+func (*CreatureRestrictionsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var creaturePlacementRestrictionsChangedEventName = domain.NewEventName(
-	"CardCreaturePlacementRestrictionsChangedEvent",
-)
+var creatureRestrictionsChangedEventName = domain.NewEventName("CardCreatureRestrictionsChangedEvent")
 
-func decodeCardCreaturePlacementRestrictionsChangedEvent(
-	meta domain.EventMeta, _ int, payload []byte,
-) (domain.Event, error) {
-	event := &CreaturePlacementRestrictionsChangedEvent{EventMeta: meta}
+func decodeCardCreatureRestrictionsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &CreatureRestrictionsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
@@ -392,7 +358,7 @@ type CreatureEffectsChangedEvent struct {
 
 func (*CreatureEffectsChangedEvent) isCardEvent() {}
 
-func (e *CreatureEffectsChangedEvent) Tags() []domain.Tag {
+func (e *CreatureEffectsChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID)}
 }
 
@@ -423,7 +389,7 @@ type ItemCategoryChangedEvent struct {
 
 func (*ItemCategoryChangedEvent) isCardEvent() {}
 
-func (e *ItemCategoryChangedEvent) Tags() []domain.Tag {
+func (e *ItemCategoryChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID)}
 }
 
@@ -454,7 +420,7 @@ type ItemEffectsChangedEvent struct {
 
 func (*ItemEffectsChangedEvent) isCardEvent() {}
 
-func (e *ItemEffectsChangedEvent) Tags() []domain.Tag {
+func (e *ItemEffectsChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID)}
 }
 
@@ -485,7 +451,7 @@ type SpellEffectChangedEvent struct {
 
 func (*SpellEffectChangedEvent) isCardEvent() {}
 
-func (e *SpellEffectChangedEvent) Tags() []domain.Tag {
+func (e *SpellEffectChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{SpecTag(e.CardID)}
 }
 
@@ -517,7 +483,7 @@ type NameRegisteredEvent struct {
 func (*NameRegisteredEvent) isCardEvent() {}
 
 // カードのタグを付けないのは、カードの判断が名前を使わず、名簿の操作とカードの操作を衝突させないため
-func (e *NameRegisteredEvent) Tags() []domain.Tag {
+func (e *NameRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NameTag(e.Name), NameOwnerTag(e.CardID)}
 }
 
@@ -553,7 +519,7 @@ func (*NameChangedEvent) isCardEvent() {}
 
 // カードのタグを付けない理由は NameRegisteredEvent と同じ（性能の変更と衝突させない）。
 // 比べ方をそろえると同じ名前への変更（書き方だけを直す）は、名前のタグを 1 つにする（同じタグを 1 つのイベントに 2 度書かないため）
-func (e *NameChangedEvent) Tags() []domain.Tag {
+func (e *NameChangedEvent) WriteTags() []domain.Tag {
 	previous, next := NameTag(e.PreviousName), NameTag(e.Name)
 	if previous == next {
 		return []domain.Tag{next, NameOwnerTag(e.CardID)}

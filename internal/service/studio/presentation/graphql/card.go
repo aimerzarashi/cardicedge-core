@@ -217,8 +217,7 @@ type cardChangeResult interface {
 	model.ChangeCreatureElementsResult
 	model.ChangeCreatureStatsResult
 	model.ChangeCreatureEffectsResult
-	model.ChangeCreatureItemRestrictionsResult
-	model.ChangeCreaturePlacementRestrictionsResult
+	model.ChangeCreatureRestrictionsResult
 	model.ChangeItemCategoryResult
 	model.ChangeItemEffectsResult
 	model.ChangeSpellEffectResult

@@ -30,7 +30,7 @@ var boardRegisteredEventName = domain.NewEventName("BoardRegisteredEvent")
 
 func (*BoardRegisteredEvent) isBoardEvent() {}
 
-func (e *BoardRegisteredEvent) Tags() []domain.Tag {
+func (e *BoardRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{BoardLayoutSpecTag(e.BoardID), BoardDefaultRulesSpecTag(e.BoardID), BoardLifecycleTag(e.BoardID)}
 }
 
@@ -73,7 +73,7 @@ var boardLayoutChangedEventName = domain.NewEventName("BoardLayoutChangedEvent")
 
 func (*BoardLayoutChangedEvent) isBoardEvent() {}
 
-func (e *BoardLayoutChangedEvent) Tags() []domain.Tag {
+func (e *BoardLayoutChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{BoardLayoutSpecTag(e.BoardID)}
 }
 
@@ -105,7 +105,7 @@ var boardDefaultRulesChangedEventName = domain.NewEventName("BoardDefaultRulesCh
 
 func (*BoardDefaultRulesChangedEvent) isBoardEvent() {}
 
-func (e *BoardDefaultRulesChangedEvent) Tags() []domain.Tag {
+func (e *BoardDefaultRulesChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{BoardDefaultRulesSpecTag(e.BoardID)}
 }
 
@@ -135,7 +135,7 @@ var boardPublishedEventName = domain.NewEventName("BoardPublishedEvent")
 
 func (*BoardPublishedEvent) isBoardEvent() {}
 
-func (e *BoardPublishedEvent) Tags() []domain.Tag {
+func (e *BoardPublishedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{BoardLifecycleTag(e.BoardID)}
 }
 
@@ -165,7 +165,7 @@ var boardRetiredEventName = domain.NewEventName("BoardRetiredEvent")
 
 func (*BoardRetiredEvent) isBoardEvent() {}
 
-func (e *BoardRetiredEvent) Tags() []domain.Tag {
+func (e *BoardRetiredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{BoardLifecycleTag(e.BoardID)}
 }
 
@@ -198,7 +198,7 @@ var boardDeletedEventName = domain.NewEventName("BoardDeletedEvent")
 
 func (*BoardDeletedEvent) isBoardEvent() {}
 
-func (e *BoardDeletedEvent) Tags() []domain.Tag {
+func (e *BoardDeletedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		BoardLayoutSpecTag(e.BoardID), BoardDefaultRulesSpecTag(e.BoardID), BoardLifecycleTag(e.BoardID),
 		BoardNameTag(e.Name), BoardNameOwnerTag(e.BoardID),

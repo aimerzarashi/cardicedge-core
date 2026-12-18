@@ -39,7 +39,7 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	recorded := make([]domain.RecordedEvent, len(history))
 	for i, event := range history {
 		var tags []domain.RecordedTag
-		for _, tag := range event.Tags() {
+		for _, tag := range event.WriteTags() {
 			last[tag]++
 			tags = append(tags, domain.RecordedTag{Tag: tag, Version: last[tag]})
 		}
@@ -48,29 +48,30 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	return recorded
 }
 
-// Load と同じく、境界のタグのどれかを持つイベントだけを返す
-func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+// Load と同じく、コマンドが読むタグ（revision のタグと参照のタグ）のどれかを持つイベントだけを返す
+func load[S any](command domain.Command[S], history ...domain.Event) []domain.RecordedEvent {
+	readTags := append(command.RevisionTags(), command.ReferenceTags()...)
 	var events []domain.RecordedEvent
 	for _, recorded := range recordedEvents(history...) {
-		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(readTags, tag) }) {
 			events = append(events, recorded)
 		}
 	}
 	return events
 }
 
-// 境界を読んで状態を作る
-func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
+// コマンドが読むイベントから状態を作る
+func evolve[S any](t *testing.T, command domain.Command[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := b.Evolve(load(b, history...))
+	state, err := command.Evolve(load(command, history...))
 	require.NoError(t, err)
 	return state
 }
 
-// history の後に、境界を読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
-func decide[S, C any](t *testing.T, b domain.Boundary[S], decideFunc func(S, C, time.Time) ([]domain.Event, error), cmd C, history ...domain.Event) []domain.Event {
+// history の後に、コマンドを読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
+func decide[S any](t *testing.T, command domain.Command[S], history ...domain.Event) []domain.Event {
 	t.Helper()
-	events, err := decideFunc(evolve(t, b, history...), cmd, changedAt)
+	events, err := command.Decide(evolve(t, command, history...), changedAt)
 	require.NoError(t, err)
 	return events
 }
@@ -79,11 +80,8 @@ func decide[S, C any](t *testing.T, b domain.Boundary[S], decideFunc func(S, C, 
 func (f fixture) registerCreature(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	cardName := cardtest.Name(t, name)
-	events, err := card.DecideRegisterCreature(
-		evolve(t, card.RegisterCreatureBoundary(f.id, cardName), history...),
-		card.RegisterCreatureCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID},
-		registeredAt,
-	)
+	command := card.RegisterCreatureCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID}
+	events, err := command.Decide(evolve(t, command, history...), registeredAt)
 	require.NoError(t, err)
 	return events
 }
@@ -91,11 +89,8 @@ func (f fixture) registerCreature(t *testing.T, name string, history ...domain.E
 func (f fixture) registerItem(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	cardName := cardtest.Name(t, name)
-	events, err := card.DecideRegisterItem(
-		evolve(t, card.RegisterItemBoundary(f.id, cardName), history...),
-		card.RegisterItemCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID},
-		registeredAt,
-	)
+	command := card.RegisterItemCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID}
+	events, err := command.Decide(evolve(t, command, history...), registeredAt)
 	require.NoError(t, err)
 	return events
 }
@@ -103,11 +98,8 @@ func (f fixture) registerItem(t *testing.T, name string, history ...domain.Event
 func (f fixture) registerSpell(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	cardName := cardtest.Name(t, name)
-	events, err := card.DecideRegisterSpell(
-		evolve(t, card.RegisterSpellBoundary(f.id, cardName), history...),
-		card.RegisterSpellCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID},
-		registeredAt,
-	)
+	command := card.RegisterSpellCommand{CardID: f.id, PublicID: publicID, Name: cardName, RegisteredByOperatorID: f.operatorID}
+	events, err := command.Decide(evolve(t, command, history...), registeredAt)
 	require.NoError(t, err)
 	return events
 }
@@ -120,12 +112,12 @@ func (f fixture) other(t *testing.T, value int64) fixture {
 
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, card.PublishBoundary(f.id), card.DecidePublish, card.PublishCommand{CardID: f.id, PublishedByOperatorID: f.operatorID}, history...)
+	return decide(t, card.PublishCommand{CardID: f.id, PublishedByOperatorID: f.operatorID}, history...)
 }
 
 func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, card.RetireBoundary(f.id), card.DecideRetire, card.RetireCommand{CardID: f.id, RetiredByOperatorID: f.operatorID}, history...)
+	return decide(t, card.RetireCommand{CardID: f.id, RetiredByOperatorID: f.operatorID}, history...)
 }
 
 // 準備中・公開中・使用不可のクリーチャーの記録
@@ -148,13 +140,15 @@ func (f fixture) retired(t *testing.T) []domain.Event {
 
 func (f fixture) status(t *testing.T, history ...domain.Event) card.Status {
 	t.Helper()
-	return evolve(t, card.PublishBoundary(f.id), history...).Status
+	registered, ok := evolve(t, card.PublishCommand{CardID: f.id}, history...).Lifecycle.(card.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
 func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
 	cardName := cardtest.Name(t, name)
-	return decide(t, card.RenameBoundary(f.id, cardName), card.DecideRename, card.RenameCommand{CardID: f.id, Name: cardName, ChangedByOperatorID: f.operatorID}, history...)
+	return decide(t, card.RenameCommand{CardID: f.id, Name: cardName, ChangedByOperatorID: f.operatorID}, history...)
 }
 
 // 判断して、出たイベントを記録の後ろに足す

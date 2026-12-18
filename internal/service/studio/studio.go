@@ -601,8 +601,7 @@ func cardSubscriptions() []eventdriven.Subscription {
 		eventdriven.On(func(e *card.RarityChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CreatureElementsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CreatureStatsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CreatureItemRestrictionsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CreaturePlacementRestrictionsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CreatureRestrictionsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CreatureEffectsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.ItemCategoryChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.ItemEffectsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
@@ -646,9 +645,7 @@ func cardIDOf(event domain.Event) (card.ID, bool) {
 		return e.CardID, true
 	case *card.CreatureStatsChangedEvent:
 		return e.CardID, true
-	case *card.CreatureItemRestrictionsChangedEvent:
-		return e.CardID, true
-	case *card.CreaturePlacementRestrictionsChangedEvent:
+	case *card.CreatureRestrictionsChangedEvent:
 		return e.CardID, true
 	case *card.CreatureEffectsChangedEvent:
 		return e.CardID, true

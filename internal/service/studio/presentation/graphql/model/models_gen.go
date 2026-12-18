@@ -100,14 +100,9 @@ type ChangeCreatureElementsResult interface {
 	IsChangeCreatureElementsResult()
 }
 
-// クリーチャーのアイテム制限を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）
-type ChangeCreatureItemRestrictionsResult interface {
-	IsChangeCreatureItemRestrictionsResult()
-}
-
-// クリーチャーの配置制限を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）
-type ChangeCreaturePlacementRestrictionsResult interface {
-	IsChangeCreaturePlacementRestrictionsResult()
+// クリーチャーのアイテム制限と配置制限を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）
+type ChangeCreatureRestrictionsResult interface {
+	IsChangeCreatureRestrictionsResult()
 }
 
 // クリーチャーの攻撃力と体力を変える操作の結果（カードでない ID・クリーチャー以外のカードの ID は CardNotFoundError）
@@ -895,9 +890,7 @@ func (CardNotFoundError) IsChangeCreatureStatsResult() {}
 
 func (CardNotFoundError) IsChangeCreatureEffectsResult() {}
 
-func (CardNotFoundError) IsChangeCreatureItemRestrictionsResult() {}
-
-func (CardNotFoundError) IsChangeCreaturePlacementRestrictionsResult() {}
+func (CardNotFoundError) IsChangeCreatureRestrictionsResult() {}
 
 func (CardNotFoundError) IsChangeItemCategoryResult() {}
 
@@ -1065,45 +1058,27 @@ type ChangeCreatureElementsSuccess struct {
 
 func (ChangeCreatureElementsSuccess) IsChangeCreatureElementsResult() {}
 
-// クリーチャーのアイテム制限を変える入力
-type ChangeCreatureItemRestrictionsInput struct {
+// クリーチャーのアイテム制限と配置制限を変える入力（2 つは一緒に変える。片方だけ変えるときも、もう片方は今の値を渡す）
+type ChangeCreatureRestrictionsInput struct {
 	// クリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたクリーチャーの revision
 	Revision int64 `json:"revision"`
 	// 変えた後のアイテム制限（持てないアイテムの分類。重複なし。無しは空）
 	ItemRestrictions []ItemCategory `json:"itemRestrictions"`
-}
-
-// クリーチャーのアイテム制限を変えた（同じ集合なら何も変えず、revision も進まない）
-type ChangeCreatureItemRestrictionsSuccess struct {
-	// 変えたクリーチャーの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (ChangeCreatureItemRestrictionsSuccess) IsChangeCreatureItemRestrictionsResult() {}
-
-// クリーチャーの配置制限を変える入力
-type ChangeCreaturePlacementRestrictionsInput struct {
-	// クリーチャーの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたクリーチャーの revision
-	Revision int64 `json:"revision"`
 	// 変えた後の配置制限（置けない土地の属性。火・地・水・風で重複なし。無しは空）
 	PlacementRestrictions []BoardTileElement `json:"placementRestrictions"`
 }
 
-// クリーチャーの配置制限を変えた（同じ集合なら何も変えず、revision も進まない）
-type ChangeCreaturePlacementRestrictionsSuccess struct {
+// クリーチャーのアイテム制限と配置制限を変えた（どちらも同じ集合なら何も変えず、revision も進まない）
+type ChangeCreatureRestrictionsSuccess struct {
 	// 変えたクリーチャーの公開用の ID
 	ID uuid.UUID `json:"id"`
 	// 変えたクリーチャーの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
 	Revision int64 `json:"revision"`
 }
 
-func (ChangeCreaturePlacementRestrictionsSuccess) IsChangeCreaturePlacementRestrictionsResult() {}
+func (ChangeCreatureRestrictionsSuccess) IsChangeCreatureRestrictionsResult() {}
 
 // クリーチャーの攻撃力と体力を変える入力
 type ChangeCreatureStatsInput struct {
@@ -1844,9 +1819,7 @@ func (ForbiddenError) IsChangeCreatureStatsResult() {}
 
 func (ForbiddenError) IsChangeCreatureEffectsResult() {}
 
-func (ForbiddenError) IsChangeCreatureItemRestrictionsResult() {}
-
-func (ForbiddenError) IsChangeCreaturePlacementRestrictionsResult() {}
+func (ForbiddenError) IsChangeCreatureRestrictionsResult() {}
 
 func (ForbiddenError) IsGameRulesResult() {}
 
@@ -2105,6 +2078,22 @@ type GrantDeckConnection struct {
 
 func (GrantDeckConnection) IsGrantDecksResult() {}
 
+// 配布デッキはもう削除されている（既にある配布デッキを指す操作でだけ返す。削除した後は、どの操作も受け付けない）
+type GrantDeckDeletedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (GrantDeckDeletedError) IsRenameGrantDeckResult() {}
+
+func (GrantDeckDeletedError) IsSetGrantDeckCardCountsResult() {}
+
+func (GrantDeckDeletedError) IsDeleteGrantDeckResult() {}
+
+func (GrantDeckDeletedError) IsPublishGrantDeckResult() {}
+
+func (GrantDeckDeletedError) IsRetireGrantDeckResult() {}
+
 // 配布デッキの一覧の 1 件と、その位置
 type GrantDeckEdge struct {
 	// この 1 件の位置（次のページを取るときに after に渡す）
@@ -2139,7 +2128,7 @@ type GrantDeckNotDraftError struct {
 
 func (GrantDeckNotDraftError) IsDeleteGrantDeckResult() {}
 
-// 配布デッキが無い（削除したものを含む）
+// 配布デッキが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）
 type GrantDeckNotFoundError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
@@ -3342,9 +3331,7 @@ func (RevisionConflictError) IsChangeCreatureStatsResult() {}
 
 func (RevisionConflictError) IsChangeCreatureEffectsResult() {}
 
-func (RevisionConflictError) IsChangeCreatureItemRestrictionsResult() {}
-
-func (RevisionConflictError) IsChangeCreaturePlacementRestrictionsResult() {}
+func (RevisionConflictError) IsChangeCreatureRestrictionsResult() {}
 
 func (RevisionConflictError) IsChangeGameRulePlayerSpecResult() {}
 
@@ -3940,9 +3927,7 @@ func (ValidationErrors) IsChangeCreatureStatsResult() {}
 
 func (ValidationErrors) IsChangeCreatureEffectsResult() {}
 
-func (ValidationErrors) IsChangeCreatureItemRestrictionsResult() {}
-
-func (ValidationErrors) IsChangeCreaturePlacementRestrictionsResult() {}
+func (ValidationErrors) IsChangeCreatureRestrictionsResult() {}
 
 func (ValidationErrors) IsGameRulesResult() {}
 

@@ -330,13 +330,9 @@ func (state Card) Evolve(position int64, event domain.Event) Card {
 		changed.HitPoints = e.HitPoints.Int()
 		state.Metadata.Creature = &changed
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CreatureItemRestrictionsChangedEvent:
+	case *card.CreatureRestrictionsChangedEvent:
 		changed := *state.Metadata.Creature
 		changed.ItemRestrictions = e.ItemRestrictions.Strings()
-		state.Metadata.Creature = &changed
-		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.CreaturePlacementRestrictionsChangedEvent:
-		changed := *state.Metadata.Creature
 		changed.PlacementRestrictions = e.PlacementRestrictions.Strings()
 		state.Metadata.Creature = &changed
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)

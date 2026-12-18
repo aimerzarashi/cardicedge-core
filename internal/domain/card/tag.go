@@ -35,3 +35,9 @@ func NameTag(name Name) domain.Tag {
 func NameOwnerTag(cardID ID) domain.Tag {
 	return domain.NewTag(nameOwnerTagType, domain.NewTagValue(strconv.FormatInt(cardID.Int64(), 10)))
 }
+
+// 登録の revision のタグ。登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書くライフサイクル・性能と、
+// 名前の登録が書く名前の持ち主）を revision のタグにそろえる。名前のタグはほかのカードのイベントも載るので参照のタグ
+func registrationRevisionTags(cardID ID) []domain.Tag {
+	return []domain.Tag{LifecycleTag(cardID), SpecTag(cardID), NameOwnerTag(cardID)}
+}

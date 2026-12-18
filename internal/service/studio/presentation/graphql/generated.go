@@ -219,12 +219,7 @@ type ComplexityRoot struct {
 		Revision func(childComplexity int) int
 	}
 
-	ChangeCreatureItemRestrictionsSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	ChangeCreaturePlacementRestrictionsSuccess struct {
+	ChangeCreatureRestrictionsSuccess struct {
 		ID       func(childComplexity int) int
 		Revision func(childComplexity int) int
 	}
@@ -498,6 +493,10 @@ type ComplexityRoot struct {
 		PageInfo func(childComplexity int) int
 	}
 
+	GrantDeckDeletedError struct {
+		Message func(childComplexity int) int
+	}
+
 	GrantDeckEdge struct {
 		Cursor func(childComplexity int) int
 		Node   func(childComplexity int) int
@@ -584,68 +583,67 @@ type ComplexityRoot struct {
 	}
 
 	Mutation struct {
-		ChangeBoardDefaultRules             func(childComplexity int, input model.ChangeBoardDefaultRulesInput) int
-		ChangeBoardLayout                   func(childComplexity int, input model.ChangeBoardLayoutInput) int
-		ChangeCardCost                      func(childComplexity int, input model.ChangeCardCostInput) int
-		ChangeCardRarity                    func(childComplexity int, input model.ChangeCardRarityInput) int
-		ChangeCreatureEffects               func(childComplexity int, input model.ChangeCreatureEffectsInput) int
-		ChangeCreatureElements              func(childComplexity int, input model.ChangeCreatureElementsInput) int
-		ChangeCreatureItemRestrictions      func(childComplexity int, input model.ChangeCreatureItemRestrictionsInput) int
-		ChangeCreaturePlacementRestrictions func(childComplexity int, input model.ChangeCreaturePlacementRestrictionsInput) int
-		ChangeCreatureStats                 func(childComplexity int, input model.ChangeCreatureStatsInput) int
-		ChangeGameRuleMatchSpec             func(childComplexity int, input model.ChangeGameRuleMatchSpecInput) int
-		ChangeGameRulePlayerSpec            func(childComplexity int, input model.ChangeGameRulePlayerSpecInput) int
-		ChangeItemCategory                  func(childComplexity int, input model.ChangeItemCategoryInput) int
-		ChangeItemEffects                   func(childComplexity int, input model.ChangeItemEffectsInput) int
-		ChangeSpellEffect                   func(childComplexity int, input model.ChangeSpellEffectInput) int
-		ChangeStudioRuleBoardSpec           func(childComplexity int, input model.ChangeStudioRuleBoardSpecInput) int
-		DeleteBoard                         func(childComplexity int, input model.DeleteBoardInput) int
-		DeleteGrantDeck                     func(childComplexity int, input model.DeleteGrantDeckInput) int
-		DeleteNpcAvatar                     func(childComplexity int, input model.DeleteNpcAvatarInput) int
-		DeleteNpcDeck                       func(childComplexity int, input model.DeleteNpcDeckInput) int
-		DeleteNpcMindset                    func(childComplexity int, input model.DeleteNpcMindsetInput) int
-		DeleteStarterSet                    func(childComplexity int, input model.DeleteStarterSetInput) int
-		PublishBoard                        func(childComplexity int, input model.PublishBoardInput) int
-		PublishCard                         func(childComplexity int, input model.PublishCardInput) int
-		PublishGrantDeck                    func(childComplexity int, input model.PublishGrantDeckInput) int
-		PublishNpcAvatar                    func(childComplexity int, input model.PublishNpcAvatarInput) int
-		PublishNpcDeck                      func(childComplexity int, input model.PublishNpcDeckInput) int
-		PublishNpcMindset                   func(childComplexity int, input model.PublishNpcMindsetInput) int
-		PublishStarterSet                   func(childComplexity int, input model.PublishStarterSetInput) int
-		RegisterBoard                       func(childComplexity int, input model.RegisterBoardInput) int
-		RegisterCreature                    func(childComplexity int, input model.RegisterCreatureInput) int
-		RegisterGameRule                    func(childComplexity int, input model.RegisterGameRuleInput) int
-		RegisterGrantDeck                   func(childComplexity int, input model.RegisterGrantDeckInput) int
-		RegisterItem                        func(childComplexity int, input model.RegisterItemInput) int
-		RegisterNpcAvatar                   func(childComplexity int, input model.RegisterNpcAvatarInput) int
-		RegisterNpcDeck                     func(childComplexity int, input model.RegisterNpcDeckInput) int
-		RegisterNpcMindset                  func(childComplexity int, input model.RegisterNpcMindsetInput) int
-		RegisterSpell                       func(childComplexity int, input model.RegisterSpellInput) int
-		RegisterStarterSet                  func(childComplexity int, input model.RegisterStarterSetInput) int
-		RegisterStudioRule                  func(childComplexity int, input model.RegisterStudioRuleInput) int
-		RenameBoard                         func(childComplexity int, input model.RenameBoardInput) int
-		RenameCard                          func(childComplexity int, input model.RenameCardInput) int
-		RenameGrantDeck                     func(childComplexity int, input model.RenameGrantDeckInput) int
-		RenameNpcAvatar                     func(childComplexity int, input model.RenameNpcAvatarInput) int
-		RenameNpcDeck                       func(childComplexity int, input model.RenameNpcDeckInput) int
-		RenameNpcMindset                    func(childComplexity int, input model.RenameNpcMindsetInput) int
-		RenameStarterSet                    func(childComplexity int, input model.RenameStarterSetInput) int
-		RetireBoard                         func(childComplexity int, input model.RetireBoardInput) int
-		RetireCard                          func(childComplexity int, input model.RetireCardInput) int
-		RetireGrantDeck                     func(childComplexity int, input model.RetireGrantDeckInput) int
-		RetireNpcAvatar                     func(childComplexity int, input model.RetireNpcAvatarInput) int
-		RetireNpcDeck                       func(childComplexity int, input model.RetireNpcDeckInput) int
-		RetireNpcMindset                    func(childComplexity int, input model.RetireNpcMindsetInput) int
-		RetireStarterSet                    func(childComplexity int, input model.RetireStarterSetInput) int
-		SetGrantDeckCardCounts              func(childComplexity int, input model.SetGrantDeckCardCountsInput) int
-		SetNpcAvatarDecks                   func(childComplexity int, input model.SetNpcAvatarDecksInput) int
-		SetNpcAvatarMindsets                func(childComplexity int, input model.SetNpcAvatarMindsetsInput) int
-		SetNpcDeckCardCounts                func(childComplexity int, input model.SetNpcDeckCardCountsInput) int
-		SetNpcMindsetActionWeights          func(childComplexity int, input model.SetNpcMindsetActionWeightsInput) int
-		SetNpcMindsetCriterionWeights       func(childComplexity int, input model.SetNpcMindsetCriterionWeightsInput) int
-		SetStarterSetGrantDecks             func(childComplexity int, input model.SetStarterSetGrantDecksInput) int
-		SetStarterSetUnlockBoards           func(childComplexity int, input model.SetStarterSetUnlockBoardsInput) int
-		SetStarterSetUnlockNpcAvatars       func(childComplexity int, input model.SetStarterSetUnlockNpcAvatarsInput) int
+		ChangeBoardDefaultRules       func(childComplexity int, input model.ChangeBoardDefaultRulesInput) int
+		ChangeBoardLayout             func(childComplexity int, input model.ChangeBoardLayoutInput) int
+		ChangeCardCost                func(childComplexity int, input model.ChangeCardCostInput) int
+		ChangeCardRarity              func(childComplexity int, input model.ChangeCardRarityInput) int
+		ChangeCreatureEffects         func(childComplexity int, input model.ChangeCreatureEffectsInput) int
+		ChangeCreatureElements        func(childComplexity int, input model.ChangeCreatureElementsInput) int
+		ChangeCreatureRestrictions    func(childComplexity int, input model.ChangeCreatureRestrictionsInput) int
+		ChangeCreatureStats           func(childComplexity int, input model.ChangeCreatureStatsInput) int
+		ChangeGameRuleMatchSpec       func(childComplexity int, input model.ChangeGameRuleMatchSpecInput) int
+		ChangeGameRulePlayerSpec      func(childComplexity int, input model.ChangeGameRulePlayerSpecInput) int
+		ChangeItemCategory            func(childComplexity int, input model.ChangeItemCategoryInput) int
+		ChangeItemEffects             func(childComplexity int, input model.ChangeItemEffectsInput) int
+		ChangeSpellEffect             func(childComplexity int, input model.ChangeSpellEffectInput) int
+		ChangeStudioRuleBoardSpec     func(childComplexity int, input model.ChangeStudioRuleBoardSpecInput) int
+		DeleteBoard                   func(childComplexity int, input model.DeleteBoardInput) int
+		DeleteGrantDeck               func(childComplexity int, input model.DeleteGrantDeckInput) int
+		DeleteNpcAvatar               func(childComplexity int, input model.DeleteNpcAvatarInput) int
+		DeleteNpcDeck                 func(childComplexity int, input model.DeleteNpcDeckInput) int
+		DeleteNpcMindset              func(childComplexity int, input model.DeleteNpcMindsetInput) int
+		DeleteStarterSet              func(childComplexity int, input model.DeleteStarterSetInput) int
+		PublishBoard                  func(childComplexity int, input model.PublishBoardInput) int
+		PublishCard                   func(childComplexity int, input model.PublishCardInput) int
+		PublishGrantDeck              func(childComplexity int, input model.PublishGrantDeckInput) int
+		PublishNpcAvatar              func(childComplexity int, input model.PublishNpcAvatarInput) int
+		PublishNpcDeck                func(childComplexity int, input model.PublishNpcDeckInput) int
+		PublishNpcMindset             func(childComplexity int, input model.PublishNpcMindsetInput) int
+		PublishStarterSet             func(childComplexity int, input model.PublishStarterSetInput) int
+		RegisterBoard                 func(childComplexity int, input model.RegisterBoardInput) int
+		RegisterCreature              func(childComplexity int, input model.RegisterCreatureInput) int
+		RegisterGameRule              func(childComplexity int, input model.RegisterGameRuleInput) int
+		RegisterGrantDeck             func(childComplexity int, input model.RegisterGrantDeckInput) int
+		RegisterItem                  func(childComplexity int, input model.RegisterItemInput) int
+		RegisterNpcAvatar             func(childComplexity int, input model.RegisterNpcAvatarInput) int
+		RegisterNpcDeck               func(childComplexity int, input model.RegisterNpcDeckInput) int
+		RegisterNpcMindset            func(childComplexity int, input model.RegisterNpcMindsetInput) int
+		RegisterSpell                 func(childComplexity int, input model.RegisterSpellInput) int
+		RegisterStarterSet            func(childComplexity int, input model.RegisterStarterSetInput) int
+		RegisterStudioRule            func(childComplexity int, input model.RegisterStudioRuleInput) int
+		RenameBoard                   func(childComplexity int, input model.RenameBoardInput) int
+		RenameCard                    func(childComplexity int, input model.RenameCardInput) int
+		RenameGrantDeck               func(childComplexity int, input model.RenameGrantDeckInput) int
+		RenameNpcAvatar               func(childComplexity int, input model.RenameNpcAvatarInput) int
+		RenameNpcDeck                 func(childComplexity int, input model.RenameNpcDeckInput) int
+		RenameNpcMindset              func(childComplexity int, input model.RenameNpcMindsetInput) int
+		RenameStarterSet              func(childComplexity int, input model.RenameStarterSetInput) int
+		RetireBoard                   func(childComplexity int, input model.RetireBoardInput) int
+		RetireCard                    func(childComplexity int, input model.RetireCardInput) int
+		RetireGrantDeck               func(childComplexity int, input model.RetireGrantDeckInput) int
+		RetireNpcAvatar               func(childComplexity int, input model.RetireNpcAvatarInput) int
+		RetireNpcDeck                 func(childComplexity int, input model.RetireNpcDeckInput) int
+		RetireNpcMindset              func(childComplexity int, input model.RetireNpcMindsetInput) int
+		RetireStarterSet              func(childComplexity int, input model.RetireStarterSetInput) int
+		SetGrantDeckCardCounts        func(childComplexity int, input model.SetGrantDeckCardCountsInput) int
+		SetNpcAvatarDecks             func(childComplexity int, input model.SetNpcAvatarDecksInput) int
+		SetNpcAvatarMindsets          func(childComplexity int, input model.SetNpcAvatarMindsetsInput) int
+		SetNpcDeckCardCounts          func(childComplexity int, input model.SetNpcDeckCardCountsInput) int
+		SetNpcMindsetActionWeights    func(childComplexity int, input model.SetNpcMindsetActionWeightsInput) int
+		SetNpcMindsetCriterionWeights func(childComplexity int, input model.SetNpcMindsetCriterionWeightsInput) int
+		SetStarterSetGrantDecks       func(childComplexity int, input model.SetStarterSetGrantDecksInput) int
+		SetStarterSetUnlockBoards     func(childComplexity int, input model.SetStarterSetUnlockBoardsInput) int
+		SetStarterSetUnlockNpcAvatars func(childComplexity int, input model.SetStarterSetUnlockNpcAvatarsInput) int
 	}
 
 	NoCheckpointProblem struct {
@@ -1207,8 +1205,7 @@ type MutationResolver interface {
 	ChangeCreatureElements(ctx context.Context, input model.ChangeCreatureElementsInput) (model.ChangeCreatureElementsResult, error)
 	ChangeCreatureStats(ctx context.Context, input model.ChangeCreatureStatsInput) (model.ChangeCreatureStatsResult, error)
 	ChangeCreatureEffects(ctx context.Context, input model.ChangeCreatureEffectsInput) (model.ChangeCreatureEffectsResult, error)
-	ChangeCreatureItemRestrictions(ctx context.Context, input model.ChangeCreatureItemRestrictionsInput) (model.ChangeCreatureItemRestrictionsResult, error)
-	ChangeCreaturePlacementRestrictions(ctx context.Context, input model.ChangeCreaturePlacementRestrictionsInput) (model.ChangeCreaturePlacementRestrictionsResult, error)
+	ChangeCreatureRestrictions(ctx context.Context, input model.ChangeCreatureRestrictionsInput) (model.ChangeCreatureRestrictionsResult, error)
 	RegisterCreature(ctx context.Context, input model.RegisterCreatureInput) (model.RegisterCreatureResult, error)
 	RegisterGameRule(ctx context.Context, input model.RegisterGameRuleInput) (model.RegisterGameRuleResult, error)
 	ChangeGameRulePlayerSpec(ctx context.Context, input model.ChangeGameRulePlayerSpecInput) (model.ChangeGameRulePlayerSpecResult, error)
@@ -1866,31 +1863,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ChangeCreatureElementsSuccess.Revision(childComplexity), true
 
-	case "ChangeCreatureItemRestrictionsSuccess.id":
-		if e.ComplexityRoot.ChangeCreatureItemRestrictionsSuccess.ID == nil {
+	case "ChangeCreatureRestrictionsSuccess.id":
+		if e.ComplexityRoot.ChangeCreatureRestrictionsSuccess.ID == nil {
 			break
 		}
 
-		return e.ComplexityRoot.ChangeCreatureItemRestrictionsSuccess.ID(childComplexity), true
-	case "ChangeCreatureItemRestrictionsSuccess.revision":
-		if e.ComplexityRoot.ChangeCreatureItemRestrictionsSuccess.Revision == nil {
+		return e.ComplexityRoot.ChangeCreatureRestrictionsSuccess.ID(childComplexity), true
+	case "ChangeCreatureRestrictionsSuccess.revision":
+		if e.ComplexityRoot.ChangeCreatureRestrictionsSuccess.Revision == nil {
 			break
 		}
 
-		return e.ComplexityRoot.ChangeCreatureItemRestrictionsSuccess.Revision(childComplexity), true
-
-	case "ChangeCreaturePlacementRestrictionsSuccess.id":
-		if e.ComplexityRoot.ChangeCreaturePlacementRestrictionsSuccess.ID == nil {
-			break
-		}
-
-		return e.ComplexityRoot.ChangeCreaturePlacementRestrictionsSuccess.ID(childComplexity), true
-	case "ChangeCreaturePlacementRestrictionsSuccess.revision":
-		if e.ComplexityRoot.ChangeCreaturePlacementRestrictionsSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.ChangeCreaturePlacementRestrictionsSuccess.Revision(childComplexity), true
+		return e.ComplexityRoot.ChangeCreatureRestrictionsSuccess.Revision(childComplexity), true
 
 	case "ChangeCreatureStatsSuccess.id":
 		if e.ComplexityRoot.ChangeCreatureStatsSuccess.ID == nil {
@@ -2639,6 +2623,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.GrantDeckConnection.PageInfo(childComplexity), true
 
+	case "GrantDeckDeletedError.message":
+		if e.ComplexityRoot.GrantDeckDeletedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.GrantDeckDeletedError.Message(childComplexity), true
+
 	case "GrantDeckEdge.cursor":
 		if e.ComplexityRoot.GrantDeckEdge.Cursor == nil {
 			break
@@ -2926,28 +2917,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ChangeCreatureElements(childComplexity, args["input"].(model.ChangeCreatureElementsInput)), true
-	case "Mutation.changeCreatureItemRestrictions":
-		if e.ComplexityRoot.Mutation.ChangeCreatureItemRestrictions == nil {
+	case "Mutation.changeCreatureRestrictions":
+		if e.ComplexityRoot.Mutation.ChangeCreatureRestrictions == nil {
 			break
 		}
 
-		args, err := ec.field_Mutation_changeCreatureItemRestrictions_args(ctx, rawArgs)
+		args, err := ec.field_Mutation_changeCreatureRestrictions_args(ctx, rawArgs)
 		if err != nil {
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.ChangeCreatureItemRestrictions(childComplexity, args["input"].(model.ChangeCreatureItemRestrictionsInput)), true
-	case "Mutation.changeCreaturePlacementRestrictions":
-		if e.ComplexityRoot.Mutation.ChangeCreaturePlacementRestrictions == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_changeCreaturePlacementRestrictions_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.ChangeCreaturePlacementRestrictions(childComplexity, args["input"].(model.ChangeCreaturePlacementRestrictionsInput)), true
+		return e.ComplexityRoot.Mutation.ChangeCreatureRestrictions(childComplexity, args["input"].(model.ChangeCreatureRestrictionsInput)), true
 	case "Mutation.changeCreatureStats":
 		if e.ComplexityRoot.Mutation.ChangeCreatureStats == nil {
 			break
@@ -5174,8 +5154,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("ChangeCardRarityInput", ec.unmarshalInputChangeCardRarityInput),
 			graphql.NewInputUnmarshaler("ChangeCreatureEffectsInput", ec.unmarshalInputChangeCreatureEffectsInput),
 			graphql.NewInputUnmarshaler("ChangeCreatureElementsInput", ec.unmarshalInputChangeCreatureElementsInput),
-			graphql.NewInputUnmarshaler("ChangeCreatureItemRestrictionsInput", ec.unmarshalInputChangeCreatureItemRestrictionsInput),
-			graphql.NewInputUnmarshaler("ChangeCreaturePlacementRestrictionsInput", ec.unmarshalInputChangeCreaturePlacementRestrictionsInput),
+			graphql.NewInputUnmarshaler("ChangeCreatureRestrictionsInput", ec.unmarshalInputChangeCreatureRestrictionsInput),
 			graphql.NewInputUnmarshaler("ChangeCreatureStatsInput", ec.unmarshalInputChangeCreatureStatsInput),
 			graphql.NewInputUnmarshaler("ChangeGameRuleMatchSpecInput", ec.unmarshalInputChangeGameRuleMatchSpecInput),
 			graphql.NewInputUnmarshaler("ChangeGameRulePlayerSpecInput", ec.unmarshalInputChangeGameRulePlayerSpecInput),
@@ -6166,26 +6145,12 @@ func (ec *executionContext) field_Mutation_changeCreatureElements_args(ctx conte
 	return args, nil
 }
 
-func (ec *executionContext) field_Mutation_changeCreatureItemRestrictions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+func (ec *executionContext) field_Mutation_changeCreatureRestrictions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.ChangeCreatureItemRestrictionsInput, error) {
-			return ec.unmarshalNChangeCreatureItemRestrictionsInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreatureItemRestrictionsInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_changeCreaturePlacementRestrictions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.ChangeCreaturePlacementRestrictionsInput, error) {
-			return ec.unmarshalNChangeCreaturePlacementRestrictionsInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreaturePlacementRestrictionsInput(ctx, v)
+		func(ctx context.Context, v any) (model.ChangeCreatureRestrictionsInput, error) {
+			return ec.unmarshalNChangeCreatureRestrictionsInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreatureRestrictionsInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -9649,13 +9614,13 @@ func (ec *executionContext) fieldContext_ChangeCreatureElementsSuccess_revision(
 	return graphql.NewScalarFieldContext("ChangeCreatureElementsSuccess", field, false, false, "BigInt")
 }
 
-func (ec *executionContext) _ChangeCreatureItemRestrictionsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreatureItemRestrictionsSuccess) (ret graphql.Marshaler) {
+func (ec *executionContext) _ChangeCreatureRestrictionsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreatureRestrictionsSuccess) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_ChangeCreatureItemRestrictionsSuccess_id(ctx, field)
+			return ec.fieldContext_ChangeCreatureRestrictionsSuccess_id(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.ID, nil
@@ -9668,17 +9633,17 @@ func (ec *executionContext) _ChangeCreatureItemRestrictionsSuccess_id(ctx contex
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_ChangeCreatureItemRestrictionsSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCreatureItemRestrictionsSuccess", field, false, false, "UUID")
+func (ec *executionContext) fieldContext_ChangeCreatureRestrictionsSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeCreatureRestrictionsSuccess", field, false, false, "UUID")
 }
 
-func (ec *executionContext) _ChangeCreatureItemRestrictionsSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreatureItemRestrictionsSuccess) (ret graphql.Marshaler) {
+func (ec *executionContext) _ChangeCreatureRestrictionsSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreatureRestrictionsSuccess) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_ChangeCreatureItemRestrictionsSuccess_revision(ctx, field)
+			return ec.fieldContext_ChangeCreatureRestrictionsSuccess_revision(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.Revision, nil
@@ -9691,54 +9656,8 @@ func (ec *executionContext) _ChangeCreatureItemRestrictionsSuccess_revision(ctx 
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_ChangeCreatureItemRestrictionsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCreatureItemRestrictionsSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _ChangeCreaturePlacementRestrictionsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreaturePlacementRestrictionsSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_ChangeCreaturePlacementRestrictionsSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_ChangeCreaturePlacementRestrictionsSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCreaturePlacementRestrictionsSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _ChangeCreaturePlacementRestrictionsSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreaturePlacementRestrictionsSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_ChangeCreaturePlacementRestrictionsSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_ChangeCreaturePlacementRestrictionsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChangeCreaturePlacementRestrictionsSuccess", field, false, false, "BigInt")
+func (ec *executionContext) fieldContext_ChangeCreatureRestrictionsSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeCreatureRestrictionsSuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeCreatureStatsSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCreatureStatsSuccess) (ret graphql.Marshaler) {
@@ -12508,6 +12427,29 @@ func (ec *executionContext) fieldContext_GrantDeckConnection_pageInfo(_ context.
 	return fc, nil
 }
 
+func (ec *executionContext) _GrantDeckDeletedError_message(ctx context.Context, field graphql.CollectedField, obj *model.GrantDeckDeletedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_GrantDeckDeletedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_GrantDeckDeletedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("GrantDeckDeletedError", field, false, false, "String")
+}
+
 func (ec *executionContext) _GrantDeckEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.GrantDeckEdge) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -13968,34 +13910,34 @@ func (ec *executionContext) fieldContext_Mutation_changeCreatureEffects(ctx cont
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_changeCreatureItemRestrictions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_changeCreatureRestrictions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_changeCreatureItemRestrictions(ctx, field)
+			return ec.fieldContext_Mutation_changeCreatureRestrictions(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().ChangeCreatureItemRestrictions(ctx, fc.Args["input"].(model.ChangeCreatureItemRestrictionsInput))
+			return ec.Resolvers.Mutation().ChangeCreatureRestrictions(ctx, fc.Args["input"].(model.ChangeCreatureRestrictionsInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.ChangeCreatureItemRestrictionsResult) graphql.Marshaler {
-			return ec.marshalNChangeCreatureItemRestrictionsResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreatureItemRestrictionsResult(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.ChangeCreatureRestrictionsResult) graphql.Marshaler {
+			return ec.marshalNChangeCreatureRestrictionsResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreatureRestrictionsResult(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_changeCreatureItemRestrictions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_changeCreatureRestrictions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type ChangeCreatureItemRestrictionsResult does not have child fields")
+			return nil, errors.New("field of type ChangeCreatureRestrictionsResult does not have child fields")
 		},
 	}
 	defer func() {
@@ -14005,51 +13947,7 @@ func (ec *executionContext) fieldContext_Mutation_changeCreatureItemRestrictions
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_changeCreatureItemRestrictions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Mutation_changeCreaturePlacementRestrictions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_changeCreaturePlacementRestrictions(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().ChangeCreaturePlacementRestrictions(ctx, fc.Args["input"].(model.ChangeCreaturePlacementRestrictionsInput))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.ChangeCreaturePlacementRestrictionsResult) graphql.Marshaler {
-			return ec.marshalNChangeCreaturePlacementRestrictionsResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreaturePlacementRestrictionsResult(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Mutation_changeCreaturePlacementRestrictions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type ChangeCreaturePlacementRestrictionsResult does not have child fields")
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_changeCreaturePlacementRestrictions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_changeCreatureRestrictions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -24104,8 +24002,8 @@ func UnmarshalChangeCreatureElementsInput(ctx context.Context, raw any) (model.C
 	return out, err
 }
 
-func (ec *executionContext) unmarshalInputChangeCreatureItemRestrictionsInput(ctx context.Context, obj any) (model.ChangeCreatureItemRestrictionsInput, error) {
-	var it model.ChangeCreatureItemRestrictionsInput
+func (ec *executionContext) unmarshalInputChangeCreatureRestrictionsInput(ctx context.Context, obj any) (model.ChangeCreatureRestrictionsInput, error) {
+	var it model.ChangeCreatureRestrictionsInput
 	if obj == nil {
 		return it, nil
 	}
@@ -24115,7 +24013,7 @@ func (ec *executionContext) unmarshalInputChangeCreatureItemRestrictionsInput(ct
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"id", "revision", "itemRestrictions"}
+	fieldsInOrder := [...]string{"id", "revision", "itemRestrictions", "placementRestrictions"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -24143,55 +24041,6 @@ func (ec *executionContext) unmarshalInputChangeCreatureItemRestrictionsInput(ct
 				return it, err
 			}
 			it.ItemRestrictions = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalChangeCreatureItemRestrictionsInput unmarshals raw into the ChangeCreatureItemRestrictionsInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalChangeCreatureItemRestrictionsInput(ctx context.Context, raw any) (model.ChangeCreatureItemRestrictionsInput, error) {
-	var out model.ChangeCreatureItemRestrictionsInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeCreatureItemRestrictionsInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputChangeCreaturePlacementRestrictionsInput(ctx context.Context, obj any) (model.ChangeCreaturePlacementRestrictionsInput, error) {
-	var it model.ChangeCreaturePlacementRestrictionsInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision", "placementRestrictions"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
 		case "placementRestrictions":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("placementRestrictions"))
 			data, err := ec.unmarshalNBoardTileElement2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardTileElementᚄ(ctx, v)
@@ -24204,15 +24053,15 @@ func (ec *executionContext) unmarshalInputChangeCreaturePlacementRestrictionsInp
 	return it, nil
 }
 
-// UnmarshalChangeCreaturePlacementRestrictionsInput unmarshals raw into the ChangeCreaturePlacementRestrictionsInput input type, using the
+// UnmarshalChangeCreatureRestrictionsInput unmarshals raw into the ChangeCreatureRestrictionsInput input type, using the
 // unmarshaler bound to ctx's request. Call it from a resolver to decode an input
 // object that was not passed as a field argument.
 //
 // ctx must come from a gqlgen request; outside one there is no unmarshaler to use
 // and the returned error says so.
-func UnmarshalChangeCreaturePlacementRestrictionsInput(ctx context.Context, raw any) (model.ChangeCreaturePlacementRestrictionsInput, error) {
-	var out model.ChangeCreaturePlacementRestrictionsInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeCreaturePlacementRestrictionsInput", raw, &out)
+func UnmarshalChangeCreatureRestrictionsInput(ctx context.Context, raw any) (model.ChangeCreatureRestrictionsInput, error) {
+	var out model.ChangeCreatureRestrictionsInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeCreatureRestrictionsInput", raw, &out)
 	return out, err
 }
 
@@ -28666,7 +28515,7 @@ func (ec *executionContext) _ChangeCreatureElementsResult(ctx context.Context, s
 	}
 }
 
-func (ec *executionContext) _ChangeCreatureItemRestrictionsResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeCreatureItemRestrictionsResult) graphql.Marshaler {
+func (ec *executionContext) _ChangeCreatureRestrictionsResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeCreatureRestrictionsResult) graphql.Marshaler {
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
@@ -28691,13 +28540,13 @@ func (ec *executionContext) _ChangeCreatureItemRestrictionsResult(ctx context.Co
 			return graphql.Null
 		}
 		return ec._ForbiddenError(ctx, sel, obj)
-	case model.ChangeCreatureItemRestrictionsSuccess:
-		return ec._ChangeCreatureItemRestrictionsSuccess(ctx, sel, &obj)
-	case *model.ChangeCreatureItemRestrictionsSuccess:
+	case model.ChangeCreatureRestrictionsSuccess:
+		return ec._ChangeCreatureRestrictionsSuccess(ctx, sel, &obj)
+	case *model.ChangeCreatureRestrictionsSuccess:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._ChangeCreatureItemRestrictionsSuccess(ctx, sel, obj)
+		return ec._ChangeCreatureRestrictionsSuccess(ctx, sel, obj)
 	case model.CardNotFoundError:
 		return ec._CardNotFoundError(ctx, sel, &obj)
 	case *model.CardNotFoundError:
@@ -28709,55 +28558,7 @@ func (ec *executionContext) _ChangeCreatureItemRestrictionsResult(ctx context.Co
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
 		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeCreatureItemRestrictionsResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _ChangeCreaturePlacementRestrictionsResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeCreaturePlacementRestrictionsResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.ValidationErrors:
-		return ec._ValidationErrors(ctx, sel, &obj)
-	case *model.ValidationErrors:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ValidationErrors(ctx, sel, obj)
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	case model.ChangeCreaturePlacementRestrictionsSuccess:
-		return ec._ChangeCreaturePlacementRestrictionsSuccess(ctx, sel, &obj)
-	case *model.ChangeCreaturePlacementRestrictionsSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ChangeCreaturePlacementRestrictionsSuccess(ctx, sel, obj)
-	case model.CardNotFoundError:
-		return ec._CardNotFoundError(ctx, sel, &obj)
-	case *model.CardNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._CardNotFoundError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeCreaturePlacementRestrictionsResult must implement graphql.Marshaler", obj))
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeCreatureRestrictionsResult must implement graphql.Marshaler", obj))
 		}
 	}
 }
@@ -29219,6 +29020,13 @@ func (ec *executionContext) _DeleteGrantDeckResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._GrantDeckNotDraftError(ctx, sel, obj)
+	case model.GrantDeckDeletedError:
+		return ec._GrantDeckDeletedError(ctx, sel, &obj)
+	case *model.GrantDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._GrantDeckDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -30219,6 +30027,13 @@ func (ec *executionContext) _PublishGrantDeckResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._GrantDeckNotFoundError(ctx, sel, obj)
+	case model.GrantDeckDeletedError:
+		return ec._GrantDeckDeletedError(ctx, sel, &obj)
+	case *model.GrantDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._GrantDeckDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31006,6 +30821,13 @@ func (ec *executionContext) _RenameGrantDeckResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._GrantDeckNameAlreadyInUseError(ctx, sel, obj)
+	case model.GrantDeckDeletedError:
+		return ec._GrantDeckDeletedError(ctx, sel, &obj)
+	case *model.GrantDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._GrantDeckDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31370,6 +31192,13 @@ func (ec *executionContext) _RetireGrantDeckResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._GrantDeckNotFoundError(ctx, sel, obj)
+	case model.GrantDeckDeletedError:
+		return ec._GrantDeckDeletedError(ctx, sel, &obj)
+	case *model.GrantDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._GrantDeckDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31610,6 +31439,13 @@ func (ec *executionContext) _SetGrantDeckCardCountsResult(ctx context.Context, s
 			return graphql.Null
 		}
 		return ec._GrantDeckNotFoundError(ctx, sel, obj)
+	case model.GrantDeckDeletedError:
+		return ec._GrantDeckDeletedError(ctx, sel, &obj)
+	case *model.GrantDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._GrantDeckDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -33152,7 +32988,7 @@ func (ec *executionContext) _CardNameAlreadyInUseError(ctx context.Context, sel 
 	return out
 }
 
-var cardNotFoundErrorImplementors = []string{"CardNotFoundError", "CardResult", "PublishCardResult", "RetireCardResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "ChangeSpellEffectResult"}
+var cardNotFoundErrorImplementors = []string{"CardNotFoundError", "CardResult", "PublishCardResult", "RetireCardResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "ChangeSpellEffectResult"}
 
 func (ec *executionContext) _CardNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.CardNotFoundError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, cardNotFoundErrorImplementors)
@@ -33451,62 +33287,24 @@ func (ec *executionContext) _ChangeCreatureElementsSuccess(ctx context.Context, 
 	return out
 }
 
-var changeCreatureItemRestrictionsSuccessImplementors = []string{"ChangeCreatureItemRestrictionsSuccess", "ChangeCreatureItemRestrictionsResult"}
+var changeCreatureRestrictionsSuccessImplementors = []string{"ChangeCreatureRestrictionsSuccess", "ChangeCreatureRestrictionsResult"}
 
-func (ec *executionContext) _ChangeCreatureItemRestrictionsSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeCreatureItemRestrictionsSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, changeCreatureItemRestrictionsSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("ChangeCreatureItemRestrictionsSuccess")
-		case "id":
-			out.Values[i] = ec._ChangeCreatureItemRestrictionsSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._ChangeCreatureItemRestrictionsSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var changeCreaturePlacementRestrictionsSuccessImplementors = []string{"ChangeCreaturePlacementRestrictionsSuccess", "ChangeCreaturePlacementRestrictionsResult"}
-
-func (ec *executionContext) _ChangeCreaturePlacementRestrictionsSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeCreaturePlacementRestrictionsSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, changeCreaturePlacementRestrictionsSuccessImplementors)
+func (ec *executionContext) _ChangeCreatureRestrictionsSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeCreatureRestrictionsSuccess) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, changeCreatureRestrictionsSuccessImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := graphql.NewDeferredGroup(ctx)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("ChangeCreaturePlacementRestrictionsSuccess")
+			out.Values[i] = graphql.MarshalString("ChangeCreatureRestrictionsSuccess")
 		case "id":
-			out.Values[i] = ec._ChangeCreaturePlacementRestrictionsSuccess_id(ctx, field, obj)
+			out.Values[i] = ec._ChangeCreatureRestrictionsSuccess_id(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "revision":
-			out.Values[i] = ec._ChangeCreaturePlacementRestrictionsSuccess_revision(ctx, field, obj)
+			out.Values[i] = ec._ChangeCreatureRestrictionsSuccess_revision(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -34979,7 +34777,7 @@ func (ec *executionContext) _ForbidMovementEffect(ctx context.Context, sel ast.S
 	return out
 }
 
-var forbiddenErrorImplementors = []string{"ForbiddenError", "BoardsResult", "BoardResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "PublishBoardResult", "RetireBoardResult", "CardsResult", "CardResult", "PublishCardResult", "RetireCardResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "GameRulesResult", "GameRuleResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "GrantDeckResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "DeleteGrantDeckResult", "PublishGrantDeckResult", "RetireGrantDeckResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "NpcAvatarResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "PublishNpcAvatarResult", "RetireNpcAvatarResult", "NpcDecksResult", "NpcDeckResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "PublishNpcDeckResult", "RetireNpcDeckResult", "NpcMindsetsResult", "NpcMindsetResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "PublishNpcMindsetResult", "RetireNpcMindsetResult", "MeResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "StarterSetResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "PublishStarterSetResult", "RetireStarterSetResult", "StudioRulesResult", "StudioRuleResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
+var forbiddenErrorImplementors = []string{"ForbiddenError", "BoardsResult", "BoardResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "PublishBoardResult", "RetireBoardResult", "CardsResult", "CardResult", "PublishCardResult", "RetireCardResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "GameRulesResult", "GameRuleResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "GrantDeckResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "DeleteGrantDeckResult", "PublishGrantDeckResult", "RetireGrantDeckResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "NpcAvatarResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "PublishNpcAvatarResult", "RetireNpcAvatarResult", "NpcDecksResult", "NpcDeckResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "PublishNpcDeckResult", "RetireNpcDeckResult", "NpcMindsetsResult", "NpcMindsetResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "PublishNpcMindsetResult", "RetireNpcMindsetResult", "MeResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "StarterSetResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "PublishStarterSetResult", "RetireStarterSetResult", "StudioRulesResult", "StudioRuleResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _ForbiddenError(ctx context.Context, sel ast.SelectionSet, obj *model.ForbiddenError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, forbiddenErrorImplementors)
@@ -35516,6 +35314,39 @@ func (ec *executionContext) _GrantDeckConnection(ctx context.Context, sel ast.Se
 			}
 		case "pageInfo":
 			out.Values[i] = ec._GrantDeckConnection_pageInfo(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var grantDeckDeletedErrorImplementors = []string{"GrantDeckDeletedError", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "DeleteGrantDeckResult", "PublishGrantDeckResult", "RetireGrantDeckResult"}
+
+func (ec *executionContext) _GrantDeckDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.GrantDeckDeletedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, grantDeckDeletedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("GrantDeckDeletedError")
+		case "message":
+			out.Values[i] = ec._GrantDeckDeletedError_message(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -36306,16 +36137,9 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "changeCreatureItemRestrictions":
+		case "changeCreatureRestrictions":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_changeCreatureItemRestrictions(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "changeCreaturePlacementRestrictions":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_changeCreaturePlacementRestrictions(ctx, field)
+				return ec._Mutation_changeCreatureRestrictions(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -39318,7 +39142,7 @@ func (ec *executionContext) _ReturnToHandOnDestructionEffect(ctx context.Context
 	return out
 }
 
-var revisionConflictErrorImplementors = []string{"RevisionConflictError", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "PublishBoardResult", "RetireBoardResult", "PublishCardResult", "RetireCardResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "DeleteGrantDeckResult", "PublishGrantDeckResult", "RetireGrantDeckResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "PublishNpcAvatarResult", "RetireNpcAvatarResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "PublishNpcDeckResult", "RetireNpcDeckResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "PublishNpcMindsetResult", "RetireNpcMindsetResult", "ChangeSpellEffectResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "PublishStarterSetResult", "RetireStarterSetResult", "ChangeStudioRuleBoardSpecResult"}
+var revisionConflictErrorImplementors = []string{"RevisionConflictError", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "PublishBoardResult", "RetireBoardResult", "PublishCardResult", "RetireCardResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "DeleteGrantDeckResult", "PublishGrantDeckResult", "RetireGrantDeckResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "PublishNpcAvatarResult", "RetireNpcAvatarResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "PublishNpcDeckResult", "RetireNpcDeckResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "PublishNpcMindsetResult", "RetireNpcMindsetResult", "ChangeSpellEffectResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "PublishStarterSetResult", "RetireStarterSetResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _RevisionConflictError(ctx context.Context, sel ast.SelectionSet, obj *model.RevisionConflictError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, revisionConflictErrorImplementors)
@@ -40577,7 +40401,7 @@ func (ec *executionContext) _UseCreatureAsItemEffect(ctx context.Context, sel as
 	return out
 }
 
-var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureItemRestrictionsResult", "ChangeCreaturePlacementRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
+var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "GrantDecksResult", "RegisterGrantDeckResult", "RenameGrantDeckResult", "SetGrantDeckCardCountsResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _ValidationErrors(ctx context.Context, sel ast.SelectionSet, obj *model.ValidationErrors) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, validationErrorsImplementors)
@@ -41514,30 +41338,17 @@ func (ec *executionContext) marshalNChangeCreatureElementsResult2gitlabᚗcomᚋ
 	return ec._ChangeCreatureElementsResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNChangeCreatureItemRestrictionsInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreatureItemRestrictionsInput(ctx context.Context, v any) (model.ChangeCreatureItemRestrictionsInput, error) {
-	res, err := ec.unmarshalInputChangeCreatureItemRestrictionsInput(ctx, v)
+func (ec *executionContext) unmarshalNChangeCreatureRestrictionsInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreatureRestrictionsInput(ctx context.Context, v any) (model.ChangeCreatureRestrictionsInput, error) {
+	res, err := ec.unmarshalInputChangeCreatureRestrictionsInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNChangeCreatureItemRestrictionsResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreatureItemRestrictionsResult(ctx context.Context, sel ast.SelectionSet, v model.ChangeCreatureItemRestrictionsResult) graphql.Marshaler {
+func (ec *executionContext) marshalNChangeCreatureRestrictionsResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreatureRestrictionsResult(ctx context.Context, sel ast.SelectionSet, v model.ChangeCreatureRestrictionsResult) graphql.Marshaler {
 	if v == nil {
-		graphql.AddInvalidNullError(ctx, "ChangeCreatureItemRestrictionsResult!")
+		graphql.AddInvalidNullError(ctx, "ChangeCreatureRestrictionsResult!")
 		return graphql.Null
 	}
-	return ec._ChangeCreatureItemRestrictionsResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNChangeCreaturePlacementRestrictionsInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreaturePlacementRestrictionsInput(ctx context.Context, v any) (model.ChangeCreaturePlacementRestrictionsInput, error) {
-	res, err := ec.unmarshalInputChangeCreaturePlacementRestrictionsInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNChangeCreaturePlacementRestrictionsResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreaturePlacementRestrictionsResult(ctx context.Context, sel ast.SelectionSet, v model.ChangeCreaturePlacementRestrictionsResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "ChangeCreaturePlacementRestrictionsResult!")
-		return graphql.Null
-	}
-	return ec._ChangeCreaturePlacementRestrictionsResult(ctx, sel, v)
+	return ec._ChangeCreatureRestrictionsResult(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNChangeCreatureStatsInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCreatureStatsInput(ctx context.Context, v any) (model.ChangeCreatureStatsInput, error) {

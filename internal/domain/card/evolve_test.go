@@ -15,55 +15,44 @@ func TestEvolve_ReadsTheRegisteredCardAsDraftWithDefaults(t *testing.T) {
 	creature := f.registerCreature(t, "ドラゴン")
 	item := f.registerItem(t, "剣")
 	spell := f.registerSpell(t, "雷")
+	draft := card.Registered{Status: card.StatusDraft}
 
 	require.Equal(t, card.StatusDraft, f.status(t, creature...))
-	require.Equal(t, card.ChangeCostState{Cost: card.DefaultCost}, evolve(t, card.ChangeCostBoundary(f.id), item...))
-	require.Equal(t, card.ChangeCreatureStatsState{Creature: true, Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints}, evolve(t, card.ChangeCreatureStatsBoundary(f.id), creature...))
-	require.Equal(t, card.ChangeItemEffectsState{Item: true, Category: card.DefaultItemCategory, Effects: effect.DefaultEffects()}, evolve(t, card.ChangeItemEffectsBoundary(f.id), item...))
-	require.Equal(t, card.ChangeSpellEffectState{Spell: true, Effect: effect.NoSpellEffect()}, evolve(t, card.ChangeSpellEffectBoundary(f.id), spell...))
-	require.False(t, evolve(t, card.ChangeItemEffectsBoundary(f.id), creature...).Item)
-}
-
-// 登録が 2 回ある記録は壊れているので、読めない
-func TestEvolve_RejectsRegisteredEventWhenAlreadyRegistered(t *testing.T) {
-	f := newFixture(t)
-	registered := f.registerCreature(t, "ドラゴン")
-	history := then(registered, registered)
-
-	_, spec := card.ChangeCostBoundary(f.id).Evolve(recordedEvents(history...))
-	_, lifecycle := card.PublishBoundary(f.id).Evolve(recordedEvents(history...))
-
-	require.ErrorIs(t, spec, card.ErrInvalidCardState)
-	require.ErrorIs(t, lifecycle, card.ErrInvalidCardState)
+	require.Equal(t, card.ChangeCostState{Lifecycle: draft, Cost: card.DefaultCost}, evolve(t, card.ChangeCostCommand{CardID: f.id}, item...))
+	require.Equal(t, card.ChangeCreatureStatsState{Lifecycle: draft, Creature: true, Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints}, evolve(t, card.ChangeCreatureStatsCommand{CardID: f.id}, creature...))
+	require.Equal(t, card.ChangeItemEffectsState{Lifecycle: draft, Item: true, Category: card.DefaultItemCategory, Effects: effect.DefaultEffects()}, evolve(t, card.ChangeItemEffectsCommand{CardID: f.id}, item...))
+	require.Equal(t, card.ChangeSpellEffectState{Lifecycle: draft, Spell: true, Effect: effect.NoSpellEffect()}, evolve(t, card.ChangeSpellEffectCommand{CardID: f.id}, spell...))
+	require.False(t, evolve(t, card.ChangeItemEffectsCommand{CardID: f.id}, creature...).Item)
 }
 
 // ほかのタグのイベントと一緒に読んでも、性能は性能のタグ、状態はライフサイクルのタグのイベントだけを当てる
 func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	f := newFixture(t)
 	history := f.published(t)
-	history = then(history, decide(t, card.ChangeCostBoundary(f.id), card.DecideChangeCost, card.ChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30)}, history...))
+	history = then(history, decide(t, card.ChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30)}, history...))
 
-	cost, costErr := card.EvolveChangeCost(f.id, recordedEvents(history...))
-	status, statusErr := card.EvolvePublish(f.id, recordedEvents(history...))
+	cost, costErr := card.ChangeCostCommand{CardID: f.id}.Evolve(recordedEvents(history...))
+	lifecycle, lifecycleErr := card.EvolveLifecycle(f.id, recordedEvents(history...))
 
 	require.NoError(t, costErr)
-	require.NoError(t, statusErr)
+	require.NoError(t, lifecycleErr)
 	require.Equal(t, cardtest.Cost(t, 30), cost.Cost)
-	require.Equal(t, card.StatusPublished, status.Status)
+	require.Equal(t, card.Registered{Status: card.StatusPublished}, lifecycle)
 }
 
-func TestEvolve_RejectsCardNotRegistered(t *testing.T) {
+// 登録されていないカードは、Evolve では未登録として読み、Decide が見つからないとする
+func TestDecide_RejectsCardNotRegistered(t *testing.T) {
 	f := newFixture(t)
+	name := cardtest.Name(t, "剣")
 
-	_, publish := card.PublishBoundary(f.id).Evolve(nil)
-	_, retire := card.RetireBoundary(f.id).Evolve(nil)
-	_, cost := card.ChangeCostBoundary(f.id).Evolve(nil)
-	_, elements := card.ChangeCreatureElementsBoundary(f.id).Evolve(nil)
-	_, rename := card.RenameBoundary(f.id, cardtest.Name(t, "剣")).Evolve(nil)
+	unregistered := card.Unregistered{}
 
-	require.ErrorIs(t, publish, card.ErrCardNotFound)
-	require.ErrorIs(t, retire, card.ErrCardNotFound)
+	_, cost := card.ChangeCostCommand{CardID: f.id}.Decide(card.ChangeCostState{Lifecycle: unregistered}, changedAt)
+	_, elements := card.ChangeCreatureElementsCommand{CardID: f.id}.Decide(card.ChangeCreatureElementsState{Lifecycle: unregistered}, changedAt)
+	_, rename := card.RenameCommand{CardID: f.id, Name: name}.Decide(card.RenameState{Lifecycle: unregistered}, changedAt)
+
 	require.ErrorIs(t, cost, card.ErrCardNotFound)
 	require.ErrorIs(t, elements, card.ErrCardNotFound)
 	require.ErrorIs(t, rename, card.ErrCardNotFound)
+	require.Equal(t, card.Unregistered{}, evolve(t, card.PublishCommand{CardID: f.id}).Lifecycle)
 }

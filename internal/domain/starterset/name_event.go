@@ -17,7 +17,7 @@ var starterSetNameRegisteredEventName = domain.NewEventName("StarterSetNameRegis
 func (*StarterSetNameRegisteredEvent) isStarterSetEvent() {}
 
 // スターターセットのタグを付けないのは、名簿の操作と割り当て・状態の操作を衝突させないため
-func (e *StarterSetNameRegisteredEvent) Tags() []domain.Tag {
+func (e *StarterSetNameRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetNameTag(e.Name), StarterSetNameOwnerTag(e.StarterSetID)}
 }
 
@@ -51,7 +51,7 @@ var starterSetNameChangedEventName = domain.NewEventName("StarterSetNameChangedE
 func (*StarterSetNameChangedEvent) isStarterSetEvent() {}
 
 // 比べ方をそろえると同じ名前への変更は、名前のタグを 1 つにする（同じタグを 1 つのイベントに 2 度書かないため）
-func (e *StarterSetNameChangedEvent) Tags() []domain.Tag {
+func (e *StarterSetNameChangedEvent) WriteTags() []domain.Tag {
 	previous, next := StarterSetNameTag(e.PreviousName), StarterSetNameTag(e.Name)
 	if previous == next {
 		return []domain.Tag{next, StarterSetNameOwnerTag(e.StarterSetID)}

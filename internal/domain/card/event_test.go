@@ -17,7 +17,7 @@ func TestNameChangedEvent_TagsBothNamesAndTheCard(t *testing.T) {
 	f := newFixture(t)
 	event := &card.NameChangedEvent{PreviousName: cardtest.Name(t, "ドラゴン"), Name: cardtest.Name(t, "竜"), CardID: f.id}
 
-	require.Equal(t, []domain.Tag{card.NameTag(cardtest.Name(t, "ドラゴン")), card.NameTag(cardtest.Name(t, "竜")), card.NameOwnerTag(f.id)}, event.Tags())
+	require.Equal(t, []domain.Tag{card.NameTag(cardtest.Name(t, "ドラゴン")), card.NameTag(cardtest.Name(t, "竜")), card.NameOwnerTag(f.id)}, event.WriteTags())
 }
 
 // 保存した payload から同じイベントに戻る（名前は Go の項目名。項目名を変えると保存済みのイベントが読めなくなる）
@@ -34,16 +34,20 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 	}
 	collect(f.publish(t, f.draft(t)...))
 	collect(f.retire(t, f.published(t)...))
-	collect(decide(t, card.ChangeCostBoundary(f.id), card.DecideChangeCost, card.ChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID}, creature...))
-	collect(decide(t, card.ChangeRarityBoundary(f.id), card.DecideChangeRarity, card.ChangeRarityCommand{CardID: f.id, Rarity: card.RarityStrange, ChangedByOperatorID: f.operatorID}, creature...))
-	collect(decide(t, card.ChangeCreatureElementsBoundary(f.id), card.DecideChangeCreatureElements, card.ChangeCreatureElementsCommand{CardID: f.id, Elements: cardtest.CreatureElements(t, "wind", "fire"), ChangedByOperatorID: f.operatorID}, creature...))
-	collect(decide(t, card.ChangeCreatureStatsBoundary(f.id), card.DecideChangeCreatureStats, card.ChangeCreatureStatsCommand{CardID: f.id, Attack: cardtest.Attack(t, 30), HitPoints: cardtest.HitPoints(t, 50), ChangedByOperatorID: f.operatorID}, creature...))
-	collect(decide(t, card.ChangeCreatureItemRestrictionsBoundary(f.id), card.DecideChangeCreatureItemRestrictions, card.ChangeCreatureItemRestrictionsCommand{CardID: f.id, ItemRestrictions: cardtest.ItemRestrictions(t, "armor", "scroll"), ChangedByOperatorID: f.operatorID}, creature...))
-	collect(decide(t, card.ChangeCreaturePlacementRestrictionsBoundary(f.id), card.DecideChangeCreaturePlacementRestrictions, card.ChangeCreaturePlacementRestrictionsCommand{CardID: f.id, PlacementRestrictions: cardtest.PlacementRestrictions(t, "fire", "wind"), ChangedByOperatorID: f.operatorID}, creature...))
-	collect(decide(t, card.ChangeCreatureEffectsBoundary(f.id), card.DecideChangeCreatureEffects, card.ChangeCreatureEffectsCommand{CardID: f.id, Effects: effects, ChangedByOperatorID: f.operatorID}, creature...))
-	collect(decide(t, card.ChangeItemCategoryBoundary(f.id), card.DecideChangeItemCategory, card.ChangeItemCategoryCommand{CardID: f.id, Category: card.ItemCategoryScroll, ChangedByOperatorID: f.operatorID}, item...))
-	collect(decide(t, card.ChangeItemEffectsBoundary(f.id), card.DecideChangeItemEffects, card.ChangeItemEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, effecttest.AttackMultiplier(t, 150, "water")), ChangedByOperatorID: f.operatorID}, item...))
-	collect(decide(t, card.ChangeSpellEffectBoundary(f.id), card.DecideChangeSpellEffect, card.ChangeSpellEffectCommand{CardID: f.id, Effect: drawCards(t, 2), ChangedByOperatorID: f.operatorID}, spell...))
+	collect(decide(t, card.ChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.ChangeRarityCommand{CardID: f.id, Rarity: card.RarityStrange, ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.ChangeCreatureElementsCommand{CardID: f.id, Elements: cardtest.CreatureElements(t, "wind", "fire"), ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.ChangeCreatureStatsCommand{CardID: f.id, Attack: cardtest.Attack(t, 30), HitPoints: cardtest.HitPoints(t, 50), ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.ChangeCreatureRestrictionsCommand{
+		CardID:                f.id,
+		ItemRestrictions:      cardtest.ItemRestrictions(t, "armor", "scroll"),
+		PlacementRestrictions: cardtest.PlacementRestrictions(t, "fire", "wind"),
+		ChangedByOperatorID:   f.operatorID,
+	}, creature...))
+	collect(decide(t, card.ChangeCreatureEffectsCommand{CardID: f.id, Effects: effects, ChangedByOperatorID: f.operatorID}, creature...))
+	collect(decide(t, card.ChangeItemCategoryCommand{CardID: f.id, Category: card.ItemCategoryScroll, ChangedByOperatorID: f.operatorID}, item...))
+	collect(decide(t, card.ChangeItemEffectsCommand{CardID: f.id, Effects: effecttest.Effects(t, effecttest.AttackMultiplier(t, 150, "water")), ChangedByOperatorID: f.operatorID}, item...))
+	collect(decide(t, card.ChangeSpellEffectCommand{CardID: f.id, Effect: drawCards(t, 2), ChangedByOperatorID: f.operatorID}, spell...))
 	collect(f.rename(t, "竜", creature...))
 	decoders := map[domain.EventName]domain.EventDecoder{}
 	for _, def := range card.Types().EventTypes {

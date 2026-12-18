@@ -22,8 +22,18 @@ func TestDecideRetire_EmitsRetiredEventFromPublished(t *testing.T) {
 
 func TestDecideRetire_RejectsDraft(t *testing.T) {
 	f := newFixture(t)
+	command := card.RetireCommand{CardID: f.id}
 
-	_, err := card.DecideRetire(evolve(t, card.RetireBoundary(f.id), f.draft(t)...), card.RetireCommand{CardID: f.id}, changedAt)
+	_, err := command.Decide(evolve(t, command, f.draft(t)...), changedAt)
 
 	require.ErrorIs(t, err, card.ErrInvalidStatusTransition)
+}
+
+func TestDecideRetire_RejectsCardNotRegistered(t *testing.T) {
+	f := newFixture(t)
+	command := card.RetireCommand{CardID: f.id}
+
+	_, err := command.Decide(evolve(t, command), changedAt)
+
+	require.ErrorIs(t, err, card.ErrCardNotFound)
 }

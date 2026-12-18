@@ -17,7 +17,7 @@ var npcDeckNameRegisteredEventName = domain.NewEventName("NPCDeckNameRegisteredE
 func (*NPCDeckNameRegisteredEvent) isNPCDeckEvent() {}
 
 // NPC のデッキのタグを付けないのは、名簿の操作と枚数・状態の操作を衝突させないため
-func (e *NPCDeckNameRegisteredEvent) Tags() []domain.Tag {
+func (e *NPCDeckNameRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCDeckNameTag(e.Name), NPCDeckNameOwnerTag(e.NPCDeckID)}
 }
 
@@ -52,7 +52,7 @@ var npcDeckNameChangedEventName = domain.NewEventName("NPCDeckNameChangedEvent")
 func (*NPCDeckNameChangedEvent) isNPCDeckEvent() {}
 
 // 比べ方をそろえると同じ名前への変更（書き方だけを直す）は、名前のタグを 1 つにする（同じタグを 1 つのイベントに 2 度書かないため）
-func (e *NPCDeckNameChangedEvent) Tags() []domain.Tag {
+func (e *NPCDeckNameChangedEvent) WriteTags() []domain.Tag {
 	previous, next := NPCDeckNameTag(e.PreviousName), NPCDeckNameTag(e.Name)
 	if previous == next {
 		return []domain.Tag{next, NPCDeckNameOwnerTag(e.NPCDeckID)}

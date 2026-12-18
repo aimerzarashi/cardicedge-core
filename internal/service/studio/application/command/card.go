@@ -83,17 +83,13 @@ func (c *CardHandler) RegisterCreature(ctx context.Context, nameValue string) (R
 	saved, err := c.register(ctx, nameValue, func(
 		ctx context.Context, cardID card.ID, publicID uuid.UUID, name card.Name, operatorID operator.ID,
 	) ([]domain.RecordedEvent, error) {
-		return domain.ExecuteOnce(
-			ctx, c.store, card.RegisterCreatureBoundary(cardID, name),
-			func(state card.RegisterCreatureState) ([]domain.Event, error) {
-				return card.DecideRegisterCreature(state, card.RegisterCreatureCommand{
-					CardID:                 cardID,
-					PublicID:               publicID,
-					Name:                   name,
-					RegisteredByOperatorID: operatorID,
-				}, c.now())
-			},
-		)
+		command := card.RegisterCreatureCommand{
+			CardID:                 cardID,
+			PublicID:               publicID,
+			Name:                   name,
+			RegisteredByOperatorID: operatorID,
+		}
+		return domain.ExecuteOnce(ctx, c.store, command, c.now())
 	})
 	if err != nil {
 		return RegisteredCreature{}, err
@@ -115,17 +111,13 @@ func (c *CardHandler) RegisterItem(ctx context.Context, nameValue string) (Regis
 	saved, err := c.register(ctx, nameValue, func(
 		ctx context.Context, cardID card.ID, publicID uuid.UUID, name card.Name, operatorID operator.ID,
 	) ([]domain.RecordedEvent, error) {
-		return domain.ExecuteOnce(
-			ctx, c.store, card.RegisterItemBoundary(cardID, name),
-			func(state card.RegisterItemState) ([]domain.Event, error) {
-				return card.DecideRegisterItem(state, card.RegisterItemCommand{
-					CardID:                 cardID,
-					PublicID:               publicID,
-					Name:                   name,
-					RegisteredByOperatorID: operatorID,
-				}, c.now())
-			},
-		)
+		command := card.RegisterItemCommand{
+			CardID:                 cardID,
+			PublicID:               publicID,
+			Name:                   name,
+			RegisteredByOperatorID: operatorID,
+		}
+		return domain.ExecuteOnce(ctx, c.store, command, c.now())
 	})
 	if err != nil {
 		return RegisteredItem{}, err
@@ -145,17 +137,13 @@ func (c *CardHandler) RegisterSpell(ctx context.Context, nameValue string) (Regi
 	saved, err := c.register(ctx, nameValue, func(
 		ctx context.Context, cardID card.ID, publicID uuid.UUID, name card.Name, operatorID operator.ID,
 	) ([]domain.RecordedEvent, error) {
-		return domain.ExecuteOnce(
-			ctx, c.store, card.RegisterSpellBoundary(cardID, name),
-			func(state card.RegisterSpellState) ([]domain.Event, error) {
-				return card.DecideRegisterSpell(state, card.RegisterSpellCommand{
-					CardID:                 cardID,
-					PublicID:               publicID,
-					Name:                   name,
-					RegisteredByOperatorID: operatorID,
-				}, c.now())
-			},
-		)
+		command := card.RegisterSpellCommand{
+			CardID:                 cardID,
+			PublicID:               publicID,
+			Name:                   name,
+			RegisteredByOperatorID: operatorID,
+		}
+		return domain.ExecuteOnce(ctx, c.store, command, c.now())
 	})
 	if err != nil {
 		return RegisteredSpell{}, err
@@ -234,15 +222,8 @@ func (c *CardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64)
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.PublishBoundary(cardID), revision,
-		func(state card.PublishState) ([]domain.Event, error) {
-			return card.DecidePublish(state, card.PublishCommand{
-				CardID:                cardID,
-				PublishedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.PublishCommand{CardID: cardID, PublishedByOperatorID: operatorID}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
@@ -255,15 +236,8 @@ func (c *CardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) 
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.RetireBoundary(cardID), revision,
-		func(state card.RetireState) ([]domain.Event, error) {
-			return card.DecideRetire(state, card.RetireCommand{
-				CardID:              cardID,
-				RetiredByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.RetireCommand{CardID: cardID, RetiredByOperatorID: operatorID}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
@@ -284,16 +258,8 @@ func (c *CardHandler) ChangeCost(
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeCostBoundary(cardID), revision,
-		func(state card.ChangeCostState) ([]domain.Event, error) {
-			return card.DecideChangeCost(state, card.ChangeCostCommand{
-				CardID:              cardID,
-				Cost:                cost,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.ChangeCostCommand{CardID: cardID, Cost: cost, ChangedByOperatorID: operatorID}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
@@ -312,16 +278,8 @@ func (c *CardHandler) ChangeRarity(
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeRarityBoundary(cardID), revision,
-		func(state card.ChangeRarityState) ([]domain.Event, error) {
-			return card.DecideChangeRarity(state, card.ChangeRarityCommand{
-				CardID:              cardID,
-				Rarity:              rarity,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.ChangeRarityCommand{CardID: cardID, Rarity: rarity, ChangedByOperatorID: operatorID}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
@@ -345,16 +303,12 @@ func (c *CardHandler) ChangeCreatureElements(
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeCreatureElementsBoundary(cardID), revision,
-		func(state card.ChangeCreatureElementsState) ([]domain.Event, error) {
-			return card.DecideChangeCreatureElements(state, card.ChangeCreatureElementsCommand{
-				CardID:              cardID,
-				Elements:            elements,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.ChangeCreatureElementsCommand{
+		CardID:              cardID,
+		Elements:            elements,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
@@ -381,77 +335,47 @@ func (c *CardHandler) ChangeCreatureStats(
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeCreatureStatsBoundary(cardID), revision,
-		func(state card.ChangeCreatureStatsState) ([]domain.Event, error) {
-			return card.DecideChangeCreatureStats(state, card.ChangeCreatureStatsCommand{
-				CardID:              cardID,
-				Attack:              attack,
-				HitPoints:           hitPoints,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.ChangeCreatureStatsCommand{
+		CardID:              cardID,
+		Attack:              attack,
+		HitPoints:           hitPoints,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
 	return ChangedCard{ID: id, Revision: next}, nil
 }
 
-// 知らない属性・重複は input.Errors
-func (c *CardHandler) ChangeCreaturePlacementRestrictions(
-	ctx context.Context, id uuid.UUID, revision int64, values []string,
+// アイテム制限と配置制限を、変えた後の全体で一緒に置き換える。知らない分類・属性・重複は input.Errors
+// （両方が誤りならどちらも返す）
+func (c *CardHandler) ChangeCreatureRestrictions(
+	ctx context.Context, id uuid.UUID, revision int64, itemValues []string, placementValues []string,
 ) (ChangedCard, error) {
-	restrictions, err := card.NewPlacementRestrictions(values)
-	if err != nil {
-		return ChangedCard{}, input.Errors{&input.InvalidFormat{Field: "placementRestrictions"}}
+	invalid := input.Errors{}
+	itemRestrictions, itemErr := card.NewItemRestrictions(itemValues)
+	if itemErr != nil {
+		invalid = append(invalid, &input.InvalidFormat{Field: "itemRestrictions"})
+	}
+	placementRestrictions, placementErr := card.NewPlacementRestrictions(placementValues)
+	if placementErr != nil {
+		invalid = append(invalid, &input.InvalidFormat{Field: "placementRestrictions"})
+	}
+	if len(invalid) > 0 {
+		return ChangedCard{}, invalid
 	}
 	operatorID, cardID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeCreaturePlacementRestrictionsBoundary(cardID), revision,
-		func(state card.ChangeCreaturePlacementRestrictionsState) ([]domain.Event, error) {
-			return card.DecideChangeCreaturePlacementRestrictions(
-				state,
-				card.ChangeCreaturePlacementRestrictionsCommand{
-					CardID:                cardID,
-					PlacementRestrictions: restrictions,
-					ChangedByOperatorID:   operatorID,
-				},
-				c.now(),
-			)
-		},
-	)
-	if err != nil {
-		return ChangedCard{}, changeError(err)
+	command := card.ChangeCreatureRestrictionsCommand{
+		CardID:                cardID,
+		ItemRestrictions:      itemRestrictions,
+		PlacementRestrictions: placementRestrictions,
+		ChangedByOperatorID:   operatorID,
 	}
-	return ChangedCard{ID: id, Revision: next}, nil
-}
-
-// 知らない分類・重複は input.Errors
-func (c *CardHandler) ChangeCreatureItemRestrictions(
-	ctx context.Context, id uuid.UUID, revision int64, values []string,
-) (ChangedCard, error) {
-	restrictions, err := card.NewItemRestrictions(values)
-	if err != nil {
-		return ChangedCard{}, input.Errors{&input.InvalidFormat{Field: "itemRestrictions"}}
-	}
-	operatorID, cardID, err := c.prepare(ctx, id)
-	if err != nil {
-		return ChangedCard{}, err
-	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeCreatureItemRestrictionsBoundary(cardID), revision,
-		func(state card.ChangeCreatureItemRestrictionsState) ([]domain.Event, error) {
-			return card.DecideChangeCreatureItemRestrictions(state, card.ChangeCreatureItemRestrictionsCommand{
-				CardID:              cardID,
-				ItemRestrictions:    restrictions,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
@@ -481,16 +405,12 @@ func (c *CardHandler) ChangeCreatureEffects(
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeCreatureEffectsBoundary(cardID), revision,
-		func(state card.ChangeCreatureEffectsState) ([]domain.Event, error) {
-			return card.DecideChangeCreatureEffects(state, card.ChangeCreatureEffectsCommand{
-				CardID:              cardID,
-				Effects:             effects,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.ChangeCreatureEffectsCommand{
+		CardID:              cardID,
+		Effects:             effects,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if errors.Is(err, card.ErrCreatureEffectsConflicted) {
 		return ChangedCard{}, input.Errors{&input.InvalidFormat{Field: "effects"}}
 	}
@@ -512,16 +432,12 @@ func (c *CardHandler) ChangeItemCategory(
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeItemCategoryBoundary(cardID), revision,
-		func(state card.ChangeItemCategoryState) ([]domain.Event, error) {
-			return card.DecideChangeItemCategory(state, card.ChangeItemCategoryCommand{
-				CardID:              cardID,
-				Category:            category,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.ChangeItemCategoryCommand{
+		CardID:              cardID,
+		Category:            category,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
@@ -540,16 +456,12 @@ func (c *CardHandler) ChangeItemEffects(
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeItemEffectsBoundary(cardID), revision,
-		func(state card.ChangeItemEffectsState) ([]domain.Event, error) {
-			return card.DecideChangeItemEffects(state, card.ChangeItemEffectsCommand{
-				CardID:              cardID,
-				Effects:             effects,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.ChangeItemEffectsCommand{
+		CardID:              cardID,
+		Effects:             effects,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
@@ -570,16 +482,12 @@ func (c *CardHandler) ChangeSpellEffect(
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.ChangeSpellEffectBoundary(cardID), revision,
-		func(state card.ChangeSpellEffectState) ([]domain.Event, error) {
-			return card.DecideChangeSpellEffect(state, card.ChangeSpellEffectCommand{
-				CardID:              cardID,
-				Effect:              spellEffect,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.ChangeSpellEffectCommand{
+		CardID:              cardID,
+		Effect:              spellEffect,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
@@ -597,16 +505,8 @@ func (c *CardHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, 
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, card.RenameBoundary(cardID, name), revision,
-		func(state card.RenameState) ([]domain.Event, error) {
-			return card.DecideRename(state, card.RenameCommand{
-				CardID:              cardID,
-				Name:                name,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := card.RenameCommand{CardID: cardID, Name: name, ChangedByOperatorID: operatorID}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if errors.Is(err, card.ErrCardNameAlreadyRegistered) {
 		return ChangedCard{}, ErrCardNameAlreadyInUse
 	}
@@ -617,7 +517,7 @@ func (c *CardHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, 
 }
 
 // 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。境界・Decide・結果はコマンドごとに違うので、
-// 各メソッドが domain.ExecuteSince を直接呼び、結果も自分で返す（境界を作る関数と Decide を 1 つの汎用の関数に渡す形は、
+// 各メソッドがコマンドを作って domain.ExecuteSince を直接呼び、結果も自分で返す（境界を作る関数と Decide を 1 つの汎用の関数に渡す形は、
 // 1 つの操作の流れが上から下に追えず、結果を返さない削除にも結果を作らせていたため。2026-12-14 オーナー）
 func (c *CardHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, card.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)

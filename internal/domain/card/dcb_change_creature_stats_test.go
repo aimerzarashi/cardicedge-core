@@ -12,7 +12,7 @@ import (
 func TestDecideChangeCreatureStats_EmitsEventWhenOnlyOneValueChanges(t *testing.T) {
 	f := newFixture(t)
 
-	events := decide(t, card.ChangeCreatureStatsBoundary(f.id), card.DecideChangeCreatureStats, card.ChangeCreatureStatsCommand{CardID: f.id, Attack: card.DefaultAttack, HitPoints: cardtest.HitPoints(t, 11)}, f.draft(t)...)
+	events := decide(t, card.ChangeCreatureStatsCommand{CardID: f.id, Attack: card.DefaultAttack, HitPoints: cardtest.HitPoints(t, 11)}, f.draft(t)...)
 
 	require.Len(t, events, 1)
 	require.Equal(t, card.DefaultAttack, events[0].(*card.CreatureStatsChangedEvent).Attack)

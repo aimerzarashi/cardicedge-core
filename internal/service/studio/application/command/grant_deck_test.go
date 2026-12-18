@@ -190,11 +190,12 @@ func TestGrantDeckHandler_SetCardCountsConflictsWithTheNewCardRetiredBeforeSavin
 	grantDeckID := d.grantDeckID(t, ctx, registered.ID)
 	cmd := grantdeck.SetCardCountsCommand{GrantDeckID: grantDeckID, Set: map[card.ID]card.DeckQuantity{cardID: d.quantity(t, 1)}, MatchSpec: d.rules}
 
-	_, saveErr := domain.ExecuteOnce(ctx, d.store, grantdeck.SetCardCountsBoundary(grantDeckID, []card.ID{cardID}), func(state grantdeck.SetCardCountsState) ([]domain.Event, error) {
+	retireFirst := retireBeforeDeciding{SetCardCountsCommand: cmd, retire: func() {
 		_, retireErr := d.cards.Retire(ctx, cardPublicID, d.cardPosition(t, ctx, cardPublicID))
 		require.NoError(t, retireErr)
-		return grantdeck.DecideSetCardCounts(state, cmd, time.Now())
-	})
+	}}
+
+	_, saveErr := domain.ExecuteOnce(ctx, d.store, retireFirst, time.Now())
 	_, retried := d.grantDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cardPublicID, Count: 1}})
 
 	require.ErrorIs(t, saveErr, domain.ErrConflict)
@@ -232,8 +233,23 @@ func TestGrantDeckHandler_PublishDoesNotCheckTheCards(t *testing.T) {
 	require.Equal(t, grantdeck.StatusPublished, d.loadGrantDeckStatus(t, ctx, registered.ID))
 }
 
-// 公開（ライフサイクルの状態）と枚数の変更は別の境界なので、互いの書き込みで画面の revision を古くしない
-func TestGrantDeckHandler_CardCountsAndLifecycleDoNotConflict(t *testing.T) {
+// 公開・使用不可は性能のタグを読まないので、枚数の変更で画面の revision を古くしない
+func TestGrantDeckHandler_CardCountsChangeDoesNotStaleLifecycleOperations(t *testing.T) {
+	ctx := operatorContext(t, rdbtest.Tx(t))
+	d := newDeckTest(t, ctx)
+	cards := d.publishedCards(t, ctx, 1)
+	registered, err := d.grantDecks.Register(ctx, uniqueCardName())
+	require.NoError(t, err)
+
+	_, countErr := d.grantDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cards[0], Count: 1}})
+	_, publishErr := d.grantDecks.Publish(ctx, registered.ID, registered.Revision)
+
+	require.NoError(t, countErr)
+	require.NoError(t, publishErr)
+}
+
+// 枚数の変更は自分のライフサイクルのタグも revision と比べるので、公開の後の古い revision では断る
+func TestGrantDeckHandler_LifecycleChangeStalesCardCountsChanges(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	cards := d.publishedCards(t, ctx, 1)
@@ -244,7 +260,7 @@ func TestGrantDeckHandler_CardCountsAndLifecycleDoNotConflict(t *testing.T) {
 	_, countErr := d.grantDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cards[0], Count: 1}})
 
 	require.NoError(t, publishErr)
-	require.NoError(t, countErr)
+	require.ErrorIs(t, countErr, command.ErrRevisionConflict)
 }
 
 func TestGrantDeckHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
@@ -274,7 +290,7 @@ func TestGrantDeckHandler_RetireRejectsDraft(t *testing.T) {
 	require.ErrorIs(t, retireErr, command.ErrInvalidGrantDeckStatusTransition)
 }
 
-// 削除すると以後の操作は見つからないになり、名前はほかの配布デッキが使える
+// 削除すると以後の操作は、画面が削除の前に見た revision でも削除済みになり、名前はほかの配布デッキが使える
 func TestGrantDeckHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
@@ -283,14 +299,14 @@ func TestGrantDeckHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testin
 	require.NoError(t, err)
 
 	require.NoError(t, d.grantDecks.Delete(ctx, registered.ID, registered.Revision))
-	_, renameErr := d.grantDecks.Rename(ctx, registered.ID, registered.Revision+100, uniqueCardName())
-	_, publishErr := d.grantDecks.Publish(ctx, registered.ID, registered.Revision+100)
-	deleteErr := d.grantDecks.Delete(ctx, registered.ID, registered.Revision+100)
+	_, renameErr := d.grantDecks.Rename(ctx, registered.ID, registered.Revision, uniqueCardName())
+	_, publishErr := d.grantDecks.Publish(ctx, registered.ID, registered.Revision)
+	deleteErr := d.grantDecks.Delete(ctx, registered.ID, registered.Revision)
 	_, reuseErr := d.grantDecks.Register(ctx, name)
 
-	require.ErrorIs(t, renameErr, command.ErrGrantDeckNotFound)
-	require.ErrorIs(t, publishErr, command.ErrGrantDeckNotFound)
-	require.ErrorIs(t, deleteErr, command.ErrGrantDeckNotFound)
+	require.ErrorIs(t, renameErr, command.ErrGrantDeckDeleted)
+	require.ErrorIs(t, publishErr, command.ErrGrantDeckDeleted)
+	require.ErrorIs(t, deleteErr, command.ErrGrantDeckDeleted)
 	require.NoError(t, reuseErr)
 }
 
@@ -319,4 +335,15 @@ func TestGrantDeckHandler_RejectsUnknownGrantDeck(t *testing.T) {
 	_, err := d.grantDecks.Retire(ctx, uuid.New(), 0)
 
 	require.ErrorIs(t, err, command.ErrGrantDeckNotFound)
+}
+
+// 読んだ後・判断の前にカードを使用不可にする枚数の変更（読んでから保存するまでの間の変更を作る）
+type retireBeforeDeciding struct {
+	grantdeck.SetCardCountsCommand
+	retire func()
+}
+
+func (c retireBeforeDeciding) Decide(state grantdeck.SetCardCountsState, now time.Time) ([]domain.Event, error) {
+	c.retire()
+	return c.SetCardCountsCommand.Decide(state, now)
 }

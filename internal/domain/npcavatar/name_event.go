@@ -17,7 +17,7 @@ var npcAvatarNameRegisteredEventName = domain.NewEventName("NPCAvatarNameRegiste
 func (*NPCAvatarNameRegisteredEvent) isNPCAvatarEvent() {}
 
 // NPC のアバターのタグを付けないのは、名簿の操作と割り当て・状態の操作を衝突させないため
-func (e *NPCAvatarNameRegisteredEvent) Tags() []domain.Tag {
+func (e *NPCAvatarNameRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCAvatarNameTag(e.Name), NPCAvatarNameOwnerTag(e.NPCAvatarID)}
 }
 
@@ -51,7 +51,7 @@ var npcAvatarNameChangedEventName = domain.NewEventName("NPCAvatarNameChangedEve
 func (*NPCAvatarNameChangedEvent) isNPCAvatarEvent() {}
 
 // 比べ方をそろえると同じ名前への変更は、名前のタグを 1 つにする（同じタグを 1 つのイベントに 2 度書かないため）
-func (e *NPCAvatarNameChangedEvent) Tags() []domain.Tag {
+func (e *NPCAvatarNameChangedEvent) WriteTags() []domain.Tag {
 	previous, next := NPCAvatarNameTag(e.PreviousName), NPCAvatarNameTag(e.Name)
 	if previous == next {
 		return []domain.Tag{next, NPCAvatarNameOwnerTag(e.NPCAvatarID)}

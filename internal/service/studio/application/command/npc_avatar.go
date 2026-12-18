@@ -70,7 +70,7 @@ func (c *NPCAvatarHandler) Register(ctx context.Context, nameValue string) (Chan
 			if err != nil {
 				return ChangedNPCAvatar{}, err
 			}
-			saved, err := domain.ExecuteOnce(
+			saved, err := domain.ExecuteBoundaryOnce(
 				ctx, c.store, npcavatar.NPCAvatarRegisterBoundary(npcAvatarID, name),
 				func(state npcavatar.NPCAvatarRegisterState) ([]domain.Event, error) {
 					return npcavatar.DecideNPCAvatarRegister(state, npcavatar.NPCAvatarRegisterCommand{
@@ -110,7 +110,7 @@ func (c *NPCAvatarHandler) Rename(
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcavatar.NPCAvatarRenameBoundary(npcAvatarID, name), revision,
 		func(state npcavatar.NPCAvatarRenameState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarRename(state, npcavatar.NPCAvatarRenameCommand{
@@ -143,7 +143,7 @@ func (c *NPCAvatarHandler) SetDecks(
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, npcDeckIDs), revision,
 		func(state npcavatar.NPCAvatarSetDecksState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarSetDecks(state, npcavatar.NPCAvatarSetDecksCommand{
@@ -177,7 +177,7 @@ func (c *NPCAvatarHandler) SetMindsets(
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcavatar.NPCAvatarSetMindsetsBoundary(npcAvatarID, npcMindsetIDs), revision,
 		func(state npcavatar.NPCAvatarSetMindsetsState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarSetMindsets(state, npcavatar.NPCAvatarSetMindsetsCommand{
@@ -253,7 +253,7 @@ func (c *NPCAvatarHandler) Publish(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcavatar.NPCAvatarPublishBoundary(npcAvatarID), revision,
 		func(state npcavatar.NPCAvatarPublishState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarPublish(state, npcavatar.NPCAvatarPublishCommand{
@@ -274,7 +274,7 @@ func (c *NPCAvatarHandler) Retire(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcavatar.NPCAvatarRetireBoundary(npcAvatarID), revision,
 		func(state npcavatar.NPCAvatarRetireState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarRetire(state, npcavatar.NPCAvatarRetireCommand{
@@ -297,7 +297,7 @@ func (c *NPCAvatarHandler) Delete(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return err
 	}
-	_, executed := domain.ExecuteSince(
+	_, executed := domain.ExecuteBoundarySince(
 		ctx, c.store, npcavatar.NPCAvatarDeleteBoundary(npcAvatarID), revision,
 		func(state npcavatar.NPCAvatarDeleteState) ([]domain.Event, error) {
 			return npcavatar.DecideNPCAvatarDelete(state, npcavatar.NPCAvatarDeleteCommand{

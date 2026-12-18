@@ -47,7 +47,7 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	recorded := make([]domain.RecordedEvent, len(history))
 	for i, event := range history {
 		var tags []domain.RecordedTag
-		for _, tag := range event.Tags() {
+		for _, tag := range event.WriteTags() {
 			last[tag]++
 			tags = append(tags, domain.RecordedTag{Tag: tag, Version: last[tag]})
 		}
@@ -60,7 +60,7 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
 	var events []domain.RecordedEvent
 	for _, recorded := range recordedEvents(history...) {
-		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
 			events = append(events, recorded)
 		}
 	}
