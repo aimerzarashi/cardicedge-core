@@ -52,7 +52,7 @@ type ChangedNPCAvatar struct {
 
 // 準備中の NPC のアバターを、使うデッキ・思考パターンが空のまま作る。操作した人は context のオペレーター。
 // 入力の誤りは input.Errors、使われている名前（状態によらず、すべての NPC のアバターの中で）なら ErrNPCAvatarNameAlreadyInUse。
-// revision は保存した最後のイベント（名前の登録）の位置（理由は NPCDeckHandler.Register と同じ）
+// revision は名前も持つ登録のイベントの位置
 func (c *NPCAvatarHandler) Register(ctx context.Context, nameValue string) (ChangedNPCAvatar, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

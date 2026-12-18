@@ -63,5 +63,5 @@ func TestChangeBoardSpecCommand_PositionIsTheLastBoardSpecChange(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, boardSpecOf(t, 4, 16), state.Spec)
-	require.Equal(t, int64(3), domain.LastPositionOf(command.RevisionTags(), loaded))
+	require.Equal(t, int64(2), domain.LastPositionOf(command.RevisionTags(), loaded))
 }

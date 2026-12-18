@@ -11,7 +11,6 @@ func Types() domain.ModuleTypes {
 		},
 		EventTypes: []domain.EventTypeDef{
 			{Name: registeredEventName, Decode: decodeOperatorRegisteredEvent},
-			{Name: emailRegisteredEventName, Decode: decodeOperatorEmailRegisteredEvent},
 			{Name: accountLinkedEventName, Decode: decodeOperatorAccountLinkedEvent},
 		},
 	}

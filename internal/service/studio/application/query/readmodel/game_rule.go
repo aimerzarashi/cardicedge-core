@@ -56,21 +56,20 @@ type GameRuleMatchSpecMetadata struct {
 }
 
 // ルールのイベントだけを扱い、ほかは状態をそのまま返す。登録は空の状態に当てて行を作る。
-// どのイベントも revision を進める（spec を変える操作は、名前の登録の後の位置を見て送ってくるため）
+// どのイベントも revision を進める（spec を変える操作は、画面が見た位置と比べるため）
 func (state GameRule) Evolve(position int64, event domain.Event) GameRule {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
 	case *gamerule.RegisteredEvent:
 		state.GameRuleID = e.PublicID
+		state.NormalizedName = domain.NormalizeName(e.Name.String())
 		state.RegisteredAt = occurredAt
 		state.Metadata = GameRuleMetadata{
 			RegisteredAt: occurredAt,
+			Name:         e.Name.String(),
 			PlayerSpec:   gameRulePlayerSpecMetadata(e.PlayerSpec),
 			MatchSpec:    gameRuleMatchSpecMetadata(e.MatchSpec),
 		}
-	case *gamerule.NameRegisteredEvent:
-		state.NormalizedName = domain.NormalizeName(e.Name.String())
-		state.Metadata.Name = e.Name.String()
 	case *gamerule.PlayerSpecChangedEvent:
 		state.Metadata.PlayerSpec = gameRulePlayerSpecMetadata(e.PlayerSpec)
 	case *gamerule.MatchSpecChangedEvent:

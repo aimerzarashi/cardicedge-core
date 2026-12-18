@@ -220,8 +220,7 @@ registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) 
 
   | イベント | タグ | 投影 operators の単位（payload） |
   |---|---|---|
-  | `OperatorRegisteredEvent` | `OperatorLifecycleTag` | `OperatorID` |
-  | `OperatorEmailRegisteredEvent` | `OperatorEmailTag` | `OperatorID` |
+  | `OperatorRegisteredEvent` | `OperatorLifecycleTag`・`OperatorEmailTag` | `OperatorID` |
   | `OperatorAccountLinkedEvent` | `OperatorEmailTag`・`OperatorAccountTag` | `OperatorID` |
 
   | 認証の順 | Load するタグ | いつ |
@@ -234,17 +233,16 @@ registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) 
 
   | イベント | タグ | 投影 game_rules の単位（payload） |
   |---|---|---|
-  | `GameRuleRegisteredEvent` | `GameRuleLifecycleTag`・`GameRulePlayerSpecTag`・`GameRuleMatchSpecTag` | `GameRuleID` |
-  | `GameRuleNameRegisteredEvent` | `GameRuleNameTag`（`domain.NormalizeName` した名前ごと） | `GameRuleID` |
+  | `GameRuleRegisteredEvent` | `GameRuleLifecycleTag`・`GameRulePlayerSpecTag`・`GameRuleMatchSpecTag`・`GameRuleNameTag`（`domain.NormalizeName` した名前ごと） | `GameRuleID` |
   | `GameRulePlayerSpecChangedEvent` | `GameRulePlayerSpecTag` | `GameRuleID` |
   | `GameRuleMatchSpecChangedEvent` | `GameRuleMatchSpecTag` | `GameRuleID` |
 
-  登録は名前のタグと、発行したばかりの ID のルールのライフサイクル・spec のタグを Load し（登録のコマンドの revision のタグ。ほかのコマンドと同じく、自分のライフサイクルのタグを読む）、2 つのイベントを 1 回で Save する（studio_rules も同じ。spec は `StudioRuleBoardSpecTag` の 1 つ）。登録の入力は名前だけで、登録のイベントが既定の spec を明示して持つ。spec は互いに衝突しない単位（プレイヤー・対戦）ごとにタグと変更の操作を分け、ほかの spec の変更で revision を古くしない（2026-12-12 オーナー）
+  登録は名前のタグと、発行したばかりの ID のルールのライフサイクル・spec のタグを Load し（登録のコマンドの revision のタグ。ほかのコマンドと同じく、自分のライフサイクルのタグを読む）、名前も持つ登録のイベント 1 つを Save する（studio_rules も同じ。spec は `StudioRuleBoardSpecTag` の 1 つ）。登録の入力は名前だけで、登録のイベントが既定の spec を明示して持つ。spec は互いに衝突しない単位（プレイヤー・対戦）ごとにタグと変更の操作を分け、ほかの spec の変更で revision を古くしない（2026-12-12 オーナー）
 - **名簿のタグは値ごとに付け、今の値を変える・手放す操作のために、持ち主の ID のタグも付ける。** 値の無いタグ（名簿全体で 1 つ）にすると、関係の無い値の操作どうしも衝突し、名簿のすべてを読むことになる（core#223 で一度そうして、同時の登録が衝突し続けた）。値の組み立て方（正規化、区切りのあいまいさを避ける）はドメインの関数に閉じる。カードの名前（core#223）:
 
   | イベント | タグ |
   |---|---|
-  | `CardNameRegisteredEvent` | `CardNameTag`（名前）・`CardNameOwnerTag`（カードの ID） |
+  | `CardCreatureRegisteredEvent`・`CardItemRegisteredEvent`・`CardSpellRegisteredEvent` | `CardSpecTag`・`CardLifecycleTag`・`CardNameTag`（名前）・`CardNameOwnerTag`（カードの ID） |
   | `CardNameChangedEvent` | `CardNameTag`（前の名前）・`CardNameTag`（新しい名前）・`CardNameOwnerTag`（カードの ID） |
 
   | 操作 | Load するタグ | 守ること |
@@ -254,6 +252,7 @@ registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) 
 
   - 前の名前のタグは読まずに書く。その版は、カードがその名前を得たイベント（`CardNameOwnerTag` で読んだもの）に付いた版で、カードが持っている間はほかの誰もその名前のタグを書けない（登録も変更も使われている名前を断る）ので、それが最後の版になる。ほかが書いていても、保存のときに衝突して安全な側に倒れる。前の名前のタグを書くのは、後でその名前を登録する操作が、その名前のタグだけを読んで「手放した」を知るため
   - 持ち主の ID のタグを、持ち主そのもののタグ（`CardSpecTag`・`CardLifecycleTag`）と分けるのは、性能・状態の変更と名前の変更を衝突させず、互いの revision も古くしないため
+  - 登録は名前も持つ 1 つのイベントで、持ち主のタグと名簿のタグをすべて書く（オペレーターのメールアドレスも同じ）。名簿は、名前のタグで読んだ登録のイベントも畳む。前は名前の登録を別のイベントにしていたが、1 回の登録は 1 つの事実で、分けると投影が 2 つのイベントの順に頼り、名前のイベントでも read model の revision を進める決まりが要ったため、1 つにした（2026-12-18 オーナー。core#230）
   - game のプレイヤーごとの名簿（デッキの名前等）は、値に持ち主のプレイヤーの ID を含める見込み（境界はプレイヤーの中）
 
 ## モジュールとリソース

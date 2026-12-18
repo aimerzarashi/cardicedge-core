@@ -70,7 +70,7 @@ func TestRenameCommand_TakesThePositionOfTheCardAndTheVersionOfItsCurrentName(t 
 	write := domain.NewSaveCondition(readTags, loaded, nil).Write
 
 	require.Equal(t, cardtest.Name(t, "ドラゴン"), evolve(t, command, history...).Current)
-	require.Equal(t, int64(6), domain.LastPositionOf(command.RevisionTags(), loaded))
+	require.Equal(t, int64(4), domain.LastPositionOf(command.RevisionTags(), loaded))
 	require.Equal(t, int64(2), write[card.NameOwnerTag(other.id)])
 	require.Equal(t, int64(0), write[card.NameTag(cardtest.Name(t, "槍"))])
 	require.Equal(t, int64(2), write[card.NameTag(cardtest.Name(t, "剣"))])

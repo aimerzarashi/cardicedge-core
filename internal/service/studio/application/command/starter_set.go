@@ -54,7 +54,7 @@ type ChangedStarterSet struct {
 
 // 準備中のスターターセットを、配るデッキ・解放するボード・解放する NPC のアバターが空のまま作る。操作した人は context のオペレーター。
 // 入力の誤りは input.Errors、使われている名前（状態によらず、すべてのスターターセットの中で）なら ErrStarterSetNameAlreadyInUse。
-// revision は保存した最後のイベント（名前の登録）の位置（理由は NPCDeckHandler.Register と同じ）
+// revision は名前も持つ登録のイベントの位置
 func (c *StarterSetHandler) Register(ctx context.Context, nameValue string) (ChangedStarterSet, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

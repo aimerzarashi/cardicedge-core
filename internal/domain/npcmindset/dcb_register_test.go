@@ -9,7 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
 )
 
-// 登録のイベントは既定の重みを明示して持ち、2 つの重みとライフサイクルのタグを書く
+// 登録のイベントは既定の重みを明示して持ち、2 つの重みとライフサイクルと名簿のタグを書く
 func TestDecideRegister_MakesADraftWithTheDefaultWeightsAndTheName(t *testing.T) {
 	f := newFixture(t)
 
@@ -20,18 +20,18 @@ func TestDecideRegister_MakesADraftWithTheDefaultWeightsAndTheName(t *testing.T)
 			EventMeta:              domain.NewEventMeta(changedAt),
 			NPCMindsetID:           f.id,
 			PublicID:               publicID,
+			Name:                   npcmindsettest.Name(t, "バランス"),
 			ActionWeights:          npcmindset.DefaultActionWeights(),
 			CriterionWeights:       npcmindset.DefaultCriterionWeights(),
 			RegisteredByOperatorID: f.operatorID,
 		},
-		&npcmindset.NameRegisteredEvent{
-			EventMeta:    domain.NewEventMeta(changedAt),
-			Name:         npcmindsettest.Name(t, "バランス"),
-			NPCMindsetID: f.id,
-		},
 	}, events)
 	require.Equal(t, []domain.Tag{
-		npcmindset.ActionWeightsSpecTag(f.id), npcmindset.CriterionWeightsSpecTag(f.id), npcmindset.LifecycleTag(f.id),
+		npcmindset.ActionWeightsSpecTag(f.id),
+		npcmindset.CriterionWeightsSpecTag(f.id),
+		npcmindset.LifecycleTag(f.id),
+		npcmindset.NameTag(npcmindsettest.Name(t, "バランス")),
+		npcmindset.NameOwnerTag(f.id),
 	}, events[0].WriteTags())
 	require.Equal(t, npcmindset.DefaultActionWeights(), f.actionWeights(t, events...))
 	require.Equal(t, npcmindset.DefaultCriterionWeights(), f.criterionWeights(t, events...))

@@ -17,15 +17,17 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 )
 
-func TestDeck_GrantDeckRegisteredAndNameEventsMakeEmptyDraftRow(t *testing.T) {
+func TestDeck_GrantDeckRegisteredMakesEmptyDraftRowWithTheName(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	publicID := uuid.New()
 	by := mustOperatorID(t, 10)
 	deckID := grantdecktest.ID(t, 1)
 
 	state := readmodel.Deck{}.
-		EvolveGrantDeck(5, &grantdeck.RegisteredEvent{EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, PublicID: publicID, RegisteredByOperatorID: by}).
-		EvolveGrantDeck(6, &grantdeck.NameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: grantdecktest.Name(t, "Ｓtarter"), GrantDeckID: deckID})
+		EvolveGrantDeck(6, &grantdeck.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, PublicID: publicID,
+			Name: grantdecktest.Name(t, "Ｓtarter"), RegisteredByOperatorID: by,
+		})
 
 	require.Equal(t, publicID, state.DeckID)
 	require.Equal(t, "starter", state.SortName)
@@ -119,7 +121,7 @@ func TestDeck_GrantDeckDeletedMarksRowDeleted(t *testing.T) {
 	require.True(t, state.Deleted)
 }
 
-// NPC のデッキは配布デッキと同じ当て方（登録・名前・枚数・状態・削除）
+// NPC のデッキは配布デッキと同じ当て方（登録・枚数・状態・削除）
 func TestDeck_NPCDeckEventsMakeRowLikeGrantDeck(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	publicID := uuid.New()
@@ -128,8 +130,10 @@ func TestDeck_NPCDeckEventsMakeRowLikeGrantDeck(t *testing.T) {
 	cardID := cardtest.ID(t, 1)
 
 	state := readmodel.Deck{}.
-		EvolveNPCDeck(5, &npcdeck.RegisteredEvent{EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, PublicID: publicID, RegisteredByOperatorID: by}).
-		EvolveNPCDeck(6, &npcdeck.NameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: npcdecktest.Name(t, "Fire"), NPCDeckID: deckID}).
+		EvolveNPCDeck(6, &npcdeck.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, PublicID: publicID,
+			Name: npcdecktest.Name(t, "Fire"), RegisteredByOperatorID: by,
+		}).
 		EvolveNPCDeck(7, &npcdeck.CardCountsChangedEvent{
 			EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, ChangedByOperatorID: by,
 			Changes: []npcdeck.CardCountChange{{CardID: cardID, Delta: 2}},
@@ -145,10 +149,12 @@ func TestDeck_NPCDeckEventsMakeRowLikeGrantDeck(t *testing.T) {
 	require.True(t, deleted.Deleted)
 }
 
-// 登録と名前「Starter」を当てた行（revision は 6）
+// 名前「Starter」で登録した行（revision は 6）
 func registeredGrantDeck(t *testing.T, deckID grantdeck.ID, at time.Time) readmodel.Deck {
 	t.Helper()
 	return readmodel.Deck{}.
-		EvolveGrantDeck(5, &grantdeck.RegisteredEvent{EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}).
-		EvolveGrantDeck(6, &grantdeck.NameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: grantdecktest.Name(t, "Starter"), GrantDeckID: deckID})
+		EvolveGrantDeck(6, &grantdeck.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, PublicID: uuid.New(),
+			Name: grantdecktest.Name(t, "Starter"), RegisteredByOperatorID: mustOperatorID(t, 10),
+		})
 }

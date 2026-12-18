@@ -250,11 +250,6 @@ func (state Board) Evolve(position int64, event domain.Event) Board {
 	switch e := event.(type) {
 	case *board.RegisteredEvent:
 		state = registeredBoard(e, position, occurredAt)
-	case *board.NameRegisteredEvent:
-		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが名簿の位置と比べるため）
-		state.SortName = domain.NormalizeName(e.Name.String())
-		state.Metadata.Name = e.Name.String()
-		state.Metadata.Revision = position
 	case *board.NameChangedEvent:
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
@@ -274,13 +269,14 @@ func (state Board) Evolve(position int64, event domain.Event) Board {
 	return state
 }
 
-// 名前は名簿のイベントで入る（登録のイベントは名前を持たない）
 func registeredBoard(e *board.RegisteredEvent, position int64, occurredAt time.Time) Board {
 	return Board{
-		BoardID: e.PublicID,
-		Status:  BoardStatusDraft,
+		BoardID:  e.PublicID,
+		SortName: domain.NormalizeName(e.Name.String()),
+		Status:   BoardStatusDraft,
 		Metadata: BoardMetadata{
-			ID: e.PublicID, Status: BoardStatusDraft, Revision: position, Width: e.Width.Int(), Height: e.Height.Int(),
+			ID: e.PublicID, Name: e.Name.String(), Status: BoardStatusDraft, Revision: position,
+			Width: e.Width.Int(), Height: e.Height.Int(),
 			Tiles: []BoardTile{}, Connections: []BoardConnection{}, Pairs: []BoardPair{},
 			DefaultRules: toBoardDefaultRules(e.DefaultRules), PublishProblems: publishProblems(nil, nil, nil),
 			RegisteredAt: occurredAt, UpdatedAt: occurredAt,

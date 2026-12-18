@@ -17,25 +17,27 @@ func TestDecideRegister_RecordsDefaultSpecsAndTheName(t *testing.T) {
 	require.Equal(t, []domain.Event{
 		&gamerule.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(changedAt), GameRuleID: f.id, PublicID: publicID,
+			Name:       name(t, "デフォルト"),
 			PlayerSpec: gamerule.DefaultPlayerSpec(), MatchSpec: gamerule.DefaultMatchSpec(),
-		},
-		&gamerule.NameRegisteredEvent{
-			EventMeta: domain.NewEventMeta(changedAt), Name: name(t, "デフォルト"), GameRuleID: f.id,
 		},
 	}, events)
 }
 
-func TestDecideRegister_TagsTheRuleWithLifecycleAndBothSpecs(t *testing.T) {
+func TestDecideRegister_TagsTheRuleWithLifecycleBothSpecsAndName(t *testing.T) {
 	f := newFixture(t)
 
 	events := f.registered(t)
 
 	require.ElementsMatch(
 		t,
-		[]domain.Tag{gamerule.LifecycleTag(f.id), gamerule.PlayerSpecTag(f.id), gamerule.MatchSpecTag(f.id)},
+		[]domain.Tag{
+			gamerule.LifecycleTag(f.id),
+			gamerule.PlayerSpecTag(f.id),
+			gamerule.MatchSpecTag(f.id),
+			gamerule.NameTag(name(t, "デフォルト")),
+		},
 		events[0].WriteTags(),
 	)
-	require.Equal(t, []domain.Tag{gamerule.NameTag(name(t, "デフォルト"))}, events[1].WriteTags())
 }
 
 // 発行した ID のルールがもう登録されているのは、ID の使い回し（コードの誤り）

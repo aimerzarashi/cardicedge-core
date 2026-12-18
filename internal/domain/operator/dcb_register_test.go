@@ -10,22 +10,19 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-func TestDecideRegister_RegistersOperatorAndEmailInOneSave(t *testing.T) {
+func TestDecideRegister_RegistersOperatorAndEmailInOneEvent(t *testing.T) {
 	id := operatorID(t, 1)
 	address := email(t, "a@example.com")
 	publicID := uuid.New()
 
 	events := decide(t, operator.RegisterCommand{OperatorID: id, PublicID: publicID, Email: address})
 
-	require.Len(t, events, 2)
+	require.Len(t, events, 1)
 	registered, ok := events[0].(*operator.RegisteredEvent)
 	require.True(t, ok)
 	require.Equal(t, id, registered.OperatorID)
 	require.Equal(t, publicID, registered.PublicID)
-	emailRegistered, ok := events[1].(*operator.EmailRegisteredEvent)
-	require.True(t, ok)
-	require.Equal(t, address, emailRegistered.Email)
-	require.Equal(t, id, emailRegistered.OperatorID)
+	require.Equal(t, address, registered.Email)
 }
 
 // 同じアドレスの登録が同時に来て、後の保存が衝突した。読み直すと、先に登録したオペレーターがアドレスを使っている

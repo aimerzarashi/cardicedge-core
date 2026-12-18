@@ -125,7 +125,7 @@ type BoardPublishProblem struct {
 
 // 空のボード（準備中。四角形でマスもつながりも無い。大きさは 8×8 を「デフォルト」の studio_rules の範囲に収めた値）を作る。
 // 操作した人は context のオペレーター。入力の誤りは input.Errors、使われている名前（状態によらず、すべてのボードの中で）なら
-// ErrBoardNameAlreadyInUse。revision は保存した最後のイベント（名前の登録）の位置
+// ErrBoardNameAlreadyInUse。revision は名前も持つ登録のイベントの位置
 func (c *BoardHandler) Register(ctx context.Context, nameValue string) (ChangedBoard, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

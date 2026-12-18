@@ -74,11 +74,6 @@ func (state NPCAvatar) Evolve(position int64, event domain.Event) NPCAvatar {
 	switch e := event.(type) {
 	case *npcavatar.RegisteredEvent:
 		state = registeredNPCAvatar(e, position, occurredAt)
-	case *npcavatar.NameRegisteredEvent:
-		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが名簿の位置と比べるため）
-		state.SortName = domain.NormalizeName(e.Name.String())
-		state.Metadata.Name = e.Name.String()
-		state.Metadata.Revision = position
 	case *npcavatar.NameChangedEvent:
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
@@ -105,13 +100,14 @@ func (state NPCAvatar) Evolve(position int64, event domain.Event) NPCAvatar {
 	return state
 }
 
-// 名前は名簿のイベントで入る（登録のイベントは名前を持たない）。使うデッキ・思考パターンは空で始まる
+// 使うデッキ・思考パターンは空で始まる
 func registeredNPCAvatar(e *npcavatar.RegisteredEvent, position int64, occurredAt time.Time) NPCAvatar {
 	return NPCAvatar{
 		NPCAvatarID: e.PublicID,
+		SortName:    domain.NormalizeName(e.Name.String()),
 		Status:      NPCAvatarStatusDraft,
 		Metadata: NPCAvatarMetadata{
-			ID: e.PublicID, Status: NPCAvatarStatusDraft, Revision: position,
+			ID: e.PublicID, Name: e.Name.String(), Status: NPCAvatarStatusDraft, Revision: position,
 			RegisteredAt: occurredAt, UpdatedAt: occurredAt,
 		},
 		RegisteredBy: e.RegisteredByOperatorID,

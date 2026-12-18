@@ -95,7 +95,7 @@ func evolveCurrentName(npcAvatarID ID, events []domain.RecordedEvent) (Name, err
 			continue
 		}
 		switch e := recorded.Event.(type) {
-		case *NameRegisteredEvent:
+		case *RegisteredEvent:
 			current = e.Name
 		case *NameChangedEvent:
 			current = e.Name
@@ -117,7 +117,7 @@ func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
-		case *NameRegisteredEvent:
+		case *RegisteredEvent:
 			user, used = e.NPCAvatarID, true
 		case *NameChangedEvent:
 			// 書き方だけを変えた（同じタグの）変更は、手放してすぐ同じ NPC のアバターが使う

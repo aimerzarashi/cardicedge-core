@@ -34,24 +34,17 @@ func TestStore_LoadReturnsSavedEventsWithPositionsAndTagVersions(t *testing.T) {
 
 	require.NoError(t, err)
 	ids := savedEventIDs(t, ctx)
-	require.Len(t, ids, 2)
-	require.Len(t, loaded, 2)
+	require.Len(t, ids, 1)
+	require.Len(t, loaded, 1)
 
 	require.Equal(t, ids[0], loaded[0].Position)
-	require.Equal(t, []domain.RecordedTag{{Tag: idTag, Version: 1}}, loaded[0].Tags)
+	require.Equal(t, []domain.RecordedTag{{Tag: idTag, Version: 1}, {Tag: emailTag, Version: 1}}, loaded[0].Tags)
 	registered, ok := loaded[0].Event.(*operator.RegisteredEvent)
 	require.True(t, ok)
 	require.Equal(t, r.operatorID, registered.OperatorID)
 	require.Equal(t, r.publicID, registered.PublicID)
+	require.Equal(t, r.email, registered.Email)
 	require.True(t, r.now.Equal(registered.OccurredAt))
-
-	require.Equal(t, ids[1], loaded[1].Position)
-	require.Equal(t, []domain.RecordedTag{{Tag: emailTag, Version: 1}}, loaded[1].Tags)
-	emailRegistered, ok := loaded[1].Event.(*operator.EmailRegisteredEvent)
-	require.True(t, ok)
-	require.Equal(t, r.email, emailRegistered.Email)
-	require.Equal(t, r.operatorID, emailRegistered.OperatorID)
-	require.True(t, r.now.Equal(emailRegistered.OccurredAt))
 }
 
 func TestStore_LoadReturnsOnlyEventsCarryingTheTag(t *testing.T) {
@@ -59,13 +52,15 @@ func TestStore_LoadReturnsOnlyEventsCarryingTheTag(t *testing.T) {
 	store := newStore(t, ctx)
 	r := newRegistration(t)
 	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
+	account := newAccount(t)
+	require.NoError(t, saveAccountLink(t, ctx, store, r.email, account))
 
-	// 名簿の登録のイベントは、payload にオペレーター ID を持つが、オペレーターのタグは付けない
-	loaded, err := store.Load(ctx, operator.LifecycleTag(r.operatorID))
+	// 登録のイベントは同じメールアドレスのタグを持つが、アカウントのタグは付けない
+	loaded, err := store.Load(ctx, operator.AccountTag(account))
 
 	require.NoError(t, err)
 	require.Len(t, loaded, 1)
-	require.IsType(t, &operator.RegisteredEvent{}, loaded[0].Event)
+	require.IsType(t, &operator.AccountLinkedEvent{}, loaded[0].Event)
 }
 
 func TestStore_LoadReturnsNothingForUnwrittenTag(t *testing.T) {
@@ -92,8 +87,12 @@ func TestStore_LoadReturnsVersionsOfAllTagsOfEachEvent(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Len(t, loaded, 2)
-	require.Equal(t, []domain.RecordedTag{{Tag: emailTag, Version: 1}}, loaded[0].Tags)
-	require.Equal(t, []domain.RecordedTag{{Tag: emailTag, Version: 2}, {Tag: operator.AccountTag(account), Version: 1}}, loaded[1].Tags)
+	require.Equal(t, []domain.RecordedTag{
+		{Tag: operator.LifecycleTag(r.operatorID), Version: 1}, {Tag: emailTag, Version: 1},
+	}, loaded[0].Tags)
+	require.Equal(t, []domain.RecordedTag{
+		{Tag: emailTag, Version: 2}, {Tag: operator.AccountTag(account), Version: 1},
+	}, loaded[1].Tags)
 }
 
 func TestStore_SaveReturnsTheSavedEventsAsLoadReturnsThem(t *testing.T) {
@@ -107,7 +106,7 @@ func TestStore_SaveReturnsTheSavedEventsAsLoadReturnsThem(t *testing.T) {
 	require.NoError(t, err)
 	loaded, err := store.Load(ctx, operator.LifecycleTag(r.operatorID), operator.EmailTag(r.email))
 	require.NoError(t, err)
-	require.Len(t, saved, 2)
+	require.Len(t, saved, 1)
 	for i := range saved {
 		require.Equal(t, loaded[i].Position, saved[i].Position)
 		require.Equal(t, loaded[i].Tags, saved[i].Tags)
@@ -153,9 +152,9 @@ func TestStore_SavesPayloadWithGoFieldNamesWithoutMeta(t *testing.T) {
 	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
 
 	payloads := savedPayloads(t, ctx)
-	require.Len(t, payloads, 2)
-	require.JSONEq(t, fmt.Sprintf(`{"OperatorID":%d,"PublicID":%q}`, r.operatorID, r.publicID), payloads[0])
-	require.JSONEq(t, fmt.Sprintf(`{"Email":%q,"OperatorID":%d}`, r.email, r.operatorID), payloads[1])
+	require.Len(t, payloads, 1)
+	require.JSONEq(t,
+		fmt.Sprintf(`{"OperatorID":%d,"PublicID":%q,"Email":%q}`, r.operatorID, r.publicID, r.email), payloads[0])
 }
 
 func TestStore_LoadRejectsPayloadWithUnknownMember(t *testing.T) {
@@ -220,7 +219,7 @@ func TestStore_SaveAcceptsWhenReadTagUnchanged(t *testing.T) {
 	saved, err := store.Save(ctx, domain.SaveCondition{Write: versions, Read: readVersions}, events)
 
 	require.NoError(t, err)
-	require.Len(t, saved, 2)
+	require.Len(t, saved, 1)
 	// 読むだけのタグの版は進めない
 	loaded, err := store.Load(ctx, readTag)
 	require.NoError(t, err)
@@ -264,7 +263,7 @@ func TestStore_SaveDeliversEventsToSubscribersOfTheirType(t *testing.T) {
 		`INSERT INTO event_subscribers (id, kind, name) VALUES (1, 'projection', 'registered_only'), (2, 'policy', 'both')`,
 		`INSERT INTO event_subscriptions (subscriber_id, event_type_id)
 		SELECT 1, id FROM domain_event_types WHERE name = 'OperatorRegisteredEvent'
-		UNION ALL SELECT 2, id FROM domain_event_types WHERE name IN ('OperatorRegisteredEvent', 'OperatorEmailRegisteredEvent')`,
+		UNION ALL SELECT 2, id FROM domain_event_types WHERE name IN ('OperatorRegisteredEvent', 'OperatorAccountLinkedEvent')`,
 	} {
 		_, err := exec.ExecContext(ctx, query)
 		require.NoError(t, err)
@@ -273,6 +272,7 @@ func TestStore_SaveDeliversEventsToSubscribersOfTheirType(t *testing.T) {
 	r := newRegistration(t)
 
 	require.NoError(t, saveRegistration(t, ctx, store, loadRegistration(t, ctx, store, r), r))
+	require.NoError(t, saveAccountLink(t, ctx, store, r.email, newAccount(t)))
 
 	rows, err := exec.QueryContext(ctx, `SELECT s.name || ' ' || et.name
 		FROM event_subscriber_inbox i
@@ -290,7 +290,7 @@ func TestStore_SaveDeliversEventsToSubscribersOfTheirType(t *testing.T) {
 	}
 	require.NoError(t, rows.Err())
 	require.Equal(t, []string{
-		"both OperatorEmailRegisteredEvent",
+		"both OperatorAccountLinkedEvent",
 		"both OperatorRegisteredEvent",
 		"registered_only OperatorRegisteredEvent",
 	}, delivered)

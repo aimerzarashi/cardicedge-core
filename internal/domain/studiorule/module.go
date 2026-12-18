@@ -9,7 +9,6 @@ func Types() domain.ModuleTypes {
 		TagTypes:    []domain.TagType{lifecycleTagType, boardSpecTagType, nameTagType},
 		EventTypes: []domain.EventTypeDef{
 			{Name: registeredEventName, Decode: decodeStudioRuleRegisteredEvent},
-			{Name: nameRegisteredEventName, Decode: decodeStudioRuleNameRegisteredEvent},
 			{Name: boardSpecChangedEventName, Decode: decodeStudioRuleBoardSpecChangedEvent},
 		},
 	}

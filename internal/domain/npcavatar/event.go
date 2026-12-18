@@ -18,30 +18,38 @@ var (
 	publishedEventName          = domain.NewEventName("NPCAvatarPublishedEvent")
 	retiredEventName            = domain.NewEventName("NPCAvatarRetiredEvent")
 	deletedEventName            = domain.NewEventName("NPCAvatarDeletedEvent")
-	nameRegisteredEventName     = domain.NewEventName("NPCAvatarNameRegisteredEvent")
 	nameChangedEventName        = domain.NewEventName("NPCAvatarNameChangedEvent")
 )
 
-// NPC のアバターのイベントは、変える面のタグを付ける（登録は使うデッキ・使う思考パターン・ライフサイクルの状態、割り当ては
-// それぞれの一覧、公開・使用不可はライフサイクルの状態、削除はライフサイクルの状態と名簿のタグ）。名前は名簿の事実（NameRegisteredEvent）なので持たない。
+// NPC のアバターのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、割り当てはそれぞれの一覧、
+// 公開・使用不可はライフサイクルの状態、削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）。
 // 割り当てたデッキ・思考パターンのタグは付けない（相手の削除と衝突させる関係のタグは作らない。相手は公開中なら消せないため。core#226 の決定 G）
 type Event interface {
 	domain.Event
 	isNPCAvatarEvent()
 }
 
-// 使うデッキ・思考パターンは空で始まる（既定の値が空なので、明示して持つ値が無い）
+// 使うデッキ・思考パターンは空で始まる（既定の値が空なので、明示して持つ値が無い）。
+// 名前の登録を別のイベントにしないのは、1 回の登録は 1 つの事実で、分けると投影が 2 つのイベントの順に頼り、
+// 名前のイベントでも revision を進める決まりが要ったため（core#230）
 type RegisteredEvent struct {
 	domain.EventMeta
 	NPCAvatarID            ID
 	PublicID               uuid.UUID
+	Name                   Name
 	RegisteredByOperatorID operator.ID
 }
 
 func (*RegisteredEvent) isNPCAvatarEvent() {}
 
 func (e *RegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{DecksSpecTag(e.NPCAvatarID), MindsetsSpecTag(e.NPCAvatarID), LifecycleTag(e.NPCAvatarID)}
+	return []domain.Tag{
+		DecksSpecTag(e.NPCAvatarID),
+		MindsetsSpecTag(e.NPCAvatarID),
+		LifecycleTag(e.NPCAvatarID),
+		NameTag(e.Name),
+		NameOwnerTag(e.NPCAvatarID),
+	}
 }
 
 func (*RegisteredEvent) EventType() domain.EventName {
@@ -268,36 +276,6 @@ func (*DeletedEvent) SchemaVersion() int {
 
 func decodeNPCAvatarDeletedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &DeletedEvent{EventMeta: meta}
-	if err := domain.UnmarshalPayload(payload, event); err != nil {
-		return nil, err
-	}
-	return event, nil
-}
-
-// 名前の名簿に、この名前をこの NPC のアバターが使うと載せた事実
-type NameRegisteredEvent struct {
-	domain.EventMeta
-	Name        Name
-	NPCAvatarID ID
-}
-
-func (*NameRegisteredEvent) isNPCAvatarEvent() {}
-
-// NPC のアバターのタグを付けないのは、名簿の操作と割り当て・状態の操作を衝突させないため
-func (e *NameRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{NameTag(e.Name), NameOwnerTag(e.NPCAvatarID)}
-}
-
-func (*NameRegisteredEvent) EventType() domain.EventName {
-	return nameRegisteredEventName
-}
-
-func (*NameRegisteredEvent) SchemaVersion() int {
-	return 1
-}
-
-func decodeNPCAvatarNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &NameRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
