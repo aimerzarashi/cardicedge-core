@@ -56,45 +56,59 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	return recorded
 }
 
-// Load と同じく、境界のタグのどれかを持つイベントだけを返す
-func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+// Load と同じく、コマンドが読むタグのどれかを持つイベントだけを返す
+func load[S any](command domain.Command[S], history ...domain.Event) []domain.RecordedEvent {
+	readTags := slices.Concat(command.RevisionTags(), command.ReferenceTags())
 	var events []domain.RecordedEvent
 	for _, recorded := range recordedEvents(history...) {
-		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(readTags, tag) }) {
 			events = append(events, recorded)
 		}
 	}
 	return events
 }
 
-func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
+func evolve[S any](t *testing.T, command domain.Command[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := b.Evolve(load(b, history...))
+	state, err := command.Evolve(load(command, history...))
 	require.NoError(t, err)
 	return state
 }
 
-// history の後に、境界を読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
-func decide[S, C any](t *testing.T, b domain.Boundary[S], decideFunc func(S, C, time.Time) ([]domain.Event, error), cmd C, history ...domain.Event) []domain.Event {
+// history の後に、コマンドが読んで判断する（判断の誤りを確かめるテストは decideError）
+func decide[S any](t *testing.T, command domain.Command[S], history ...domain.Event) []domain.Event {
 	t.Helper()
-	events, err := decideFunc(evolve(t, b, history...), cmd, changedAt)
+	events, err := command.Decide(evolve(t, command, history...), changedAt)
 	require.NoError(t, err)
 	return events
+}
+
+func decideError[S any](t *testing.T, command domain.Command[S], history ...domain.Event) error {
+	t.Helper()
+	_, err := command.Decide(evolve(t, command, history...), changedAt)
+	return err
 }
 
 func then(history []domain.Event, events []domain.Event) []domain.Event {
 	return append(slices.Clone(history), events...)
 }
 
-func (f fixture) registerCommand(name board.Name) board.BoardRegisterCommand {
-	return board.BoardRegisterCommand{BoardID: f.id, PublicID: publicID, Name: name, Rules: f.rules, RegisteredByOperatorID: f.operatorID}
+// 何も無い履歴
+func unregistered(fixture, *testing.T) []domain.Event {
+	return nil
+}
+
+func (f fixture) registerCommand(t *testing.T, name string) board.RegisterCommand {
+	t.Helper()
+	return board.RegisterCommand{
+		BoardID: f.id, PublicID: publicID, Name: boardtest.Name(t, name), Rules: f.rules, RegisteredByOperatorID: f.operatorID,
+	}
 }
 
 // 登録した後の記録（登録と名前の登録の 2 つのイベント）
 func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	boardName := boardtest.Name(t, name)
-	return decide(t, board.BoardRegisterBoundary(f.id, boardName), board.DecideBoardRegister, f.registerCommand(boardName), history...)
+	return decide(t, f.registerCommand(t, name), history...)
 }
 
 func (f fixture) draft(t *testing.T) []domain.Event {
@@ -108,37 +122,72 @@ func (f fixture) published(t *testing.T) []domain.Event {
 	return then(history, f.publish(t, history...))
 }
 
+func (f fixture) retired(t *testing.T) []domain.Event {
+	t.Helper()
+	history := f.published(t)
+	return then(history, f.retire(t, history...))
+}
+
+// 削除した後の記録
+func (f fixture) deleted(t *testing.T) []domain.Event {
+	t.Helper()
+	history := f.draft(t)
+	return then(history, f.delete(t, history...))
+}
+
+func (f fixture) publishCommand() board.PublishCommand {
+	return board.PublishCommand{BoardID: f.id, PublishedByOperatorID: f.operatorID}
+}
+
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, board.BoardPublishBoundary(f.id), board.DecideBoardPublish, board.BoardPublishCommand{BoardID: f.id, PublishedByOperatorID: f.operatorID}, history...)
+	return decide(t, f.publishCommand(), history...)
+}
+
+func (f fixture) retireCommand() board.RetireCommand {
+	return board.RetireCommand{BoardID: f.id, RetiredByOperatorID: f.operatorID}
 }
 
 func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, board.BoardRetireBoundary(f.id), board.DecideBoardRetire, board.BoardRetireCommand{BoardID: f.id, RetiredByOperatorID: f.operatorID}, history...)
+	return decide(t, f.retireCommand(), history...)
+}
+
+func (f fixture) deleteCommand() board.DeleteCommand {
+	return board.DeleteCommand{BoardID: f.id, DeletedByOperatorID: f.operatorID}
 }
 
 func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, board.BoardDeleteBoundary(f.id), board.DecideBoardDelete, board.BoardDeleteCommand{BoardID: f.id, DeletedByOperatorID: f.operatorID}, history...)
+	return decide(t, f.deleteCommand(), history...)
+}
+
+func (f fixture) renameCommand(t *testing.T, name string) board.RenameCommand {
+	t.Helper()
+	return board.RenameCommand{BoardID: f.id, Name: boardtest.Name(t, name), ChangedByOperatorID: f.operatorID}
 }
 
 func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	boardName := boardtest.Name(t, name)
-	return decide(t, board.BoardRenameBoundary(f.id, boardName), board.DecideBoardRename, board.BoardRenameCommand{BoardID: f.id, Name: boardName, ChangedByOperatorID: f.operatorID}, history...)
+	return decide(t, f.renameCommand(t, name), history...)
+}
+
+func (f fixture) changeLayoutCommand(layout board.Layout) board.ChangeLayoutCommand {
+	return board.ChangeLayoutCommand{BoardID: f.id, Layout: layout, ChangedByOperatorID: f.operatorID}
 }
 
 func (f fixture) changeLayout(t *testing.T, layout board.Layout, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, board.BoardChangeLayoutBoundary(f.id), board.DecideBoardChangeLayout, board.BoardChangeLayoutCommand{BoardID: f.id, Layout: layout, ChangedByOperatorID: f.operatorID}, history...)
+	return decide(t, f.changeLayoutCommand(layout), history...)
+}
+
+func (f fixture) changeDefaultRulesCommand(rules board.DefaultRules) board.ChangeDefaultRulesCommand {
+	return board.ChangeDefaultRulesCommand{BoardID: f.id, DefaultRules: rules, ChangedByOperatorID: f.operatorID}
 }
 
 func (f fixture) changeDefaultRules(t *testing.T, rules board.DefaultRules, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, board.BoardChangeDefaultRulesBoundary(f.id), board.DecideBoardChangeDefaultRules, board.BoardChangeDefaultRulesCommand{
-		BoardID: f.id, DefaultRules: rules, ChangedByOperatorID: f.operatorID,
-	}, history...)
+	return decide(t, f.changeDefaultRulesCommand(rules), history...)
 }
 
 // 登録したボードのレイアウトを layout に変えた記録
@@ -150,17 +199,21 @@ func (f fixture) withLayout(t *testing.T, layout board.Layout) []domain.Event {
 
 func (f fixture) status(t *testing.T, history ...domain.Event) board.Status {
 	t.Helper()
-	return evolve(t, board.BoardPublishBoundary(f.id), history...).Status
+	lifecycle, err := board.EvolveLifecycle(f.id, recordedEvents(history...))
+	require.NoError(t, err)
+	registered, ok := lifecycle.(board.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
 func (f fixture) layout(t *testing.T, history ...domain.Event) board.Layout {
 	t.Helper()
-	return evolve(t, board.BoardChangeLayoutBoundary(f.id), history...).Layout
+	return evolve(t, f.changeLayoutCommand(board.EmptyLayout(boardtest.Size(t, 1, 1))), history...).Layout
 }
 
 func (f fixture) defaultRules(t *testing.T, history ...domain.Event) board.DefaultRules {
 	t.Helper()
-	return evolve(t, board.BoardChangeDefaultRulesBoundary(f.id), history...).DefaultRules
+	return evolve(t, f.changeDefaultRulesCommand(initialDefaultRules(t)), history...).DefaultRules
 }
 
 // 拠点 → 土地 → チェックポイントが横に並ぶ 3×3

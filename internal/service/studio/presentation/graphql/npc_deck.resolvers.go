@@ -45,6 +45,8 @@ func (r *mutationResolver) RenameNpcDeck(ctx context.Context, input model.Rename
 	switch {
 	case errors.Is(err, command.ErrNPCDeckNotFound):
 		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
+	case errors.Is(err, command.ErrNPCDeckDeleted):
+		return &model.NpcDeckDeletedError{Message: "npc deck deleted"}, nil
 	case errors.Is(err, command.ErrNPCDeckNameAlreadyInUse):
 		return &model.NpcDeckNameAlreadyInUseError{Message: "npc deck name already in use"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -67,6 +69,8 @@ func (r *mutationResolver) SetNpcDeckCardCounts(ctx context.Context, input model
 	switch {
 	case errors.Is(err, command.ErrNPCDeckNotFound):
 		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
+	case errors.Is(err, command.ErrNPCDeckDeleted):
+		return &model.NpcDeckDeletedError{Message: "npc deck deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -84,6 +88,8 @@ func (r *mutationResolver) DeleteNpcDeck(ctx context.Context, input model.Delete
 	switch {
 	case errors.Is(err, command.ErrNPCDeckNotFound):
 		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
+	case errors.Is(err, command.ErrNPCDeckDeleted):
+		return &model.NpcDeckDeletedError{Message: "npc deck deleted"}, nil
 	case errors.Is(err, command.ErrNPCDeckNotDraft):
 		return &model.NpcDeckNotDraftError{Message: "npc deck is not draft"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -103,6 +109,8 @@ func (r *mutationResolver) PublishNpcDeck(ctx context.Context, input model.Publi
 	switch {
 	case errors.Is(err, command.ErrNPCDeckNotFound):
 		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
+	case errors.Is(err, command.ErrNPCDeckDeleted):
+		return &model.NpcDeckDeletedError{Message: "npc deck deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -120,6 +128,8 @@ func (r *mutationResolver) RetireNpcDeck(ctx context.Context, input model.Retire
 	switch {
 	case errors.Is(err, command.ErrNPCDeckNotFound):
 		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
+	case errors.Is(err, command.ErrNPCDeckDeleted):
+		return &model.NpcDeckDeletedError{Message: "npc deck deleted"}, nil
 	case errors.Is(err, command.ErrInvalidNPCDeckStatusTransition):
 		return &model.InvalidNpcDeckStatusTransitionError{Message: "invalid npc deck status transition"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):

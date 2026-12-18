@@ -45,6 +45,8 @@ func (r *mutationResolver) RenameNpcMindset(ctx context.Context, input model.Ren
 	switch {
 	case errors.Is(err, command.ErrNPCMindsetNotFound):
 		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrNPCMindsetDeleted):
+		return &model.NpcMindsetDeletedError{Message: "npc mindset deleted"}, nil
 	case errors.Is(err, command.ErrNPCMindsetNameAlreadyInUse):
 		return &model.NpcMindsetNameAlreadyInUseError{Message: "npc mindset name already in use"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -67,6 +69,8 @@ func (r *mutationResolver) SetNpcMindsetActionWeights(ctx context.Context, input
 	switch {
 	case errors.Is(err, command.ErrNPCMindsetNotFound):
 		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrNPCMindsetDeleted):
+		return &model.NpcMindsetDeletedError{Message: "npc mindset deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -87,6 +91,8 @@ func (r *mutationResolver) SetNpcMindsetCriterionWeights(ctx context.Context, in
 	switch {
 	case errors.Is(err, command.ErrNPCMindsetNotFound):
 		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrNPCMindsetDeleted):
+		return &model.NpcMindsetDeletedError{Message: "npc mindset deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -104,6 +110,8 @@ func (r *mutationResolver) DeleteNpcMindset(ctx context.Context, input model.Del
 	switch {
 	case errors.Is(err, command.ErrNPCMindsetNotFound):
 		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrNPCMindsetDeleted):
+		return &model.NpcMindsetDeletedError{Message: "npc mindset deleted"}, nil
 	case errors.Is(err, command.ErrNPCMindsetNotDraft):
 		return &model.NpcMindsetNotDraftError{Message: "npc mindset is not draft"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -123,6 +131,8 @@ func (r *mutationResolver) PublishNpcMindset(ctx context.Context, input model.Pu
 	switch {
 	case errors.Is(err, command.ErrNPCMindsetNotFound):
 		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrNPCMindsetDeleted):
+		return &model.NpcMindsetDeletedError{Message: "npc mindset deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -140,6 +150,8 @@ func (r *mutationResolver) RetireNpcMindset(ctx context.Context, input model.Ret
 	switch {
 	case errors.Is(err, command.ErrNPCMindsetNotFound):
 		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
+	case errors.Is(err, command.ErrNPCMindsetDeleted):
+		return &model.NpcMindsetDeletedError{Message: "npc mindset deleted"}, nil
 	case errors.Is(err, command.ErrInvalidNPCMindsetStatusTransition):
 		return &model.InvalidNpcMindsetStatusTransitionError{Message: "invalid npc mindset status transition"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):

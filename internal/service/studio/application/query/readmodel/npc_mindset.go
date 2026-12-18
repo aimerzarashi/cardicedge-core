@@ -68,35 +68,35 @@ type NPCMindsetMetadata struct {
 func (state NPCMindset) Evolve(position int64, event domain.Event) NPCMindset {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *npcmindset.NPCMindsetRegisteredEvent:
+	case *npcmindset.RegisteredEvent:
 		state = registeredNPCMindset(e, position, occurredAt)
-	case *npcmindset.NPCMindsetNameRegisteredEvent:
+	case *npcmindset.NameRegisteredEvent:
 		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが名簿の位置と比べるため）
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state.Metadata.Revision = position
-	case *npcmindset.NPCMindsetNameChangedEvent:
+	case *npcmindset.NameChangedEvent:
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *npcmindset.NPCMindsetActionWeightsChangedEvent:
+	case *npcmindset.ActionWeightsChangedEvent:
 		state.Metadata.ActionWeights = actionWeightValues(e.ActionWeights)
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *npcmindset.NPCMindsetCriterionWeightsChangedEvent:
+	case *npcmindset.CriterionWeightsChangedEvent:
 		state.Metadata.CriterionWeights = criterionWeightValues(e.CriterionWeights)
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *npcmindset.NPCMindsetPublishedEvent:
+	case *npcmindset.PublishedEvent:
 		state = state.changeStatus(NPCMindsetStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *npcmindset.NPCMindsetRetiredEvent:
+	case *npcmindset.RetiredEvent:
 		state = state.changeStatus(NPCMindsetStatusRetired, position, occurredAt, e.RetiredByOperatorID)
-	case *npcmindset.NPCMindsetDeletedEvent:
+	case *npcmindset.DeletedEvent:
 		state.Deleted = true
 	}
 	return state
 }
 
 // 名前は名簿のイベントで入る（登録のイベントは名前を持たない）
-func registeredNPCMindset(e *npcmindset.NPCMindsetRegisteredEvent, position int64, occurredAt time.Time) NPCMindset {
+func registeredNPCMindset(e *npcmindset.RegisteredEvent, position int64, occurredAt time.Time) NPCMindset {
 	return NPCMindset{
 		NPCMindsetID: e.PublicID,
 		Status:       NPCMindsetStatusDraft,

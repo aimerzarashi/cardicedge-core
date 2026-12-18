@@ -9,8 +9,10 @@ var (
 	ErrInvalidBoardState     = errors.New("board: invalid state")
 	ErrInvalidBoardNameState = errors.New("board: invalid name state")
 	ErrNameAlreadyRegistered = errors.New("board: name already registered")
-	// 登録していない・削除したボードを操作しようとした
-	ErrBoardNotFound   = errors.New("board: not found")
+	// 登録していないボードを操作しようとした
+	ErrBoardNotFound = errors.New("board: not found")
+	// 削除したボードを操作しようとした（登録していないのとは分ける。画面が「もう消えた」と「そんな ID は無い」を出し分けるため）
+	ErrBoardDeleted    = errors.New("board: deleted")
 	ErrNameEmpty       = errors.New("board: name is empty")
 	ErrNameTooLong     = errors.New("board: name is too long")
 	ErrStatusUnknown   = errors.New("board: unknown status")

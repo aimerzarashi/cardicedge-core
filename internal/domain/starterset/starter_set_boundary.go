@@ -51,7 +51,7 @@ func StarterSetSetUnlockBoardsBoundary(
 ) domain.Boundary[StarterSetSetUnlockBoardsState] {
 	readTags := make([]domain.Tag, 0, len(boardIDs))
 	for _, boardID := range boardIDs {
-		readTags = append(readTags, board.BoardLifecycleTag(boardID))
+		readTags = append(readTags, board.LifecycleTag(boardID))
 	}
 	return domain.NewBoundary(
 		[]domain.Tag{StarterSetUnlockBoardsSpecTag(starterSetID)}, readTags,

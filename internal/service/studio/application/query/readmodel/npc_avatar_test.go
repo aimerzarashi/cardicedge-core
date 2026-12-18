@@ -140,7 +140,7 @@ func TestNPCAvatar_DeletedMarksRowDeleted(t *testing.T) {
 }
 
 func TestNPCAvatar_IgnoresEventsOfOtherResources(t *testing.T) {
-	state := readmodel.NPCAvatar{}.Evolve(5, &board.BoardNameRegisteredEvent{
+	state := readmodel.NPCAvatar{}.Evolve(5, &board.NameRegisteredEvent{
 		EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), Name: boardtest.Name(t, "草原"), BoardID: boardtest.ID(t, 1),
 	})
 

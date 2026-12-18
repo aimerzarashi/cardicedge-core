@@ -27,11 +27,11 @@ func TestNPCMindset_RegisteredAndNameEventsMakeDraftRowWithDefaultWeights(t *tes
 	npcMindsetID := npcmindsettest.ID(t, 1)
 
 	state := readmodel.NPCMindset{}.
-		Evolve(5, &npcmindset.NPCMindsetRegisteredEvent{
+		Evolve(5, &npcmindset.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), NPCMindsetID: npcMindsetID, PublicID: publicID,
 			ActionWeights: npcmindset.DefaultActionWeights(), CriterionWeights: npcmindset.DefaultCriterionWeights(), RegisteredByOperatorID: by,
 		}).
-		Evolve(6, &npcmindset.NPCMindsetNameRegisteredEvent{EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), Name: npcmindsettest.Name(t, "Ｂalance"), NPCMindsetID: npcMindsetID})
+		Evolve(6, &npcmindset.NameRegisteredEvent{EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), Name: npcmindsettest.Name(t, "Ｂalance"), NPCMindsetID: npcMindsetID})
 
 	require.Equal(t, publicID, state.NPCMindsetID)
 	require.Equal(t, "balance", state.SortName)
@@ -66,30 +66,30 @@ func TestNPCMindset_LaterEventsAdvanceRevision(t *testing.T) {
 		ownTotalMagic int
 	}{
 		"name_changed": {
-			event: &npcmindset.NPCMindsetNameChangedEvent{
+			event: &npcmindset.NameChangedEvent{
 				EventMeta: domain.NewEventMeta(npcMindsetChangedAt), PreviousName: npcmindsettest.Name(t, "バランス"), Name: npcmindsettest.Name(t, "Ａggressive"),
 				NPCMindsetID: npcMindsetID, ChangedByOperatorID: by,
 			},
 			status: readmodel.NPCMindsetStatusDraft, name: "Ａggressive", payToll: 1, ownTotalMagic: 1,
 		},
 		"action_weights_changed": {
-			event: &npcmindset.NPCMindsetActionWeightsChangedEvent{
+			event: &npcmindset.ActionWeightsChangedEvent{
 				EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, ActionWeights: actionWeights, ChangedByOperatorID: by,
 			},
 			status: readmodel.NPCMindsetStatusDraft, name: "バランス", payToll: 0, ownTotalMagic: 1,
 		},
 		"criterion_weights_changed": {
-			event: &npcmindset.NPCMindsetCriterionWeightsChangedEvent{
+			event: &npcmindset.CriterionWeightsChangedEvent{
 				EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, CriterionWeights: criterionWeights, ChangedByOperatorID: by,
 			},
 			status: readmodel.NPCMindsetStatusDraft, name: "バランス", payToll: 1, ownTotalMagic: 2,
 		},
 		"published": {
-			event:  &npcmindset.NPCMindsetPublishedEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, PublishedByOperatorID: by},
+			event:  &npcmindset.PublishedEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, PublishedByOperatorID: by},
 			status: readmodel.NPCMindsetStatusPublished, name: "バランス", payToll: 1, ownTotalMagic: 1,
 		},
 		"retired": {
-			event:  &npcmindset.NPCMindsetRetiredEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, RetiredByOperatorID: by},
+			event:  &npcmindset.RetiredEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, RetiredByOperatorID: by},
 			status: readmodel.NPCMindsetStatusRetired, name: "バランス", payToll: 1, ownTotalMagic: 1,
 		},
 	}
@@ -118,7 +118,7 @@ func TestNPCMindset_WeightsChangeDoesNotChangeTheGivenState(t *testing.T) {
 		npcmindset.CriterionOwnTotalMagic: 5, npcmindset.CriterionRivalTotalMagic: 5, npcmindset.CriterionTerritoryCount: 5,
 	})
 
-	after := before.Evolve(9, &npcmindset.NPCMindsetCriterionWeightsChangedEvent{
+	after := before.Evolve(9, &npcmindset.CriterionWeightsChangedEvent{
 		EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, CriterionWeights: criterionWeights, ChangedByOperatorID: mustOperatorID(t, 10),
 	})
 
@@ -129,7 +129,7 @@ func TestNPCMindset_WeightsChangeDoesNotChangeTheGivenState(t *testing.T) {
 func TestNPCMindset_DeletedMarksRowDeleted(t *testing.T) {
 	npcMindsetID := npcmindsettest.ID(t, 1)
 
-	state := registeredNPCMindset(t, npcMindsetID).Evolve(9, &npcmindset.NPCMindsetDeletedEvent{
+	state := registeredNPCMindset(t, npcMindsetID).Evolve(9, &npcmindset.DeletedEvent{
 		EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, Name: npcmindsettest.Name(t, "バランス"), DeletedByOperatorID: mustOperatorID(t, 10),
 	})
 
@@ -137,7 +137,7 @@ func TestNPCMindset_DeletedMarksRowDeleted(t *testing.T) {
 }
 
 func TestNPCMindset_IgnoresEventsOfOtherResources(t *testing.T) {
-	state := readmodel.NPCMindset{}.Evolve(5, &board.BoardNameRegisteredEvent{
+	state := readmodel.NPCMindset{}.Evolve(5, &board.NameRegisteredEvent{
 		EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), Name: boardtest.Name(t, "草原"), BoardID: boardtest.ID(t, 1),
 	})
 
@@ -148,9 +148,9 @@ func TestNPCMindset_IgnoresEventsOfOtherResources(t *testing.T) {
 func registeredNPCMindset(t *testing.T, npcMindsetID npcmindset.ID) readmodel.NPCMindset {
 	t.Helper()
 	return readmodel.NPCMindset{}.
-		Evolve(5, &npcmindset.NPCMindsetRegisteredEvent{
+		Evolve(5, &npcmindset.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), NPCMindsetID: npcMindsetID, PublicID: uuid.New(),
 			ActionWeights: npcmindset.DefaultActionWeights(), CriterionWeights: npcmindset.DefaultCriterionWeights(), RegisteredByOperatorID: mustOperatorID(t, 10),
 		}).
-		Evolve(6, &npcmindset.NPCMindsetNameRegisteredEvent{EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), Name: npcmindsettest.Name(t, "バランス"), NPCMindsetID: npcMindsetID})
+		Evolve(6, &npcmindset.NameRegisteredEvent{EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), Name: npcmindsettest.Name(t, "バランス"), NPCMindsetID: npcMindsetID})
 }

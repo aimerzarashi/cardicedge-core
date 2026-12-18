@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"maps"
-	"slices"
 
 	"github.com/google/uuid"
 
@@ -32,11 +30,6 @@ type cardCountRequest struct {
 	remove []card.ID
 	// カードごとの入力の項目名（cards.<番号>.cardId）。判断がカードを断ったときに、入力の誤りに写すため
 	fields map[card.ID]string
-}
-
-// 枚数を決めるカード（カードの ID の順）
-func (r cardCountRequest) setCardIDs() []card.ID {
-	return slices.Sorted(maps.Keys(r.set))
 }
 
 // 判断が断ったカードを、それぞれの入力の項目の誤りにする

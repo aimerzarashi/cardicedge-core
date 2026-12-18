@@ -63,7 +63,7 @@ func EvolveStarterSetSetUnlockBoards(
 	}
 	statuses := make(map[board.ID]board.Status, len(boardIDs))
 	for _, boardID := range boardIDs {
-		status, registered, statusErr := board.EvolveBoardLifecycleStatus(boardID, events)
+		status, registered, statusErr := board.EvolveLifecycleStatus(boardID, events)
 		if statusErr != nil {
 			return StarterSetSetUnlockBoardsState{}, statusErr
 		}

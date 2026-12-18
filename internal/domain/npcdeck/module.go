@@ -6,15 +6,15 @@ import "gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
-		TagTypes:    []domain.TagType{npcDeckSpecTagType, npcDeckLifecycleTagType, npcDeckNameTagType, npcDeckNameOwnerTagType},
+		TagTypes:    []domain.TagType{specTagType, lifecycleTagType, nameTagType, nameOwnerTagType},
 		EventTypes: []domain.EventTypeDef{
-			{Name: npcDeckRegisteredEventName, Decode: decodeNPCDeckRegisteredEvent},
-			{Name: npcDeckCardCountsChangedEventName, Decode: decodeNPCDeckCardCountsChangedEvent},
-			{Name: npcDeckPublishedEventName, Decode: decodeNPCDeckPublishedEvent},
-			{Name: npcDeckRetiredEventName, Decode: decodeNPCDeckRetiredEvent},
-			{Name: npcDeckDeletedEventName, Decode: decodeNPCDeckDeletedEvent},
-			{Name: npcDeckNameRegisteredEventName, Decode: decodeNPCDeckNameRegisteredEvent},
-			{Name: npcDeckNameChangedEventName, Decode: decodeNPCDeckNameChangedEvent},
+			{Name: registeredEventName, Decode: decodeNPCDeckRegisteredEvent},
+			{Name: cardCountsChangedEventName, Decode: decodeNPCDeckCardCountsChangedEvent},
+			{Name: publishedEventName, Decode: decodeNPCDeckPublishedEvent},
+			{Name: retiredEventName, Decode: decodeNPCDeckRetiredEvent},
+			{Name: deletedEventName, Decode: decodeNPCDeckDeletedEvent},
+			{Name: nameRegisteredEventName, Decode: decodeNPCDeckNameRegisteredEvent},
+			{Name: nameChangedEventName, Decode: decodeNPCDeckNameChangedEvent},
 		},
 	}
 }

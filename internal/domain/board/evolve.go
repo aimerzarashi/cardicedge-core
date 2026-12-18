@@ -1,0 +1,94 @@
+package board
+
+import (
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+)
+
+// ライフサイクルの状態。ほかのリソースの Evolve も、ボードが使えるかを読むのに使う（スターターセットに新しく割り当てる等）。
+// 保存済みのイベントを信じて当てるだけで、並び（登録の前の公開・削除の後のイベント）は確かめない（壊れたイベントを出させないのは Decide。
+// card.EvolveLifecycle と同じ）。エラーにするのは、ライフサイクルのタグに来るはずのない種類のイベント（コードの誤り）だけ
+func EvolveLifecycle(boardID ID, events []domain.RecordedEvent) (Lifecycle, error) {
+	var lifecycle Lifecycle = Unregistered{}
+	tag := LifecycleTag(boardID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch recorded.Event.(type) {
+		case *RegisteredEvent:
+			lifecycle = Registered{Status: StatusDraft}
+		case *PublishedEvent:
+			lifecycle = Registered{Status: StatusPublished}
+		case *RetiredEvent:
+			lifecycle = Registered{Status: StatusRetired}
+		case *DeletedEvent:
+			lifecycle = Deleted{}
+		default:
+			return nil, ErrInvalidBoardState
+		}
+	}
+	return lifecycle, nil
+}
+
+// まだ新しい形に移していないパッケージ（starterset）が使う。2 段目で移したら消す（core#229）
+func EvolveLifecycleStatus(boardID ID, events []domain.RecordedEvent) (Status, bool, error) {
+	lifecycle, err := EvolveLifecycle(boardID, events)
+	if err != nil {
+		return "", false, err
+	}
+	registered, ok := lifecycle.(Registered)
+	return registered.Status, ok, nil
+}
+
+// 1 つのボードの今の名前。持ち主のタグを持つイベントだけを当てる。登録していなければ空（有るかはライフサイクルで見る）。
+// 削除した後も、手放した名前のまま返す
+func evolveCurrentName(boardID ID, events []domain.RecordedEvent) (Name, error) {
+	var current Name
+	tag := NameOwnerTag(boardID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch e := recorded.Event.(type) {
+		case *NameRegisteredEvent:
+			current = e.Name
+		case *NameChangedEvent:
+			current = e.Name
+		case *DeletedEvent:
+		default:
+			return "", ErrInvalidBoardNameState
+		}
+	}
+	return current, nil
+}
+
+// 1 つの名前を今使っているボード。名前のタグを持つイベントだけを当てる。名前の重なりは確かめない（出させないのは Decide）
+func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
+	var user ID
+	used := false
+	tag := NameTag(name)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch e := recorded.Event.(type) {
+		case *NameRegisteredEvent:
+			user, used = e.BoardID, true
+		case *NameChangedEvent:
+			// 書き方だけを変えた（同じタグの）変更は、手放してすぐ同じボードが使う
+			if NameTag(e.PreviousName) == tag && used && user == e.BoardID {
+				used = false
+			}
+			if NameTag(e.Name) == tag {
+				user, used = e.BoardID, true
+			}
+		case *DeletedEvent:
+			if used && user == e.BoardID {
+				used = false
+			}
+		default:
+			return 0, false, ErrInvalidBoardNameState
+		}
+	}
+	return user, used, nil
+}

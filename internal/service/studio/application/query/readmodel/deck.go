@@ -111,23 +111,23 @@ func (state Deck) EvolveGrantDeck(position int64, event domain.Event) Deck {
 func (state Deck) EvolveNPCDeck(position int64, event domain.Event) Deck {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *npcdeck.NPCDeckRegisteredEvent:
+	case *npcdeck.RegisteredEvent:
 		state = registeredDeck(e.PublicID, position, occurredAt, e.RegisteredByOperatorID)
-	case *npcdeck.NPCDeckNameRegisteredEvent:
+	case *npcdeck.NameRegisteredEvent:
 		state = state.nameRegistered(e.Name.String(), position)
-	case *npcdeck.NPCDeckNameChangedEvent:
+	case *npcdeck.NameChangedEvent:
 		state = state.nameChanged(e.Name.String(), position, occurredAt, e.ChangedByOperatorID)
-	case *npcdeck.NPCDeckCardCountsChangedEvent:
+	case *npcdeck.CardCountsChangedEvent:
 		deltas := make(map[card.ID]int, len(e.Changes))
 		for _, change := range e.Changes {
 			deltas[change.CardID] += change.Delta
 		}
 		state = state.cardCountsChanged(deltas, position, occurredAt, e.ChangedByOperatorID)
-	case *npcdeck.NPCDeckPublishedEvent:
+	case *npcdeck.PublishedEvent:
 		state = state.changeStatus(DeckStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *npcdeck.NPCDeckRetiredEvent:
+	case *npcdeck.RetiredEvent:
 		state = state.changeStatus(DeckStatusRetired, position, occurredAt, e.RetiredByOperatorID)
-	case *npcdeck.NPCDeckDeletedEvent:
+	case *npcdeck.DeletedEvent:
 		state.Deleted = true
 	}
 	return state

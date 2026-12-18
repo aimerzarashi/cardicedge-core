@@ -43,8 +43,14 @@ type NpcDeckNameAlreadyInUseError {
   message: String!
 }
 
-"NPC のデッキが無い（削除したものを含む）"
+"NPC のデッキが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）"
 type NpcDeckNotFoundError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"NPC のデッキはもう削除されている（既にあるNPC のデッキを指す操作でだけ返す。削除した後は、どの操作も受け付けない）"
+type NpcDeckDeletedError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
 }
@@ -149,6 +155,7 @@ union RenameNpcDeckResult =
     RenameNpcDeckSuccess
   | ValidationErrors
   | NpcDeckNotFoundError
+  | NpcDeckDeletedError
   | NpcDeckNameAlreadyInUseError
   | RevisionConflictError
   | ForbiddenError
@@ -176,6 +183,7 @@ union SetNpcDeckCardCountsResult =
     SetNpcDeckCardCountsSuccess
   | ValidationErrors
   | NpcDeckNotFoundError
+  | NpcDeckDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -197,6 +205,7 @@ type DeleteNpcDeckSuccess {
 union DeleteNpcDeckResult =
     DeleteNpcDeckSuccess
   | NpcDeckNotFoundError
+  | NpcDeckDeletedError
   | NpcDeckNotDraftError
   | RevisionConflictError
   | ForbiddenError
@@ -223,6 +232,7 @@ type PublishNpcDeckSuccess {
 union PublishNpcDeckResult =
     PublishNpcDeckSuccess
   | NpcDeckNotFoundError
+  | NpcDeckDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -246,6 +256,7 @@ type RetireNpcDeckSuccess {
 union RetireNpcDeckResult =
     RetireNpcDeckSuccess
   | NpcDeckNotFoundError
+  | NpcDeckDeletedError
   | InvalidNpcDeckStatusTransitionError
   | RevisionConflictError
   | ForbiddenError

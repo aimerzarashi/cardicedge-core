@@ -202,7 +202,7 @@ func registeredDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &npcdeck.NPCDeckRegisteredEvent{NPCDeckID: npcdecktest.ID(t, value)})
+		events = append(events, &npcdeck.RegisteredEvent{NPCDeckID: npcdecktest.ID(t, value)})
 	}
 	return events
 }
@@ -211,7 +211,7 @@ func publishedDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	events := registeredDecks(t, values...)
 	for _, value := range values {
-		events = append(events, &npcdeck.NPCDeckPublishedEvent{NPCDeckID: npcdecktest.ID(t, value)})
+		events = append(events, &npcdeck.PublishedEvent{NPCDeckID: npcdecktest.ID(t, value)})
 	}
 	return events
 }
@@ -220,7 +220,7 @@ func retiredDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &npcdeck.NPCDeckRetiredEvent{NPCDeckID: npcdecktest.ID(t, value)})
+		events = append(events, &npcdeck.RetiredEvent{NPCDeckID: npcdecktest.ID(t, value)})
 	}
 	return events
 }
@@ -229,7 +229,7 @@ func deletedDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &npcdeck.NPCDeckDeletedEvent{NPCDeckID: npcdecktest.ID(t, value), Name: npcdecktest.Name(t, "削除したデッキ")})
+		events = append(events, &npcdeck.DeletedEvent{NPCDeckID: npcdecktest.ID(t, value), Name: npcdecktest.Name(t, "削除したデッキ")})
 	}
 	return events
 }
@@ -238,7 +238,7 @@ func registeredMindsets(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &npcmindset.NPCMindsetRegisteredEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
+		events = append(events, &npcmindset.RegisteredEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
 	}
 	return events
 }
@@ -247,7 +247,7 @@ func publishedMindsets(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	events := registeredMindsets(t, values...)
 	for _, value := range values {
-		events = append(events, &npcmindset.NPCMindsetPublishedEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
+		events = append(events, &npcmindset.PublishedEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
 	}
 	return events
 }
@@ -256,7 +256,7 @@ func retiredMindsets(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &npcmindset.NPCMindsetRetiredEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
+		events = append(events, &npcmindset.RetiredEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
 	}
 	return events
 }

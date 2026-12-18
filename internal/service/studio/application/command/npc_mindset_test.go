@@ -29,7 +29,7 @@ func TestNPCMindsetHandler_RegisterMakesADraftWithDefaultWeightsUnderTheName(t *
 	npcMindsetID := m.resolve(t, ctx, registered.ID)
 	require.Equal(t, npcmindset.DefaultActionWeights(), m.loadActionWeights(t, ctx, npcMindsetID).ActionWeights)
 	require.Equal(t, npcmindset.DefaultCriterionWeights(), m.loadCriterionWeights(t, ctx, npcMindsetID).CriterionWeights)
-	require.Equal(t, npcmindset.StatusDraft, m.loadLifecycle(t, ctx, npcMindsetID).Status)
+	require.Equal(t, npcmindset.StatusDraft, m.loadStatus(t, ctx, npcMindsetID))
 	nameState := m.loadName(t, ctx, npcMindsetID, name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -196,22 +196,22 @@ func TestNPCMindsetHandler_SetCriterionWeightsRejectsInvalidInput(t *testing.T) 
 	}
 }
 
-// 2 つの重み・名前・ライフサイクルの状態は別の境界なので、互いの書き込みで画面の revision を古くしない
-func TestNPCMindsetHandler_WeightsNameAndLifecycleDoNotConflict(t *testing.T) {
+// 2 つの重みと名前は別のタグなので、互いの書き込みで画面の revision を古くしない。公開はどれのタグも読まないので、最後でも通る
+func TestNPCMindsetHandler_WeightsAndNameDoNotConflict(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	m := newNPCMindsetTest(t, ctx)
 	registered, err := m.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 
-	_, publishErr := m.handler.Publish(ctx, registered.ID, registered.Revision)
 	_, actionErr := m.handler.SetActionWeights(ctx, registered.ID, registered.Revision, actionWeightInputs(map[matchaction.Action]int{matchaction.ActionEndTurn: 5}))
 	_, criterionErr := m.handler.SetCriterionWeights(ctx, registered.ID, registered.Revision, criterionWeightInputs(map[npcmindset.Criterion]int{npcmindset.CriterionTerritoryCount: 5}))
 	_, renameErr := m.handler.Rename(ctx, registered.ID, registered.Revision, uniqueRulesName())
+	_, publishErr := m.handler.Publish(ctx, registered.ID, registered.Revision)
 
-	require.NoError(t, publishErr)
 	require.NoError(t, actionErr)
 	require.NoError(t, criterionErr)
 	require.NoError(t, renameErr)
+	require.NoError(t, publishErr)
 }
 
 // 重みは状態によらず変えられ、状態は公開中のまま（core#226）
@@ -229,7 +229,7 @@ func TestNPCMindsetHandler_SetWeightsChangesThePublishedMindset(t *testing.T) {
 	require.Greater(t, changed.Revision, published.Revision)
 	npcMindsetID := m.resolve(t, ctx, registered.ID)
 	require.Equal(t, 2, m.loadCriterionWeights(t, ctx, npcMindsetID).CriterionWeights[npcmindset.CriterionOwnTotalMagic].Int())
-	require.Equal(t, npcmindset.StatusPublished, m.loadLifecycle(t, ctx, npcMindsetID).Status)
+	require.Equal(t, npcmindset.StatusPublished, m.loadStatus(t, ctx, npcMindsetID))
 }
 
 func TestNPCMindsetHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
@@ -247,7 +247,7 @@ func TestNPCMindsetHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
 
 	require.Equal(t, published, again)
 	require.Greater(t, retired.Revision, published.Revision)
-	require.Equal(t, npcmindset.StatusRetired, m.loadLifecycle(t, ctx, m.resolve(t, ctx, registered.ID)).Status)
+	require.Equal(t, npcmindset.StatusRetired, m.loadStatus(t, ctx, m.resolve(t, ctx, registered.ID)))
 }
 
 func TestNPCMindsetHandler_RetireRejectsDraft(t *testing.T) {
@@ -261,7 +261,7 @@ func TestNPCMindsetHandler_RetireRejectsDraft(t *testing.T) {
 	require.ErrorIs(t, retireErr, command.ErrInvalidNPCMindsetStatusTransition)
 }
 
-// 削除すると以後の操作は見つからないになり、名前はほかの思考パターンが使える
+// 削除すると以後の操作は、画面が削除の前に見た revision でも削除済みになり、名前はほかの思考パターンが使える
 func TestNPCMindsetHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	m := newNPCMindsetTest(t, ctx)
@@ -270,16 +270,16 @@ func TestNPCMindsetHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testi
 	require.NoError(t, err)
 
 	require.NoError(t, m.handler.Delete(ctx, registered.ID, registered.Revision))
-	_, renameErr := m.handler.Rename(ctx, registered.ID, registered.Revision+100, uniqueRulesName())
-	_, weightsErr := m.handler.SetActionWeights(ctx, registered.ID, registered.Revision+100, actionWeightInputs(nil))
-	_, publishErr := m.handler.Publish(ctx, registered.ID, registered.Revision+100)
-	deleteErr := m.handler.Delete(ctx, registered.ID, registered.Revision+100)
+	_, renameErr := m.handler.Rename(ctx, registered.ID, registered.Revision, uniqueRulesName())
+	_, weightsErr := m.handler.SetActionWeights(ctx, registered.ID, registered.Revision, actionWeightInputs(nil))
+	_, publishErr := m.handler.Publish(ctx, registered.ID, registered.Revision)
+	deleteErr := m.handler.Delete(ctx, registered.ID, registered.Revision)
 	_, reuseErr := m.handler.Register(ctx, name)
 
-	require.ErrorIs(t, renameErr, command.ErrNPCMindsetNotFound)
-	require.ErrorIs(t, weightsErr, command.ErrNPCMindsetNotFound)
-	require.ErrorIs(t, publishErr, command.ErrNPCMindsetNotFound)
-	require.ErrorIs(t, deleteErr, command.ErrNPCMindsetNotFound)
+	require.ErrorIs(t, renameErr, command.ErrNPCMindsetDeleted)
+	require.ErrorIs(t, weightsErr, command.ErrNPCMindsetDeleted)
+	require.ErrorIs(t, publishErr, command.ErrNPCMindsetDeleted)
+	require.ErrorIs(t, deleteErr, command.ErrNPCMindsetDeleted)
 	require.NoError(t, reuseErr)
 }
 
@@ -336,33 +336,37 @@ func (m npcMindsetTest) resolve(t *testing.T, ctx context.Context, publicID uuid
 }
 
 // コマンドと同じく、行動の種類の重みのタグで読む
-func (m npcMindsetTest) loadActionWeights(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.NPCMindsetSetActionWeightsState {
+func (m npcMindsetTest) loadActionWeights(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.SetActionWeightsState {
 	t.Helper()
-	return loadNPCMindsetState(t, ctx, m, npcMindsetID, npcmindset.NPCMindsetSetActionWeightsBoundary)
+	state, _ := loadNPCMindsetState(t, ctx, m, npcmindset.SetActionWeightsCommand{NPCMindsetID: npcMindsetID})
+	return state
 }
 
 // コマンドと同じく、採点基準の重みのタグで読む
-func (m npcMindsetTest) loadCriterionWeights(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.NPCMindsetSetCriterionWeightsState {
+func (m npcMindsetTest) loadCriterionWeights(
+	t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID,
+) npcmindset.SetCriterionWeightsState {
 	t.Helper()
-	return loadNPCMindsetState(t, ctx, m, npcMindsetID, npcmindset.NPCMindsetSetCriterionWeightsBoundary)
+	state, _ := loadNPCMindsetState(t, ctx, m, npcmindset.SetCriterionWeightsCommand{NPCMindsetID: npcMindsetID})
+	return state
 }
 
 // コマンドと同じく、ライフサイクルの状態のタグで読む
-func (m npcMindsetTest) loadLifecycle(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.NPCMindsetPublishState {
+func (m npcMindsetTest) loadStatus(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.Status {
 	t.Helper()
-	return loadNPCMindsetState(t, ctx, m, npcMindsetID, npcmindset.NPCMindsetPublishBoundary)
+	state, _ := loadNPCMindsetState(t, ctx, m, npcmindset.PublishCommand{NPCMindsetID: npcMindsetID})
+	registered, ok := state.Lifecycle.(npcmindset.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
-func loadNPCMindsetState[S any](
-	t *testing.T, ctx context.Context, m npcMindsetTest, npcMindsetID npcmindset.ID, boundaryOf func(npcmindset.ID) domain.Boundary[S],
-) S {
+func loadNPCMindsetState[S any](t *testing.T, ctx context.Context, m npcMindsetTest, command domain.Command[S]) (S, int64) {
 	t.Helper()
-	mindsetBoundary := boundaryOf(npcMindsetID)
-	loaded, err := m.store.Load(ctx, mindsetBoundary.Tags()...)
+	loaded, err := m.store.Load(ctx, append(command.RevisionTags(), command.ReferenceTags()...)...)
 	require.NoError(t, err)
-	state, err := mindsetBoundary.Evolve(loaded)
+	state, err := command.Evolve(loaded)
 	require.NoError(t, err)
-	return state
+	return state, domain.LastPositionOf(command.RevisionTags(), loaded)
 }
 
 type npcMindsetNameInfo struct {
@@ -370,17 +374,13 @@ type npcMindsetNameInfo struct {
 	Position int64
 }
 
-// コマンドと同じく、思考パターンの名前のタグと 1 つの名前のタグで名簿を読む。Position はこの思考パターンの名前のイベントの最後の位置
+// コマンドと同じく、思考パターンの名前のタグと 1 つの名前のタグで名簿を読む。Position はこの思考パターンの revision のタグの最後の位置
 func (m npcMindsetTest) loadName(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID, nameValue string) npcMindsetNameInfo {
 	t.Helper()
 	name, err := npcmindset.NewName(nameValue)
 	require.NoError(t, err)
-	nameBoundary := npcmindset.NPCMindsetRenameBoundary(npcMindsetID, name)
-	loaded, err := m.store.Load(ctx, nameBoundary.Tags()...)
-	require.NoError(t, err)
-	state, err := nameBoundary.Evolve(loaded)
-	require.NoError(t, err)
-	return npcMindsetNameInfo{Current: state.Current, Position: nameBoundary.Position(loaded)}
+	state, position := loadNPCMindsetState(t, ctx, m, npcmindset.RenameCommand{NPCMindsetID: npcMindsetID, Name: name})
+	return npcMindsetNameInfo{Current: state.Current, Position: position}
 }
 
 // 種類のすべてを 1 回ずつ並べた重み。指定した種類だけ値を変える

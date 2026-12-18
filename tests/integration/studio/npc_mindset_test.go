@@ -424,7 +424,10 @@ func TestNpcMindsetMutations_ReturnRevisionConflictWhenNpcMindsetChangedAfterRev
 		{name: "delete_after_criterion_weights", stale: criteriaChanged, mutation: deleteNpcMindsetMutation, field: "deleteNpcMindset"},
 		{name: "publish_after_status", stale: statusChanged, mutation: publishNpcMindsetMutation, field: "publishNpcMindset"},
 		{name: "retire_after_status", stale: statusChanged, mutation: retireNpcMindsetMutation, field: "retireNpcMindset"},
-		{name: "delete_after_status", stale: statusChanged, mutation: deleteNpcMindsetMutation, field: "deleteNpcMindset"},
+		{name: "set_action_weights_after_status", stale: statusChanged, mutation: setNpcMindsetActionWeightsMutation, field: "setNpcMindsetActionWeights",
+			extra: map[string]any{"weights": actionWeightInputs("PAY_TOLL", 60)}},
+		{name: "set_criterion_weights_after_status", stale: statusChanged, mutation: setNpcMindsetCriterionWeightsMutation, field: "setNpcMindsetCriterionWeights",
+			extra: map[string]any{"weights": criterionWeightInputs("OWN_TOTAL_MAGIC", 8)}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -528,4 +531,19 @@ func TestNpcMindsetOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testi
 			require.Equal(t, tt.want, body["data"].(map[string]any)[tt.field].(map[string]any)["__typename"])
 		})
 	}
+}
+
+// 削除した思考パターンへの操作は、削除の前に見た revision でも、登録していない ID と分けて削除済みを返す
+func TestNpcMindsetMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	id := npcMindsetUniqueID(t)
+	npcMindset := registerNpcMindset(t, token, "慎重-"+id)
+	require.Equal(t, "DeleteNpcMindsetSuccess", deleteNpcMindset(t, token, npcMindset)["__typename"])
+
+	renamed := renameNpcMindset(t, token, npcMindset, "大胆-"+id)
+	published := publishNpcMindset(t, token, npcMindset)
+
+	require.Equal(t, "NpcMindsetDeletedError", renamed["__typename"])
+	require.Equal(t, "NpcMindsetDeletedError", published["__typename"])
 }
