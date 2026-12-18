@@ -33,7 +33,7 @@ func TestNPCAvatarHandler_RegisterMakesADraftWithoutAssignmentsUnderTheName(t *t
 	npcAvatarID := a.resolve(t, ctx, registered.ID)
 	require.Empty(t, a.loadDecks(t, ctx, npcAvatarID).NPCDeckIDs)
 	require.Empty(t, a.loadMindsets(t, ctx, npcAvatarID).NPCMindsetIDs)
-	require.Equal(t, npcavatar.StatusDraft, a.loadLifecycle(t, ctx, npcAvatarID).Status)
+	require.Equal(t, npcavatar.StatusDraft, a.loadStatus(t, ctx, npcAvatarID))
 	nameState := a.loadName(t, ctx, npcAvatarID, name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -209,23 +209,23 @@ func TestNPCAvatarHandler_SetDecksKeepsARetiredDeckAlreadyAssigned(t *testing.T)
 	require.Equal(t, a.npcDeckIDs(t, ctx, kept.ID, added), a.loadDecks(t, ctx, a.resolve(t, ctx, registered.ID)).NPCDeckIDs)
 }
 
-// 使うデッキ・使う思考パターン・名前・ライフサイクルの状態は別の境界なので、互いの書き込みで画面の revision を古くしない
-func TestNPCAvatarHandler_AssignmentsNameAndLifecycleDoNotConflict(t *testing.T) {
+// 使うデッキ・使う思考パターンと名前は別のタグなので、互いの書き込みで画面の revision を古くしない。公開はどれのタグも読まないので、最後でも通る
+func TestNPCAvatarHandler_AssignmentsAndNameDoNotConflict(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
 	registered, err := a.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	deck, mindset := a.publishedNPCDeck(t, ctx), a.publishedNPCMindset(t, ctx)
 
-	_, publishErr := a.handler.Publish(ctx, registered.ID, registered.Revision)
 	_, decksErr := a.handler.SetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{deck})
 	_, mindsetsErr := a.handler.SetMindsets(ctx, registered.ID, registered.Revision, []uuid.UUID{mindset})
 	_, renameErr := a.handler.Rename(ctx, registered.ID, registered.Revision, uniqueRulesName())
+	_, publishErr := a.handler.Publish(ctx, registered.ID, registered.Revision)
 
-	require.NoError(t, publishErr)
 	require.NoError(t, decksErr)
 	require.NoError(t, mindsetsErr)
 	require.NoError(t, renameErr)
+	require.NoError(t, publishErr)
 }
 
 // 新しく割り当てるデッキが、読んでから保存するまでの間に使用不可になれば衝突し、読み直して使えないものとして断る
@@ -241,16 +241,14 @@ func TestNPCAvatarHandler_SetDecksConflictsWithTheNewDeckRetiredBeforeSaving(t *
 	deckPublished, err := a.npcDecks.Publish(ctx, deck.ID, deck.Revision)
 	require.NoError(t, err)
 	deckIDs := a.npcDeckIDs(t, ctx, deck.ID)
-	cmd := npcavatar.NPCAvatarSetDecksCommand{NPCAvatarID: npcAvatarID, NPCDeckIDs: deckIDs}
+	cmd := npcavatar.SetDecksCommand{NPCAvatarID: npcAvatarID, NPCDeckIDs: deckIDs}
 
-	_, saveErr := domain.ExecuteBoundaryOnce(
-		ctx, a.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, deckIDs),
-		func(state npcavatar.NPCAvatarSetDecksState) ([]domain.Event, error) {
-			_, retireErr := a.npcDecks.Retire(ctx, deck.ID, deckPublished.Revision)
-			require.NoError(t, retireErr)
-			return npcavatar.DecideNPCAvatarSetDecks(state, cmd, time.Now())
-		},
-	)
+	retireFirst := retireBeforeDecidingNPCAvatar{SetDecksCommand: cmd, retire: func() {
+		_, retireErr := a.npcDecks.Retire(ctx, deck.ID, deckPublished.Revision)
+		require.NoError(t, retireErr)
+	}}
+
+	_, saveErr := domain.ExecuteOnce(ctx, a.store, retireFirst, time.Now())
 	_, retried := a.handler.SetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{deck.ID})
 
 	require.ErrorIs(t, saveErr, domain.ErrConflict)
@@ -276,7 +274,7 @@ func TestNPCAvatarHandler_SetDecksChangesThePublishedAvatar(t *testing.T) {
 	require.Greater(t, changed.Revision, published.Revision)
 	npcAvatarID := a.resolve(t, ctx, registered.ID)
 	require.Equal(t, a.npcDeckIDs(t, ctx, deck), a.loadDecks(t, ctx, npcAvatarID).NPCDeckIDs)
-	require.Equal(t, npcavatar.StatusPublished, a.loadLifecycle(t, ctx, npcAvatarID).Status)
+	require.Equal(t, npcavatar.StatusPublished, a.loadStatus(t, ctx, npcAvatarID))
 }
 
 // 公開に満たす条件は無く、割り当てが無くても公開できる（core#226 の決定 H）
@@ -295,7 +293,7 @@ func TestNPCAvatarHandler_PublishAndRetireMoveTheStatusWithoutAssignments(t *tes
 
 	require.Equal(t, published, again)
 	require.Greater(t, retired.Revision, published.Revision)
-	require.Equal(t, npcavatar.StatusRetired, a.loadLifecycle(t, ctx, a.resolve(t, ctx, registered.ID)).Status)
+	require.Equal(t, npcavatar.StatusRetired, a.loadStatus(t, ctx, a.resolve(t, ctx, registered.ID)))
 }
 
 func TestNPCAvatarHandler_RetireRejectsDraft(t *testing.T) {
@@ -318,18 +316,18 @@ func TestNPCAvatarHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testin
 	require.NoError(t, err)
 
 	require.NoError(t, a.handler.Delete(ctx, registered.ID, registered.Revision))
-	_, renameErr := a.handler.Rename(ctx, registered.ID, registered.Revision+100, uniqueRulesName())
-	_, decksErr := a.handler.SetDecks(ctx, registered.ID, registered.Revision+100, nil)
-	_, mindsetsErr := a.handler.SetMindsets(ctx, registered.ID, registered.Revision+100, nil)
-	_, publishErr := a.handler.Publish(ctx, registered.ID, registered.Revision+100)
-	deleteErr := a.handler.Delete(ctx, registered.ID, registered.Revision+100)
+	_, renameErr := a.handler.Rename(ctx, registered.ID, registered.Revision, uniqueRulesName())
+	_, decksErr := a.handler.SetDecks(ctx, registered.ID, registered.Revision, nil)
+	_, mindsetsErr := a.handler.SetMindsets(ctx, registered.ID, registered.Revision, nil)
+	_, publishErr := a.handler.Publish(ctx, registered.ID, registered.Revision)
+	deleteErr := a.handler.Delete(ctx, registered.ID, registered.Revision)
 	_, reuseErr := a.handler.Register(ctx, name)
 
-	require.ErrorIs(t, renameErr, command.ErrNPCAvatarNotFound)
-	require.ErrorIs(t, decksErr, command.ErrNPCAvatarNotFound)
-	require.ErrorIs(t, mindsetsErr, command.ErrNPCAvatarNotFound)
-	require.ErrorIs(t, publishErr, command.ErrNPCAvatarNotFound)
-	require.ErrorIs(t, deleteErr, command.ErrNPCAvatarNotFound)
+	require.ErrorIs(t, renameErr, command.ErrNPCAvatarDeleted)
+	require.ErrorIs(t, decksErr, command.ErrNPCAvatarDeleted)
+	require.ErrorIs(t, mindsetsErr, command.ErrNPCAvatarDeleted)
+	require.ErrorIs(t, publishErr, command.ErrNPCAvatarDeleted)
+	require.ErrorIs(t, deleteErr, command.ErrNPCAvatarDeleted)
 	require.NoError(t, reuseErr)
 }
 
@@ -441,32 +439,45 @@ func (a npcAvatarTest) npcMindsetIDs(t *testing.T, ctx context.Context, publicID
 	return ids
 }
 
-// コマンドと同じ境界で読む（境界が読むタグ・Evolve・対象の位置をそのまま使う）
-func loadNPCAvatarBoundary[S any](t *testing.T, ctx context.Context, store domain.EventStore, b domain.Boundary[S]) (S, int64) {
+// 読んだ後・判断の前にデッキを使用不可にするデッキの割り当て（読んでから保存するまでの間の変更を作る）
+type retireBeforeDecidingNPCAvatar struct {
+	npcavatar.SetDecksCommand
+	retire func()
+}
+
+func (c retireBeforeDecidingNPCAvatar) Decide(state npcavatar.SetDecksState, now time.Time) ([]domain.Event, error) {
+	c.retire()
+	return c.SetDecksCommand.Decide(state, now)
+}
+
+// コマンドと同じタグで読む（読むタグ・Evolve・revision のタグの最後の位置をそのまま使う）
+func loadNPCAvatarState[S any](t *testing.T, ctx context.Context, store domain.EventStore, command domain.Command[S]) (S, int64) {
 	t.Helper()
-	loaded, err := store.Load(ctx, b.Tags()...)
+	loaded, err := store.Load(ctx, append(command.RevisionTags(), command.ReferenceTags()...)...)
 	require.NoError(t, err)
-	state, err := b.Evolve(loaded)
+	state, err := command.Evolve(loaded)
 	require.NoError(t, err)
-	return state, b.Position(loaded)
+	return state, domain.LastPositionOf(command.RevisionTags(), loaded)
 }
 
-func (a npcAvatarTest) loadDecks(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.NPCAvatarSetDecksState {
+func (a npcAvatarTest) loadDecks(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.SetDecksState {
 	t.Helper()
-	state, _ := loadNPCAvatarBoundary(t, ctx, a.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, nil))
+	state, _ := loadNPCAvatarState(t, ctx, a.store, npcavatar.SetDecksCommand{NPCAvatarID: npcAvatarID})
 	return state
 }
 
-func (a npcAvatarTest) loadMindsets(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.NPCAvatarSetMindsetsState {
+func (a npcAvatarTest) loadMindsets(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.SetMindsetsState {
 	t.Helper()
-	state, _ := loadNPCAvatarBoundary(t, ctx, a.store, npcavatar.NPCAvatarSetMindsetsBoundary(npcAvatarID, nil))
+	state, _ := loadNPCAvatarState(t, ctx, a.store, npcavatar.SetMindsetsCommand{NPCAvatarID: npcAvatarID})
 	return state
 }
 
-func (a npcAvatarTest) loadLifecycle(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.NPCAvatarPublishState {
+func (a npcAvatarTest) loadStatus(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.Status {
 	t.Helper()
-	state, _ := loadNPCAvatarBoundary(t, ctx, a.store, npcavatar.NPCAvatarPublishBoundary(npcAvatarID))
-	return state
+	state, _ := loadNPCAvatarState(t, ctx, a.store, npcavatar.PublishCommand{NPCAvatarID: npcAvatarID})
+	registered, ok := state.Lifecycle.(npcavatar.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
 type loadedNPCAvatarName struct {
@@ -478,6 +489,6 @@ func (a npcAvatarTest) loadName(t *testing.T, ctx context.Context, npcAvatarID n
 	t.Helper()
 	name, err := npcavatar.NewName(nameValue)
 	require.NoError(t, err)
-	state, position := loadNPCAvatarBoundary(t, ctx, a.store, npcavatar.NPCAvatarRenameBoundary(npcAvatarID, name))
+	state, position := loadNPCAvatarState(t, ctx, a.store, npcavatar.RenameCommand{NPCAvatarID: npcAvatarID, Name: name})
 	return loadedNPCAvatarName{Current: state.Current, Position: position}
 }

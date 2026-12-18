@@ -44,22 +44,6 @@ func TestLifecycle_OnlyDeletedIsTerminal(t *testing.T) {
 	require.True(t, board.Deleted{}.IsTerminal())
 }
 
-func TestEvolveLifecycleStatus_ReportsWhetherTheBoardExists(t *testing.T) {
-	f := newFixture(t)
-
-	status, exists, err := board.EvolveLifecycleStatus(f.id, recordedEvents(f.published(t)...))
-	_, deletedExists, deletedErr := board.EvolveLifecycleStatus(f.id, recordedEvents(f.deleted(t)...))
-	_, unregisteredExists, unregisteredErr := board.EvolveLifecycleStatus(f.id, nil)
-
-	require.NoError(t, err)
-	require.True(t, exists)
-	require.Equal(t, board.StatusPublished, status)
-	require.NoError(t, deletedErr)
-	require.False(t, deletedExists)
-	require.NoError(t, unregisteredErr)
-	require.False(t, unregisteredExists)
-}
-
 // 1 回の Load にほかの面・リソースのイベントが並んでも、それぞれのタグを持つイベントだけを当てる
 func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	f := newFixture(t)

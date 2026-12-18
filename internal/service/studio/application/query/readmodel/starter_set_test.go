@@ -30,10 +30,10 @@ func TestStarterSet_RegisteredAndNameEventsMakeDraftRowWithoutAssignments(t *tes
 	starterSetID := startersettest.ID(t, 1)
 
 	state := readmodel.StarterSet{}.
-		Evolve(5, &starterset.StarterSetRegisteredEvent{
+		Evolve(5, &starterset.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, PublicID: publicID, RegisteredByOperatorID: by,
 		}).
-		Evolve(6, &starterset.StarterSetNameRegisteredEvent{EventMeta: domain.NewEventMeta(starterSetRegisteredAt), Name: startersettest.Name(t, "Ｓtarter"), StarterSetID: starterSetID})
+		Evolve(6, &starterset.NameRegisteredEvent{EventMeta: domain.NewEventMeta(starterSetRegisteredAt), Name: startersettest.Name(t, "Ｓtarter"), StarterSetID: starterSetID})
 
 	require.Equal(t, publicID, state.StarterSetID)
 	require.Equal(t, "starter", state.SortName)
@@ -62,54 +62,54 @@ func TestStarterSet_LaterEventsAdvanceRevision(t *testing.T) {
 		npcAvatars []npcavatar.ID
 	}{
 		"name_changed": {
-			event: &starterset.StarterSetNameChangedEvent{
+			event: &starterset.NameChangedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), PreviousName: startersettest.Name(t, "スターター"), Name: startersettest.Name(t, "Ｆirst"),
 				StarterSetID: starterSetID, ChangedByOperatorID: by,
 			},
 			status: readmodel.StarterSetStatusDraft, name: "Ｆirst", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"grant_decks_unassigned": {
-			event: &starterset.StarterSetGrantDecksUnassignedEvent{
+			event: &starterset.GrantDecksUnassignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs(t, 1), UnassignedByOperatorID: by,
 			},
 			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"grant_decks_assigned": {
-			event: &starterset.StarterSetGrantDecksAssignedEvent{
+			event: &starterset.GrantDecksAssignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs(t, 5), AssignedByOperatorID: by,
 			},
 			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2, 5), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"unlock_boards_unassigned": {
-			event: &starterset.StarterSetUnlockBoardsUnassignedEvent{
+			event: &starterset.UnlockBoardsUnassignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, BoardIDs: boardIDs(t, 3), UnassignedByOperatorID: by,
 			},
 			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: []board.ID{}, npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"unlock_boards_assigned": {
-			event: &starterset.StarterSetUnlockBoardsAssignedEvent{
+			event: &starterset.UnlockBoardsAssignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, BoardIDs: boardIDs(t, 6), AssignedByOperatorID: by,
 			},
 			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3, 6), npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"unlock_npc_avatars_unassigned": {
-			event: &starterset.StarterSetUnlockNPCAvatarsUnassignedEvent{
+			event: &starterset.UnlockNPCAvatarsUnassignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, NPCAvatarIDs: npcAvatarIDs(t, 4), UnassignedByOperatorID: by,
 			},
 			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: []npcavatar.ID{},
 		},
 		"unlock_npc_avatars_assigned": {
-			event: &starterset.StarterSetUnlockNPCAvatarsAssignedEvent{
+			event: &starterset.UnlockNPCAvatarsAssignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, NPCAvatarIDs: npcAvatarIDs(t, 7), AssignedByOperatorID: by,
 			},
 			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4, 7),
 		},
 		"published": {
-			event:  &starterset.StarterSetPublishedEvent{EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, PublishedByOperatorID: by},
+			event:  &starterset.PublishedEvent{EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, PublishedByOperatorID: by},
 			status: readmodel.StarterSetStatusPublished, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"retired": {
-			event:  &starterset.StarterSetRetiredEvent{EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, RetiredByOperatorID: by},
+			event:  &starterset.RetiredEvent{EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, RetiredByOperatorID: by},
 			status: readmodel.StarterSetStatusRetired, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 	}
@@ -136,7 +136,7 @@ func TestStarterSet_AssignmentsDoNotChangeTheGivenState(t *testing.T) {
 	starterSetID := startersettest.ID(t, 1)
 	before := assignedStarterSet(t, starterSetID)
 
-	after := before.Evolve(20, &starterset.StarterSetGrantDecksUnassignedEvent{
+	after := before.Evolve(20, &starterset.GrantDecksUnassignedEvent{
 		EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs(t, 1), UnassignedByOperatorID: mustOperatorID(t, 10),
 	})
 
@@ -147,7 +147,7 @@ func TestStarterSet_AssignmentsDoNotChangeTheGivenState(t *testing.T) {
 func TestStarterSet_DeletedMarksRowDeleted(t *testing.T) {
 	starterSetID := startersettest.ID(t, 1)
 
-	state := assignedStarterSet(t, starterSetID).Evolve(20, &starterset.StarterSetDeletedEvent{
+	state := assignedStarterSet(t, starterSetID).Evolve(20, &starterset.DeletedEvent{
 		EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, Name: startersettest.Name(t, "スターター"), DeletedByOperatorID: mustOperatorID(t, 10),
 	})
 
@@ -167,17 +167,17 @@ func assignedStarterSet(t *testing.T, starterSetID starterset.ID) readmodel.Star
 	t.Helper()
 	by := mustOperatorID(t, 10)
 	return readmodel.StarterSet{}.
-		Evolve(5, &starterset.StarterSetRegisteredEvent{
+		Evolve(5, &starterset.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, PublicID: uuid.New(), RegisteredByOperatorID: by,
 		}).
-		Evolve(6, &starterset.StarterSetNameRegisteredEvent{EventMeta: domain.NewEventMeta(starterSetRegisteredAt), Name: startersettest.Name(t, "スターター"), StarterSetID: starterSetID}).
-		Evolve(7, &starterset.StarterSetGrantDecksAssignedEvent{
+		Evolve(6, &starterset.NameRegisteredEvent{EventMeta: domain.NewEventMeta(starterSetRegisteredAt), Name: startersettest.Name(t, "スターター"), StarterSetID: starterSetID}).
+		Evolve(7, &starterset.GrantDecksAssignedEvent{
 			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs(t, 1, 2), AssignedByOperatorID: by,
 		}).
-		Evolve(8, &starterset.StarterSetUnlockBoardsAssignedEvent{
+		Evolve(8, &starterset.UnlockBoardsAssignedEvent{
 			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, BoardIDs: boardIDs(t, 3), AssignedByOperatorID: by,
 		}).
-		Evolve(9, &starterset.StarterSetUnlockNPCAvatarsAssignedEvent{
+		Evolve(9, &starterset.UnlockNPCAvatarsAssignedEvent{
 			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, NPCAvatarIDs: npcAvatarIDs(t, 4), AssignedByOperatorID: by,
 		})
 }

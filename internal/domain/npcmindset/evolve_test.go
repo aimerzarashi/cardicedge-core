@@ -42,23 +42,6 @@ func TestLifecycle_OnlyDeletedIsTerminal(t *testing.T) {
 	require.True(t, npcmindset.Deleted{}.IsTerminal())
 }
 
-// ほかのリソースが、思考パターンが使えるかを読むのに使う
-func TestEvolveLifecycleStatus_ReportsWhetherTheNPCMindsetExists(t *testing.T) {
-	f := newFixture(t)
-
-	status, exists, err := npcmindset.EvolveLifecycleStatus(f.id, recordedEvents(f.published(t)...))
-	_, deletedExists, deletedErr := npcmindset.EvolveLifecycleStatus(f.id, recordedEvents(f.deleted(t)...))
-	_, unregisteredExists, unregisteredErr := npcmindset.EvolveLifecycleStatus(f.id, nil)
-
-	require.NoError(t, err)
-	require.True(t, exists)
-	require.Equal(t, npcmindset.StatusPublished, status)
-	require.NoError(t, deletedErr)
-	require.False(t, deletedExists)
-	require.NoError(t, unregisteredErr)
-	require.False(t, unregisteredExists)
-}
-
 // 既定の重みを後から変えても、過去の登録のイベントから作る状態が変わらないことを、登録のイベントの値で確かめる
 func TestEvolve_KeepsTheRegisteredWeights(t *testing.T) {
 	f := newFixture(t)

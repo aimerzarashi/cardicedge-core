@@ -144,9 +144,9 @@ DCB で作り直したパッケージは、コマンドごとに 1 ファイル�
 
 | ファイル | 置くもの |
 |---|---|
-| `dcb_<コマンド>.go` | 1 つのコマンドの Command（とタグのメソッド）→ State → Evolve → Decide を上から順に（下の「DCB の制御」。移している途中のパッケージは 境界 → Command → State → Evolve → Decide。core#228）。そのコマンドだけが使う部品も、使う宣言の後ろに置く。ファイルの名前にリソースの頭は付けない（パッケージが 1 つのリソースで、パッケージ名と重なるため） |
+| `dcb_<コマンド>.go` | 1 つのコマンドの Command（とタグのメソッド）→ State → Evolve → Decide を上から順に（下の「DCB の制御」）。そのコマンドだけが使う部品も、使う宣言の後ろに置く。ファイルの名前にリソースの頭は付けない（パッケージが 1 つのリソースで、パッケージ名と重なるため） |
 | `event.go` | イベントのすべて（リソースのイベントも、名前の名簿のイベントも 1 つにまとめる）。イベントの種別名は冒頭の `var ( )` に並べる（`tag.go` のタグの種類と同じく、どのイベントがあるかの一覧にするため。2026-12-18 オーナー） |
-| `state.go`・`evolve.go`・`decide.go` | 2 つ以上のコマンド、またはほかのパッケージが使う部品だけ（状態の型（ライフサイクルの型の和等）・Evolve の部品・Decide の計算）。無ければ作らない（移している途中のパッケージは境界の部品の `boundary.go` も） |
+| `state.go`・`evolve.go`・`decide.go` | 2 つ以上のコマンド、またはほかのパッケージが使う部品だけ（状態の型（ライフサイクルの型の和等）・Evolve の部品・Decide の計算）。無ければ作らない |
 | `vo.go`・`tag.go`・`error.go`・`module.go` | 値オブジェクト・タグ・エラー・種別の宣言（今までどおり） |
 | `dcb_<コマンド>_test.go` | そのコマンドのテスト。共通の部品のテストは `evolve_test.go`・`decide_test.go`・`vo_test.go` 等の対のファイル、イベントの payload の往復は `event_test.go`、道具は `helper_test.go` |
 
@@ -160,7 +160,7 @@ Go の名前にもパッケージのリソースの頭を付けない（`grantde
 
 ## DCB の制御
 
-2026-12-18 オーナー（core#229）。card・grantdeck・operator・gamerule・studiorule・board・npcdeck・npcmindset が新しい形で、ほかのパッケージは移している途中（境界 `Boundary` の形。2 段目で移して `Boundary` を消す）。
+2026-12-18 オーナー（core#229）。DCB のパッケージはすべてこの形（境界 `domain.Boundary` と Decide の関数を分ける core#228 の形は、2 段目で移し終えて消した）。
 
 矢印は「もとにするもの」への向き（A → B は、A が B から作られる・B をもとに動く）、番号は流れの順。load・save は domain の外（イベントストア）で、流れ（`ExecuteSince`・`ExecuteOnce`）がつなぐ。
 

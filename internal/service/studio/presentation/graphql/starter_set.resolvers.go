@@ -45,6 +45,8 @@ func (r *mutationResolver) RenameStarterSet(ctx context.Context, input model.Ren
 	switch {
 	case errors.Is(err, command.ErrStarterSetNotFound):
 		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetDeleted):
+		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
 	case errors.Is(err, command.ErrStarterSetNameAlreadyInUse):
 		return &model.StarterSetNameAlreadyInUseError{Message: "starter set name already in use"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -67,6 +69,8 @@ func (r *mutationResolver) SetStarterSetGrantDecks(ctx context.Context, input mo
 	switch {
 	case errors.Is(err, command.ErrStarterSetNotFound):
 		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetDeleted):
+		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -87,6 +91,8 @@ func (r *mutationResolver) SetStarterSetUnlockBoards(ctx context.Context, input 
 	switch {
 	case errors.Is(err, command.ErrStarterSetNotFound):
 		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetDeleted):
+		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -107,6 +113,8 @@ func (r *mutationResolver) SetStarterSetUnlockNpcAvatars(ctx context.Context, in
 	switch {
 	case errors.Is(err, command.ErrStarterSetNotFound):
 		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetDeleted):
+		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -124,6 +132,8 @@ func (r *mutationResolver) DeleteStarterSet(ctx context.Context, input model.Del
 	switch {
 	case errors.Is(err, command.ErrStarterSetNotFound):
 		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetDeleted):
+		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
 	case errors.Is(err, command.ErrStarterSetNotDraft):
 		return &model.StarterSetNotDraftError{Message: "starter set is not draft"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -144,6 +154,8 @@ func (r *mutationResolver) PublishStarterSet(ctx context.Context, input model.Pu
 	switch {
 	case errors.Is(err, command.ErrStarterSetNotFound):
 		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetDeleted):
+		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
 	case errors.Is(err, command.ErrStarterSetLimitReached) && errors.As(err, &limitReached):
 		return &model.StarterSetLimitReachedError{Message: "published starter set limit reached", Max: limitReached.Max}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -163,6 +175,8 @@ func (r *mutationResolver) RetireStarterSet(ctx context.Context, input model.Ret
 	switch {
 	case errors.Is(err, command.ErrStarterSetNotFound):
 		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
+	case errors.Is(err, command.ErrStarterSetDeleted):
+		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
 	case errors.Is(err, command.ErrInvalidStarterSetStatusTransition):
 		return &model.InvalidStarterSetStatusTransitionError{Message: "invalid starter set status transition"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):

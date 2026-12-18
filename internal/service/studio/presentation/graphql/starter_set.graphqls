@@ -52,6 +52,12 @@ type StarterSetNotFoundError {
   message: String!
 }
 
+"スターターセットはもう削除されている（既にあるスターターセットを指す操作でだけ返す。削除した後は、どの操作も受け付けない）"
+type StarterSetDeletedError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
 "準備中のスターターセットを使用不可にしようとした（準備中から移れるのは公開中だけ）"
 type InvalidStarterSetStatusTransitionError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
@@ -160,6 +166,7 @@ union RenameStarterSetResult =
     RenameStarterSetSuccess
   | ValidationErrors
   | StarterSetNotFoundError
+  | StarterSetDeletedError
   | StarterSetNameAlreadyInUseError
   | RevisionConflictError
   | ForbiddenError
@@ -191,6 +198,7 @@ union SetStarterSetGrantDecksResult =
     SetStarterSetGrantDecksSuccess
   | ValidationErrors
   | StarterSetNotFoundError
+  | StarterSetDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -221,6 +229,7 @@ union SetStarterSetUnlockBoardsResult =
     SetStarterSetUnlockBoardsSuccess
   | ValidationErrors
   | StarterSetNotFoundError
+  | StarterSetDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -251,6 +260,7 @@ union SetStarterSetUnlockNpcAvatarsResult =
     SetStarterSetUnlockNpcAvatarsSuccess
   | ValidationErrors
   | StarterSetNotFoundError
+  | StarterSetDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -272,6 +282,7 @@ type DeleteStarterSetSuccess {
 union DeleteStarterSetResult =
     DeleteStarterSetSuccess
   | StarterSetNotFoundError
+  | StarterSetDeletedError
   | StarterSetNotDraftError
   | RevisionConflictError
   | ForbiddenError
@@ -300,6 +311,7 @@ type PublishStarterSetSuccess {
 union PublishStarterSetResult =
     PublishStarterSetSuccess
   | StarterSetNotFoundError
+  | StarterSetDeletedError
   | StarterSetLimitReachedError
   | RevisionConflictError
   | ForbiddenError
@@ -324,6 +336,7 @@ type RetireStarterSetSuccess {
 union RetireStarterSetResult =
     RetireStarterSetSuccess
   | StarterSetNotFoundError
+  | StarterSetDeletedError
   | InvalidStarterSetStatusTransitionError
   | RevisionConflictError
   | ForbiddenError

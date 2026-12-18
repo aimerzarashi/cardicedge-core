@@ -33,16 +33,6 @@ func EvolveLifecycle(npcDeckID ID, events []domain.RecordedEvent) (Lifecycle, er
 	return lifecycle, nil
 }
 
-// まだ新しい形に移していないパッケージ（npcavatar）が使う。2 段目で移したら消す（core#229）
-func EvolveLifecycleStatus(npcDeckID ID, events []domain.RecordedEvent) (Status, bool, error) {
-	lifecycle, err := EvolveLifecycle(npcDeckID, events)
-	if err != nil {
-		return "", false, err
-	}
-	registered, ok := lifecycle.(Registered)
-	return registered.Status, ok, nil
-}
-
 // 性能のタグを持つイベントを順に当てて、今のカードの構成を作る。登録していなければ空（有るかはライフサイクルで見る）
 func evolveCards(npcDeckID ID, events []domain.RecordedEvent) (map[card.ID]card.DeckQuantity, error) {
 	cards := map[card.ID]card.DeckQuantity{}

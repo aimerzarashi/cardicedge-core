@@ -72,17 +72,13 @@ func (c *StarterSetHandler) Register(ctx context.Context, nameValue string) (Cha
 			if err != nil {
 				return ChangedStarterSet{}, err
 			}
-			saved, err := domain.ExecuteBoundaryOnce(
-				ctx, c.store, starterset.StarterSetRegisterBoundary(starterSetID, name),
-				func(state starterset.StarterSetRegisterState) ([]domain.Event, error) {
-					return starterset.DecideStarterSetRegister(state, starterset.StarterSetRegisterCommand{
-						StarterSetID:           starterSetID,
-						PublicID:               publicID,
-						Name:                   name,
-						RegisteredByOperatorID: operatorID,
-					}, c.now())
-				},
-			)
+			command := starterset.RegisterCommand{
+				StarterSetID:           starterSetID,
+				PublicID:               publicID,
+				Name:                   name,
+				RegisteredByOperatorID: operatorID,
+			}
+			saved, err := domain.ExecuteOnce(ctx, c.store, command, c.now())
 			if err != nil {
 				return ChangedStarterSet{}, err
 			}
@@ -95,8 +91,9 @@ func (c *StarterSetHandler) Register(ctx context.Context, nameValue string) (Cha
 	return registered, nil
 }
 
-// 変える・消す操作は、どれも revision が画面で見た時点。無い・削除したなら ErrStarterSetNotFound、その時点より後に、操作が書く境界で
-// このスターターセットが変わっていれば ErrRevisionConflict。変わらない操作（同じ名前・同じ割り当て等）は revision を進めない。
+// 変える・消す操作は、どれも revision が画面で見た時点。登録していなければ ErrStarterSetNotFound、削除したなら ErrStarterSetDeleted、
+// その時点より後に、操作が読むタグでこのスターターセットが変わっていれば ErrRevisionConflict。
+// 変わらない操作（同じ名前・同じ割り当て等）は revision を進めない。
 // 名前・割り当ては状態によらず変えられる（core#227 の決定 D。ライフサイクルの状態をほかの情報と依存させないため）
 
 // 名前を変える。入力の誤りは input.Errors、ほかのスターターセットが使っている名前は ErrStarterSetNameAlreadyInUse。
@@ -112,16 +109,12 @@ func (c *StarterSetHandler) Rename(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, starterset.StarterSetRenameBoundary(starterSetID, name), revision,
-		func(state starterset.StarterSetRenameState) ([]domain.Event, error) {
-			return starterset.DecideStarterSetRename(state, starterset.StarterSetRenameCommand{
-				StarterSetID:        starterSetID,
-				Name:                name,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := starterset.RenameCommand{
+		StarterSetID:        starterSetID,
+		Name:                name,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedStarterSet{}, starterSetError(err)
 	}
@@ -145,16 +138,12 @@ func (c *StarterSetHandler) SetGrantDecks(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, starterset.StarterSetSetGrantDecksBoundary(starterSetID, ids), revision,
-		func(state starterset.StarterSetSetGrantDecksState) ([]domain.Event, error) {
-			return starterset.DecideStarterSetSetGrantDecks(state, starterset.StarterSetSetGrantDecksCommand{
-				StarterSetID:        starterSetID,
-				GrantDeckIDs:        ids,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := starterset.SetGrantDecksCommand{
+		StarterSetID:        starterSetID,
+		GrantDeckIDs:        ids,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[grantdeck.ID]](err); ok {
 		return ChangedStarterSet{}, unavailableAssignments(
 			"grantDeckIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
@@ -178,16 +167,12 @@ func (c *StarterSetHandler) SetUnlockBoards(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, starterset.StarterSetSetUnlockBoardsBoundary(starterSetID, ids), revision,
-		func(state starterset.StarterSetSetUnlockBoardsState) ([]domain.Event, error) {
-			return starterset.DecideStarterSetSetUnlockBoards(state, starterset.StarterSetSetUnlockBoardsCommand{
-				StarterSetID:        starterSetID,
-				BoardIDs:            ids,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := starterset.SetUnlockBoardsCommand{
+		StarterSetID:        starterSetID,
+		BoardIDs:            ids,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[board.ID]](err); ok {
 		return ChangedStarterSet{}, unavailableAssignments(
 			"unlockBoardIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
@@ -212,20 +197,12 @@ func (c *StarterSetHandler) SetUnlockNPCAvatars(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, starterset.StarterSetSetUnlockNPCAvatarsBoundary(starterSetID, ids), revision,
-		func(state starterset.StarterSetSetUnlockNPCAvatarsState) ([]domain.Event, error) {
-			return starterset.DecideStarterSetSetUnlockNPCAvatars(
-				state,
-				starterset.StarterSetSetUnlockNPCAvatarsCommand{
-					StarterSetID:        starterSetID,
-					NPCAvatarIDs:        ids,
-					ChangedByOperatorID: operatorID,
-				},
-				c.now(),
-			)
-		},
-	)
+	command := starterset.SetUnlockNPCAvatarsCommand{
+		StarterSetID:        starterSetID,
+		NPCAvatarIDs:        ids,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[npcavatar.ID]](err); ok {
 		return ChangedStarterSet{}, unavailableAssignments(
 			"unlockNpcAvatarIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
@@ -247,15 +224,11 @@ func (c *StarterSetHandler) Publish(ctx context.Context, id uuid.UUID, revision 
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, starterset.StarterSetPublishBoundary(starterSetID), revision,
-		func(state starterset.StarterSetPublishState) ([]domain.Event, error) {
-			return starterset.DecideStarterSetPublish(state, starterset.StarterSetPublishCommand{
-				StarterSetID:          starterSetID,
-				PublishedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := starterset.PublishCommand{
+		StarterSetID:          starterSetID,
+		PublishedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if errors.Is(err, starterset.ErrLimitReached) {
 		return ChangedStarterSet{}, &LimitReachedError{reason: ErrStarterSetLimitReached, Max: starterset.MaxPublished}
 	}
@@ -272,15 +245,11 @@ func (c *StarterSetHandler) Retire(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, starterset.StarterSetRetireBoundary(starterSetID), revision,
-		func(state starterset.StarterSetRetireState) ([]domain.Event, error) {
-			return starterset.DecideStarterSetRetire(state, starterset.StarterSetRetireCommand{
-				StarterSetID:        starterSetID,
-				RetiredByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := starterset.RetireCommand{
+		StarterSetID:        starterSetID,
+		RetiredByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedStarterSet{}, starterSetError(err)
 	}
@@ -296,15 +265,11 @@ func (c *StarterSetHandler) Delete(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return err
 	}
-	_, executed := domain.ExecuteBoundarySince(
-		ctx, c.store, starterset.StarterSetDeleteBoundary(starterSetID), revision,
-		func(state starterset.StarterSetDeleteState) ([]domain.Event, error) {
-			return starterset.DecideStarterSetDelete(state, starterset.StarterSetDeleteCommand{
-				StarterSetID:        starterSetID,
-				DeletedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := starterset.DeleteCommand{
+		StarterSetID:        starterSetID,
+		DeletedByOperatorID: operatorID,
+	}
+	_, executed := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	return starterSetError(executed)
 }
 
@@ -334,6 +299,8 @@ func starterSetError(err error) error {
 	switch {
 	case errors.Is(err, starterset.ErrStarterSetNotFound):
 		return ErrStarterSetNotFound
+	case errors.Is(err, starterset.ErrStarterSetDeleted):
+		return ErrStarterSetDeleted
 	case errors.Is(err, starterset.ErrNameAlreadyRegistered):
 		return ErrStarterSetNameAlreadyInUse
 	case errors.Is(err, starterset.ErrNotDraft):

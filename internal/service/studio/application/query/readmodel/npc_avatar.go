@@ -72,41 +72,41 @@ type NPCAvatarMetadata struct {
 func (state NPCAvatar) Evolve(position int64, event domain.Event) NPCAvatar {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *npcavatar.NPCAvatarRegisteredEvent:
+	case *npcavatar.RegisteredEvent:
 		state = registeredNPCAvatar(e, position, occurredAt)
-	case *npcavatar.NPCAvatarNameRegisteredEvent:
+	case *npcavatar.NameRegisteredEvent:
 		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが名簿の位置と比べるため）
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state.Metadata.Revision = position
-	case *npcavatar.NPCAvatarNameChangedEvent:
+	case *npcavatar.NameChangedEvent:
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *npcavatar.NPCAvatarDecksUnassignedEvent:
+	case *npcavatar.DecksUnassignedEvent:
 		state.NPCDeckIDs = slices.DeleteFunc(slices.Clone(state.NPCDeckIDs), func(id npcdeck.ID) bool { return slices.Contains(e.NPCDeckIDs, id) })
 		state = state.changed(position, occurredAt, e.UnassignedByOperatorID)
-	case *npcavatar.NPCAvatarDecksAssignedEvent:
+	case *npcavatar.DecksAssignedEvent:
 		state.NPCDeckIDs = append(slices.Clone(state.NPCDeckIDs), e.NPCDeckIDs...)
 		state = state.changed(position, occurredAt, e.AssignedByOperatorID)
-	case *npcavatar.NPCAvatarMindsetsUnassignedEvent:
+	case *npcavatar.MindsetsUnassignedEvent:
 		state.NPCMindsetIDs = slices.DeleteFunc(slices.Clone(state.NPCMindsetIDs), func(id npcmindset.ID) bool { return slices.Contains(e.NPCMindsetIDs, id) })
 		state = state.changed(position, occurredAt, e.UnassignedByOperatorID)
-	case *npcavatar.NPCAvatarMindsetsAssignedEvent:
+	case *npcavatar.MindsetsAssignedEvent:
 		state.NPCMindsetIDs = append(slices.Clone(state.NPCMindsetIDs), e.NPCMindsetIDs...)
 		state = state.changed(position, occurredAt, e.AssignedByOperatorID)
-	case *npcavatar.NPCAvatarPublishedEvent:
+	case *npcavatar.PublishedEvent:
 		state = state.changeStatus(NPCAvatarStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *npcavatar.NPCAvatarRetiredEvent:
+	case *npcavatar.RetiredEvent:
 		state = state.changeStatus(NPCAvatarStatusRetired, position, occurredAt, e.RetiredByOperatorID)
-	case *npcavatar.NPCAvatarDeletedEvent:
+	case *npcavatar.DeletedEvent:
 		state.Deleted = true
 	}
 	return state
 }
 
 // 名前は名簿のイベントで入る（登録のイベントは名前を持たない）。使うデッキ・思考パターンは空で始まる
-func registeredNPCAvatar(e *npcavatar.NPCAvatarRegisteredEvent, position int64, occurredAt time.Time) NPCAvatar {
+func registeredNPCAvatar(e *npcavatar.RegisteredEvent, position int64, occurredAt time.Time) NPCAvatar {
 	return NPCAvatar{
 		NPCAvatarID: e.PublicID,
 		Status:      NPCAvatarStatusDraft,

@@ -77,47 +77,47 @@ type StarterSetMetadata struct {
 func (state StarterSet) Evolve(position int64, event domain.Event) StarterSet {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *starterset.StarterSetRegisteredEvent:
+	case *starterset.RegisteredEvent:
 		state = registeredStarterSet(e, position, occurredAt)
-	case *starterset.StarterSetNameRegisteredEvent:
+	case *starterset.NameRegisteredEvent:
 		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが名簿の位置と比べるため）
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state.Metadata.Revision = position
-	case *starterset.StarterSetNameChangedEvent:
+	case *starterset.NameChangedEvent:
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *starterset.StarterSetGrantDecksUnassignedEvent:
+	case *starterset.GrantDecksUnassignedEvent:
 		state.GrantDeckIDs = slices.DeleteFunc(slices.Clone(state.GrantDeckIDs), func(id grantdeck.ID) bool { return slices.Contains(e.GrantDeckIDs, id) })
 		state = state.changed(position, occurredAt, e.UnassignedByOperatorID)
-	case *starterset.StarterSetGrantDecksAssignedEvent:
+	case *starterset.GrantDecksAssignedEvent:
 		state.GrantDeckIDs = append(slices.Clone(state.GrantDeckIDs), e.GrantDeckIDs...)
 		state = state.changed(position, occurredAt, e.AssignedByOperatorID)
-	case *starterset.StarterSetUnlockBoardsUnassignedEvent:
+	case *starterset.UnlockBoardsUnassignedEvent:
 		state.BoardIDs = slices.DeleteFunc(slices.Clone(state.BoardIDs), func(id board.ID) bool { return slices.Contains(e.BoardIDs, id) })
 		state = state.changed(position, occurredAt, e.UnassignedByOperatorID)
-	case *starterset.StarterSetUnlockBoardsAssignedEvent:
+	case *starterset.UnlockBoardsAssignedEvent:
 		state.BoardIDs = append(slices.Clone(state.BoardIDs), e.BoardIDs...)
 		state = state.changed(position, occurredAt, e.AssignedByOperatorID)
-	case *starterset.StarterSetUnlockNPCAvatarsUnassignedEvent:
+	case *starterset.UnlockNPCAvatarsUnassignedEvent:
 		state.NPCAvatarIDs = slices.DeleteFunc(slices.Clone(state.NPCAvatarIDs), func(id npcavatar.ID) bool { return slices.Contains(e.NPCAvatarIDs, id) })
 		state = state.changed(position, occurredAt, e.UnassignedByOperatorID)
-	case *starterset.StarterSetUnlockNPCAvatarsAssignedEvent:
+	case *starterset.UnlockNPCAvatarsAssignedEvent:
 		state.NPCAvatarIDs = append(slices.Clone(state.NPCAvatarIDs), e.NPCAvatarIDs...)
 		state = state.changed(position, occurredAt, e.AssignedByOperatorID)
-	case *starterset.StarterSetPublishedEvent:
+	case *starterset.PublishedEvent:
 		state = state.changeStatus(StarterSetStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *starterset.StarterSetRetiredEvent:
+	case *starterset.RetiredEvent:
 		state = state.changeStatus(StarterSetStatusRetired, position, occurredAt, e.RetiredByOperatorID)
-	case *starterset.StarterSetDeletedEvent:
+	case *starterset.DeletedEvent:
 		state.Deleted = true
 	}
 	return state
 }
 
 // 名前は名簿のイベントで入る（登録のイベントは名前を持たない）。3 つの割り当ては空で始まる
-func registeredStarterSet(e *starterset.StarterSetRegisteredEvent, position int64, occurredAt time.Time) StarterSet {
+func registeredStarterSet(e *starterset.RegisteredEvent, position int64, occurredAt time.Time) StarterSet {
 	return StarterSet{
 		StarterSetID: e.PublicID,
 		Status:       StarterSetStatusDraft,

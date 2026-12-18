@@ -1,0 +1,125 @@
+package npcavatar
+
+import (
+	"time"
+
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+)
+
+// 入力は「この一覧にする」で、外す・割り当てるの差分は Decide が作る（画面が一覧を持って送るため）。
+// 新しく割り当てるデッキが公開中かは Decide が、読んだデッキのライフサイクルの状態で確かめる
+type SetDecksCommand struct {
+	NPCAvatarID         ID
+	NPCDeckIDs          []npcdeck.ID
+	ChangedByOperatorID operator.ID
+}
+
+// 使う思考パターンと分けるのは、別の操作（別の画面の欄）で変え、互いに衝突させず revision も古くしないため
+// （性能は衝突しない単位ごとに分ける。core#226 の決定 C）。ライフサイクルのタグも読んで、画面が見た後に削除されていれば断る
+func (c SetDecksCommand) RevisionTags() []domain.Tag {
+	return []domain.Tag{LifecycleTag(c.NPCAvatarID), DecksSpecTag(c.NPCAvatarID)}
+}
+
+// 割り当てるデッキのライフサイクルのタグ（新しく割り当てるデッキが公開中かを見るため）。ほかのリソースのイベントなので、
+// 画面の revision と比べず、保存のときに進んでいないことだけを確かめる（読んでから保存するまでの間に使用不可にされたら、
+// 読み直して判断し直す）。デッキの側は NPC のアバターのタグを読まないので、デッキの公開・使用不可はこの操作を待たない。
+// どのデッキが新しいかは読むまで分からないので、割り当てるデッキをすべて読む（今の一覧のデッキが使用不可になっても、
+// 読み直して同じ判断になるだけ）。core#226 の決定 G（読むが衝突の条件に入れない）を、2026-12-14 に読むタグで保存の衝突に入れる形へ変えた
+func (c SetDecksCommand) ReferenceTags() []domain.Tag {
+	tags := make([]domain.Tag, 0, len(c.NPCDeckIDs))
+	for _, npcDeckID := range c.NPCDeckIDs {
+		tags = append(tags, npcdeck.LifecycleTag(npcDeckID))
+	}
+	return tags
+}
+
+type SetDecksState struct {
+	Lifecycle Lifecycle
+	// 今割り当てているデッキ（割り当てた順）
+	NPCDeckIDs []npcdeck.ID
+	// 割り当てるデッキのライフサイクルの状態（読むタグで読む）。登録されていないデッキは npcdeck.Unregistered
+	NPCDeckLifecycles map[npcdeck.ID]npcdeck.Lifecycle
+}
+
+func (c SetDecksCommand) Evolve(events []domain.RecordedEvent) (SetDecksState, error) {
+	lifecycle, err := EvolveLifecycle(c.NPCAvatarID, events)
+	if err != nil {
+		return SetDecksState{}, err
+	}
+	assigned, assignedErr := evolveDecks(c.NPCAvatarID, events)
+	if assignedErr != nil {
+		return SetDecksState{}, assignedErr
+	}
+	npcDeckLifecycles := make(map[npcdeck.ID]npcdeck.Lifecycle, len(c.NPCDeckIDs))
+	for _, npcDeckID := range c.NPCDeckIDs {
+		npcDeckLifecycle, npcDeckErr := npcdeck.EvolveLifecycle(npcDeckID, events)
+		if npcDeckErr != nil {
+			return SetDecksState{}, npcDeckErr
+		}
+		npcDeckLifecycles[npcDeckID] = npcDeckLifecycle
+	}
+	return SetDecksState{Lifecycle: lifecycle, NPCDeckIDs: assigned, NPCDeckLifecycles: npcDeckLifecycles}, nil
+}
+
+// ライフサイクルの状態によらず変えられ、NPC のアバターの状態を見ない（状態をほかの情報と依存させないため。core#226 の決定 D）。
+// 新しく割り当てるデッキ（今の一覧に無いデッキ）は公開中だけ（2026-12-14 オーナー。core#228）。今の一覧のデッキは、使用不可になっていても
+// そのまま残せる（外さずに、ほかのデッキだけを変えられるように）。
+// 外す → 割り当てるの順に出す。並べ替えだけでは差が出ない（一覧の順は割り当てた順のまま）。
+// 変えても同じになる操作（同じ一覧）は、イベントを作らない（画面の revision を古くしないため）
+func (c SetDecksCommand) Decide(state SetDecksState, now time.Time) ([]domain.Event, error) {
+	if _, err := requireRegistered(state.Lifecycle); err != nil {
+		return nil, err
+	}
+	if duplicated(c.NPCDeckIDs) {
+		return nil, ErrAssignmentDuplicated
+	}
+	unassigned := missingFrom(c.NPCDeckIDs, state.NPCDeckIDs)
+	assigned := missingFrom(state.NPCDeckIDs, c.NPCDeckIDs)
+	if len(unassigned) == 0 && len(assigned) == 0 {
+		return nil, nil
+	}
+	if unavailable := unavailableNPCDecks(assigned, state.NPCDeckLifecycles); unavailable != nil {
+		return nil, unavailable
+	}
+	var events []domain.Event
+	if len(unassigned) > 0 {
+		events = append(events, &DecksUnassignedEvent{
+			EventMeta:              domain.NewEventMeta(now),
+			NPCAvatarID:            c.NPCAvatarID,
+			NPCDeckIDs:             unassigned,
+			UnassignedByOperatorID: c.ChangedByOperatorID,
+		})
+	}
+	if len(assigned) > 0 {
+		events = append(events, &DecksAssignedEvent{
+			EventMeta:            domain.NewEventMeta(now),
+			NPCAvatarID:          c.NPCAvatarID,
+			NPCDeckIDs:           assigned,
+			AssignedByOperatorID: c.ChangedByOperatorID,
+		})
+	}
+	return events, nil
+}
+
+// 新しく割り当てるデッキ（割り当てる一覧の順）のうち、無い（登録していない・削除した）ものと、登録済みで公開中でないもの。
+// 使えないものが無ければ nil
+func unavailableNPCDecks(
+	assigned []npcdeck.ID, lifecycles map[npcdeck.ID]npcdeck.Lifecycle,
+) *AssignmentUnavailableError[npcdeck.ID] {
+	var unavailable AssignmentUnavailableError[npcdeck.ID]
+	for _, npcDeckID := range assigned {
+		registered, ok := lifecycles[npcDeckID].(npcdeck.Registered)
+		switch {
+		case !ok:
+			unavailable.NotFoundIDs = append(unavailable.NotFoundIDs, npcDeckID)
+		case registered.Status != npcdeck.StatusPublished:
+			unavailable.UnavailableIDs = append(unavailable.UnavailableIDs, npcDeckID)
+		}
+	}
+	if len(unavailable.NotFoundIDs) == 0 && len(unavailable.UnavailableIDs) == 0 {
+		return nil
+	}
+	return &unavailable
+}

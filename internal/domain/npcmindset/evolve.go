@@ -32,16 +32,6 @@ func EvolveLifecycle(npcMindsetID ID, events []domain.RecordedEvent) (Lifecycle,
 	return lifecycle, nil
 }
 
-// まだ新しい形に移していないパッケージ（npcavatar）が使う。2 段目で移したら消す（core#229）
-func EvolveLifecycleStatus(npcMindsetID ID, events []domain.RecordedEvent) (Status, bool, error) {
-	lifecycle, err := EvolveLifecycle(npcMindsetID, events)
-	if err != nil {
-		return "", false, err
-	}
-	registered, ok := lifecycle.(Registered)
-	return registered.Status, ok, nil
-}
-
 // 行動の種類ごとの重みのタグを持つイベントを順に当てて、今の重みを作る。登録していなければ空（有るかはライフサイクルで見る）。
 // 重みの map は写して持つ（イベントの map と同じものを持つと、片方を書き換えたときにもう片方も変わるため）
 func evolveActionWeights(npcMindsetID ID, events []domain.RecordedEvent) (ActionWeights, error) {

@@ -2384,6 +2384,24 @@ type NpcAvatarConnection struct {
 
 func (NpcAvatarConnection) IsNpcAvatarsResult() {}
 
+// NPC のアバターはもう削除されている（既にあるNPC のアバターを指す操作でだけ返す。削除した後は、どの操作も受け付けない）
+type NpcAvatarDeletedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (NpcAvatarDeletedError) IsRenameNpcAvatarResult() {}
+
+func (NpcAvatarDeletedError) IsSetNpcAvatarDecksResult() {}
+
+func (NpcAvatarDeletedError) IsSetNpcAvatarMindsetsResult() {}
+
+func (NpcAvatarDeletedError) IsDeleteNpcAvatarResult() {}
+
+func (NpcAvatarDeletedError) IsPublishNpcAvatarResult() {}
+
+func (NpcAvatarDeletedError) IsRetireNpcAvatarResult() {}
+
 // NPC のアバターの一覧の 1 件と、その位置
 type NpcAvatarEdge struct {
 	// この 1 件の位置（次のページを取るときに after に渡す）
@@ -3740,6 +3758,26 @@ type StarterSetConnection struct {
 }
 
 func (StarterSetConnection) IsStarterSetsResult() {}
+
+// スターターセットはもう削除されている（既にあるスターターセットを指す操作でだけ返す。削除した後は、どの操作も受け付けない）
+type StarterSetDeletedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (StarterSetDeletedError) IsRenameStarterSetResult() {}
+
+func (StarterSetDeletedError) IsSetStarterSetGrantDecksResult() {}
+
+func (StarterSetDeletedError) IsSetStarterSetUnlockBoardsResult() {}
+
+func (StarterSetDeletedError) IsSetStarterSetUnlockNpcAvatarsResult() {}
+
+func (StarterSetDeletedError) IsDeleteStarterSetResult() {}
+
+func (StarterSetDeletedError) IsPublishStarterSetResult() {}
+
+func (StarterSetDeletedError) IsRetireStarterSetResult() {}
 
 // スターターセットの一覧の 1 件と、その位置
 type StarterSetEdge struct {

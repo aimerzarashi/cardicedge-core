@@ -70,17 +70,13 @@ func (c *NPCAvatarHandler) Register(ctx context.Context, nameValue string) (Chan
 			if err != nil {
 				return ChangedNPCAvatar{}, err
 			}
-			saved, err := domain.ExecuteBoundaryOnce(
-				ctx, c.store, npcavatar.NPCAvatarRegisterBoundary(npcAvatarID, name),
-				func(state npcavatar.NPCAvatarRegisterState) ([]domain.Event, error) {
-					return npcavatar.DecideNPCAvatarRegister(state, npcavatar.NPCAvatarRegisterCommand{
-						NPCAvatarID:            npcAvatarID,
-						PublicID:               publicID,
-						Name:                   name,
-						RegisteredByOperatorID: operatorID,
-					}, c.now())
-				},
-			)
+			command := npcavatar.RegisterCommand{
+				NPCAvatarID:            npcAvatarID,
+				PublicID:               publicID,
+				Name:                   name,
+				RegisteredByOperatorID: operatorID,
+			}
+			saved, err := domain.ExecuteOnce(ctx, c.store, command, c.now())
 			if err != nil {
 				return ChangedNPCAvatar{}, err
 			}
@@ -93,8 +89,9 @@ func (c *NPCAvatarHandler) Register(ctx context.Context, nameValue string) (Chan
 	return registered, nil
 }
 
-// 変える・消す操作は、どれも revision が画面で見た時点。無い・削除したなら ErrNPCAvatarNotFound、その時点より後に、操作が書く境界で
-// この NPC のアバターが変わっていれば ErrRevisionConflict。変わらない操作（同じ名前・同じ割り当て等）は revision を進めない。
+// 変える・消す操作は、どれも revision が画面で見た時点。登録していなければ ErrNPCAvatarNotFound、削除したなら ErrNPCAvatarDeleted、
+// その時点より後に、操作が読むタグでこの NPC のアバターが変わっていれば ErrRevisionConflict。
+// 変わらない操作（同じ名前・同じ割り当て等）は revision を進めない。
 // 名前・割り当ては状態によらず変えられる（core#226。ライフサイクルの状態をほかの情報と依存させないため）
 
 // 名前を変える。入力の誤りは input.Errors、ほかの NPC のアバターが使っている名前は ErrNPCAvatarNameAlreadyInUse。
@@ -110,16 +107,12 @@ func (c *NPCAvatarHandler) Rename(
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, npcavatar.NPCAvatarRenameBoundary(npcAvatarID, name), revision,
-		func(state npcavatar.NPCAvatarRenameState) ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarRename(state, npcavatar.NPCAvatarRenameCommand{
-				NPCAvatarID:         npcAvatarID,
-				Name:                name,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcavatar.RenameCommand{
+		NPCAvatarID:         npcAvatarID,
+		Name:                name,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
 	}
@@ -143,16 +136,12 @@ func (c *NPCAvatarHandler) SetDecks(
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, npcDeckIDs), revision,
-		func(state npcavatar.NPCAvatarSetDecksState) ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarSetDecks(state, npcavatar.NPCAvatarSetDecksCommand{
-				NPCAvatarID:         npcAvatarID,
-				NPCDeckIDs:          npcDeckIDs,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcavatar.SetDecksCommand{
+		NPCAvatarID:         npcAvatarID,
+		NPCDeckIDs:          npcDeckIDs,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if unavailable, ok := errors.AsType[*npcavatar.AssignmentUnavailableError[npcdeck.ID]](err); ok {
 		return ChangedNPCAvatar{}, unavailableAssignments(
 			"deckIds", npcDeckIDs, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
@@ -177,16 +166,12 @@ func (c *NPCAvatarHandler) SetMindsets(
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, npcavatar.NPCAvatarSetMindsetsBoundary(npcAvatarID, npcMindsetIDs), revision,
-		func(state npcavatar.NPCAvatarSetMindsetsState) ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarSetMindsets(state, npcavatar.NPCAvatarSetMindsetsCommand{
-				NPCAvatarID:         npcAvatarID,
-				NPCMindsetIDs:       npcMindsetIDs,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcavatar.SetMindsetsCommand{
+		NPCAvatarID:         npcAvatarID,
+		NPCMindsetIDs:       npcMindsetIDs,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if unavailable, ok := errors.AsType[*npcavatar.AssignmentUnavailableError[npcmindset.ID]](err); ok {
 		return ChangedNPCAvatar{}, unavailableAssignments(
 			"mindsetIds", npcMindsetIDs, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
@@ -199,7 +184,7 @@ func (c *NPCAvatarHandler) SetMindsets(
 }
 
 // 公開 ID を内部 ID にする。誤りは最初の 1 つで止めず、まとめて返す（parseCardCounts と同じ）。
-// 削除したものも識別子は残るので、ここでは引ける（削除したかは Decide が、境界が読んだライフサイクルで見分ける）
+// 削除したものも識別子は残るので、ここでは引ける（削除したかは Decide が、読んだライフサイクルで見分ける）
 func parseAssignments[I domain.ID](
 	ctx context.Context, field string, identifier domain.Identifier[I], publicIDs []uuid.UUID,
 ) ([]I, error) {
@@ -253,15 +238,11 @@ func (c *NPCAvatarHandler) Publish(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, npcavatar.NPCAvatarPublishBoundary(npcAvatarID), revision,
-		func(state npcavatar.NPCAvatarPublishState) ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarPublish(state, npcavatar.NPCAvatarPublishCommand{
-				NPCAvatarID:           npcAvatarID,
-				PublishedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcavatar.PublishCommand{
+		NPCAvatarID:           npcAvatarID,
+		PublishedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
 	}
@@ -274,15 +255,11 @@ func (c *NPCAvatarHandler) Retire(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, npcavatar.NPCAvatarRetireBoundary(npcAvatarID), revision,
-		func(state npcavatar.NPCAvatarRetireState) ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarRetire(state, npcavatar.NPCAvatarRetireCommand{
-				NPCAvatarID:         npcAvatarID,
-				RetiredByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcavatar.RetireCommand{
+		NPCAvatarID:         npcAvatarID,
+		RetiredByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
 	}
@@ -297,15 +274,11 @@ func (c *NPCAvatarHandler) Delete(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return err
 	}
-	_, executed := domain.ExecuteBoundarySince(
-		ctx, c.store, npcavatar.NPCAvatarDeleteBoundary(npcAvatarID), revision,
-		func(state npcavatar.NPCAvatarDeleteState) ([]domain.Event, error) {
-			return npcavatar.DecideNPCAvatarDelete(state, npcavatar.NPCAvatarDeleteCommand{
-				NPCAvatarID:         npcAvatarID,
-				DeletedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcavatar.DeleteCommand{
+		NPCAvatarID:         npcAvatarID,
+		DeletedByOperatorID: operatorID,
+	}
+	_, executed := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	return npcAvatarError(executed)
 }
 
@@ -335,6 +308,8 @@ func npcAvatarError(err error) error {
 	switch {
 	case errors.Is(err, npcavatar.ErrNPCAvatarNotFound):
 		return ErrNPCAvatarNotFound
+	case errors.Is(err, npcavatar.ErrNPCAvatarDeleted):
+		return ErrNPCAvatarDeleted
 	case errors.Is(err, npcavatar.ErrNameAlreadyRegistered):
 		return ErrNPCAvatarNameAlreadyInUse
 	case errors.Is(err, npcavatar.ErrNotDraft):

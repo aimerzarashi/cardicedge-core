@@ -49,6 +49,12 @@ type NpcAvatarNotFoundError {
   message: String!
 }
 
+"NPC のアバターはもう削除されている（既にあるNPC のアバターを指す操作でだけ返す。削除した後は、どの操作も受け付けない）"
+type NpcAvatarDeletedError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
 "準備中の NPC のアバターを使用不可にしようとした（準備中から移れるのは公開中だけ）"
 type InvalidNpcAvatarStatusTransitionError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
@@ -149,6 +155,7 @@ union RenameNpcAvatarResult =
     RenameNpcAvatarSuccess
   | ValidationErrors
   | NpcAvatarNotFoundError
+  | NpcAvatarDeletedError
   | NpcAvatarNameAlreadyInUseError
   | RevisionConflictError
   | ForbiddenError
@@ -180,6 +187,7 @@ union SetNpcAvatarDecksResult =
     SetNpcAvatarDecksSuccess
   | ValidationErrors
   | NpcAvatarNotFoundError
+  | NpcAvatarDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -210,6 +218,7 @@ union SetNpcAvatarMindsetsResult =
     SetNpcAvatarMindsetsSuccess
   | ValidationErrors
   | NpcAvatarNotFoundError
+  | NpcAvatarDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -231,6 +240,7 @@ type DeleteNpcAvatarSuccess {
 union DeleteNpcAvatarResult =
     DeleteNpcAvatarSuccess
   | NpcAvatarNotFoundError
+  | NpcAvatarDeletedError
   | NpcAvatarNotDraftError
   | RevisionConflictError
   | ForbiddenError
@@ -255,6 +265,7 @@ type PublishNpcAvatarSuccess {
 union PublishNpcAvatarResult =
     PublishNpcAvatarSuccess
   | NpcAvatarNotFoundError
+  | NpcAvatarDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -278,6 +289,7 @@ type RetireNpcAvatarSuccess {
 union RetireNpcAvatarResult =
     RetireNpcAvatarSuccess
   | NpcAvatarNotFoundError
+  | NpcAvatarDeletedError
   | InvalidNpcAvatarStatusTransitionError
   | RevisionConflictError
   | ForbiddenError
