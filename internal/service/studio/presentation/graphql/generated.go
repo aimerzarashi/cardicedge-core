@@ -670,6 +670,10 @@ type ComplexityRoot struct {
 		PageInfo func(childComplexity int) int
 	}
 
+	NpcAvatarDeletedError struct {
+		Message func(childComplexity int) int
+	}
+
 	NpcAvatarEdge struct {
 		Cursor func(childComplexity int) int
 		Node   func(childComplexity int) int
@@ -1099,6 +1103,10 @@ type ComplexityRoot struct {
 	StarterSetConnection struct {
 		Edges    func(childComplexity int) int
 		PageInfo func(childComplexity int) int
+	}
+
+	StarterSetDeletedError struct {
+		Message func(childComplexity int) int
 	}
 
 	StarterSetEdge struct {
@@ -3611,6 +3619,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.NpcAvatarConnection.PageInfo(childComplexity), true
 
+	case "NpcAvatarDeletedError.message":
+		if e.ComplexityRoot.NpcAvatarDeletedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcAvatarDeletedError.Message(childComplexity), true
+
 	case "NpcAvatarEdge.cursor":
 		if e.ComplexityRoot.NpcAvatarEdge.Cursor == nil {
 			break
@@ -4954,6 +4969,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.StarterSetConnection.PageInfo(childComplexity), true
+
+	case "StarterSetDeletedError.message":
+		if e.ComplexityRoot.StarterSetDeletedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.StarterSetDeletedError.Message(childComplexity), true
 
 	case "StarterSetEdge.cursor":
 		if e.ComplexityRoot.StarterSetEdge.Cursor == nil {
@@ -16279,6 +16301,29 @@ func (ec *executionContext) fieldContext_NpcAvatarConnection_pageInfo(_ context.
 	return fc, nil
 }
 
+func (ec *executionContext) _NpcAvatarDeletedError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatarDeletedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NpcAvatarDeletedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NpcAvatarDeletedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcAvatarDeletedError", field, false, false, "String")
+}
+
 func (ec *executionContext) _NpcAvatarEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatarEdge) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -21451,6 +21496,29 @@ func (ec *executionContext) fieldContext_StarterSetConnection_pageInfo(_ context
 		},
 	}
 	return fc, nil
+}
+
+func (ec *executionContext) _StarterSetDeletedError_message(ctx context.Context, field graphql.CollectedField, obj *model.StarterSetDeletedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_StarterSetDeletedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_StarterSetDeletedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("StarterSetDeletedError", field, false, false, "String")
 }
 
 func (ec *executionContext) _StarterSetEdge_cursor(ctx context.Context, field graphql.CollectedField, obj *model.StarterSetEdge) (ret graphql.Marshaler) {
@@ -29198,6 +29266,13 @@ func (ec *executionContext) _DeleteNpcAvatarResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotDraftError(ctx, sel, obj)
+	case model.NpcAvatarDeletedError:
+		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
+	case *model.NpcAvatarDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcAvatarDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -29349,6 +29424,13 @@ func (ec *executionContext) _DeleteStarterSetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._StarterSetNotDraftError(ctx, sel, obj)
+	case model.StarterSetDeletedError:
+		return ec._StarterSetDeletedError(ctx, sel, &obj)
+	case *model.StarterSetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetDeletedError(ctx, sel, obj)
 	case model.RevisionConflictError:
 		return ec._RevisionConflictError(ctx, sel, &obj)
 	case *model.RevisionConflictError:
@@ -30219,6 +30301,13 @@ func (ec *executionContext) _PublishNpcAvatarResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
+	case model.NpcAvatarDeletedError:
+		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
+	case *model.NpcAvatarDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcAvatarDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -30349,6 +30438,13 @@ func (ec *executionContext) _PublishStarterSetResult(ctx context.Context, sel as
 			return graphql.Null
 		}
 		return ec._StarterSetLimitReachedError(ctx, sel, obj)
+	case model.StarterSetDeletedError:
+		return ec._StarterSetDeletedError(ctx, sel, &obj)
+	case *model.StarterSetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetDeletedError(ctx, sel, obj)
 	case model.RevisionConflictError:
 		return ec._RevisionConflictError(ctx, sel, &obj)
 	case *model.RevisionConflictError:
@@ -31048,6 +31144,13 @@ func (ec *executionContext) _RenameNpcAvatarResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._NpcAvatarNameAlreadyInUseError(ctx, sel, obj)
+	case model.NpcAvatarDeletedError:
+		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
+	case *model.NpcAvatarDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcAvatarDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31213,6 +31316,13 @@ func (ec *executionContext) _RenameStarterSetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._StarterSetNameAlreadyInUseError(ctx, sel, obj)
+	case model.StarterSetDeletedError:
+		return ec._StarterSetDeletedError(ctx, sel, &obj)
+	case *model.StarterSetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetDeletedError(ctx, sel, obj)
 	case model.RevisionConflictError:
 		return ec._RevisionConflictError(ctx, sel, &obj)
 	case *model.RevisionConflictError:
@@ -31426,6 +31536,13 @@ func (ec *executionContext) _RetireNpcAvatarResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
+	case model.NpcAvatarDeletedError:
+		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
+	case *model.NpcAvatarDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcAvatarDeletedError(ctx, sel, obj)
 	case model.InvalidNpcAvatarStatusTransitionError:
 		return ec._InvalidNpcAvatarStatusTransitionError(ctx, sel, &obj)
 	case *model.InvalidNpcAvatarStatusTransitionError:
@@ -31570,6 +31687,13 @@ func (ec *executionContext) _RetireStarterSetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._StarterSetNotFoundError(ctx, sel, obj)
+	case model.StarterSetDeletedError:
+		return ec._StarterSetDeletedError(ctx, sel, &obj)
+	case *model.StarterSetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetDeletedError(ctx, sel, obj)
 	case model.RevisionConflictError:
 		return ec._RevisionConflictError(ctx, sel, &obj)
 	case *model.RevisionConflictError:
@@ -31694,6 +31818,13 @@ func (ec *executionContext) _SetNpcAvatarDecksResult(ctx context.Context, sel as
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
+	case model.NpcAvatarDeletedError:
+		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
+	case *model.NpcAvatarDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcAvatarDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31742,6 +31873,13 @@ func (ec *executionContext) _SetNpcAvatarMindsetsResult(ctx context.Context, sel
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
+	case model.NpcAvatarDeletedError:
+		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
+	case *model.NpcAvatarDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcAvatarDeletedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -31941,6 +32079,13 @@ func (ec *executionContext) _SetStarterSetGrantDecksResult(ctx context.Context, 
 			return graphql.Null
 		}
 		return ec._StarterSetNotFoundError(ctx, sel, obj)
+	case model.StarterSetDeletedError:
+		return ec._StarterSetDeletedError(ctx, sel, &obj)
+	case *model.StarterSetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetDeletedError(ctx, sel, obj)
 	case model.SetStarterSetGrantDecksSuccess:
 		return ec._SetStarterSetGrantDecksSuccess(ctx, sel, &obj)
 	case *model.SetStarterSetGrantDecksSuccess:
@@ -31989,6 +32134,13 @@ func (ec *executionContext) _SetStarterSetUnlockBoardsResult(ctx context.Context
 			return graphql.Null
 		}
 		return ec._StarterSetNotFoundError(ctx, sel, obj)
+	case model.StarterSetDeletedError:
+		return ec._StarterSetDeletedError(ctx, sel, &obj)
+	case *model.StarterSetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetDeletedError(ctx, sel, obj)
 	case model.SetStarterSetUnlockBoardsSuccess:
 		return ec._SetStarterSetUnlockBoardsSuccess(ctx, sel, &obj)
 	case *model.SetStarterSetUnlockBoardsSuccess:
@@ -32037,6 +32189,13 @@ func (ec *executionContext) _SetStarterSetUnlockNpcAvatarsResult(ctx context.Con
 			return graphql.Null
 		}
 		return ec._StarterSetNotFoundError(ctx, sel, obj)
+	case model.StarterSetDeletedError:
+		return ec._StarterSetDeletedError(ctx, sel, &obj)
+	case *model.StarterSetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetDeletedError(ctx, sel, obj)
 	case model.SetStarterSetUnlockNpcAvatarsSuccess:
 		return ec._SetStarterSetUnlockNpcAvatarsSuccess(ctx, sel, &obj)
 	case *model.SetStarterSetUnlockNpcAvatarsSuccess:
@@ -36871,6 +37030,39 @@ func (ec *executionContext) _NpcAvatarConnection(ctx context.Context, sel ast.Se
 	return out
 }
 
+var npcAvatarDeletedErrorImplementors = []string{"NpcAvatarDeletedError", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "PublishNpcAvatarResult", "RetireNpcAvatarResult"}
+
+func (ec *executionContext) _NpcAvatarDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcAvatarDeletedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, npcAvatarDeletedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NpcAvatarDeletedError")
+		case "message":
+			out.Values[i] = ec._NpcAvatarDeletedError_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var npcAvatarEdgeImplementors = []string{"NpcAvatarEdge"}
 
 func (ec *executionContext) _NpcAvatarEdge(ctx context.Context, sel ast.SelectionSet, obj *model.NpcAvatarEdge) graphql.Marshaler {
@@ -40080,6 +40272,39 @@ func (ec *executionContext) _StarterSetConnection(ctx context.Context, sel ast.S
 			}
 		case "pageInfo":
 			out.Values[i] = ec._StarterSetConnection_pageInfo(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var starterSetDeletedErrorImplementors = []string{"StarterSetDeletedError", "RenameStarterSetResult", "SetStarterSetGrantDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "PublishStarterSetResult", "RetireStarterSetResult"}
+
+func (ec *executionContext) _StarterSetDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.StarterSetDeletedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, starterSetDeletedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("StarterSetDeletedError")
+		case "message":
+			out.Values[i] = ec._StarterSetDeletedError_message(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

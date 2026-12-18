@@ -28,16 +28,6 @@ func EvolveLifecycle(cardID ID, events []domain.RecordedEvent) (Lifecycle, error
 	return lifecycle, nil
 }
 
-// まだ新しい形に移していないパッケージ（npcdeck）が使う。2 段目で移したら消す（core#229）
-func EvolveLifecycleStatus(cardID ID, events []domain.RecordedEvent) (Status, bool, error) {
-	lifecycle, err := EvolveLifecycle(cardID, events)
-	if err != nil {
-		return "", false, err
-	}
-	registered, ok := lifecycle.(Registered)
-	return registered.Status, ok, nil
-}
-
 // 今の性能（3 種類に共通の値と、種類ごとの性能）
 type currentSpec struct {
 	cost   Cost

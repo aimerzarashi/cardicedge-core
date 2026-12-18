@@ -58,32 +58,37 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	return recorded
 }
 
-// Load と同じく、境界のタグのどれかを持つイベントだけを返す
-func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+// Load と同じく、コマンドが読むタグのどれかを持つイベントだけを返す
+func load[S any](command domain.Command[S], history ...domain.Event) []domain.RecordedEvent {
+	readTags := slices.Concat(command.RevisionTags(), command.ReferenceTags())
 	var events []domain.RecordedEvent
 	for _, recorded := range recordedEvents(history...) {
-		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(readTags, tag) }) {
 			events = append(events, recorded)
 		}
 	}
 	return events
 }
 
-func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
+func evolve[S any](t *testing.T, command domain.Command[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := b.Evolve(load(b, history...))
+	state, err := command.Evolve(load(command, history...))
 	require.NoError(t, err)
 	return state
 }
 
-// history の後に、境界を読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
-func decide[S, C any](
-	t *testing.T, b domain.Boundary[S], decideFunc func(S, C, time.Time) ([]domain.Event, error), cmd C, history ...domain.Event,
-) []domain.Event {
+// history の後に、コマンドが読んで判断する（判断の誤りを確かめるテストは decideError）
+func decide[S any](t *testing.T, command domain.Command[S], history ...domain.Event) []domain.Event {
 	t.Helper()
-	events, err := decideFunc(evolve(t, b, history...), cmd, changedAt)
+	events, err := command.Decide(evolve(t, command, history...), changedAt)
 	require.NoError(t, err)
 	return events
+}
+
+func decideError[S any](t *testing.T, command domain.Command[S], history ...domain.Event) error {
+	t.Helper()
+	_, err := command.Decide(evolve(t, command, history...), changedAt)
+	return err
 }
 
 func then(history []domain.Event, events []domain.Event) []domain.Event {
@@ -93,10 +98,14 @@ func then(history []domain.Event, events []domain.Event) []domain.Event {
 // 登録した後の記録（登録と名前の登録の 2 つのイベント）
 func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	avatarName := npcavatartest.Name(t, name)
-	return decide(t, npcavatar.NPCAvatarRegisterBoundary(f.id, avatarName), npcavatar.DecideNPCAvatarRegister, npcavatar.NPCAvatarRegisterCommand{
-		NPCAvatarID: f.id, PublicID: publicID, Name: avatarName, RegisteredByOperatorID: f.operatorID,
-	}, history...)
+	return decide(t, f.registerCommand(t, name), history...)
+}
+
+func (f fixture) registerCommand(t *testing.T, name string) npcavatar.RegisterCommand {
+	t.Helper()
+	return npcavatar.RegisterCommand{
+		NPCAvatarID: f.id, PublicID: publicID, Name: npcavatartest.Name(t, name), RegisteredByOperatorID: f.operatorID,
+	}
 }
 
 func (f fixture) draft(t *testing.T) []domain.Event {
@@ -110,73 +119,93 @@ func (f fixture) published(t *testing.T) []domain.Event {
 	return then(history, f.publish(t, history...))
 }
 
+// 削除した後の記録
+func (f fixture) deleted(t *testing.T) []domain.Event {
+	t.Helper()
+	history := f.draft(t)
+	return then(history, f.delete(t, history...))
+}
+
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	cmd := npcavatar.NPCAvatarPublishCommand{NPCAvatarID: f.id, PublishedByOperatorID: f.operatorID}
-	return decide(t, npcavatar.NPCAvatarPublishBoundary(f.id), npcavatar.DecideNPCAvatarPublish, cmd, history...)
+	return decide(t, f.publishCommand(), history...)
+}
+
+func (f fixture) publishCommand() npcavatar.PublishCommand {
+	return npcavatar.PublishCommand{NPCAvatarID: f.id, PublishedByOperatorID: f.operatorID}
 }
 
 func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	cmd := npcavatar.NPCAvatarRetireCommand{NPCAvatarID: f.id, RetiredByOperatorID: f.operatorID}
-	return decide(t, npcavatar.NPCAvatarRetireBoundary(f.id), npcavatar.DecideNPCAvatarRetire, cmd, history...)
+	return decide(t, f.retireCommand(), history...)
+}
+
+func (f fixture) retireCommand() npcavatar.RetireCommand {
+	return npcavatar.RetireCommand{NPCAvatarID: f.id, RetiredByOperatorID: f.operatorID}
 }
 
 func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	cmd := npcavatar.NPCAvatarDeleteCommand{NPCAvatarID: f.id, DeletedByOperatorID: f.operatorID}
-	return decide(t, npcavatar.NPCAvatarDeleteBoundary(f.id), npcavatar.DecideNPCAvatarDelete, cmd, history...)
+	return decide(t, f.deleteCommand(), history...)
+}
+
+func (f fixture) deleteCommand() npcavatar.DeleteCommand {
+	return npcavatar.DeleteCommand{NPCAvatarID: f.id, DeletedByOperatorID: f.operatorID}
 }
 
 func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	avatarName := npcavatartest.Name(t, name)
-	cmd := npcavatar.NPCAvatarRenameCommand{NPCAvatarID: f.id, Name: avatarName, ChangedByOperatorID: f.operatorID}
-	return decide(t, npcavatar.NPCAvatarRenameBoundary(f.id, avatarName), npcavatar.DecideNPCAvatarRename, cmd, history...)
+	return decide(t, f.renameCommand(t, name), history...)
+}
+
+func (f fixture) renameCommand(t *testing.T, name string) npcavatar.RenameCommand {
+	t.Helper()
+	return npcavatar.RenameCommand{
+		NPCAvatarID: f.id, Name: npcavatartest.Name(t, name), ChangedByOperatorID: f.operatorID,
+	}
 }
 
 func (f fixture) status(t *testing.T, history ...domain.Event) npcavatar.Status {
 	t.Helper()
-	return evolve(t, npcavatar.NPCAvatarPublishBoundary(f.id), history...).Status
+	lifecycle, err := npcavatar.EvolveLifecycle(f.id, recordedEvents(history...))
+	require.NoError(t, err)
+	registered, ok := lifecycle.(npcavatar.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
-func (f fixture) setDecksCommand(t *testing.T, values ...int64) npcavatar.NPCAvatarSetDecksCommand {
+func (f fixture) setDecksCommand(t *testing.T, values ...int64) npcavatar.SetDecksCommand {
 	t.Helper()
-	return npcavatar.NPCAvatarSetDecksCommand{NPCAvatarID: f.id, NPCDeckIDs: deckIDs(t, values...), ChangedByOperatorID: f.operatorID}
+	return npcavatar.SetDecksCommand{NPCAvatarID: f.id, NPCDeckIDs: deckIDs(t, values...), ChangedByOperatorID: f.operatorID}
 }
 
-func (f fixture) setMindsetsCommand(t *testing.T, values ...int64) npcavatar.NPCAvatarSetMindsetsCommand {
+func (f fixture) setMindsetsCommand(t *testing.T, values ...int64) npcavatar.SetMindsetsCommand {
 	t.Helper()
-	return npcavatar.NPCAvatarSetMindsetsCommand{NPCAvatarID: f.id, NPCMindsetIDs: mindsetIDs(t, values...), ChangedByOperatorID: f.operatorID}
+	return npcavatar.SetMindsetsCommand{
+		NPCAvatarID: f.id, NPCMindsetIDs: mindsetIDs(t, values...), ChangedByOperatorID: f.operatorID,
+	}
 }
 
-// コマンドを動かす側と同じく、割り当てるデッキを読むタグにした境界
-func (f fixture) setDecksBoundary(cmd npcavatar.NPCAvatarSetDecksCommand) domain.Boundary[npcavatar.NPCAvatarSetDecksState] {
-	return npcavatar.NPCAvatarSetDecksBoundary(f.id, cmd.NPCDeckIDs)
-}
-
-func (f fixture) setMindsetsBoundary(cmd npcavatar.NPCAvatarSetMindsetsCommand) domain.Boundary[npcavatar.NPCAvatarSetMindsetsState] {
-	return npcavatar.NPCAvatarSetMindsetsBoundary(f.id, cmd.NPCMindsetIDs)
-}
-
-func (f fixture) setDecks(t *testing.T, cmd npcavatar.NPCAvatarSetDecksCommand, history ...domain.Event) []domain.Event {
+func (f fixture) setDecks(t *testing.T, command npcavatar.SetDecksCommand, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, f.setDecksBoundary(cmd), npcavatar.DecideNPCAvatarSetDecks, cmd, history...)
+	return decide(t, command, history...)
 }
 
-func (f fixture) setMindsets(t *testing.T, cmd npcavatar.NPCAvatarSetMindsetsCommand, history ...domain.Event) []domain.Event {
+func (f fixture) setMindsets(
+	t *testing.T, command npcavatar.SetMindsetsCommand, history ...domain.Event,
+) []domain.Event {
 	t.Helper()
-	return decide(t, f.setMindsetsBoundary(cmd), npcavatar.DecideNPCAvatarSetMindsets, cmd, history...)
+	return decide(t, command, history...)
 }
 
 func (f fixture) decks(t *testing.T, history ...domain.Event) []npcdeck.ID {
 	t.Helper()
-	return evolve(t, npcavatar.NPCAvatarSetDecksBoundary(f.id, nil), history...).NPCDeckIDs
+	return evolve(t, f.setDecksCommand(t), history...).NPCDeckIDs
 }
 
 func (f fixture) mindsets(t *testing.T, history ...domain.Event) []npcmindset.ID {
 	t.Helper()
-	return evolve(t, npcavatar.NPCAvatarSetMindsetsBoundary(f.id, nil), history...).NPCMindsetIDs
+	return evolve(t, f.setMindsetsCommand(t), history...).NPCMindsetIDs
 }
 
 func deckIDs(t *testing.T, values ...int64) []npcdeck.ID {
@@ -257,6 +286,17 @@ func retiredMindsets(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &npcmindset.RetiredEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
+	}
+	return events
+}
+
+func deletedMindsets(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcmindset.DeletedEvent{
+			NPCMindsetID: npcmindsettest.ID(t, value), Name: npcmindsettest.Name(t, "削除した思考パターン"),
+		})
 	}
 	return events
 }

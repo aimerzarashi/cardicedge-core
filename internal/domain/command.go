@@ -3,6 +3,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"math/rand/v2"
 	"time"
 )
 
@@ -25,6 +26,13 @@ func readTagsOf[S any](command Command[S]) []Tag {
 	tags := make([]Tag, 0, len(revisionTags)+len(referenceTags))
 	tags = append(tags, revisionTags...)
 	return append(tags, referenceTags...)
+}
+
+// 保存の条件。Write は書くタグの読んだ版で、書くイベントのタグの版はここから 1 つずつ振る。
+// Read は判断の前提として読んだだけのタグの版で、版を進めず、保存のときに進んでいないことだけを確かめる
+type SaveCondition struct {
+	Write Versions
+	Read  Versions
 }
 
 // 保存の条件を、読んだタグと出すイベントから作る。Write は書いてよいタグの版で、読むタグ（イベントが無ければ 0）と、
@@ -54,7 +62,7 @@ func NewSaveCondition(readTags []Tag, loaded []RecordedEvent, events []Event) Sa
 }
 
 // 画面が見た時点（seen。read model の revision）より後に、revision のタグが付いたイベントがあれば ErrRevisionConflict。
-// 1 回分の流れ（読む → Evolve → Decide → 比べる → 保存）は、ここに上から順に書く（ExecuteBoundarySince と同じ理由。2026-12-14 オーナー）。
+// 1 回分の流れ（読む → Evolve → Decide → 比べる → 保存）は、ここに上から順に書く（ExecuteOnce と共通の関数に切り出すと、比べるところで別の関数に飛び、1 回の流れが 1 か所で読めなかったため。2026-12-14 オーナー）。
 // Decide の誤りを比べより先に返すのは、削除済み等の今の状態から決まる事実を「先に変えられた」で隠さないため（削除はライフサイクルの
 // タグを書くので、画面が持つ削除の前の revision と比べると必ず古くなり、削除済みが画面に届かない。2026-12-18 オーナー。core#229）。
 // 返すのは新しい revision（保存した最後のイベントの位置。変わらない操作なら seen のまま）
@@ -113,4 +121,46 @@ func ExecuteOnce[S any](
 		return nil, err
 	}
 	return store.Save(ctx, NewSaveCondition(readTags, loaded, events), events)
+}
+
+// 渡したタグのどれかを持つ最後のイベントの位置（無ければ 0）
+func LastPositionOf(tags []Tag, events []RecordedEvent) int64 {
+	wanted := make(map[Tag]bool, len(tags))
+	for _, tag := range tags {
+		wanted[tag] = true
+	}
+	var position int64
+	for _, recorded := range events {
+		for _, tag := range recorded.Tags {
+			if wanted[tag.Tag] {
+				position = recorded.Position
+				break
+			}
+		}
+	}
+	return position
+}
+
+// Save の衝突でやり直す回数の上限。衝突は同じ対象・同じ値（名前等）の操作が重なったときだけなので、ふつうは 1 回で済む
+const conflictAttempts = 10
+
+// やり直す前に待つ時間の上限の単位。回を追うごとに広げ、待つ時間をばらす（同時に衝突した操作が、また同時に読み直して衝突し続けないため）
+const conflictBackoff = 5 * time.Millisecond
+
+// Save の衝突（ErrConflict）のときだけ、待ってから attempt をやり直す。上限まで衝突し続ければ ErrConflict を返す
+func RetryOnConflict[T any](ctx context.Context, attempt func() (T, error)) (T, error) {
+	for i := range conflictAttempts - 1 {
+		result, err := attempt()
+		if !errors.Is(err, ErrConflict) {
+			return result, err
+		}
+		wait := rand.N(conflictBackoff * time.Duration(i+1))
+		select {
+		case <-ctx.Done():
+			var zero T
+			return zero, ctx.Err()
+		case <-time.After(wait):
+		}
+	}
+	return attempt()
 }

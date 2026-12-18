@@ -45,6 +45,7 @@ var (
 	ErrInvalidNPCMindsetStatusTransition = errors.New("command: invalid npc mindset status transition")
 	// 無い・削除した NPC のアバター
 	ErrNPCAvatarNotFound                = errors.New("command: npc avatar not found")
+	ErrNPCAvatarDeleted                 = errors.New("command: npc avatar deleted")
 	ErrNPCAvatarNameAlreadyInUse        = errors.New("command: npc avatar name already in use")
 	ErrNPCAvatarNotDraft                = errors.New("command: npc avatar is not draft")
 	ErrInvalidNPCAvatarStatusTransition = errors.New("command: invalid npc avatar status transition")
@@ -58,6 +59,7 @@ var (
 	ErrInvalidBoardStatusTransition = errors.New("command: invalid board status transition")
 	// 無い・削除したスターターセット
 	ErrStarterSetNotFound                = errors.New("command: starter set not found")
+	ErrStarterSetDeleted                 = errors.New("command: starter set deleted")
 	ErrStarterSetNameAlreadyInUse        = errors.New("command: starter set name already in use")
 	ErrStarterSetNotDraft                = errors.New("command: starter set is not draft")
 	ErrInvalidStarterSetStatusTransition = errors.New("command: invalid starter set status transition")

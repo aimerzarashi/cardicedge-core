@@ -310,18 +310,18 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriber: subscribers.NPCAvatars,
 			// 単位の決め方は boards と同じ
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *npcavatar.NPCAvatarRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.NPCAvatarNameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.NPCAvatarNameChangedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.NPCAvatarDecksUnassignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.NPCAvatarDecksAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.NPCAvatarMindsetsUnassignedEvent) eventdriven.Unit {
+				eventdriven.On(func(e *npcavatar.RegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.NameChangedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.DecksUnassignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.DecksAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.MindsetsUnassignedEvent) eventdriven.Unit {
 					return idUnit(e.NPCAvatarID)
 				}),
-				eventdriven.On(func(e *npcavatar.NPCAvatarMindsetsAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.NPCAvatarPublishedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.NPCAvatarRetiredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.NPCAvatarDeletedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.MindsetsAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.PublishedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.RetiredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.DeletedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
 				return applyNPCAvatar(ctx, npcAvatars, position, event)
@@ -331,28 +331,28 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriber: subscribers.StarterSets,
 			// 単位の決め方は boards と同じ。公開・使用不可のイベントは公開の枠のタグも持つが、単位はそのイベントのセット
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *starterset.StarterSetRegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
-				eventdriven.On(func(e *starterset.StarterSetNameRegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
-				eventdriven.On(func(e *starterset.StarterSetNameChangedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
-				eventdriven.On(func(e *starterset.StarterSetGrantDecksUnassignedEvent) eventdriven.Unit {
+				eventdriven.On(func(e *starterset.RegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.NameChangedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.GrantDecksUnassignedEvent) eventdriven.Unit {
 					return idUnit(e.StarterSetID)
 				}),
-				eventdriven.On(func(e *starterset.StarterSetGrantDecksAssignedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
-				eventdriven.On(func(e *starterset.StarterSetUnlockBoardsUnassignedEvent) eventdriven.Unit {
+				eventdriven.On(func(e *starterset.GrantDecksAssignedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.UnlockBoardsUnassignedEvent) eventdriven.Unit {
 					return idUnit(e.StarterSetID)
 				}),
-				eventdriven.On(func(e *starterset.StarterSetUnlockBoardsAssignedEvent) eventdriven.Unit {
+				eventdriven.On(func(e *starterset.UnlockBoardsAssignedEvent) eventdriven.Unit {
 					return idUnit(e.StarterSetID)
 				}),
-				eventdriven.On(func(e *starterset.StarterSetUnlockNPCAvatarsUnassignedEvent) eventdriven.Unit {
+				eventdriven.On(func(e *starterset.UnlockNPCAvatarsUnassignedEvent) eventdriven.Unit {
 					return idUnit(e.StarterSetID)
 				}),
-				eventdriven.On(func(e *starterset.StarterSetUnlockNPCAvatarsAssignedEvent) eventdriven.Unit {
+				eventdriven.On(func(e *starterset.UnlockNPCAvatarsAssignedEvent) eventdriven.Unit {
 					return idUnit(e.StarterSetID)
 				}),
-				eventdriven.On(func(e *starterset.StarterSetPublishedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
-				eventdriven.On(func(e *starterset.StarterSetRetiredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
-				eventdriven.On(func(e *starterset.StarterSetDeletedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.PublishedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.RetiredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.DeletedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
 				return applyStarterSet(ctx, starterSets, position, event)
@@ -363,7 +363,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 
 // 当て方は applyBoard と同じ
 func applyStarterSet(ctx context.Context, starterSets *repository.StarterSetWriter, position int64, event domain.Event) error {
-	if _, ok := event.(*starterset.StarterSetRegisteredEvent); ok {
+	if _, ok := event.(*starterset.RegisteredEvent); ok {
 		return starterSets.Upsert(ctx, readmodel.StarterSet{}.Evolve(position, event))
 	}
 	starterSetID, ok := starterSetIDOf(event)
@@ -384,27 +384,27 @@ func applyStarterSet(ctx context.Context, starterSets *repository.StarterSetWrit
 // 登録より後のスターターセットのイベントが指すセット（共通の口を持たせない理由は cardIDOf と同じ）
 func starterSetIDOf(event domain.Event) (starterset.ID, bool) {
 	switch e := event.(type) {
-	case *starterset.StarterSetNameRegisteredEvent:
+	case *starterset.NameRegisteredEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetNameChangedEvent:
+	case *starterset.NameChangedEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetGrantDecksUnassignedEvent:
+	case *starterset.GrantDecksUnassignedEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetGrantDecksAssignedEvent:
+	case *starterset.GrantDecksAssignedEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetUnlockBoardsUnassignedEvent:
+	case *starterset.UnlockBoardsUnassignedEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetUnlockBoardsAssignedEvent:
+	case *starterset.UnlockBoardsAssignedEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetUnlockNPCAvatarsUnassignedEvent:
+	case *starterset.UnlockNPCAvatarsUnassignedEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetUnlockNPCAvatarsAssignedEvent:
+	case *starterset.UnlockNPCAvatarsAssignedEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetPublishedEvent:
+	case *starterset.PublishedEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetRetiredEvent:
+	case *starterset.RetiredEvent:
 		return e.StarterSetID, true
-	case *starterset.StarterSetDeletedEvent:
+	case *starterset.DeletedEvent:
 		return e.StarterSetID, true
 	}
 	return 0, false
@@ -412,7 +412,7 @@ func starterSetIDOf(event domain.Event) (starterset.ID, bool) {
 
 // 当て方は applyBoard と同じ
 func applyNPCAvatar(ctx context.Context, npcAvatars *repository.NPCAvatarWriter, position int64, event domain.Event) error {
-	if _, ok := event.(*npcavatar.NPCAvatarRegisteredEvent); ok {
+	if _, ok := event.(*npcavatar.RegisteredEvent); ok {
 		return npcAvatars.Upsert(ctx, readmodel.NPCAvatar{}.Evolve(position, event))
 	}
 	npcAvatarID, ok := npcAvatarIDOf(event)
@@ -433,23 +433,23 @@ func applyNPCAvatar(ctx context.Context, npcAvatars *repository.NPCAvatarWriter,
 // 登録より後の NPC のアバターのイベントが指すアバター（共通の口を持たせない理由は cardIDOf と同じ）
 func npcAvatarIDOf(event domain.Event) (npcavatar.ID, bool) {
 	switch e := event.(type) {
-	case *npcavatar.NPCAvatarNameRegisteredEvent:
+	case *npcavatar.NameRegisteredEvent:
 		return e.NPCAvatarID, true
-	case *npcavatar.NPCAvatarNameChangedEvent:
+	case *npcavatar.NameChangedEvent:
 		return e.NPCAvatarID, true
-	case *npcavatar.NPCAvatarDecksUnassignedEvent:
+	case *npcavatar.DecksUnassignedEvent:
 		return e.NPCAvatarID, true
-	case *npcavatar.NPCAvatarDecksAssignedEvent:
+	case *npcavatar.DecksAssignedEvent:
 		return e.NPCAvatarID, true
-	case *npcavatar.NPCAvatarMindsetsUnassignedEvent:
+	case *npcavatar.MindsetsUnassignedEvent:
 		return e.NPCAvatarID, true
-	case *npcavatar.NPCAvatarMindsetsAssignedEvent:
+	case *npcavatar.MindsetsAssignedEvent:
 		return e.NPCAvatarID, true
-	case *npcavatar.NPCAvatarPublishedEvent:
+	case *npcavatar.PublishedEvent:
 		return e.NPCAvatarID, true
-	case *npcavatar.NPCAvatarRetiredEvent:
+	case *npcavatar.RetiredEvent:
 		return e.NPCAvatarID, true
-	case *npcavatar.NPCAvatarDeletedEvent:
+	case *npcavatar.DeletedEvent:
 		return e.NPCAvatarID, true
 	}
 	return 0, false

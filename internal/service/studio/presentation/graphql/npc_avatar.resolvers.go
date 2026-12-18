@@ -45,6 +45,8 @@ func (r *mutationResolver) RenameNpcAvatar(ctx context.Context, input model.Rena
 	switch {
 	case errors.Is(err, command.ErrNPCAvatarNotFound):
 		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrNPCAvatarDeleted):
+		return &model.NpcAvatarDeletedError{Message: "npc avatar deleted"}, nil
 	case errors.Is(err, command.ErrNPCAvatarNameAlreadyInUse):
 		return &model.NpcAvatarNameAlreadyInUseError{Message: "npc avatar name already in use"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -67,6 +69,8 @@ func (r *mutationResolver) SetNpcAvatarDecks(ctx context.Context, input model.Se
 	switch {
 	case errors.Is(err, command.ErrNPCAvatarNotFound):
 		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrNPCAvatarDeleted):
+		return &model.NpcAvatarDeletedError{Message: "npc avatar deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -87,6 +91,8 @@ func (r *mutationResolver) SetNpcAvatarMindsets(ctx context.Context, input model
 	switch {
 	case errors.Is(err, command.ErrNPCAvatarNotFound):
 		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrNPCAvatarDeleted):
+		return &model.NpcAvatarDeletedError{Message: "npc avatar deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -104,6 +110,8 @@ func (r *mutationResolver) DeleteNpcAvatar(ctx context.Context, input model.Dele
 	switch {
 	case errors.Is(err, command.ErrNPCAvatarNotFound):
 		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrNPCAvatarDeleted):
+		return &model.NpcAvatarDeletedError{Message: "npc avatar deleted"}, nil
 	case errors.Is(err, command.ErrNPCAvatarNotDraft):
 		return &model.NpcAvatarNotDraftError{Message: "npc avatar is not draft"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -123,6 +131,8 @@ func (r *mutationResolver) PublishNpcAvatar(ctx context.Context, input model.Pub
 	switch {
 	case errors.Is(err, command.ErrNPCAvatarNotFound):
 		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrNPCAvatarDeleted):
+		return &model.NpcAvatarDeletedError{Message: "npc avatar deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -140,6 +150,8 @@ func (r *mutationResolver) RetireNpcAvatar(ctx context.Context, input model.Reti
 	switch {
 	case errors.Is(err, command.ErrNPCAvatarNotFound):
 		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
+	case errors.Is(err, command.ErrNPCAvatarDeleted):
+		return &model.NpcAvatarDeletedError{Message: "npc avatar deleted"}, nil
 	case errors.Is(err, command.ErrInvalidNPCAvatarStatusTransition):
 		return &model.InvalidNpcAvatarStatusTransitionError{Message: "invalid npc avatar status transition"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
