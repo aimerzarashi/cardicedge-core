@@ -54,6 +54,8 @@ func (r *mutationResolver) RenameBoard(ctx context.Context, input model.RenameBo
 	switch {
 	case errors.Is(err, command.ErrBoardNotFound):
 		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrBoardDeleted):
+		return &model.BoardDeletedError{Message: "board deleted"}, nil
 	case errors.Is(err, command.ErrBoardNameAlreadyInUse):
 		return &model.BoardNameAlreadyInUseError{Message: "board name already in use"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -83,6 +85,8 @@ func (r *mutationResolver) ChangeBoardLayout(ctx context.Context, input model.Ch
 	switch {
 	case errors.Is(err, command.ErrBoardNotFound):
 		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrBoardDeleted):
+		return &model.BoardDeletedError{Message: "board deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -105,6 +109,8 @@ func (r *mutationResolver) ChangeBoardDefaultRules(ctx context.Context, input mo
 	switch {
 	case errors.Is(err, command.ErrBoardNotFound):
 		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrBoardDeleted):
+		return &model.BoardDeletedError{Message: "board deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -122,6 +128,8 @@ func (r *mutationResolver) DeleteBoard(ctx context.Context, input model.DeleteBo
 	switch {
 	case errors.Is(err, command.ErrBoardNotFound):
 		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrBoardDeleted):
+		return &model.BoardDeletedError{Message: "board deleted"}, nil
 	case errors.Is(err, command.ErrBoardNotDraft):
 		return &model.BoardNotDraftError{Message: "board is not draft"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -141,6 +149,8 @@ func (r *mutationResolver) PublishBoard(ctx context.Context, input model.Publish
 	switch {
 	case errors.Is(err, command.ErrBoardNotFound):
 		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrBoardDeleted):
+		return &model.BoardDeletedError{Message: "board deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -158,6 +168,8 @@ func (r *mutationResolver) RetireBoard(ctx context.Context, input model.RetireBo
 	switch {
 	case errors.Is(err, command.ErrBoardNotFound):
 		return &model.BoardNotFoundError{Message: "board not found"}, nil
+	case errors.Is(err, command.ErrBoardDeleted):
+		return &model.BoardDeletedError{Message: "board deleted"}, nil
 	case errors.Is(err, command.ErrInvalidBoardStatusTransition):
 		return &model.InvalidBoardStatusTransitionError{Message: "invalid board status transition"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):

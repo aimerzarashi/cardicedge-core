@@ -61,17 +61,13 @@ func (c *NPCDeckHandler) Register(ctx context.Context, nameValue string) (Change
 			if err != nil {
 				return ChangedNPCDeck{}, err
 			}
-			saved, err := domain.ExecuteBoundaryOnce(
-				ctx, c.store, npcdeck.NPCDeckRegisterBoundary(npcDeckID, name),
-				func(state npcdeck.NPCDeckRegisterState) ([]domain.Event, error) {
-					return npcdeck.DecideNPCDeckRegister(state, npcdeck.NPCDeckRegisterCommand{
-						NPCDeckID:              npcDeckID,
-						PublicID:               publicID,
-						Name:                   name,
-						RegisteredByOperatorID: operatorID,
-					}, c.now())
-				},
-			)
+			command := npcdeck.RegisterCommand{
+				NPCDeckID:              npcDeckID,
+				PublicID:               publicID,
+				Name:                   name,
+				RegisteredByOperatorID: operatorID,
+			}
+			saved, err := domain.ExecuteOnce(ctx, c.store, command, c.now())
 			if err != nil {
 				return ChangedNPCDeck{}, err
 			}
@@ -84,12 +80,12 @@ func (c *NPCDeckHandler) Register(ctx context.Context, nameValue string) (Change
 	return registered, nil
 }
 
-// 変える・消す操作は、どれも revision が画面で見た時点。無い・削除したなら ErrNPCDeckNotFound、その時点より後に、操作が書く境界で
-// この NPC のデッキが変わっていれば ErrRevisionConflict。変わらない操作（同じ名前等）は revision を進めない。
+// 変える・消す操作は、どれも revision が画面で見た時点。登録していなければ ErrNPCDeckNotFound、削除したなら ErrNPCDeckDeleted、
+// その時点より後に、操作が読むタグでこの NPC のデッキが変わっていれば ErrRevisionConflict。変わらない操作（同じ名前等）は revision を進めない。
 // 名前・枚数は状態によらず変えられる（core#223）
 
 // 名前を変える。入力の誤りは input.Errors、ほかの NPC のデッキが使っている名前は ErrNPCDeckNameAlreadyInUse。
-// 書くのは名簿のタグだけなので、枚数・状態の変更とは衝突しない
+// 読むのはライフサイクルと名簿のタグだけで、書くのは名簿のタグだけなので、枚数の変更とは衝突しない
 func (c *NPCDeckHandler) Rename(
 	ctx context.Context, id uuid.UUID, revision int64, nameValue string,
 ) (ChangedNPCDeck, error) {
@@ -101,16 +97,12 @@ func (c *NPCDeckHandler) Rename(
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, npcdeck.NPCDeckRenameBoundary(npcDeckID, name), revision,
-		func(state npcdeck.NPCDeckRenameState) ([]domain.Event, error) {
-			return npcdeck.DecideNPCDeckRename(state, npcdeck.NPCDeckRenameCommand{
-				NPCDeckID:           npcDeckID,
-				Name:                name,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcdeck.RenameCommand{
+		NPCDeckID:           npcDeckID,
+		Name:                name,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedNPCDeck{}, npcDeckError(err)
 	}
@@ -135,18 +127,14 @@ func (c *NPCDeckHandler) SetCardCounts(
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, npcdeck.NPCDeckSetCardCountsBoundary(npcDeckID, requested.setCardIDs()), revision,
-		func(state npcdeck.NPCDeckSetCardCountsState) ([]domain.Event, error) {
-			return npcdeck.DecideNPCDeckSetCardCounts(state, npcdeck.NPCDeckSetCardCountsCommand{
-				NPCDeckID:           npcDeckID,
-				Set:                 requested.set,
-				Remove:              requested.remove,
-				MatchSpec:           rules,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcdeck.SetCardCountsCommand{
+		NPCDeckID:           npcDeckID,
+		Set:                 requested.set,
+		Remove:              requested.remove,
+		MatchSpec:           rules,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if unavailable, ok := errors.AsType[*npcdeck.CardsUnavailableError](err); ok {
 		return ChangedNPCDeck{}, requested.unavailable(unavailable.CardIDs)
 	}
@@ -166,15 +154,8 @@ func (c *NPCDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision int
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, npcdeck.NPCDeckPublishBoundary(npcDeckID), revision,
-		func(state npcdeck.NPCDeckPublishState) ([]domain.Event, error) {
-			return npcdeck.DecideNPCDeckPublish(state, npcdeck.NPCDeckPublishCommand{
-				NPCDeckID:             npcDeckID,
-				PublishedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcdeck.PublishCommand{NPCDeckID: npcDeckID, PublishedByOperatorID: operatorID}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedNPCDeck{}, npcDeckError(err)
 	}
@@ -187,15 +168,8 @@ func (c *NPCDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision int6
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, npcdeck.NPCDeckRetireBoundary(npcDeckID), revision,
-		func(state npcdeck.NPCDeckRetireState) ([]domain.Event, error) {
-			return npcdeck.DecideNPCDeckRetire(state, npcdeck.NPCDeckRetireCommand{
-				NPCDeckID:           npcDeckID,
-				RetiredByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcdeck.RetireCommand{NPCDeckID: npcDeckID, RetiredByOperatorID: operatorID}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedNPCDeck{}, npcDeckError(err)
 	}
@@ -210,15 +184,8 @@ func (c *NPCDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision int6
 	if err != nil {
 		return err
 	}
-	_, executed := domain.ExecuteBoundarySince(
-		ctx, c.store, npcdeck.NPCDeckDeleteBoundary(npcDeckID), revision,
-		func(state npcdeck.NPCDeckDeleteState) ([]domain.Event, error) {
-			return npcdeck.DecideNPCDeckDelete(state, npcdeck.NPCDeckDeleteCommand{
-				NPCDeckID:           npcDeckID,
-				DeletedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := npcdeck.DeleteCommand{NPCDeckID: npcDeckID, DeletedByOperatorID: operatorID}
+	_, executed := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	return npcDeckError(executed)
 }
 
@@ -248,6 +215,8 @@ func npcDeckError(err error) error {
 	switch {
 	case errors.Is(err, npcdeck.ErrNPCDeckNotFound):
 		return ErrNPCDeckNotFound
+	case errors.Is(err, npcdeck.ErrNPCDeckDeleted):
+		return ErrNPCDeckDeleted
 	case errors.Is(err, npcdeck.ErrNameAlreadyRegistered):
 		return ErrNPCDeckNameAlreadyInUse
 	case errors.Is(err, npcdeck.ErrNotDraft):

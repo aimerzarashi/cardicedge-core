@@ -263,8 +263,14 @@ type BoardNameAlreadyInUseError {
   message: String!
 }
 
-"ボードが無い（削除したものを含む）"
+"ボードが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）"
 type BoardNotFoundError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"ボードはもう削除されている（既にあるボードを指す操作でだけ返す。削除した後は、どの操作も受け付けない）"
+type BoardDeletedError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
 }
@@ -441,6 +447,7 @@ union RenameBoardResult =
     RenameBoardSuccess
   | ValidationErrors
   | BoardNotFoundError
+  | BoardDeletedError
   | BoardNameAlreadyInUseError
   | RevisionConflictError
   | ForbiddenError
@@ -549,6 +556,7 @@ union ChangeBoardLayoutResult =
     ChangeBoardLayoutSuccess
   | ValidationErrors
   | BoardNotFoundError
+  | BoardDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -594,6 +602,7 @@ union ChangeBoardDefaultRulesResult =
     ChangeBoardDefaultRulesSuccess
   | ValidationErrors
   | BoardNotFoundError
+  | BoardDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -615,6 +624,7 @@ type DeleteBoardSuccess {
 union DeleteBoardResult =
     DeleteBoardSuccess
   | BoardNotFoundError
+  | BoardDeletedError
   | BoardNotDraftError
   | RevisionConflictError
   | ForbiddenError
@@ -639,6 +649,7 @@ type PublishBoardSuccess {
 union PublishBoardResult =
     PublishBoardSuccess
   | BoardNotFoundError
+  | BoardDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -662,6 +673,7 @@ type RetireBoardSuccess {
 union RetireBoardResult =
     RetireBoardSuccess
   | BoardNotFoundError
+  | BoardDeletedError
   | InvalidBoardStatusTransitionError
   | RevisionConflictError
   | ForbiddenError

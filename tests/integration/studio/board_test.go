@@ -604,7 +604,8 @@ func TestBoardMutations_ReturnRevisionConflictWhenBoardChangedAfterRevision(t *t
 		{name: "delete_after_rules", stale: rulesChanged, mutation: deleteBoardMutation, field: "deleteBoard"},
 		{name: "publish_after_status", stale: statusChanged, mutation: publishBoardMutation, field: "publishBoard"},
 		{name: "retire_after_status", stale: statusChanged, mutation: retireBoardMutation, field: "retireBoard"},
-		{name: "delete_after_status", stale: statusChanged, mutation: deleteBoardMutation, field: "deleteBoard"},
+		{name: "change_layout_after_status", stale: statusChanged, mutation: changeBoardLayoutMutation, field: "changeBoardLayout", extra: layout},
+		{name: "change_default_rules_after_status", stale: statusChanged, mutation: changeBoardDefaultRulesMutation, field: "changeBoardDefaultRules", extra: defaultRulesInput(6000, 0, 200, 50, 12, 2, 8, 150, 40)},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -902,4 +903,19 @@ func TestBoard_ShowsUnpairedTilesAsPublishProblemUntilPaired(t *testing.T) {
 	paired := changeBoardLayoutWithPairs(t, token, ref(unpaired), 3, 2, pairedTiles, connections, []map[string]any{boardPair(2, 0, 2, 1), boardPair(0, 1, 1, 1)})
 	require.Equal(t, "ChangeBoardLayoutSuccess", paired["__typename"])
 	require.Empty(t, waitBoard(t, token, paired["id"], paired["revision"])["publishProblems"])
+}
+
+// 削除したボードへの操作は、削除の前に見た revision でも、登録していない ID と分けて削除済みを返す
+func TestBoardMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	id := testhelper.UniqueID(t)
+	board := registerBoard(t, token, "草原-"+id)
+	require.Equal(t, "DeleteBoardSuccess", deleteBoard(t, token, board)["__typename"])
+
+	renamed := renameBoard(t, token, board, "砂漠-"+id)
+	published := publishBoard(t, token, board)
+
+	require.Equal(t, "BoardDeletedError", renamed["__typename"])
+	require.Equal(t, "BoardDeletedError", published["__typename"])
 }

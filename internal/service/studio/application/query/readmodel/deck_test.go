@@ -128,14 +128,14 @@ func TestDeck_NPCDeckEventsMakeRowLikeGrantDeck(t *testing.T) {
 	cardID := cardtest.ID(t, 1)
 
 	state := readmodel.Deck{}.
-		EvolveNPCDeck(5, &npcdeck.NPCDeckRegisteredEvent{EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, PublicID: publicID, RegisteredByOperatorID: by}).
-		EvolveNPCDeck(6, &npcdeck.NPCDeckNameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: npcdecktest.Name(t, "Fire"), NPCDeckID: deckID}).
-		EvolveNPCDeck(7, &npcdeck.NPCDeckCardCountsChangedEvent{
+		EvolveNPCDeck(5, &npcdeck.RegisteredEvent{EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, PublicID: publicID, RegisteredByOperatorID: by}).
+		EvolveNPCDeck(6, &npcdeck.NameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: npcdecktest.Name(t, "Fire"), NPCDeckID: deckID}).
+		EvolveNPCDeck(7, &npcdeck.CardCountsChangedEvent{
 			EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, ChangedByOperatorID: by,
-			Changes: []npcdeck.NPCDeckCardCountChange{{CardID: cardID, Delta: 2}},
+			Changes: []npcdeck.CardCountChange{{CardID: cardID, Delta: 2}},
 		}).
-		EvolveNPCDeck(8, &npcdeck.NPCDeckPublishedEvent{EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, PublishedByOperatorID: by})
-	deleted := state.EvolveNPCDeck(9, &npcdeck.NPCDeckDeletedEvent{EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, Name: npcdecktest.Name(t, "Fire"), DeletedByOperatorID: by})
+		EvolveNPCDeck(8, &npcdeck.PublishedEvent{EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, PublishedByOperatorID: by})
+	deleted := state.EvolveNPCDeck(9, &npcdeck.DeletedEvent{EventMeta: domain.NewEventMeta(at), NPCDeckID: deckID, Name: npcdecktest.Name(t, "Fire"), DeletedByOperatorID: by})
 
 	require.Equal(t, publicID, state.DeckID)
 	require.Equal(t, "fire", state.SortName)

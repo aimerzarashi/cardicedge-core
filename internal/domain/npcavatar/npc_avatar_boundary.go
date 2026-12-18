@@ -28,7 +28,7 @@ func NPCAvatarRegisterBoundary(npcAvatarID ID, name Name) domain.Boundary[NPCAva
 func NPCAvatarSetDecksBoundary(npcAvatarID ID, npcDeckIDs []npcdeck.ID) domain.Boundary[NPCAvatarSetDecksState] {
 	readTags := make([]domain.Tag, 0, len(npcDeckIDs))
 	for _, npcDeckID := range npcDeckIDs {
-		readTags = append(readTags, npcdeck.NPCDeckLifecycleTag(npcDeckID))
+		readTags = append(readTags, npcdeck.LifecycleTag(npcDeckID))
 	}
 	return domain.NewBoundary(
 		[]domain.Tag{NPCAvatarDecksSpecTag(npcAvatarID)}, readTags,
@@ -44,7 +44,7 @@ func NPCAvatarSetMindsetsBoundary(
 ) domain.Boundary[NPCAvatarSetMindsetsState] {
 	readTags := make([]domain.Tag, 0, len(npcMindsetIDs))
 	for _, npcMindsetID := range npcMindsetIDs {
-		readTags = append(readTags, npcmindset.NPCMindsetLifecycleTag(npcMindsetID))
+		readTags = append(readTags, npcmindset.LifecycleTag(npcMindsetID))
 	}
 	return domain.NewBoundary(
 		[]domain.Tag{NPCAvatarMindsetsSpecTag(npcAvatarID)}, readTags,

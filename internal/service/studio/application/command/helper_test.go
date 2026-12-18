@@ -137,7 +137,7 @@ func (d deckTest) loadGrantDeckName(t *testing.T, ctx context.Context, publicID 
 	return loadGrantDeckState(t, ctx, d, grantdeck.RenameCommand{GrantDeckID: d.grantDeckID(t, ctx, publicID), Name: name})
 }
 
-// first を 3 枚・second を 2 枚（合計 5 枚）入れて公開したNPC のデッキ
+// first を 3 枚・second を 2 枚（合計 5 枚）入れて公開した NPC のデッキ
 func (d deckTest) publishedNPCDeck(t *testing.T, ctx context.Context, first, second uuid.UUID) command.ChangedNPCDeck {
 	t.Helper()
 	registered, err := d.npcDecks.Register(ctx, uniqueCardName())
@@ -156,37 +156,35 @@ func (d deckTest) npcDeckID(t *testing.T, ctx context.Context, publicID uuid.UUI
 	return npcDeckID
 }
 
-// コマンドと同じく、コマンドの境界で読んで、状態と画面の revision と比べる位置を返す
-func loadNPCDeckState[S any](t *testing.T, ctx context.Context, d deckTest, publicID uuid.UUID, boundaryOf func(npcdeck.ID) domain.Boundary[S]) (S, int64) {
+// コマンドと同じく、コマンドのタグで読んで、状態と画面の revision と比べる位置を返す
+func loadNPCDeckState[S any](t *testing.T, ctx context.Context, d deckTest, command domain.Command[S]) (S, int64) {
 	t.Helper()
-	b := boundaryOf(d.npcDeckID(t, ctx, publicID))
-	loaded, err := d.store.Load(ctx, b.Tags()...)
+	loaded, err := d.store.Load(ctx, append(command.RevisionTags(), command.ReferenceTags()...)...)
 	require.NoError(t, err)
-	state, err := b.Evolve(loaded)
+	state, err := command.Evolve(loaded)
 	require.NoError(t, err)
-	return state, b.Position(loaded)
+	return state, domain.LastPositionOf(command.RevisionTags(), loaded)
 }
 
-func (d deckTest) loadNPCDeckCards(t *testing.T, ctx context.Context, publicID uuid.UUID) npcdeck.NPCDeckSetCardCountsState {
+func (d deckTest) loadNPCDeckCards(t *testing.T, ctx context.Context, publicID uuid.UUID) npcdeck.SetCardCountsState {
 	t.Helper()
-	state, _ := loadNPCDeckState(t, ctx, d, publicID, func(npcDeckID npcdeck.ID) domain.Boundary[npcdeck.NPCDeckSetCardCountsState] {
-		return npcdeck.NPCDeckSetCardCountsBoundary(npcDeckID, nil)
-	})
+	command := npcdeck.SetCardCountsCommand{NPCDeckID: d.npcDeckID(t, ctx, publicID)}
+	state, _ := loadNPCDeckState(t, ctx, d, command)
 	return state
 }
 
 func (d deckTest) loadNPCDeckStatus(t *testing.T, ctx context.Context, publicID uuid.UUID) npcdeck.Status {
 	t.Helper()
-	state, _ := loadNPCDeckState(t, ctx, d, publicID, npcdeck.NPCDeckPublishBoundary)
-	return state.Status
+	state, _ := loadNPCDeckState(t, ctx, d, npcdeck.PublishCommand{NPCDeckID: d.npcDeckID(t, ctx, publicID)})
+	registered, ok := state.Lifecycle.(npcdeck.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
-// 名前の変更の境界で読んだ今の名前と、名前のイベントの位置
-func (d deckTest) loadNPCDeckName(t *testing.T, ctx context.Context, publicID uuid.UUID, nameValue string) (npcdeck.NPCDeckRenameState, int64) {
+// 名前の変更のコマンドで読んだ今の名前と、名前のイベントの位置
+func (d deckTest) loadNPCDeckName(t *testing.T, ctx context.Context, publicID uuid.UUID, nameValue string) (npcdeck.RenameState, int64) {
 	t.Helper()
 	name, err := npcdeck.NewName(nameValue)
 	require.NoError(t, err)
-	return loadNPCDeckState(t, ctx, d, publicID, func(npcDeckID npcdeck.ID) domain.Boundary[npcdeck.NPCDeckRenameState] {
-		return npcdeck.NPCDeckRenameBoundary(npcDeckID, name)
-	})
+	return loadNPCDeckState(t, ctx, d, npcdeck.RenameCommand{NPCDeckID: d.npcDeckID(t, ctx, publicID), Name: name})
 }

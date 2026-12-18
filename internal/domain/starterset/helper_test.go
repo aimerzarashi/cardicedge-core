@@ -263,7 +263,7 @@ func registeredBoards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &board.BoardRegisteredEvent{BoardID: boardtest.ID(t, value)})
+		events = append(events, &board.RegisteredEvent{BoardID: boardtest.ID(t, value)})
 	}
 	return events
 }
@@ -272,7 +272,7 @@ func publishedBoards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	events := registeredBoards(t, values...)
 	for _, value := range values {
-		events = append(events, &board.BoardPublishedEvent{BoardID: boardtest.ID(t, value)})
+		events = append(events, &board.PublishedEvent{BoardID: boardtest.ID(t, value)})
 	}
 	return events
 }
@@ -281,7 +281,7 @@ func retiredBoards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &board.BoardRetiredEvent{BoardID: boardtest.ID(t, value)})
+		events = append(events, &board.RetiredEvent{BoardID: boardtest.ID(t, value)})
 	}
 	return events
 }

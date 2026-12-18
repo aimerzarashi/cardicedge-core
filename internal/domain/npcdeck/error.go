@@ -10,11 +10,13 @@ var (
 	ErrInvalidNPCDeckState     = errors.New("npc deck: invalid state")
 	ErrInvalidNPCDeckNameState = errors.New("npc deck: invalid name state")
 	ErrNameAlreadyRegistered   = errors.New("npc deck: name already registered")
-	// 登録していない・削除した NPC のデッキを操作しようとした
+	// 登録していない NPC のデッキを操作しようとした
 	ErrNPCDeckNotFound = errors.New("npc deck: not found")
-	ErrNameEmpty       = errors.New("npc deck: name is empty")
-	ErrNameTooLong     = errors.New("npc deck: name is too long")
-	ErrStatusUnknown   = errors.New("npc deck: unknown status")
+	// 削除した NPC のデッキを操作しようとした（登録していないのとは分ける。画面が「もう消えた」と「そんな ID は無い」を出し分けるため）
+	ErrNPCDeckDeleted = errors.New("npc deck: deleted")
+	ErrNameEmpty      = errors.New("npc deck: name is empty")
+	ErrNameTooLong    = errors.New("npc deck: name is too long")
+	ErrStatusUnknown  = errors.New("npc deck: unknown status")
 	// 準備中の NPC のデッキを使用不可にしようとした
 	ErrInvalidStatusTransition = errors.New("npc deck: invalid status transition")
 	// 準備中でない NPC のデッキを削除しようとした

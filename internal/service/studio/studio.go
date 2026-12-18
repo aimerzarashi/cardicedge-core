@@ -247,16 +247,16 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriber: subscribers.NPCDecks,
 			// 単位の決め方は grant_decks と同じ
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *npcdeck.NPCDeckRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
-				eventdriven.On(func(e *npcdeck.NPCDeckNameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
-				eventdriven.On(func(e *npcdeck.NPCDeckNameChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
-				eventdriven.On(func(e *npcdeck.NPCDeckCardCountsChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
-				eventdriven.On(func(e *npcdeck.NPCDeckPublishedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
-				eventdriven.On(func(e *npcdeck.NPCDeckRetiredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
-				eventdriven.On(func(e *npcdeck.NPCDeckDeletedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.RegisteredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.NameChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.CardCountsChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.PublishedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.RetiredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.DeletedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
-				if _, ok := event.(*npcdeck.NPCDeckRegisteredEvent); ok {
+				if _, ok := event.(*npcdeck.RegisteredEvent); ok {
 					return npcDecks.Upsert(ctx, readmodel.Deck{}.EvolveNPCDeck(position, event))
 				}
 				npcDeckID, ok := npcDeckIDOf(event)
@@ -272,14 +272,14 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriber: subscribers.Boards,
 			// 単位はボード。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *board.BoardRegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
-				eventdriven.On(func(e *board.BoardNameRegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
-				eventdriven.On(func(e *board.BoardNameChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
-				eventdriven.On(func(e *board.BoardLayoutChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
-				eventdriven.On(func(e *board.BoardDefaultRulesChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
-				eventdriven.On(func(e *board.BoardPublishedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
-				eventdriven.On(func(e *board.BoardRetiredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
-				eventdriven.On(func(e *board.BoardDeletedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.RegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.NameChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.LayoutChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.DefaultRulesChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.PublishedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.RetiredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.DeletedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
 				return applyBoard(ctx, boards, position, event)
@@ -289,18 +289,18 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriber: subscribers.NPCMindsets,
 			// 単位の決め方は boards と同じ
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *npcmindset.NPCMindsetRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
-				eventdriven.On(func(e *npcmindset.NPCMindsetNameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
-				eventdriven.On(func(e *npcmindset.NPCMindsetNameChangedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
-				eventdriven.On(func(e *npcmindset.NPCMindsetActionWeightsChangedEvent) eventdriven.Unit {
+				eventdriven.On(func(e *npcmindset.RegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.NameChangedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.ActionWeightsChangedEvent) eventdriven.Unit {
 					return idUnit(e.NPCMindsetID)
 				}),
-				eventdriven.On(func(e *npcmindset.NPCMindsetCriterionWeightsChangedEvent) eventdriven.Unit {
+				eventdriven.On(func(e *npcmindset.CriterionWeightsChangedEvent) eventdriven.Unit {
 					return idUnit(e.NPCMindsetID)
 				}),
-				eventdriven.On(func(e *npcmindset.NPCMindsetPublishedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
-				eventdriven.On(func(e *npcmindset.NPCMindsetRetiredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
-				eventdriven.On(func(e *npcmindset.NPCMindsetDeletedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.PublishedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.RetiredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.DeletedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
 				return applyNPCMindset(ctx, npcMindsets, position, event)
@@ -457,7 +457,7 @@ func npcAvatarIDOf(event domain.Event) (npcavatar.ID, bool) {
 
 // 当て方は applyBoard と同じ
 func applyNPCMindset(ctx context.Context, npcMindsets *repository.NPCMindsetWriter, position int64, event domain.Event) error {
-	if _, ok := event.(*npcmindset.NPCMindsetRegisteredEvent); ok {
+	if _, ok := event.(*npcmindset.RegisteredEvent); ok {
 		return npcMindsets.Upsert(ctx, readmodel.NPCMindset{}.Evolve(position, event))
 	}
 	npcMindsetID, ok := npcMindsetIDOf(event)
@@ -478,19 +478,19 @@ func applyNPCMindset(ctx context.Context, npcMindsets *repository.NPCMindsetWrit
 // 登録より後の思考パターンのイベントが指す思考パターン（共通の口を持たせない理由は cardIDOf と同じ）
 func npcMindsetIDOf(event domain.Event) (npcmindset.ID, bool) {
 	switch e := event.(type) {
-	case *npcmindset.NPCMindsetNameRegisteredEvent:
+	case *npcmindset.NameRegisteredEvent:
 		return e.NPCMindsetID, true
-	case *npcmindset.NPCMindsetNameChangedEvent:
+	case *npcmindset.NameChangedEvent:
 		return e.NPCMindsetID, true
-	case *npcmindset.NPCMindsetActionWeightsChangedEvent:
+	case *npcmindset.ActionWeightsChangedEvent:
 		return e.NPCMindsetID, true
-	case *npcmindset.NPCMindsetCriterionWeightsChangedEvent:
+	case *npcmindset.CriterionWeightsChangedEvent:
 		return e.NPCMindsetID, true
-	case *npcmindset.NPCMindsetPublishedEvent:
+	case *npcmindset.PublishedEvent:
 		return e.NPCMindsetID, true
-	case *npcmindset.NPCMindsetRetiredEvent:
+	case *npcmindset.RetiredEvent:
 		return e.NPCMindsetID, true
-	case *npcmindset.NPCMindsetDeletedEvent:
+	case *npcmindset.DeletedEvent:
 		return e.NPCMindsetID, true
 	}
 	return 0, false
@@ -499,7 +499,7 @@ func npcMindsetIDOf(event domain.Event) (npcmindset.ID, bool) {
 // 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrBoardNotProjected で止まり、受け箱に残る）。
 // 削除を当てたら行を消す
 func applyBoard(ctx context.Context, boards *repository.BoardWriter, position int64, event domain.Event) error {
-	if _, ok := event.(*board.BoardRegisteredEvent); ok {
+	if _, ok := event.(*board.RegisteredEvent); ok {
 		return boards.Upsert(ctx, readmodel.Board{}.Evolve(position, event))
 	}
 	boardID, ok := boardIDOf(event)
@@ -520,19 +520,19 @@ func applyBoard(ctx context.Context, boards *repository.BoardWriter, position in
 // 登録より後のボードのイベントが指すボード（共通の口を持たせない理由は cardIDOf と同じ）
 func boardIDOf(event domain.Event) (board.ID, bool) {
 	switch e := event.(type) {
-	case *board.BoardNameRegisteredEvent:
+	case *board.NameRegisteredEvent:
 		return e.BoardID, true
-	case *board.BoardNameChangedEvent:
+	case *board.NameChangedEvent:
 		return e.BoardID, true
-	case *board.BoardLayoutChangedEvent:
+	case *board.LayoutChangedEvent:
 		return e.BoardID, true
-	case *board.BoardDefaultRulesChangedEvent:
+	case *board.DefaultRulesChangedEvent:
 		return e.BoardID, true
-	case *board.BoardPublishedEvent:
+	case *board.PublishedEvent:
 		return e.BoardID, true
-	case *board.BoardRetiredEvent:
+	case *board.RetiredEvent:
 		return e.BoardID, true
-	case *board.BoardDeletedEvent:
+	case *board.DeletedEvent:
 		return e.BoardID, true
 	}
 	return 0, false
@@ -572,17 +572,17 @@ func grantDeckIDOf(event domain.Event) (grantdeck.ID, bool) {
 
 func npcDeckIDOf(event domain.Event) (npcdeck.ID, bool) {
 	switch e := event.(type) {
-	case *npcdeck.NPCDeckNameRegisteredEvent:
+	case *npcdeck.NameRegisteredEvent:
 		return e.NPCDeckID, true
-	case *npcdeck.NPCDeckNameChangedEvent:
+	case *npcdeck.NameChangedEvent:
 		return e.NPCDeckID, true
-	case *npcdeck.NPCDeckCardCountsChangedEvent:
+	case *npcdeck.CardCountsChangedEvent:
 		return e.NPCDeckID, true
-	case *npcdeck.NPCDeckPublishedEvent:
+	case *npcdeck.PublishedEvent:
 		return e.NPCDeckID, true
-	case *npcdeck.NPCDeckRetiredEvent:
+	case *npcdeck.RetiredEvent:
 		return e.NPCDeckID, true
-	case *npcdeck.NPCDeckDeletedEvent:
+	case *npcdeck.DeletedEvent:
 		return e.NPCDeckID, true
 	}
 	return 0, false

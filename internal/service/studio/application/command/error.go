@@ -33,11 +33,13 @@ var (
 	ErrInvalidGrantDeckStatusTransition = errors.New("command: invalid grant deck status transition")
 	// 無い・削除した NPC のデッキ
 	ErrNPCDeckNotFound                = errors.New("command: npc deck not found")
+	ErrNPCDeckDeleted                 = errors.New("command: npc deck deleted")
 	ErrNPCDeckNameAlreadyInUse        = errors.New("command: npc deck name already in use")
 	ErrNPCDeckNotDraft                = errors.New("command: npc deck is not draft")
 	ErrInvalidNPCDeckStatusTransition = errors.New("command: invalid npc deck status transition")
 	// 無い・削除した NPC の思考パターン
 	ErrNPCMindsetNotFound                = errors.New("command: npc mindset not found")
+	ErrNPCMindsetDeleted                 = errors.New("command: npc mindset deleted")
 	ErrNPCMindsetNameAlreadyInUse        = errors.New("command: npc mindset name already in use")
 	ErrNPCMindsetNotDraft                = errors.New("command: npc mindset is not draft")
 	ErrInvalidNPCMindsetStatusTransition = errors.New("command: invalid npc mindset status transition")
@@ -50,6 +52,7 @@ var (
 	ErrDefaultStudioRuleNotFound = errors.New("command: default studio rule not found")
 	// 無い・削除したボード
 	ErrBoardNotFound                = errors.New("command: board not found")
+	ErrBoardDeleted                 = errors.New("command: board deleted")
 	ErrBoardNameAlreadyInUse        = errors.New("command: board name already in use")
 	ErrBoardNotDraft                = errors.New("command: board is not draft")
 	ErrInvalidBoardStatusTransition = errors.New("command: invalid board status transition")

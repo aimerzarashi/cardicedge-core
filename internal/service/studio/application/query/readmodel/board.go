@@ -248,34 +248,34 @@ type BoardMetadata struct {
 func (state Board) Evolve(position int64, event domain.Event) Board {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *board.BoardRegisteredEvent:
+	case *board.RegisteredEvent:
 		state = registeredBoard(e, position, occurredAt)
-	case *board.BoardNameRegisteredEvent:
+	case *board.NameRegisteredEvent:
 		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが名簿の位置と比べるため）
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state.Metadata.Revision = position
-	case *board.BoardNameChangedEvent:
+	case *board.NameChangedEvent:
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *board.BoardLayoutChangedEvent:
+	case *board.LayoutChangedEvent:
 		state = state.layoutChanged(e).changed(position, occurredAt, e.ChangedByOperatorID)
-	case *board.BoardDefaultRulesChangedEvent:
+	case *board.DefaultRulesChangedEvent:
 		state.Metadata.DefaultRules = toBoardDefaultRules(e.DefaultRules)
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *board.BoardPublishedEvent:
+	case *board.PublishedEvent:
 		state = state.changeStatus(BoardStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *board.BoardRetiredEvent:
+	case *board.RetiredEvent:
 		state = state.changeStatus(BoardStatusRetired, position, occurredAt, e.RetiredByOperatorID)
-	case *board.BoardDeletedEvent:
+	case *board.DeletedEvent:
 		state.Deleted = true
 	}
 	return state
 }
 
 // 名前は名簿のイベントで入る（登録のイベントは名前を持たない）
-func registeredBoard(e *board.BoardRegisteredEvent, position int64, occurredAt time.Time) Board {
+func registeredBoard(e *board.RegisteredEvent, position int64, occurredAt time.Time) Board {
 	return Board{
 		BoardID: e.PublicID,
 		Status:  BoardStatusDraft,
@@ -291,7 +291,7 @@ func registeredBoard(e *board.BoardRegisteredEvent, position int64, occurredAt t
 }
 
 // 今の並びを集合にして差分を当て、並べ直す。行から読み直した状態にも当てられるよう、作業用の集合は状態に持たない
-func (state Board) layoutChanged(e *board.BoardLayoutChangedEvent) Board {
+func (state Board) layoutChanged(e *board.LayoutChangedEvent) Board {
 	tiles := make(map[BoardPosition]BoardTile, len(state.Metadata.Tiles))
 	for _, tile := range state.Metadata.Tiles {
 		tiles[tile.position()] = tile

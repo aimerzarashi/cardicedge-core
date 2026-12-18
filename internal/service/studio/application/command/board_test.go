@@ -33,7 +33,7 @@ func TestBoardHandler_RegisterMakesAnEmptyDraftUnderTheName(t *testing.T) {
 	require.Empty(t, layout.Layout.Tiles())
 	require.Empty(t, layout.Layout.Connections())
 	require.Equal(t, board.InitialDefaultRules(), b.loadDefaultRules(t, ctx, registered.ID).DefaultRules)
-	require.Equal(t, board.StatusDraft, b.loadLifecycle(t, ctx, registered.ID).Status)
+	require.Equal(t, board.StatusDraft, b.loadStatus(t, ctx, registered.ID))
 	nameState := b.loadName(t, ctx, b.resolve(t, ctx, registered.ID), name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -438,7 +438,7 @@ func TestBoardHandler_ChangesThePublishedBoard(t *testing.T) {
 	require.NoError(t, renameErr)
 	require.NoError(t, layoutErr)
 	require.NoError(t, rulesErr)
-	require.Equal(t, board.StatusPublished, b.loadLifecycle(t, ctx, registered.ID).Status)
+	require.Equal(t, board.StatusPublished, b.loadStatus(t, ctx, registered.ID))
 }
 
 func TestBoardHandler_ChangeDefaultRulesSavesAllValues(t *testing.T) {
@@ -532,7 +532,7 @@ func TestBoardHandler_PublishDoesNotCheckTheLayout(t *testing.T) {
 	_, publishErr := b.handler.Publish(ctx, registered.ID, registered.Revision)
 
 	require.NoError(t, publishErr)
-	require.Equal(t, board.StatusPublished, b.loadLifecycle(t, ctx, registered.ID).Status)
+	require.Equal(t, board.StatusPublished, b.loadStatus(t, ctx, registered.ID))
 }
 
 func TestBoardHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
@@ -553,7 +553,7 @@ func TestBoardHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
 	require.Equal(t, published, again)
 	require.Greater(t, retired.Revision, published.Revision)
 	require.Greater(t, republished.Revision, retired.Revision)
-	require.Equal(t, board.StatusPublished, b.loadLifecycle(t, ctx, registered.ID).Status)
+	require.Equal(t, board.StatusPublished, b.loadStatus(t, ctx, registered.ID))
 }
 
 func TestBoardHandler_RetireRejectsDraft(t *testing.T) {
@@ -567,7 +567,7 @@ func TestBoardHandler_RetireRejectsDraft(t *testing.T) {
 	require.ErrorIs(t, retireErr, command.ErrInvalidBoardStatusTransition)
 }
 
-// 削除すると以後の操作は見つからないになり、名前はほかのボードが使える
+// 削除すると以後の操作は、画面が削除の前に見た revision でも削除済みになり、名前はほかのボードが使える
 func TestBoardHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	b := newBoardTest(t, ctx, 1, 32)
@@ -578,18 +578,18 @@ func TestBoardHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testing.T)
 	require.NoError(t, err)
 
 	require.NoError(t, b.handler.Delete(ctx, registered.ID, changed.Revision))
-	_, renameErr := b.handler.Rename(ctx, registered.ID, changed.Revision+100, uniqueCardName())
-	_, layoutErr := b.handler.ChangeLayout(ctx, registered.ID, changed.Revision+100, publishableLayoutInput())
-	_, rulesErr := b.handler.ChangeDefaultRules(ctx, registered.ID, changed.Revision+100, command.NewBoardDefaultRulesInput(5000, 0, 200, 50, 12, 2, 8, 100, 40))
-	_, publishErr := b.handler.Publish(ctx, registered.ID, changed.Revision+100)
-	deleteErr := b.handler.Delete(ctx, registered.ID, changed.Revision+100)
+	_, renameErr := b.handler.Rename(ctx, registered.ID, changed.Revision, uniqueCardName())
+	_, layoutErr := b.handler.ChangeLayout(ctx, registered.ID, changed.Revision, publishableLayoutInput())
+	_, rulesErr := b.handler.ChangeDefaultRules(ctx, registered.ID, changed.Revision, command.NewBoardDefaultRulesInput(5000, 0, 200, 50, 12, 2, 8, 100, 40))
+	_, publishErr := b.handler.Publish(ctx, registered.ID, changed.Revision)
+	deleteErr := b.handler.Delete(ctx, registered.ID, changed.Revision)
 	_, reuseErr := b.handler.Register(ctx, name)
 
-	require.ErrorIs(t, renameErr, command.ErrBoardNotFound)
-	require.ErrorIs(t, layoutErr, command.ErrBoardNotFound)
-	require.ErrorIs(t, rulesErr, command.ErrBoardNotFound)
-	require.ErrorIs(t, publishErr, command.ErrBoardNotFound)
-	require.ErrorIs(t, deleteErr, command.ErrBoardNotFound)
+	require.ErrorIs(t, renameErr, command.ErrBoardDeleted)
+	require.ErrorIs(t, layoutErr, command.ErrBoardDeleted)
+	require.ErrorIs(t, rulesErr, command.ErrBoardDeleted)
+	require.ErrorIs(t, publishErr, command.ErrBoardDeleted)
+	require.ErrorIs(t, deleteErr, command.ErrBoardDeleted)
 	require.NoError(t, reuseErr)
 }
 
@@ -697,33 +697,35 @@ func (b boardTest) resolve(t *testing.T, ctx context.Context, publicID uuid.UUID
 }
 
 // コマンドと同じく、レイアウトのタグで読む
-func (b boardTest) loadLayout(t *testing.T, ctx context.Context, publicID uuid.UUID) board.BoardChangeLayoutState {
+func (b boardTest) loadLayout(t *testing.T, ctx context.Context, publicID uuid.UUID) board.ChangeLayoutState {
 	t.Helper()
-	return loadBoardState(t, ctx, b, publicID, board.BoardChangeLayoutBoundary)
+	state, _ := loadBoardState(t, ctx, b, board.ChangeLayoutCommand{BoardID: b.resolve(t, ctx, publicID)})
+	return state
 }
 
 // コマンドと同じく、既定のルールのタグで読む
-func (b boardTest) loadDefaultRules(t *testing.T, ctx context.Context, publicID uuid.UUID) board.BoardChangeDefaultRulesState {
+func (b boardTest) loadDefaultRules(t *testing.T, ctx context.Context, publicID uuid.UUID) board.ChangeDefaultRulesState {
 	t.Helper()
-	return loadBoardState(t, ctx, b, publicID, board.BoardChangeDefaultRulesBoundary)
+	state, _ := loadBoardState(t, ctx, b, board.ChangeDefaultRulesCommand{BoardID: b.resolve(t, ctx, publicID)})
+	return state
 }
 
 // コマンドと同じく、ライフサイクルの状態のタグで読む
-func (b boardTest) loadLifecycle(t *testing.T, ctx context.Context, publicID uuid.UUID) board.BoardPublishState {
+func (b boardTest) loadStatus(t *testing.T, ctx context.Context, publicID uuid.UUID) board.Status {
 	t.Helper()
-	return loadBoardState(t, ctx, b, publicID, board.BoardPublishBoundary)
+	state, _ := loadBoardState(t, ctx, b, board.PublishCommand{BoardID: b.resolve(t, ctx, publicID)})
+	registered, ok := state.Lifecycle.(board.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
-func loadBoardState[S any](
-	t *testing.T, ctx context.Context, b boardTest, publicID uuid.UUID, boundaryOf func(board.ID) domain.Boundary[S],
-) S {
+func loadBoardState[S any](t *testing.T, ctx context.Context, b boardTest, command domain.Command[S]) (S, int64) {
 	t.Helper()
-	boardBoundary := boundaryOf(b.resolve(t, ctx, publicID))
-	loaded, err := b.store.Load(ctx, boardBoundary.Tags()...)
+	loaded, err := b.store.Load(ctx, append(command.RevisionTags(), command.ReferenceTags()...)...)
 	require.NoError(t, err)
-	state, err := boardBoundary.Evolve(loaded)
+	state, err := command.Evolve(loaded)
 	require.NoError(t, err)
-	return state
+	return state, domain.LastPositionOf(command.RevisionTags(), loaded)
 }
 
 type boardNameInfo struct {
@@ -731,17 +733,13 @@ type boardNameInfo struct {
 	Position int64
 }
 
-// コマンドと同じく、ボードの名前のタグと 1 つの名前のタグで名簿を読む。Position はこのボードの名前のイベントの最後の位置
+// コマンドと同じく、ボードの名前のタグと 1 つの名前のタグで名簿を読む。Position はこのボードの revision のタグの最後の位置
 func (b boardTest) loadName(t *testing.T, ctx context.Context, boardID board.ID, nameValue string) boardNameInfo {
 	t.Helper()
 	name, err := board.NewName(nameValue)
 	require.NoError(t, err)
-	nameBoundary := board.BoardRenameBoundary(boardID, name)
-	loaded, err := b.store.Load(ctx, nameBoundary.Tags()...)
-	require.NoError(t, err)
-	state, err := nameBoundary.Evolve(loaded)
-	require.NoError(t, err)
-	return boardNameInfo{Current: state.Current, Position: nameBoundary.Position(loaded)}
+	state, position := loadBoardState(t, ctx, b, board.RenameCommand{BoardID: boardID, Name: name})
+	return boardNameInfo{Current: state.Current, Position: position}
 }
 
 // 土地には火属性を付ける（属性を確かめないテストで、属性の誤りが出ないように）

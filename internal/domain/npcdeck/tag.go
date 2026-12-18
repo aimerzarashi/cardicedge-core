@@ -7,29 +7,29 @@ import (
 )
 
 var (
-	npcDeckSpecTagType      = domain.NewTagType("NPCDeckSpecTag")
-	npcDeckLifecycleTagType = domain.NewTagType("NPCDeckLifecycleTag")
-	npcDeckNameTagType      = domain.NewTagType("NPCDeckNameTag")
-	npcDeckNameOwnerTagType = domain.NewTagType("NPCDeckNameOwnerTag")
+	specTagType      = domain.NewTagType("NPCDeckSpecTag")
+	lifecycleTagType = domain.NewTagType("NPCDeckLifecycleTag")
+	nameTagType      = domain.NewTagType("NPCDeckNameTag")
+	nameOwnerTagType = domain.NewTagType("NPCDeckNameOwnerTag")
 )
 
 // NPC のデッキ 1 つの性能（カードの構成）の判断の境界。ライフサイクルの状態と分ける理由は card.SpecTag と同じ
-func NPCDeckSpecTag(npcDeckID ID) domain.Tag {
-	return domain.NewTag(npcDeckSpecTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
+func SpecTag(npcDeckID ID) domain.Tag {
+	return domain.NewTag(specTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
 }
 
 // NPC のデッキ 1 つのライフサイクルの状態（準備中・公開中・使用不可）の判断の境界
-func NPCDeckLifecycleTag(npcDeckID ID) domain.Tag {
-	return domain.NewTag(npcDeckLifecycleTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
+func LifecycleTag(npcDeckID ID) domain.Tag {
+	return domain.NewTag(lifecycleTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
 }
 
 // 名前の名簿のうち、1 つの名前の判断の境界。比べ方をそろえた名前を値にする（card.NameTag と同じ理由）
-func NPCDeckNameTag(name Name) domain.Tag {
-	return domain.NewTag(npcDeckNameTagType, domain.NewTagValue(domain.NormalizeName(name.String())))
+func NameTag(name Name) domain.Tag {
+	return domain.NewTag(nameTagType, domain.NewTagValue(domain.NormalizeName(name.String())))
 }
 
 // 名前の名簿のうち、1 つのNPC のデッキが持つ名前の判断の境界。性能・ライフサイクルの状態のタグと分けるのは、枚数・状態の変更と
 // 名前の変更を衝突させず、互いの revision も古くしないため（card.NameOwnerTag と同じ）
-func NPCDeckNameOwnerTag(npcDeckID ID) domain.Tag {
-	return domain.NewTag(npcDeckNameOwnerTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
+func NameOwnerTag(npcDeckID ID) domain.Tag {
+	return domain.NewTag(nameOwnerTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
 }
