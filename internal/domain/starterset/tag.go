@@ -46,12 +46,12 @@ func StarterSetPublicationTag() domain.Tag {
 	return domain.NewTag(starterSetPublicationTagType, publicationTagValue)
 }
 
-// 名前の名簿のうち、1 つの名前の判断の境界。比べ方をそろえた名前を値にする（card.CardNameTag と同じ理由）
+// 名前の名簿のうち、1 つの名前の判断の境界。比べ方をそろえた名前を値にする（card.NameTag と同じ理由）
 func StarterSetNameTag(name Name) domain.Tag {
 	return domain.NewTag(starterSetNameTagType, domain.NewTagValue(domain.NormalizeName(name.String())))
 }
 
-// 名前の名簿のうち、1 つのスターターセットが持つ名前の判断の境界。割り当て・ライフサイクルの状態のタグと分ける理由は card.CardNameOwnerTag と同じ
+// 名前の名簿のうち、1 つのスターターセットが持つ名前の判断の境界。割り当て・ライフサイクルの状態のタグと分ける理由は card.NameOwnerTag と同じ
 func StarterSetNameOwnerTag(starterSetID ID) domain.Tag {
 	return domain.NewTag(starterSetNameOwnerTagType, domain.NewTagValue(strconv.FormatInt(starterSetID.Int64(), 10)))
 }

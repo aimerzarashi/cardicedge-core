@@ -81,7 +81,7 @@ func unavailableCards(state NPCDeckSetCardCountsState, set map[card.ID]card.Deck
 	return unavailable
 }
 
-// 公開・使用不可はカードの構成を見ない（card.DecideCardPublish と同じ）
+// 公開・使用不可はカードの構成を見ない（card.DecidePublish と同じ）
 func DecideNPCDeckPublish(state NPCDeckPublishState, cmd NPCDeckPublishCommand, now time.Time) ([]domain.Event, error) {
 	_, changed, err := state.Status.Publish()
 	if err != nil || !changed {

@@ -35,7 +35,7 @@ func EvolveNPCDeckSetCardCounts(
 	}
 	statuses := make(map[card.ID]card.Status, len(cardIDs))
 	for _, cardID := range cardIDs {
-		status, registered, statusErr := card.EvolveCardLifecycleStatus(cardID, events)
+		status, registered, statusErr := card.EvolveLifecycleStatus(cardID, events)
 		if statusErr != nil {
 			return NPCDeckSetCardCountsState{}, statusErr
 		}

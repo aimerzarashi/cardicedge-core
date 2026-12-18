@@ -16,7 +16,7 @@ var operatorEmailRegisteredEventName = domain.NewEventName("OperatorEmailRegiste
 func (*OperatorEmailRegisteredEvent) isOperatorEvent() {}
 
 // オペレーターのタグを付けないのは、オペレーターの判断がアドレスを使わず、名簿の操作とオペレーターの操作を衝突させないため
-func (e *OperatorEmailRegisteredEvent) Tags() []domain.Tag {
+func (e *OperatorEmailRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{OperatorEmailTag(e.Email)}
 }
 

@@ -23,7 +23,7 @@ var operatorRegisteredEventName = domain.NewEventName("OperatorRegisteredEvent")
 
 func (*OperatorRegisteredEvent) isOperatorEvent() {}
 
-func (e *OperatorRegisteredEvent) Tags() []domain.Tag {
+func (e *OperatorRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{OperatorLifecycleTag(e.OperatorID)}
 }
 

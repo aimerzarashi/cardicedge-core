@@ -19,6 +19,7 @@ import (
 
 func TestCard_RegisteredAndNameEventsMakeDraftRowOfTheKind(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	unregistered := card.Unregistered{}
 	tests := map[string]struct {
 		decide   func(card.ID, uuid.UUID, operator.ID) ([]domain.Event, error)
 		cardType readmodel.CardType
@@ -28,21 +29,21 @@ func TestCard_RegisteredAndNameEventsMakeDraftRowOfTheKind(t *testing.T) {
 	}{
 		"creature": {
 			decide: func(cardID card.ID, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
-				return card.DecideCardRegisterCreature(card.CardRegisterCreatureState{}, card.CardRegisterCreatureCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}, at)
+				return card.RegisterCreatureCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}.Decide(card.RegisterCreatureState{Lifecycle: unregistered}, at)
 			},
 			cardType: readmodel.CardTypeCreature,
 			creature: &readmodel.CreatureMetadata{Elements: []string{"neutral"}, Attack: 10, HitPoints: 10, ItemRestrictions: []string{}, PlacementRestrictions: []string{}, Effects: []readmodel.EffectMetadata{}},
 		},
 		"item": {
 			decide: func(cardID card.ID, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
-				return card.DecideCardRegisterItem(card.CardRegisterItemState{}, card.CardRegisterItemCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}, at)
+				return card.RegisterItemCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}.Decide(card.RegisterItemState{Lifecycle: unregistered}, at)
 			},
 			cardType: readmodel.CardTypeItem,
 			item:     &readmodel.ItemMetadata{Category: "weapon", Effects: []readmodel.EffectMetadata{}},
 		},
 		"spell": {
 			decide: func(cardID card.ID, publicID uuid.UUID, by operator.ID) ([]domain.Event, error) {
-				return card.DecideCardRegisterSpell(card.CardRegisterSpellState{}, card.CardRegisterSpellCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}, at)
+				return card.RegisterSpellCommand{CardID: cardID, PublicID: publicID, RegisteredByOperatorID: by}.Decide(card.RegisterSpellState{Lifecycle: unregistered}, at)
 			},
 			cardType: readmodel.CardTypeSpell,
 			spell:    &readmodel.SpellMetadata{},
@@ -93,8 +94,8 @@ func TestCard_EvolvesStatusFromPublishedAndRetired(t *testing.T) {
 	retiredAt := publishedAt.Add(time.Hour)
 	registered := registeredCreatureRow(t, registeredAt)
 
-	afterPublished := registered.Evolve(7, &card.CardPublishedEvent{EventMeta: domain.NewEventMeta(publishedAt), CardID: cardtest.ID(t, 1), PublishedByOperatorID: mustOperatorID(t, 11)})
-	afterRetired := afterPublished.Evolve(9, &card.CardRetiredEvent{EventMeta: domain.NewEventMeta(retiredAt), CardID: cardtest.ID(t, 1), RetiredByOperatorID: mustOperatorID(t, 12)})
+	afterPublished := registered.Evolve(7, &card.PublishedEvent{EventMeta: domain.NewEventMeta(publishedAt), CardID: cardtest.ID(t, 1), PublishedByOperatorID: mustOperatorID(t, 11)})
+	afterRetired := afterPublished.Evolve(9, &card.RetiredEvent{EventMeta: domain.NewEventMeta(retiredAt), CardID: cardtest.ID(t, 1), RetiredByOperatorID: mustOperatorID(t, 12)})
 
 	require.Equal(t, readmodel.CardStatusPublished, afterPublished.Status)
 	require.Equal(t, readmodel.CardStatusPublished, afterPublished.Metadata.Status)
@@ -118,8 +119,8 @@ func TestCard_EvolvesSpecFromCostAndRarityChanged(t *testing.T) {
 	meta := domain.NewEventMeta(changedAt)
 
 	after := registeredCreatureRow(t, registeredAt).
-		Evolve(7, &card.CardCostChangedEvent{EventMeta: meta, CardID: cardtest.ID(t, 1), Cost: cardtest.Cost(t, 30), ChangedByOperatorID: mustOperatorID(t, 11)}).
-		Evolve(8, &card.CardRarityChangedEvent{EventMeta: meta, CardID: cardtest.ID(t, 1), Rarity: rare, ChangedByOperatorID: mustOperatorID(t, 12)})
+		Evolve(7, &card.CostChangedEvent{EventMeta: meta, CardID: cardtest.ID(t, 1), Cost: cardtest.Cost(t, 30), ChangedByOperatorID: mustOperatorID(t, 11)}).
+		Evolve(8, &card.RarityChangedEvent{EventMeta: meta, CardID: cardtest.ID(t, 1), Rarity: rare, ChangedByOperatorID: mustOperatorID(t, 12)})
 
 	require.Equal(t, 30, after.Metadata.Cost)
 	require.Equal(t, "rare", after.Metadata.Rarity)
@@ -133,7 +134,7 @@ func TestCard_EvolvesNameFromNameChanged(t *testing.T) {
 	changedAt := registeredAt.Add(time.Hour)
 
 	after := registeredCreatureRow(t, registeredAt).
-		Evolve(7, &card.CardNameChangedEvent{EventMeta: domain.NewEventMeta(changedAt), CardID: cardtest.ID(t, 1), Name: cardtest.Name(t, "Ｗyrm"), ChangedByOperatorID: mustOperatorID(t, 11)})
+		Evolve(7, &card.NameChangedEvent{EventMeta: domain.NewEventMeta(changedAt), CardID: cardtest.ID(t, 1), Name: cardtest.Name(t, "Ｗyrm"), ChangedByOperatorID: mustOperatorID(t, 11)})
 
 	require.Equal(t, "Ｗyrm", after.Metadata.Name)
 	require.Equal(t, "wyrm", after.SortName)
@@ -155,11 +156,13 @@ func TestCard_EvolvesCreatureSpecFromCreatureChanges(t *testing.T) {
 	)
 
 	after := registered.
-		Evolve(7, &card.CardCreatureElementsChangedEvent{EventMeta: meta, CardID: cardID, Elements: cardtest.CreatureElements(t, "wind", "fire"), ChangedByOperatorID: by}).
-		Evolve(8, &card.CardCreatureStatsChangedEvent{EventMeta: meta, CardID: cardID, Attack: cardtest.Attack(t, 30), HitPoints: cardtest.HitPoints(t, 50), ChangedByOperatorID: by}).
-		Evolve(9, &card.CardCreatureItemRestrictionsChangedEvent{EventMeta: meta, CardID: cardID, ItemRestrictions: cardtest.ItemRestrictions(t, "armor", "scroll"), ChangedByOperatorID: by}).
-		Evolve(10, &card.CardCreaturePlacementRestrictionsChangedEvent{EventMeta: meta, CardID: cardID, PlacementRestrictions: cardtest.PlacementRestrictions(t, "fire"), ChangedByOperatorID: by}).
-		Evolve(11, &card.CardCreatureEffectsChangedEvent{EventMeta: meta, CardID: cardID, Effects: effects, ChangedByOperatorID: by})
+		Evolve(7, &card.CreatureElementsChangedEvent{EventMeta: meta, CardID: cardID, Elements: cardtest.CreatureElements(t, "wind", "fire"), ChangedByOperatorID: by}).
+		Evolve(8, &card.CreatureStatsChangedEvent{EventMeta: meta, CardID: cardID, Attack: cardtest.Attack(t, 30), HitPoints: cardtest.HitPoints(t, 50), ChangedByOperatorID: by}).
+		Evolve(9, &card.CreatureRestrictionsChangedEvent{
+			EventMeta: meta, CardID: cardID, ItemRestrictions: cardtest.ItemRestrictions(t, "armor", "scroll"),
+			PlacementRestrictions: cardtest.PlacementRestrictions(t, "fire"), ChangedByOperatorID: by,
+		}).
+		Evolve(10, &card.CreatureEffectsChangedEvent{EventMeta: meta, CardID: cardID, Effects: effects, ChangedByOperatorID: by})
 
 	empty := &readmodel.EmptyEffectMetadata{}
 	// 効果はすべての種類が、domain と同じ形の metadata になる（game との約束。core#178）
@@ -180,24 +183,25 @@ func TestCard_EvolvesCreatureSpecFromCreatureChanges(t *testing.T) {
 			{ForbidMovement: empty},
 		},
 	}, after.Metadata.Creature)
-	require.Equal(t, int64(11), after.Metadata.Revision)
+	require.Equal(t, int64(10), after.Metadata.Revision)
 	// 前の状態の値を書き換えない（投影が途中の状態を持ち回るため）
 	require.Equal(t, &readmodel.CreatureMetadata{Elements: []string{"neutral"}, Attack: 10, HitPoints: 10, ItemRestrictions: []string{}, PlacementRestrictions: []string{}, Effects: []readmodel.EffectMetadata{}}, registered.Metadata.Creature)
 }
 
 func TestCard_EvolvesItemSpecFromItemChanges(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	unregistered := card.Unregistered{}
 	meta := domain.NewEventMeta(at.Add(time.Hour))
 	cardID := cardtest.ID(t, 1)
 	by := mustOperatorID(t, 11)
-	registeredEvents, err := card.DecideCardRegisterItem(card.CardRegisterItemState{}, card.CardRegisterItemCommand{CardID: cardID, PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}, at)
+	registeredEvents, err := card.RegisterItemCommand{CardID: cardID, PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}.Decide(card.RegisterItemState{Lifecycle: unregistered}, at)
 	require.NoError(t, err)
 	registered := readmodel.Card{}.Evolve(5, registeredEvents[0])
 	effects := effecttest.Effects(t, effecttest.AttackOverride(t, 30), effect.NewNullifyOpponentTerrainEffect(), effecttest.AttackMultiplier(t, 150, "water", "fire"))
 
 	after := registered.
-		Evolve(7, &card.CardItemCategoryChangedEvent{EventMeta: meta, CardID: cardID, Category: cardtest.ItemCategory(t, "scroll"), ChangedByOperatorID: by}).
-		Evolve(8, &card.CardItemEffectsChangedEvent{EventMeta: meta, CardID: cardID, Effects: effects, ChangedByOperatorID: by})
+		Evolve(7, &card.ItemCategoryChangedEvent{EventMeta: meta, CardID: cardID, Category: cardtest.ItemCategory(t, "scroll"), ChangedByOperatorID: by}).
+		Evolve(8, &card.ItemEffectsChangedEvent{EventMeta: meta, CardID: cardID, Effects: effects, ChangedByOperatorID: by})
 
 	require.Equal(t, &readmodel.ItemMetadata{Category: "scroll", Effects: []readmodel.EffectMetadata{
 		{AttackOverride: &readmodel.RangeEffectMetadata{Minimum: 30, Maximum: 30}},
@@ -213,14 +217,15 @@ func TestCard_EvolvesItemSpecFromItemChanges(t *testing.T) {
 
 func TestCard_EvolvesSpellEffectFromEffectChanged(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
+	unregistered := card.Unregistered{}
 	cardID := cardtest.ID(t, 1)
-	registeredEvents, err := card.DecideCardRegisterSpell(card.CardRegisterSpellState{}, card.CardRegisterSpellCommand{CardID: cardID, PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}, at)
+	registeredEvents, err := card.RegisterSpellCommand{CardID: cardID, PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}.Decide(card.RegisterSpellState{Lifecycle: unregistered}, at)
 	require.NoError(t, err)
 	registered := readmodel.Card{}.Evolve(5, registeredEvents[0])
 	count, err := effect.NewDrawCount(2)
 	require.NoError(t, err)
 
-	after := registered.Evolve(7, &card.CardSpellEffectChangedEvent{
+	after := registered.Evolve(7, &card.SpellEffectChangedEvent{
 		EventMeta: domain.NewEventMeta(at.Add(time.Hour)), CardID: cardID, Effect: effect.NewDrawCardsSpellEffect(count), ChangedByOperatorID: mustOperatorID(t, 11),
 	})
 
@@ -261,12 +266,13 @@ func TestSpellMetadata_EffectJSONMatchesTheDomainEffect(t *testing.T) {
 // 位置 5 で登録し、位置 6 で名前を付けたクリーチャーの行
 func registeredCreatureRow(t *testing.T, at time.Time) readmodel.Card {
 	t.Helper()
-	events, err := card.DecideCardRegisterCreature(card.CardRegisterCreatureState{}, card.CardRegisterCreatureCommand{CardID: cardtest.ID(t, 1), PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}, at)
+	unregistered := card.Unregistered{}
+	events, err := card.RegisterCreatureCommand{CardID: cardtest.ID(t, 1), PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}.Decide(card.RegisterCreatureState{Lifecycle: unregistered}, at)
 	require.NoError(t, err)
 	return readmodel.Card{}.Evolve(5, events[0]).Evolve(6, cardNameRegistered(t, "Dragon", at))
 }
 
-func cardNameRegistered(t *testing.T, name string, at time.Time) *card.CardNameRegisteredEvent {
+func cardNameRegistered(t *testing.T, name string, at time.Time) *card.NameRegisteredEvent {
 	t.Helper()
-	return &card.CardNameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: cardtest.Name(t, name), CardID: cardtest.ID(t, 1)}
+	return &card.NameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: cardtest.Name(t, name), CardID: cardtest.ID(t, 1)}
 }

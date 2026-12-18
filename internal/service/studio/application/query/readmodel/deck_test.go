@@ -24,8 +24,8 @@ func TestDeck_GrantDeckRegisteredAndNameEventsMakeEmptyDraftRow(t *testing.T) {
 	deckID := grantdecktest.ID(t, 1)
 
 	state := readmodel.Deck{}.
-		EvolveGrantDeck(5, &grantdeck.GrantDeckRegisteredEvent{EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, PublicID: publicID, RegisteredByOperatorID: by}).
-		EvolveGrantDeck(6, &grantdeck.GrantDeckNameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: grantdecktest.Name(t, "Ｓtarter"), GrantDeckID: deckID})
+		EvolveGrantDeck(5, &grantdeck.RegisteredEvent{EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, PublicID: publicID, RegisteredByOperatorID: by}).
+		EvolveGrantDeck(6, &grantdeck.NameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: grantdecktest.Name(t, "Ｓtarter"), GrantDeckID: deckID})
 
 	require.Equal(t, publicID, state.DeckID)
 	require.Equal(t, "starter", state.SortName)
@@ -46,14 +46,14 @@ func TestDeck_GrantDeckCardCountsChangedAddsDeltasAndDropsZero(t *testing.T) {
 	first, second := cardtest.ID(t, 1), cardtest.ID(t, 2)
 	changer := mustOperatorID(t, 11)
 	registered := registeredGrantDeck(t, deckID, at)
-	added := registered.EvolveGrantDeck(7, &grantdeck.GrantDeckCardCountsChangedEvent{
+	added := registered.EvolveGrantDeck(7, &grantdeck.CardCountsChangedEvent{
 		EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, ChangedByOperatorID: changer,
-		Changes: []grantdeck.GrantDeckCardCountChange{{CardID: first, Delta: 3}, {CardID: second, Delta: 2}},
+		Changes: []grantdeck.CardCountChange{{CardID: first, Delta: 3}, {CardID: second, Delta: 2}},
 	})
 
-	changed := added.EvolveGrantDeck(8, &grantdeck.GrantDeckCardCountsChangedEvent{
+	changed := added.EvolveGrantDeck(8, &grantdeck.CardCountsChangedEvent{
 		EventMeta: domain.NewEventMeta(later), GrantDeckID: deckID, ChangedByOperatorID: changer,
-		Changes: []grantdeck.GrantDeckCardCountChange{{CardID: first, Delta: -3}, {CardID: second, Delta: 1}},
+		Changes: []grantdeck.CardCountChange{{CardID: first, Delta: -3}, {CardID: second, Delta: 1}},
 	})
 
 	require.Equal(t, map[card.ID]int{first: 3, second: 2}, added.Cards)
@@ -75,7 +75,7 @@ func TestDeck_GrantDeckLaterEventsAdvanceRevision(t *testing.T) {
 		name   string
 	}{
 		"name_changed": {
-			event: &grantdeck.GrantDeckNameChangedEvent{
+			event: &grantdeck.NameChangedEvent{
 				EventMeta: domain.NewEventMeta(later), PreviousName: grantdecktest.Name(t, "Starter"), Name: grantdecktest.Name(t, "Ｂasic"),
 				GrantDeckID: deckID, ChangedByOperatorID: by,
 			},
@@ -83,12 +83,12 @@ func TestDeck_GrantDeckLaterEventsAdvanceRevision(t *testing.T) {
 			name:   "Ｂasic",
 		},
 		"published": {
-			event:  &grantdeck.GrantDeckPublishedEvent{EventMeta: domain.NewEventMeta(later), GrantDeckID: deckID, PublishedByOperatorID: by},
+			event:  &grantdeck.PublishedEvent{EventMeta: domain.NewEventMeta(later), GrantDeckID: deckID, PublishedByOperatorID: by},
 			status: readmodel.DeckStatusPublished,
 			name:   "Starter",
 		},
 		"retired": {
-			event:  &grantdeck.GrantDeckRetiredEvent{EventMeta: domain.NewEventMeta(later), GrantDeckID: deckID, RetiredByOperatorID: by},
+			event:  &grantdeck.RetiredEvent{EventMeta: domain.NewEventMeta(later), GrantDeckID: deckID, RetiredByOperatorID: by},
 			status: readmodel.DeckStatusRetired,
 			name:   "Starter",
 		},
@@ -112,7 +112,7 @@ func TestDeck_GrantDeckDeletedMarksRowDeleted(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	deckID := grantdecktest.ID(t, 1)
 
-	state := registeredGrantDeck(t, deckID, at).EvolveGrantDeck(9, &grantdeck.GrantDeckDeletedEvent{
+	state := registeredGrantDeck(t, deckID, at).EvolveGrantDeck(9, &grantdeck.DeletedEvent{
 		EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, Name: grantdecktest.Name(t, "Starter"), DeletedByOperatorID: mustOperatorID(t, 10),
 	})
 
@@ -149,6 +149,6 @@ func TestDeck_NPCDeckEventsMakeRowLikeGrantDeck(t *testing.T) {
 func registeredGrantDeck(t *testing.T, deckID grantdeck.ID, at time.Time) readmodel.Deck {
 	t.Helper()
 	return readmodel.Deck{}.
-		EvolveGrantDeck(5, &grantdeck.GrantDeckRegisteredEvent{EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}).
-		EvolveGrantDeck(6, &grantdeck.GrantDeckNameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: grantdecktest.Name(t, "Starter"), GrantDeckID: deckID})
+		EvolveGrantDeck(5, &grantdeck.RegisteredEvent{EventMeta: domain.NewEventMeta(at), GrantDeckID: deckID, PublicID: uuid.New(), RegisteredByOperatorID: mustOperatorID(t, 10)}).
+		EvolveGrantDeck(6, &grantdeck.NameRegisteredEvent{EventMeta: domain.NewEventMeta(at), Name: grantdecktest.Name(t, "Starter"), GrantDeckID: deckID})
 }

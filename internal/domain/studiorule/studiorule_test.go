@@ -30,9 +30,9 @@ func TestDecideStudioRuleRegister_TagsTheRuleWithLifecycleAndBoardSpec(t *testin
 	require.ElementsMatch(
 		t,
 		[]domain.Tag{studiorule.StudioRuleLifecycleTag(f.id), studiorule.StudioRuleBoardSpecTag(f.id)},
-		events[0].Tags(),
+		events[0].WriteTags(),
 	)
-	require.Equal(t, []domain.Tag{studiorule.StudioRuleNameTag(name(t, "デフォルト"))}, events[1].Tags())
+	require.Equal(t, []domain.Tag{studiorule.StudioRuleNameTag(name(t, "デフォルト"))}, events[1].WriteTags())
 }
 
 // 発行した ID のルールがもう登録されているのは、ID の使い回し（コードの誤り）
@@ -73,7 +73,7 @@ func TestDecideStudioRuleChangeBoardSpec_RecordsUnderBoardSpecTagOnly(t *testing
 	require.Equal(t, []domain.Event{&studiorule.StudioRuleBoardSpecChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), StudioRuleID: f.id, BoardSpec: cmd.Spec, ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{studiorule.StudioRuleBoardSpecTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{studiorule.StudioRuleBoardSpecTag(f.id)}, events[0].WriteTags())
 }
 
 func TestDecideStudioRuleChangeBoardSpec_MakesNoEventForSameSpec(t *testing.T) {

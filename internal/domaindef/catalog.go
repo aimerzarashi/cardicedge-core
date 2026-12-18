@@ -74,8 +74,8 @@ var Types = Catalog{
 				{ID: 1307, Name: "CardRarityChangedEvent"},
 				{ID: 1308, Name: "CardCreatureElementsChangedEvent"},
 				{ID: 1309, Name: "CardCreatureStatsChangedEvent"},
-				{ID: 1310, Name: "CardCreatureItemRestrictionsChangedEvent"},
-				{ID: 1311, Name: "CardCreaturePlacementRestrictionsChangedEvent"},
+				// 1311 は空き。アイテム制限と配置制限の変更を 1 つのイベントにまとめた（リリース前。core#229）
+				{ID: 1310, Name: "CardCreatureRestrictionsChangedEvent"},
 				{ID: 1312, Name: "CardCreatureEffectsChangedEvent"},
 				{ID: 1313, Name: "CardItemCategoryChangedEvent"},
 				{ID: 1314, Name: "CardItemEffectsChangedEvent"},

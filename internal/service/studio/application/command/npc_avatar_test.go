@@ -243,7 +243,7 @@ func TestNPCAvatarHandler_SetDecksConflictsWithTheNewDeckRetiredBeforeSaving(t *
 	deckIDs := a.npcDeckIDs(t, ctx, deck.ID)
 	cmd := npcavatar.NPCAvatarSetDecksCommand{NPCAvatarID: npcAvatarID, NPCDeckIDs: deckIDs}
 
-	_, saveErr := domain.ExecuteOnce(
+	_, saveErr := domain.ExecuteBoundaryOnce(
 		ctx, a.store, npcavatar.NPCAvatarSetDecksBoundary(npcAvatarID, deckIDs),
 		func(state npcavatar.NPCAvatarSetDecksState) ([]domain.Event, error) {
 			_, retireErr := a.npcDecks.Retire(ctx, deck.ID, deckPublished.Revision)

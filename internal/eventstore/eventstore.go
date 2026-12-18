@@ -47,7 +47,7 @@ type tagRow struct {
 // イベントを保存したログ（1 イベント 1 行）。確定のあとに出す（取り消された保存を記録に残さないため）。
 // InfoContext にするのは、OpenTelemetry の文脈を ctx に載せたときトレース ID が付くようにするため
 func logSaved(ctx context.Context, eventID int64, event domain.Event) {
-	tags := tagStrings(event.Tags())
+	tags := tagStrings(event.WriteTags())
 	occurredAt := event.GetMeta().OccurredAt
 	rdb.AfterCommit(ctx, func(ctx context.Context) {
 		slog.InfoContext(ctx, "eventstore: event saved",
@@ -135,7 +135,7 @@ func (s *Store) assignTagVersions(versions domain.Versions, events []domain.Even
 	recordedTags := make([][]domain.RecordedTag, len(events))
 	var rows []tagRow
 	for i, event := range events {
-		for _, tag := range event.Tags() {
+		for _, tag := range event.WriteTags() {
 			version, ok := last[tag]
 			if !ok {
 				version, ok = versions[tag]
@@ -301,7 +301,7 @@ func tagVersionsOf(ctx context.Context, exec rdb.Executor, eventIDs []int64) (ma
 
 // タグはイベントの型が中身から決めるので、イベントの Tags() と保存したタグの行は一致する。行が無いのは壊れた記録
 func (s *Store) recordedTagsOf(eventID int64, event domain.Event, versions map[eventTagKey]int64) ([]domain.RecordedTag, error) {
-	tags := event.Tags()
+	tags := event.WriteTags()
 	recorded := make([]domain.RecordedTag, 0, len(tags))
 	for _, tag := range tags {
 		tagTypeID, err := s.registry.TagTypeID(tag.Type)

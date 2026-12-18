@@ -29,7 +29,7 @@ var npcAvatarRegisteredEventName = domain.NewEventName("NPCAvatarRegisteredEvent
 
 func (*NPCAvatarRegisteredEvent) isNPCAvatarEvent() {}
 
-func (e *NPCAvatarRegisteredEvent) Tags() []domain.Tag {
+func (e *NPCAvatarRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCAvatarDecksSpecTag(e.NPCAvatarID), NPCAvatarMindsetsSpecTag(e.NPCAvatarID), NPCAvatarLifecycleTag(e.NPCAvatarID)}
 }
 
@@ -62,7 +62,7 @@ var npcAvatarDecksUnassignedEventName = domain.NewEventName("NPCAvatarDecksUnass
 
 func (*NPCAvatarDecksUnassignedEvent) isNPCAvatarEvent() {}
 
-func (e *NPCAvatarDecksUnassignedEvent) Tags() []domain.Tag {
+func (e *NPCAvatarDecksUnassignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCAvatarDecksSpecTag(e.NPCAvatarID)}
 }
 
@@ -94,7 +94,7 @@ var npcAvatarDecksAssignedEventName = domain.NewEventName("NPCAvatarDecksAssigne
 
 func (*NPCAvatarDecksAssignedEvent) isNPCAvatarEvent() {}
 
-func (e *NPCAvatarDecksAssignedEvent) Tags() []domain.Tag {
+func (e *NPCAvatarDecksAssignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCAvatarDecksSpecTag(e.NPCAvatarID)}
 }
 
@@ -126,7 +126,7 @@ var npcAvatarMindsetsUnassignedEventName = domain.NewEventName("NPCAvatarMindset
 
 func (*NPCAvatarMindsetsUnassignedEvent) isNPCAvatarEvent() {}
 
-func (e *NPCAvatarMindsetsUnassignedEvent) Tags() []domain.Tag {
+func (e *NPCAvatarMindsetsUnassignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCAvatarMindsetsSpecTag(e.NPCAvatarID)}
 }
 
@@ -158,7 +158,7 @@ var npcAvatarMindsetsAssignedEventName = domain.NewEventName("NPCAvatarMindsetsA
 
 func (*NPCAvatarMindsetsAssignedEvent) isNPCAvatarEvent() {}
 
-func (e *NPCAvatarMindsetsAssignedEvent) Tags() []domain.Tag {
+func (e *NPCAvatarMindsetsAssignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCAvatarMindsetsSpecTag(e.NPCAvatarID)}
 }
 
@@ -188,7 +188,7 @@ var npcAvatarPublishedEventName = domain.NewEventName("NPCAvatarPublishedEvent")
 
 func (*NPCAvatarPublishedEvent) isNPCAvatarEvent() {}
 
-func (e *NPCAvatarPublishedEvent) Tags() []domain.Tag {
+func (e *NPCAvatarPublishedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCAvatarLifecycleTag(e.NPCAvatarID)}
 }
 
@@ -218,7 +218,7 @@ var npcAvatarRetiredEventName = domain.NewEventName("NPCAvatarRetiredEvent")
 
 func (*NPCAvatarRetiredEvent) isNPCAvatarEvent() {}
 
-func (e *NPCAvatarRetiredEvent) Tags() []domain.Tag {
+func (e *NPCAvatarRetiredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCAvatarLifecycleTag(e.NPCAvatarID)}
 }
 
@@ -251,7 +251,7 @@ var npcAvatarDeletedEventName = domain.NewEventName("NPCAvatarDeletedEvent")
 
 func (*NPCAvatarDeletedEvent) isNPCAvatarEvent() {}
 
-func (e *NPCAvatarDeletedEvent) Tags() []domain.Tag {
+func (e *NPCAvatarDeletedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		NPCAvatarDecksSpecTag(e.NPCAvatarID), NPCAvatarMindsetsSpecTag(e.NPCAvatarID), NPCAvatarLifecycleTag(e.NPCAvatarID),
 		NPCAvatarNameTag(e.Name), NPCAvatarNameOwnerTag(e.NPCAvatarID),

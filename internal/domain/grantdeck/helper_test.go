@@ -63,7 +63,7 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	recorded := make([]domain.RecordedEvent, len(history))
 	for i, event := range history {
 		var tags []domain.RecordedTag
-		for _, tag := range event.Tags() {
+		for _, tag := range event.WriteTags() {
 			last[tag]++
 			tags = append(tags, domain.RecordedTag{Tag: tag, Version: last[tag]})
 		}
@@ -72,30 +72,37 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	return recorded
 }
 
-// Load と同じく、境界のタグのどれかを持つイベントだけを返す
-func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+// Load と同じく、コマンドが読むタグのどれかを持つイベントだけを返す
+func load[S any](command domain.Command[S], history ...domain.Event) []domain.RecordedEvent {
+	readTags := slices.Concat(command.RevisionTags(), command.ReferenceTags())
 	var events []domain.RecordedEvent
 	for _, recorded := range recordedEvents(history...) {
-		if slices.ContainsFunc(recorded.Event.Tags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(readTags, tag) }) {
 			events = append(events, recorded)
 		}
 	}
 	return events
 }
 
-func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
+func evolve[S any](t *testing.T, command domain.Command[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := b.Evolve(load(b, history...))
+	state, err := command.Evolve(load(command, history...))
 	require.NoError(t, err)
 	return state
 }
 
-// history の後に、境界を読んで判断する（判断の誤りを確かめるテストは、evolve で作った状態を Decide に直接渡す）
-func decide[S, C any](t *testing.T, b domain.Boundary[S], decideFunc func(S, C, time.Time) ([]domain.Event, error), cmd C, history ...domain.Event) []domain.Event {
+// history の後に、コマンドが読んで判断する（判断の誤りを確かめるテストは decideError）
+func decide[S any](t *testing.T, command domain.Command[S], history ...domain.Event) []domain.Event {
 	t.Helper()
-	events, err := decideFunc(evolve(t, b, history...), cmd, changedAt)
+	events, err := command.Decide(evolve(t, command, history...), changedAt)
 	require.NoError(t, err)
 	return events
+}
+
+func decideError[S any](t *testing.T, command domain.Command[S], history ...domain.Event) error {
+	t.Helper()
+	_, err := command.Decide(evolve(t, command, history...), changedAt)
+	return err
 }
 
 func then(history []domain.Event, events []domain.Event) []domain.Event {
@@ -105,10 +112,14 @@ func then(history []domain.Event, events []domain.Event) []domain.Event {
 // 登録した後の記録（登録と名前の登録の 2 つのイベント）
 func (f fixture) register(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	deckName := grantdecktest.Name(t, name)
-	return decide(t, grantdeck.GrantDeckRegisterBoundary(f.id, deckName), grantdeck.DecideGrantDeckRegister, grantdeck.GrantDeckRegisterCommand{
-		GrantDeckID: f.id, PublicID: publicID, Name: deckName, RegisteredByOperatorID: f.operatorID,
-	}, history...)
+	return decide(t, f.registerCommand(t, name), history...)
+}
+
+func (f fixture) registerCommand(t *testing.T, name string) grantdeck.RegisterCommand {
+	t.Helper()
+	return grantdeck.RegisterCommand{
+		GrantDeckID: f.id, PublicID: publicID, Name: grantdecktest.Name(t, name), RegisteredByOperatorID: f.operatorID,
+	}
 }
 
 func (f fixture) draft(t *testing.T) []domain.Event {
@@ -122,34 +133,61 @@ func (f fixture) published(t *testing.T) []domain.Event {
 	return then(history, f.publish(t, history...))
 }
 
+// 削除した後の記録
+func (f fixture) deleted(t *testing.T) []domain.Event {
+	t.Helper()
+	history := f.draft(t)
+	return then(history, f.delete(t, history...))
+}
+
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, grantdeck.GrantDeckPublishBoundary(f.id), grantdeck.DecideGrantDeckPublish, grantdeck.GrantDeckPublishCommand{GrantDeckID: f.id, PublishedByOperatorID: f.operatorID}, history...)
+	return decide(t, f.publishCommand(), history...)
+}
+
+func (f fixture) publishCommand() grantdeck.PublishCommand {
+	return grantdeck.PublishCommand{GrantDeckID: f.id, PublishedByOperatorID: f.operatorID}
 }
 
 func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, grantdeck.GrantDeckRetireBoundary(f.id), grantdeck.DecideGrantDeckRetire, grantdeck.GrantDeckRetireCommand{GrantDeckID: f.id, RetiredByOperatorID: f.operatorID}, history...)
+	return decide(t, f.retireCommand(), history...)
+}
+
+func (f fixture) retireCommand() grantdeck.RetireCommand {
+	return grantdeck.RetireCommand{GrantDeckID: f.id, RetiredByOperatorID: f.operatorID}
 }
 
 func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, grantdeck.GrantDeckDeleteBoundary(f.id), grantdeck.DecideGrantDeckDelete, grantdeck.GrantDeckDeleteCommand{GrantDeckID: f.id, DeletedByOperatorID: f.operatorID}, history...)
+	return decide(t, f.deleteCommand(), history...)
+}
+
+func (f fixture) deleteCommand() grantdeck.DeleteCommand {
+	return grantdeck.DeleteCommand{GrantDeckID: f.id, DeletedByOperatorID: f.operatorID}
 }
 
 func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	deckName := grantdecktest.Name(t, name)
-	return decide(t, grantdeck.GrantDeckRenameBoundary(f.id, deckName), grantdeck.DecideGrantDeckRename, grantdeck.GrantDeckRenameCommand{GrantDeckID: f.id, Name: deckName, ChangedByOperatorID: f.operatorID}, history...)
+	return decide(t, f.renameCommand(t, name), history...)
+}
+
+func (f fixture) renameCommand(t *testing.T, name string) grantdeck.RenameCommand {
+	t.Helper()
+	return grantdeck.RenameCommand{GrantDeckID: f.id, Name: grantdecktest.Name(t, name), ChangedByOperatorID: f.operatorID}
 }
 
 func (f fixture) status(t *testing.T, history ...domain.Event) grantdeck.Status {
 	t.Helper()
-	return evolve(t, grantdeck.GrantDeckPublishBoundary(f.id), history...).Status
+	lifecycle, err := grantdeck.EvolveLifecycle(f.id, recordedEvents(history...))
+	require.NoError(t, err)
+	registered, ok := lifecycle.(grantdeck.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
 // cards はカードの ID → 枚数
-func (f fixture) setCountsCommand(t *testing.T, cards map[int64]int, remove ...int64) grantdeck.GrantDeckSetCardCountsCommand {
+func (f fixture) setCountsCommand(t *testing.T, cards map[int64]int, remove ...int64) grantdeck.SetCardCountsCommand {
 	t.Helper()
 	set := map[card.ID]card.DeckQuantity{}
 	for cardID, value := range cards {
@@ -159,27 +197,17 @@ func (f fixture) setCountsCommand(t *testing.T, cards map[int64]int, remove ...i
 	for _, cardID := range remove {
 		removed = append(removed, cardtest.ID(t, cardID))
 	}
-	return grantdeck.GrantDeckSetCardCountsCommand{GrantDeckID: f.id, Set: set, Remove: removed, MatchSpec: f.matchSpec, ChangedByOperatorID: f.operatorID}
+	return grantdeck.SetCardCountsCommand{GrantDeckID: f.id, Set: set, Remove: removed, MatchSpec: f.matchSpec, ChangedByOperatorID: f.operatorID}
 }
 
-// コマンドを動かす側と同じく、枚数を決めるカードを読むタグにした境界
-func (f fixture) setCountsBoundary(cmd grantdeck.GrantDeckSetCardCountsCommand) domain.Boundary[grantdeck.GrantDeckSetCardCountsState] {
-	cardIDs := make([]card.ID, 0, len(cmd.Set))
-	for cardID := range cmd.Set {
-		cardIDs = append(cardIDs, cardID)
-	}
-	slices.Sort(cardIDs)
-	return grantdeck.GrantDeckSetCardCountsBoundary(f.id, cardIDs)
-}
-
-func (f fixture) setCounts(t *testing.T, cmd grantdeck.GrantDeckSetCardCountsCommand, history ...domain.Event) []domain.Event {
+func (f fixture) setCounts(t *testing.T, command grantdeck.SetCardCountsCommand, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, f.setCountsBoundary(cmd), grantdeck.DecideGrantDeckSetCardCounts, cmd, history...)
+	return decide(t, command, history...)
 }
 
 func (f fixture) cards(t *testing.T, history ...domain.Event) map[card.ID]card.DeckQuantity {
 	t.Helper()
-	return evolve(t, grantdeck.GrantDeckSetCardCountsBoundary(f.id, nil), history...).Cards
+	return evolve(t, f.setCountsCommand(t, nil), history...).Cards
 }
 
 // カードの記録（ライフサイクルのタグに書く登録と公開・使用不可）。配布デッキの判断はライフサイクルの状態だけを読む
@@ -187,7 +215,7 @@ func registeredCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &card.CardCreatureRegisteredEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.CreatureRegisteredEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }
@@ -196,7 +224,7 @@ func publishedCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	events := registeredCards(t, values...)
 	for _, value := range values {
-		events = append(events, &card.CardPublishedEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.PublishedEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }
@@ -205,7 +233,7 @@ func retiredCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &card.CardRetiredEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.RetiredEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }

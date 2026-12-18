@@ -50,6 +50,8 @@ func (r *mutationResolver) RenameGrantDeck(ctx context.Context, input model.Rena
 	switch {
 	case errors.Is(err, command.ErrGrantDeckNotFound):
 		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrGrantDeckDeleted):
+		return &model.GrantDeckDeletedError{Message: "grant deck deleted"}, nil
 	case errors.Is(err, command.ErrGrantDeckNameAlreadyInUse):
 		return &model.GrantDeckNameAlreadyInUseError{Message: "grant deck name already in use"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -72,6 +74,8 @@ func (r *mutationResolver) SetGrantDeckCardCounts(ctx context.Context, input mod
 	switch {
 	case errors.Is(err, command.ErrGrantDeckNotFound):
 		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrGrantDeckDeleted):
+		return &model.GrantDeckDeletedError{Message: "grant deck deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -89,6 +93,8 @@ func (r *mutationResolver) DeleteGrantDeck(ctx context.Context, input model.Dele
 	switch {
 	case errors.Is(err, command.ErrGrantDeckNotFound):
 		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrGrantDeckDeleted):
+		return &model.GrantDeckDeletedError{Message: "grant deck deleted"}, nil
 	case errors.Is(err, command.ErrGrantDeckNotDraft):
 		return &model.GrantDeckNotDraftError{Message: "grant deck is not draft"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
@@ -108,6 +114,8 @@ func (r *mutationResolver) PublishGrantDeck(ctx context.Context, input model.Pub
 	switch {
 	case errors.Is(err, command.ErrGrantDeckNotFound):
 		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrGrantDeckDeleted):
+		return &model.GrantDeckDeletedError{Message: "grant deck deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -125,6 +133,8 @@ func (r *mutationResolver) RetireGrantDeck(ctx context.Context, input model.Reti
 	switch {
 	case errors.Is(err, command.ErrGrantDeckNotFound):
 		return &model.GrantDeckNotFoundError{Message: "grant deck not found"}, nil
+	case errors.Is(err, command.ErrGrantDeckDeleted):
+		return &model.GrantDeckDeletedError{Message: "grant deck deleted"}, nil
 	case errors.Is(err, command.ErrInvalidGrantDeckStatusTransition):
 		return &model.InvalidGrantDeckStatusTransitionError{Message: "invalid grant deck status transition"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):

@@ -153,7 +153,7 @@ func RetryOnConflict[T any](ctx context.Context, attempt func() (T, error)) (T, 
 // 1 回分の流れ（読む → 比べる → Evolve → Decide → 保存）は、ここに上から順に書く（ExecuteOnce と共通の関数に切り出すと、
 // 比べるところで別の関数に飛び、1 回の流れが 1 か所で読めなかったため。2026-12-14 オーナー）。
 // 返すのは新しい revision（保存した最後のイベントの位置。変わらない操作なら seen のまま）
-func ExecuteSince[S any](
+func ExecuteBoundarySince[S any](
 	ctx context.Context, store EventStore, b Boundary[S], seen int64,
 	decide func(state S) ([]Event, error),
 ) (int64, error) {
@@ -192,12 +192,12 @@ func ExecuteSince[S any](
 // 画面の revision と比べずに実行する（ログインでの紐づけ等、画面を通らない操作）。ExecuteOnce を、保存の衝突でやり直すだけ。
 // 上限まで衝突し続ければ ErrConflict を返す（比べる revision が無いので「先に変えられた」にはしない）。
 // decide は読み直すたびに呼ばれるので、判断の結果を外に渡すときは、最後に呼ばれたときの値を使う
-func Execute[S any](
+func ExecuteBoundary[S any](
 	ctx context.Context, store EventStore, b Boundary[S],
 	decide func(state S) ([]Event, error),
 ) error {
 	_, err := RetryOnConflict(ctx, func() ([]RecordedEvent, error) {
-		return ExecuteOnce(ctx, store, b, decide)
+		return ExecuteBoundaryOnce(ctx, store, b, decide)
 	})
 	return err
 }
@@ -205,7 +205,7 @@ func Execute[S any](
 // 境界を 1 回読み、判断して保存する（やり直さない）。ID の発行と同じ取引で読んで保存する登録のように、
 // やり直しを取引の外で囲む操作が直接使う。decide がイベントを返さなければ保存しない。
 // 返すのは保存したイベント（保存しなければ空。登録の結果と revision を作るため）
-func ExecuteOnce[S any](
+func ExecuteBoundaryOnce[S any](
 	ctx context.Context, store EventStore, b Boundary[S],
 	decide func(state S) ([]Event, error),
 ) ([]RecordedEvent, error) {

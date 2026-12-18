@@ -30,12 +30,12 @@ func BoardLifecycleTag(boardID ID) domain.Tag {
 	return domain.NewTag(boardLifecycleTagType, domain.NewTagValue(strconv.FormatInt(boardID.Int64(), 10)))
 }
 
-// 名前の名簿のうち、1 つの名前の判断の境界。比べ方をそろえた名前を値にする（card.CardNameTag と同じ理由）
+// 名前の名簿のうち、1 つの名前の判断の境界。比べ方をそろえた名前を値にする（card.NameTag と同じ理由）
 func BoardNameTag(name Name) domain.Tag {
 	return domain.NewTag(boardNameTagType, domain.NewTagValue(domain.NormalizeName(name.String())))
 }
 
-// 名前の名簿のうち、1 つのボードが持つ名前の判断の境界。性能・ライフサイクルの状態のタグと分ける理由は card.CardNameOwnerTag と同じ
+// 名前の名簿のうち、1 つのボードが持つ名前の判断の境界。性能・ライフサイクルの状態のタグと分ける理由は card.NameOwnerTag と同じ
 func BoardNameOwnerTag(boardID ID) domain.Tag {
 	return domain.NewTag(boardNameOwnerTagType, domain.NewTagValue(strconv.FormatInt(boardID.Int64(), 10)))
 }

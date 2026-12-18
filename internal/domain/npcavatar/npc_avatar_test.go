@@ -92,7 +92,7 @@ func TestDecideNPCAvatarRegister_MakesADraftWithoutAssignmentsUnderTheName(t *te
 	}, events)
 	require.Equal(t, []domain.Tag{
 		npcavatar.NPCAvatarDecksSpecTag(f.id), npcavatar.NPCAvatarMindsetsSpecTag(f.id), npcavatar.NPCAvatarLifecycleTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	require.Equal(t, npcavatar.StatusDraft, f.status(t, events...))
 	require.Empty(t, f.decks(t, events...))
 	require.Empty(t, f.mindsets(t, events...))
@@ -142,7 +142,7 @@ func TestDecideNPCAvatarSetDecks_UnassignsThenAssignsTheDifference(t *testing.T)
 		},
 	}, events)
 	for _, event := range events {
-		require.Equal(t, []domain.Tag{npcavatar.NPCAvatarDecksSpecTag(f.id)}, event.Tags())
+		require.Equal(t, []domain.Tag{npcavatar.NPCAvatarDecksSpecTag(f.id)}, event.WriteTags())
 	}
 	require.Equal(t, deckIDs(t, 2, 3), f.decks(t, then(history, events)...))
 }
@@ -164,7 +164,7 @@ func TestDecideNPCAvatarSetMindsets_UnassignsThenAssignsTheDifference(t *testing
 		},
 	}, events)
 	for _, event := range events {
-		require.Equal(t, []domain.Tag{npcavatar.NPCAvatarMindsetsSpecTag(f.id)}, event.Tags())
+		require.Equal(t, []domain.Tag{npcavatar.NPCAvatarMindsetsSpecTag(f.id)}, event.WriteTags())
 	}
 	require.Equal(t, mindsetIDs(t, 3), f.mindsets(t, then(history, events)...))
 }
@@ -315,7 +315,7 @@ func TestDecideNPCAvatarPublish_PublishesWithoutAssignments(t *testing.T) {
 	require.Equal(t, []domain.Event{
 		&npcavatar.NPCAvatarPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, PublishedByOperatorID: f.operatorID},
 	}, events)
-	require.Equal(t, []domain.Tag{npcavatar.NPCAvatarLifecycleTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{npcavatar.NPCAvatarLifecycleTag(f.id)}, events[0].WriteTags())
 }
 
 func TestDecideNPCAvatarStatus_MovesBetweenPublishedAndRetired(t *testing.T) {
@@ -406,7 +406,7 @@ func TestDecideNPCAvatarDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 	require.Equal(t, []domain.Tag{
 		npcavatar.NPCAvatarDecksSpecTag(f.id), npcavatar.NPCAvatarMindsetsSpecTag(f.id), npcavatar.NPCAvatarLifecycleTag(f.id),
 		npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "ゴリガン")), npcavatar.NPCAvatarNameOwnerTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	f.other(t, 51).register(t, "ゴリガン", then(history, events)...)
 }
 
@@ -465,7 +465,7 @@ func TestDecideNPCAvatarRename_ReleasesThePreviousName(t *testing.T) {
 	require.Equal(t, []domain.Tag{
 		npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "ゴリガン")), npcavatar.NPCAvatarNameTag(npcavatartest.Name(t, "森の番人")),
 		npcavatar.NPCAvatarNameOwnerTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	f.other(t, 51).register(t, "ゴリガン", then(history, events)...)
 }
 

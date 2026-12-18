@@ -222,16 +222,16 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriber: subscribers.GrantDecks,
 			// 単位はデッキ。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *grantdeck.GrantDeckRegisteredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.GrantDeckNameRegisteredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.GrantDeckNameChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.GrantDeckCardCountsChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.GrantDeckPublishedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.GrantDeckRetiredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.GrantDeckDeletedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.RegisteredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.NameChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.CardCountsChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.PublishedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.RetiredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *grantdeck.DeletedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
-				if _, ok := event.(*grantdeck.GrantDeckRegisteredEvent); ok {
+				if _, ok := event.(*grantdeck.RegisteredEvent); ok {
 					return grantDecks.Upsert(ctx, readmodel.Deck{}.EvolveGrantDeck(position, event))
 				}
 				grantDeckID, ok := grantDeckIDOf(event)
@@ -554,17 +554,17 @@ func evolveDeck[I domain.ID](ctx context.Context, decks *repository.DeckWriter[I
 // 登録より後の配布デッキのイベントが指すデッキ（共通の口を持たせない理由は cardIDOf と同じ）
 func grantDeckIDOf(event domain.Event) (grantdeck.ID, bool) {
 	switch e := event.(type) {
-	case *grantdeck.GrantDeckNameRegisteredEvent:
+	case *grantdeck.NameRegisteredEvent:
 		return e.GrantDeckID, true
-	case *grantdeck.GrantDeckNameChangedEvent:
+	case *grantdeck.NameChangedEvent:
 		return e.GrantDeckID, true
-	case *grantdeck.GrantDeckCardCountsChangedEvent:
+	case *grantdeck.CardCountsChangedEvent:
 		return e.GrantDeckID, true
-	case *grantdeck.GrantDeckPublishedEvent:
+	case *grantdeck.PublishedEvent:
 		return e.GrantDeckID, true
-	case *grantdeck.GrantDeckRetiredEvent:
+	case *grantdeck.RetiredEvent:
 		return e.GrantDeckID, true
-	case *grantdeck.GrantDeckDeletedEvent:
+	case *grantdeck.DeletedEvent:
 		return e.GrantDeckID, true
 	}
 	return 0, false
@@ -590,30 +590,29 @@ func npcDeckIDOf(event domain.Event) (npcdeck.ID, bool) {
 
 func cardSubscriptions() []eventdriven.Subscription {
 	return []eventdriven.Subscription{
-		eventdriven.On(func(e *card.CardCreatureRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardItemRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardSpellRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardNameRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardNameChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardPublishedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardRetiredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardCostChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardRarityChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardCreatureElementsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardCreatureStatsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardCreatureItemRestrictionsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardCreaturePlacementRestrictionsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardCreatureEffectsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardItemCategoryChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardItemEffectsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.CardSpellEffectChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CreatureRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.ItemRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.SpellRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.NameChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.PublishedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.RetiredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CostChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.RarityChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CreatureElementsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CreatureStatsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CreatureRestrictionsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CreatureEffectsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.ItemCategoryChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.ItemEffectsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.SpellEffectChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 	}
 }
 
 // 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrCardNotProjected で止まり、受け箱に残る）
 func applyCard(ctx context.Context, cards *repository.CardWriter, position int64, event domain.Event) error {
 	switch event.(type) {
-	case *card.CardCreatureRegisteredEvent, *card.CardItemRegisteredEvent, *card.CardSpellRegisteredEvent:
+	case *card.CreatureRegisteredEvent, *card.ItemRegisteredEvent, *card.SpellRegisteredEvent:
 		return cards.Upsert(ctx, readmodel.Card{}.Evolve(position, event))
 	}
 	cardID, ok := cardIDOf(event)
@@ -630,33 +629,31 @@ func applyCard(ctx context.Context, cards *repository.CardWriter, position int64
 // 登録より後のカードのイベントが指すカード。イベントに共通の口を持たせないのは、payload の型をイベントごとの素の構造体に保つため
 func cardIDOf(event domain.Event) (card.ID, bool) {
 	switch e := event.(type) {
-	case *card.CardNameRegisteredEvent:
+	case *card.NameRegisteredEvent:
 		return e.CardID, true
-	case *card.CardNameChangedEvent:
+	case *card.NameChangedEvent:
 		return e.CardID, true
-	case *card.CardPublishedEvent:
+	case *card.PublishedEvent:
 		return e.CardID, true
-	case *card.CardRetiredEvent:
+	case *card.RetiredEvent:
 		return e.CardID, true
-	case *card.CardCostChangedEvent:
+	case *card.CostChangedEvent:
 		return e.CardID, true
-	case *card.CardRarityChangedEvent:
+	case *card.RarityChangedEvent:
 		return e.CardID, true
-	case *card.CardCreatureElementsChangedEvent:
+	case *card.CreatureElementsChangedEvent:
 		return e.CardID, true
-	case *card.CardCreatureStatsChangedEvent:
+	case *card.CreatureStatsChangedEvent:
 		return e.CardID, true
-	case *card.CardCreatureItemRestrictionsChangedEvent:
+	case *card.CreatureRestrictionsChangedEvent:
 		return e.CardID, true
-	case *card.CardCreaturePlacementRestrictionsChangedEvent:
+	case *card.CreatureEffectsChangedEvent:
 		return e.CardID, true
-	case *card.CardCreatureEffectsChangedEvent:
+	case *card.ItemCategoryChangedEvent:
 		return e.CardID, true
-	case *card.CardItemCategoryChangedEvent:
+	case *card.ItemEffectsChangedEvent:
 		return e.CardID, true
-	case *card.CardItemEffectsChangedEvent:
-		return e.CardID, true
-	case *card.CardSpellEffectChangedEvent:
+	case *card.SpellEffectChangedEvent:
 		return e.CardID, true
 	}
 	return 0, false

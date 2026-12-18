@@ -30,12 +30,12 @@ func NPCMindsetLifecycleTag(npcMindsetID ID) domain.Tag {
 	return domain.NewTag(npcMindsetLifecycleTagType, domain.NewTagValue(strconv.FormatInt(npcMindsetID.Int64(), 10)))
 }
 
-// 名前の名簿のうち、1 つの名前の判断の境界。比べ方をそろえた名前を値にする（card.CardNameTag と同じ理由）
+// 名前の名簿のうち、1 つの名前の判断の境界。比べ方をそろえた名前を値にする（card.NameTag と同じ理由）
 func NPCMindsetNameTag(name Name) domain.Tag {
 	return domain.NewTag(npcMindsetNameTagType, domain.NewTagValue(domain.NormalizeName(name.String())))
 }
 
-// 名前の名簿のうち、1 つの思考パターンが持つ名前の判断の境界。性能・ライフサイクルの状態のタグと分ける理由は card.CardNameOwnerTag と同じ
+// 名前の名簿のうち、1 つの思考パターンが持つ名前の判断の境界。性能・ライフサイクルの状態のタグと分ける理由は card.NameOwnerTag と同じ
 func NPCMindsetNameOwnerTag(npcMindsetID ID) domain.Tag {
 	return domain.NewTag(npcMindsetNameOwnerTagType, domain.NewTagValue(strconv.FormatInt(npcMindsetID.Int64(), 10)))
 }

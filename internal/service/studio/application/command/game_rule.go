@@ -87,7 +87,7 @@ func (c *GameRuleHandler) register(ctx context.Context, name gamerule.Name) (Cha
 			if err != nil {
 				return ChangedGameRule{}, err
 			}
-			saved, err := domain.ExecuteOnce(
+			saved, err := domain.ExecuteBoundaryOnce(
 				ctx, c.store, gamerule.GameRuleRegisterBoundary(gameRuleID, name),
 				func(state gamerule.GameRuleRegisterState) ([]domain.Event, error) {
 					return gamerule.DecideGameRuleRegister(state, gamerule.GameRuleRegisterCommand{
@@ -141,7 +141,7 @@ func (c *GameRuleHandler) ChangePlayerSpec(
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, gamerule.GameRuleChangePlayerSpecBoundary(gameRuleID), revision,
 		func(state gamerule.GameRuleChangePlayerSpecState) ([]domain.Event, error) {
 			return gamerule.DecideGameRuleChangePlayerSpec(state, gamerule.GameRuleChangePlayerSpecCommand{
@@ -169,7 +169,7 @@ func (c *GameRuleHandler) ChangeMatchSpec(
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, gamerule.GameRuleChangeMatchSpecBoundary(gameRuleID), revision,
 		func(state gamerule.GameRuleChangeMatchSpecState) ([]domain.Event, error) {
 			return gamerule.DecideGameRuleChangeMatchSpec(state, gamerule.GameRuleChangeMatchSpecCommand{

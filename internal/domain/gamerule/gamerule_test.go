@@ -31,9 +31,9 @@ func TestDecideGameRuleRegister_TagsTheRuleWithLifecycleAndBothSpecs(t *testing.
 	require.ElementsMatch(
 		t,
 		[]domain.Tag{gamerule.GameRuleLifecycleTag(f.id), gamerule.GameRulePlayerSpecTag(f.id), gamerule.GameRuleMatchSpecTag(f.id)},
-		events[0].Tags(),
+		events[0].WriteTags(),
 	)
-	require.Equal(t, []domain.Tag{gamerule.GameRuleNameTag(name(t, "デフォルト"))}, events[1].Tags())
+	require.Equal(t, []domain.Tag{gamerule.GameRuleNameTag(name(t, "デフォルト"))}, events[1].WriteTags())
 }
 
 // 発行した ID のルールがもう登録されているのは、ID の使い回し（コードの誤り）
@@ -74,7 +74,7 @@ func TestDecideGameRuleChangePlayerSpec_RecordsUnderPlayerSpecTagOnly(t *testing
 	require.Equal(t, []domain.Event{&gamerule.GameRulePlayerSpecChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), GameRuleID: f.id, PlayerSpec: cmd.Spec, ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{gamerule.GameRulePlayerSpecTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{gamerule.GameRulePlayerSpecTag(f.id)}, events[0].WriteTags())
 }
 
 func TestDecideGameRuleChangePlayerSpec_MakesNoEventForSameSpec(t *testing.T) {
@@ -115,7 +115,7 @@ func TestDecideGameRuleChangeMatchSpec_RecordsUnderMatchSpecTagOnly(t *testing.T
 	require.Equal(t, []domain.Event{&gamerule.GameRuleMatchSpecChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), GameRuleID: f.id, MatchSpec: cmd.Spec, ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{gamerule.GameRuleMatchSpecTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{gamerule.GameRuleMatchSpecTag(f.id)}, events[0].WriteTags())
 }
 
 func TestDecideGameRuleChangeMatchSpec_MakesNoEventForSameSpec(t *testing.T) {

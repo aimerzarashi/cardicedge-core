@@ -16,7 +16,7 @@ var gameRuleNameRegisteredEventName = domain.NewEventName("GameRuleNameRegistere
 func (*GameRuleNameRegisteredEvent) isGameRuleEvent() {}
 
 // ルールのタグを付けないのは、ルールの判断が名前を使わず、名簿の操作とルールの操作を衝突させないため
-func (e *GameRuleNameRegisteredEvent) Tags() []domain.Tag {
+func (e *GameRuleNameRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{GameRuleNameTag(e.Name)}
 }
 

@@ -9,7 +9,7 @@ Dynamic Consistency Boundary（DCB）のイベントストア。イベントは 
 - DCB の中心は「判定ごとに読む範囲を決め、読んだ後に先を越されていないかを確かめる」こと。集約は DCB そのものではない
 - `domain_events` に entity の ID も版も持たせない（持たせるとイベントが 1 つの集約の持ち物になり、DCB でなくなる）。どの境界のイベントかはタグで表し、イベントはタグで読む
 - タグは「種類＋値」で、判断の境界だけを表す。コマンドが Load で読んで判断に使い、付いたイベントを書くときに衝突を確かめる。投影・ポリシーには使わない（dcb.events の [Tags](https://dcb.events/topics/tags/) も、タグの目的を一貫性に限る）
-- どのタグを付けるかは、イベントの型が中身から決める（`Event.Tags()`。dcb.events も「Tags must be derivable from the event payload」）
+- どのタグを付けるかは、イベントの型が中身から決める（`Event.WriteTags()`。dcb.events も「Tags must be derivable from the event payload」）
 - 衝突の条件は、書くイベントのタグだけ。参照しただけのもの（Load したが、そのタグを付けたイベントを書かない）は条件に入れない
 - 行ロック（UPDATE・FOR UPDATE・FOR SHARE）、全体の位置（追記を 1 本に並べる番号）、SERIALIZABLE は使わない。タグの行は足すだけで、衝突は一意の制約の違反で知る（2026-12-04・2026-12-07 オーナー）
 - 要件をそれぞれの DB で実現できればよく、SQL の書き方は DB ごとに違ってよい。PostgreSQL にしか無い仕組みに要件を頼らない。今使っている一意の制約の違反・`ON CONFLICT DO NOTHING`・アドバイザリーロック・`BIGSERIAL`・`JSONB` は、主な DB に同じ働きのものがある（MySQL なら 1062・`INSERT IGNORE`・`GET_LOCK`・`AUTO_INCREMENT`・`JSON`）。違反の見分け方は `rdb.IsUniqueViolation` の 1 か所で読む（2026-12-07 オーナー）
@@ -100,32 +100,32 @@ DDL と、人が調べるための view（`domain_events_view` 等。タグを `
 ## 書く流れ
 
 ```
-境界（書くタグ・読むタグ・Evolve）→ store.Load(ctx, 境界のタグ...) → Evolve（状態は版を持たない）→ Decide（イベントを作る。版は付けない）
-→ store.Save(ctx, 境界が読んだイベントから作った保存の条件, events)
+コマンド（RevisionTags・ReferenceTags・Evolve・Decide）→ store.Load(ctx, 読むタグ...) → revision の比べ → Evolve（状態は版を持たない）
+→ Decide（イベントを作る。版は付けない）→ store.Save(ctx, 読んだイベントと出すイベントから作った保存の条件, events)
 ```
 
-core#228 で、すべてのリソースをこの形に移した。
+2026-12-18 に、境界（`domain.Boundary`）と Decide の関数を分ける形から、コマンドがタグ・Evolve・Decide を持つ形に変えた（core#229。考え方は [domain の README](../domain/README.md) の「DCB の制御」）。card・grantdeck が新しい形で、ほかのパッケージは移している途中（境界と `ExecuteBoundarySince`・`ExecuteBoundary`・`ExecuteBoundaryOnce`。core#228 の形）。
 
-- コマンドと境界・State・Evolve・Decide は 1 対 1 対 1。境界 `domain.Boundary[S]` は、コマンドごとにドメインのパッケージの `<リソース>_boundary.go` に、State・Evolve・Decide と並べて置く（`operator.OperatorRegisterBoundary`・`card.CardPublishBoundary`・`grantdeck.GrantDeckSetCardCountsBoundary` 等）
-- 境界は、書くタグ（そのコマンドのイベントが付けるタグ。保存で版を進める）と読むタグ（判断に読むが書かないタグ。下の「読むタグ」）と、読んだイベントから State を作る Evolve を持つ
-- State は判断の材料だけを持ち、版・位置を持たない。保存の条件 `domain.SaveCondition{Write, Read}` は、境界が読んだイベントのタグから作る（`Boundary.Condition`）。書く版は、書くタグを版 0 にし、読んだイベントが持つタグ（読むタグを除く）の最後の版で上書きする（名前の変更の古い名前のように、読んだイベントが持つほかのタグも書く版に入る）。読む版は、読むタグの最後の版
+- コマンドと State・Evolve・Decide は 1 対 1 対 1。コマンド（`domain.Command[S]`）は、ドメインのパッケージの `dcb_<コマンド>.go` に、State と並べて置く（ファイルの分け方は [domain の README](../domain/README.md) の「パッケージの中のファイル」）（`card.PublishCommand`・`grantdeck.SetCardCountsCommand` 等）
+- コマンドは、読むタグを 2 つに分けて持つ: revision のタグ（自分の entity のタグ。画面の revision と比べる）と参照のタグ（ほかの entity のイベントも載るタグ。比べない）。流れは 2 つを合わせて 1 回で読む。書くタグはコマンドに言わせず、イベントの型が `WriteTags()` で決める
+- 書くタグは読んだタグの中だけ。保存の条件 `domain.SaveCondition{Write, Read}` は、流れが読んだイベントと出すイベントから作る（`domain.NewSaveCondition`）。書く版は、読むタグを版 0 にし、読んだイベントが持つすべてのタグの最後の版で上書きする（名前の変更の古い名前のように、読む前に値が分からないタグも書く版に入る）。読む版は、読むタグのうち書かないものの最後の版
+- State は判断の材料だけを持ち、版・位置を持たない
 - 判定の材料は、すべて Load → Evolve の状態にする。application 層で判定の材料を作らない
 - 1 回で読んだイベントのうち、どれを当てるかは Evolve がタグの値で選ぶ（複数のタグを読むと、ほかの値のイベントも並ぶため）
 - Load も Save も、イベントごとに位置（`domain_events.id`）と付いたタグの版を添えた `[]domain.RecordedEvent` を返す
 - Load は取引の外で読み、取引は一緒に確定させたいもの（ID の発行と Save）だけにする（取引の中で読んでも READ COMMITTED では読んだ行をロックせず、守りは変わらない。外で読めば、同じタグに書くほかの取引を待たせるのが、版の行を入れてから確定するまでだけになる。2026-12-07 オーナー）。登録は ID の発行と同じ取引で読むが、読んでから確定するまでの間は短い
-- 流れは domain の直下（boundary.go。境界の型 `domain.Boundary` の隣）に置き、studio と game のコマンドが共通に使う（サービスごとに縦に切る決まり（core#34）の例外。流れは境界の型と対で、サービスごとに違う扱いが無いため。2026-12-14 オーナー）。画面の revision と比べる `ExecuteSince` と、比べない `Execute`（その 1 回分が `ExecuteOnce`）に分ける（比べない操作に、比べる値の代わりに決め打ちの数を渡す形にしないため。名前は「画面が見た時点から」かどうかで分ける）
+- 流れは domain の直下（command.go。コマンドの型 `domain.Command` の隣）に置き、studio と game のコマンドが共通に使う（サービスごとに縦に切る決まり（core#34）の例外。流れはコマンドの型と対で、サービスごとに違う扱いが無いため。2026-12-14 オーナー）。画面の revision と比べる `ExecuteSince` と、比べない 1 回分の `ExecuteOnce` に分ける（比べない操作に、比べる値の代わりに決め打ちの数を渡す形にしないため。名前は「画面が見た時点から」かどうかで分ける）
 
-例はオペレーターの登録（[command/operator.go](../service/studio/application/command/operator.go) の `register`）。書くタグは発行した ID のタグとアドレスのタグで、ID を発行するまで決まらないので、取引の中で境界を作る。
+例は配布デッキの登録（[command/grant_deck.go](../service/studio/application/command/grant_deck.go) の `Register`）。読むタグは発行した ID のタグと名前のタグで、ID を発行するまで決まらないので、取引の中でコマンドを組み立てる。
 
 ```go
-_, err := domain.RetryOnConflict(ctx, func() (struct{}, error) {
-	return rdb.Transact(ctx, func(ctx context.Context) (struct{}, error) {
-		operatorID, publicID, err := c.identifier.Issue(ctx)
-		// 読む → Evolve → Decide → 境界が作った条件で保存
-		return struct{}{}, domain.ExecuteOnce(ctx, c.store, operator.OperatorRegisterBoundary(operatorID, email),
-			func(state operator.OperatorRegisterState) ([]domain.Event, error) {
-				return operator.DecideOperatorRegister(state, operator.OperatorRegisterCommand{OperatorID: operatorID, PublicID: publicID, Email: email}, c.now())
-			})
+registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) {
+	return rdb.Transact(ctx, func(ctx context.Context) (ChangedGrantDeck, error) {
+		grantDeckID, publicID, err := c.identifier.Issue(ctx)
+		// 読む → Evolve → Decide → 読んだイベントから作った条件で保存
+		command := grantdeck.RegisterCommand{GrantDeckID: grantDeckID, PublicID: publicID, Name: name, RegisteredByOperatorID: operatorID}
+		saved, err := domain.ExecuteOnce(ctx, c.store, command, c.now())
+		...
 	})
 })
 ```
@@ -137,12 +137,10 @@ _, err := domain.RetryOnConflict(ctx, func() (struct{}, error) {
 | 部品 | 置き場所 | 役目 |
 |---|---|---|
 | `Store.Load(ctx, tags...)` | eventstore | タグの付いたイベントを id の順に読み、イベントごとに位置と、付いたすべてのタグ（読んでいないタグも）の版を添えて返す（`[]domain.RecordedEvent`） |
-| `<コマンド>Boundary(...)` | モジュール（`<リソース>_boundary.go`） | コマンドの境界（`domain.Boundary`）。書くタグ・読むタグ・Evolve を持ち、読むタグ（`Tags`）・保存の条件（`Condition`）・画面と比べる位置（`Position`）を答える |
-| `Evolve<コマンド>` | モジュール | 読んだイベントのうち、境界の値のタグを持つものを順に当て、判断の材料を状態に持たせる（版は持たない） |
-| `Decide<コマンド>` | モジュール | 自分のリソースの決まりで判定し、イベントを作る。版は付けない |
-| イベントの型 | モジュール | `Tags()` で付けるタグを決める |
-| 流れ | domain（boundary.go） | 境界で読み、Evolve・Decide を呼び、境界が作った条件で Save する（`ExecuteSince`・`Execute`・`ExecuteOnce`） |
-| `Store.Save(ctx, condition, events)` | eventstore | 書くイベントのタグがすべて書く版にあるかを確かめ、1 つの取引で、イベント・受け箱・版つきのタグの行を入れ、読むタグの版が進んでいないかを確かめる。Load と同じ形で保存したイベントを返す |
+| `<コマンド>Command` | モジュール（`dcb_<コマンド>.go`） | `domain.Command` を満たす。`RevisionTags`・`ReferenceTags` で読むタグを答え、`Evolve` で読んだイベントのうち自分の値のタグを持つものを順に当てて判断の材料を状態に持たせ（版は持たない）、`Decide` で自分のリソースの決まりで判定してイベントを作る（版は付けない） |
+| イベントの型 | モジュール | `WriteTags()` で付けるタグを決める |
+| 流れ | domain（command.go） | コマンドの読むタグで読み、revision のタグで画面と比べ、Evolve・Decide を呼び、`NewSaveCondition` で作った条件で Save する（`ExecuteSince`・`ExecuteOnce`） |
+| `Store.Save(ctx, condition, events)` | eventstore | 書くイベントのタグがすべて書く版にあるかを確かめ、1 つの取引で、イベント・受け箱・版つきのタグの行を入れ、読む版が進んでいないかを確かめる。Load と同じ形で保存したイベントを返す |
 | `Store.HasTagType(ctx, 種類)` | eventstore | その種類のタグの行が 1 つでもあるか。起動時の 1 回だけの判断に限る（下の「境界の決め方」） |
 | `Store.LoadByIDs(ctx, ids)` | eventstore（loader.go） | 受け箱の行が指すイベントを id の順に読む。読む側（eventdriven）が使い、保存したときのトレース（`SpanContext`）を添える |
 
@@ -155,7 +153,7 @@ _, err := domain.RetryOnConflict(ctx, func() (struct{}, error) {
 
 版はタグの行に、追記だけで持つ。版は「そのタグを付けたイベントの通し番号」で、イベント × タグに 1 つ（同じ保存で同じタグのイベントが 2 つあれば、続けて 2 つ進む）。
 
-1. Load が、読むタグの行から event_id を、その event_id のイベントを、そのイベントのすべてのタグの行を読む（3 段。下の「測ったこと」）。境界が、読んだイベントのタグから書く版・読む版を作る（イベントが無いタグは版 0）
+1. Load が、読むタグの行から event_id を、その event_id のイベントを、そのイベントのすべてのタグの行を読む（3 段。下の「測ったこと」）。流れが、読んだイベントのタグから書く版・読む版を作る（`domain.NewSaveCondition`。移している途中のパッケージは境界。イベントが無いタグは版 0）
 2. Save が、書くイベントのタグがすべて書く版にあるかを確かめる。無ければ `domain.ErrUnreadTag`（コードの誤り。読む版にだけあるタグも同じ）
 3. Save が、イベントごと・タグごとに「読んだ最後の版＋1」から順に版を振る
 4. 1 つの取引で、イベント・受け箱を入れてから、版つきのタグの行を普通の INSERT で入れる。タグの行はタグの種類の id → 値 → 版の順に入れる（2 つの取引が同じ 2 つのタグを逆の順に入れると、互いに待ってデッドロックになるため。下の「測ったこと」）
@@ -172,7 +170,7 @@ _, err := domain.RetryOnConflict(ctx, func() (struct{}, error) {
 | 版は 1 以上 | DB の `CHECK (version >= 1)` |
 | 版は読んだ最後の版＋1 から隙間なく | `Save`（渡した版から振る） |
 | 書くイベントのタグを読んでいる | `Save`。渡した版に無いタグがあれば `ErrUnreadTag` |
-| 1 回の保存に、別々の時点で読んだ同じタグの版を混ぜない | 境界は 1 回の Load から条件を作る |
+| 1 回の保存に、別々の時点で読んだ同じタグの版を混ぜない | 流れ（`NewSaveCondition`）は 1 回の Load から条件を作る |
 | 読むタグは、読んだ後に進んでいない | `Save`。進んでいれば `ErrConflict` |
 | リソースごとの Decide を呼び忘れない | application 層。テストで押さえる |
 
@@ -181,21 +179,21 @@ _, err := domain.RetryOnConflict(ctx, func() (struct{}, error) {
 - オペレーターの登録: ID を発行し直して読み直す（上限まで。`RetryOnConflict`）。同じアドレスの登録に先を越されたのなら、読み直せば登録済みのアドレス（`ErrOperatorEmailAlreadyRegistered`）になる。初期オペレーターの登録（起動時）は、それを登録しなかったとして成功にする（同じ設定の複数台が同時に起動しても 1 人になる）（core#228）
 - 初めてのログインでの紐づけ: 紐づけの境界を読み直す（上限まで。`domain.Execute`）。境界がアカウントのタグも読むので、同じアカウントの紐づけに先を越されたのなら、読み直せば紐づけ済みが見える（core#228）
 - カード・ルール・デッキ・ボード・NPC の思考パターンとアバターの登録: 読み直して判断し直す（上限まで。`domain.RetryOnConflict`）。同じ名前の登録が同時に来たのなら、読み直せば名前が使われている（`CardNameAlreadyInUseError` 等）になる。登録には画面の revision が無く、判断し直すので、後の操作が黙って勝つことはない（core#223・core#226）
-- 画面の revision を受け取る変える操作（カードの公開・使用不可・性能・名前、ボードのレイアウト、NPC のアバターの割り当て等）: 読み直して、revision の比べから判断し直す（上限まで。`domain.ExecuteSince`）。間に対象が変わっていれば比べで「先に変えられた」（`RevisionConflictError`）になるので、画面が見ていない変更の上に黙って書くことはない。上限まで衝突し続けたら「先に変えられた」にする（core#223）
+- 画面の revision を受け取る変える操作（カードの公開・使用不可・性能・名前、ボードのレイアウト、NPC のアバターの割り当て等）: 読み直して判断し直す（上限まで。`domain.ExecuteSince`）。間に対象が変わっていれば、Decide の後の比べで「先に変えられた」（`RevisionConflictError`）になるので、画面が見ていない変更の上に黙って書くことはない。上限まで衝突し続けたら「先に変えられた」にする（core#223）
 
-画面の revision は、画面が見た時点（read model の行に最後に当てたイベントの位置 `domain_events.id`）にする（core#222・core#223。2026-12-09 オーナー）。変える操作は、自分が読む境界のうち対象のイベントの最後の位置が、見た時点**より後**なら「先に変えられた」にする（一致は求めない）。一致を求めると、画面は別の境界のイベント（名前の変更等）も当てた時点を送ってくるので、画面に映すものが増えるほど断る範囲が広がるため。投影は、コマンドが対象に関わるとみなすイベントのどれでも revision を進める（進めないイベントがあると、そのイベントの後に見た画面が、古い時点を送ってしまう）。比べる流れは汎用の関数 1 つ（`domain.ExecuteSince`）に置き、境界ごとの読み方（タグ・Evolve・対象の位置）だけをコマンドごとにドメインのパッケージに書く（`card.CardRenameBoundary` 等）。タグの版にしないのは、読む側（read model の行）が複数のタグのイベントからできるときに、行の revision をどのタグの版で表すかが決まらないため。位置ならイベントに 1 つで、同じタグの中では commit の順と一致するので、投影も同じ値を書ける。GraphQL では `BigInt`（10 進の文字列）で返す（`domain_events.id` は BIGINT で、Int（32 ビット）・JavaScript の number に収まらないことがあるため）
+画面の revision は、画面が見た時点（read model の行に最後に当てたイベントの位置 `domain_events.id`）にする（core#222・core#223。2026-12-09 オーナー）。変える操作は、コマンドの revision のタグ（`RevisionTags`）の中で一番進んだ位置が、見た時点**より後**なら「先に変えられた」にする（一致は求めない）。比べるのは Decide の後で、Decide の誤り（削除済み・準備中でない等）を先に返す（削除はライフサイクルのタグを書くので、比べを先にすると、画面が持つ削除の前の revision で必ず古くなり、削除済みが画面に届かないため。2026-12-18 オーナー。core#229）。一致を求めると、画面は別の境界のイベント（名前の変更等）も当てた時点を送ってくるので、画面に映すものが増えるほど断る範囲が広がるため。投影は、コマンドが対象に関わるとみなすイベントのどれでも revision を進める（進めないイベントがあると、そのイベントの後に見た画面が、古い時点を送ってしまう）。比べる流れは汎用の関数 1 つ（`domain.ExecuteSince`）に置き、コマンドごとの読み方（タグ・Evolve）と判断（Decide）だけをドメインのパッケージに書く（`card.RenameCommand` 等。移している途中のパッケージは境界）。タグの版にしないのは、読む側（read model の行）が複数のタグのイベントからできるときに、行の revision をどのタグの版で表すかが決まらないため。位置ならイベントに 1 つで、同じタグの中では commit の順と一致するので、投影も同じ値を書ける。GraphQL では `BigInt`（10 進の文字列）で返す（`domain_events.id` は BIGINT で、Int（32 ビット）・JavaScript の number に収まらないことがあるため）
 
 ## 読むタグ
 
-判断に読むが、書くイベントには付けないタグ（`domain.Boundary` の読むタグ。core#228。オーナーの案 .reference/discussion/2/dcb_boundary_draft.md で、前に採らなかった案を仕様に戻した）。
+判断に読むが、書くイベントには付けないタグ（保存の条件の `SaveCondition.Read`。コマンドの形では、参照のタグ（`ReferenceTags`）と、revision のタグのうち書くイベントが付けないもの（削除が読む性能のタグ等）。移している途中のパッケージは `domain.Boundary` の読むタグ。core#228。オーナーの案 .reference/discussion/2/dcb_boundary_draft.md で、前に採らなかった案を仕様に戻した）。
 
 - 新しいイベントに付けない。付けると、そのタグを読むほかの操作どうしが互いの版を進め、関係の無い操作が衝突するため
 - 保存のとき、読んだ後にほかの保存が版を進めていれば衝突にする（`SaveCondition.Read`）。衝突したら書くタグと同じく、読み直して判断し直す
-- 画面の revision とは比べない（比べるのは書くタグのイベントの位置。`Boundary.Position`）。画面が見ていない相手の変更で「先に変えられた」にしないため
+- 参照のタグは画面の revision と比べない（比べるのは revision のタグだけ。移している途中のパッケージは `Boundary.Position`）。画面が見ていない相手の変更で「先に変えられた」にしないため
 - 確かめるのは、書くタグの行を入れた後。書くタグで先の取引の確定を待った後に確かめるので、読んでから確定するまでの隙間が狭まる。隙間は残る（同時に確定する取引どうしは、互いの行を見ずに通りうる）。取引の分離のレベルは READ COMMITTED のままにし、すり抜けは保存の時点で無くそうとしない。最終的に対象を選ぶとき（選べないようにする）・使う直前のコマンドを最後の確かめとして、そこで弾く（2026-12-14 オーナー）。読むタグは、その手前で狭める役目
 - 読むタグに書こうとするのはコードの誤りで、`ErrUnreadTag` にする（書くタグと読むタグは重ねない）
 - どの判断に使うかは、境界を決めるときに 1 つずつ決める。今使っているのは、別のリソースを新しく入れる・割り当てる操作で、相手のライフサイクルのタグを読み、新しく入れるものが公開中かを確かめる（core#228。2026-12-14 オーナー）
-  - 配布デッキ・NPC のデッキの枚数の変更（`grantdeck.GrantDeckSetCardCountsBoundary`・`npcdeck.NPCDeckSetCardCountsBoundary`）: 入れるカードの `CardLifecycleTag`
+  - 配布デッキ・NPC のデッキの枚数の変更（`grantdeck.SetCardCountsCommand` の参照のタグ・`npcdeck.NPCDeckSetCardCountsBoundary`）: 入れるカードの `card.LifecycleTag`
   - NPC のアバターの割り当て（`npcavatar.NPCAvatarSetDecksBoundary`・`NPCAvatarSetMindsetsBoundary`）: NPC のデッキ・思考パターンのライフサイクルのタグ
   - スターターセットの割り当て（`starterset.StarterSetSetGrantDecksBoundary` 等）: 配布デッキ・ボード・NPC のアバターのライフサイクルのタグ
 - どれが新しく入れるものかは読んだ後でないと分からないので、入力のものをすべて読む。すでに入っているものは使用不可でも残せるので、その状態が変わって衝突しても、読み直せば同じ判断になる（やり直しが 1 回増えるだけ）
@@ -261,7 +259,7 @@ _, err := domain.RetryOnConflict(ctx, func() (struct{}, error) {
 ## モジュールとリソース
 
 - `internal/domain/<モジュール>` は、集約ではなくモジュール（Evans の modules。関わりの深いリソースをまとめた単位）。リソースは、タグ・版・`Decide` を持つ単位で、今までの集約と、一意性・上限の表の代わりになる名簿などが仲間。1 つのモジュールに複数のリソースが入る（`operator` には、オペレーター自身 `Operator` と、メールアドレスごとの `OperatorEmail`・外のアカウント（JWT の (iss, sub)）ごとの `OperatorAccount`）
-- モジュールの中の名前とファイルには、リソースの名前を必ず含める（`operator.DecideOperatorRegister`・`OperatorEmailRegisteredEvent`、`operator_decide.go`・`email_decide.go`）。モジュールと同じ名前のリソースにも付ける（リソースが増えても並びが崩れないように。名前の重なりを避ける Go の慣習より、どのリソースのものかが名前で分かるほうを採る）。ファイルのリソースの名前には、モジュールの名前を重ねない（`email_decide.go`。`operator_email_decide.go` にすると、モジュールと同じ名前のリソースのファイルの間に入り込み、リソースごとにまとまらない）。どのリソースのものでもないモジュール共通のファイル（`module.go`・`error.go`・`tag.go`・`vo.go`）には接頭辞を付けない（2026-12-07 オーナー）
+- モジュールの中の名前とファイルには、リソースの名前を必ず含める（`operator.DecideOperatorRegister`・`OperatorEmailRegisteredEvent`、`operator_decide.go`・`email_decide.go`）。モジュールと同じ名前のリソースにも付ける（リソースが増えても並びが崩れないように。名前の重なりを避ける Go の慣習より、どのリソースのものかが名前で分かるほうを採る）。ファイルのリソースの名前には、モジュールの名前を重ねない（`email_decide.go`。`operator_email_decide.go` にすると、モジュールと同じ名前のリソースのファイルの間に入り込み、リソースごとにまとまらない）。どのリソースのものでもないモジュール共通のファイル（`module.go`・`error.go`・`tag.go`・`vo.go`）には接頭辞を付けない（2026-12-07 オーナー）。core#229 で、コマンドごとのファイルに移したパッケージは、Go の名前とファイルからパッケージのリソースの頭を外す（`grantdeck.PublishBoundary`・`dcb_publish.go`。DB とログに出る文字列の名前は頭を付けたまま。決まりは [domain の README](../domain/README.md) の「パッケージの中のファイル」。2026-12-16 オーナー）。移している途中で、ほかのパッケージはまだこの行の形
 - モジュールは種別（entity・タグ・イベントと読み戻し方）を `Types()` で宣言し、`eventstore.New` と起動時の照合に渡す。イベントの種別名は全体で一意にする（名前にリソース名を含める）
 
 ## 測ったこと
