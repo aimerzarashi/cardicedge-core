@@ -16,7 +16,7 @@ var studioRuleNameRegisteredEventName = domain.NewEventName("StudioRuleNameRegis
 func (*StudioRuleNameRegisteredEvent) isStudioRuleEvent() {}
 
 // ルールのタグを付けないのは、ルールの判断が名前を使わず、名簿の操作とルールの操作を衝突させないため
-func (e *StudioRuleNameRegisteredEvent) Tags() []domain.Tag {
+func (e *StudioRuleNameRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StudioRuleNameTag(e.Name)}
 }
 

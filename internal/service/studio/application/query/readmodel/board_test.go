@@ -218,7 +218,7 @@ func TestBoard_DeletedMarksRowDeleted(t *testing.T) {
 }
 
 func TestBoard_IgnoresEventsOfOtherResources(t *testing.T) {
-	state := readmodel.Board{}.Evolve(5, &grantdeck.GrantDeckNameRegisteredEvent{
+	state := readmodel.Board{}.Evolve(5, &grantdeck.NameRegisteredEvent{
 		EventMeta: domain.NewEventMeta(boardRegisteredAt), Name: grantdecktest.Name(t, "Starter"), GrantDeckID: grantdecktest.ID(t, 1),
 	})
 

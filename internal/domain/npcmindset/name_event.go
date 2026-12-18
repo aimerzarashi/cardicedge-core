@@ -17,7 +17,7 @@ var npcMindsetNameRegisteredEventName = domain.NewEventName("NPCMindsetNameRegis
 func (*NPCMindsetNameRegisteredEvent) isNPCMindsetEvent() {}
 
 // 思考パターンのタグを付けないのは、名簿の操作と重み・状態の操作を衝突させないため
-func (e *NPCMindsetNameRegisteredEvent) Tags() []domain.Tag {
+func (e *NPCMindsetNameRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCMindsetNameTag(e.Name), NPCMindsetNameOwnerTag(e.NPCMindsetID)}
 }
 
@@ -38,7 +38,7 @@ func decodeNPCMindsetNameRegisteredEvent(meta domain.EventMeta, _ int, payload [
 }
 
 // 名簿の上で、この思考パターンの名前を変えた事実。前の名前を持つのは、手放したことを前の名前のタグにも残すため
-// （card.CardNameChangedEvent と同じ）
+// （card.NameChangedEvent と同じ）
 type NPCMindsetNameChangedEvent struct {
 	domain.EventMeta
 	PreviousName        Name
@@ -52,7 +52,7 @@ var npcMindsetNameChangedEventName = domain.NewEventName("NPCMindsetNameChangedE
 func (*NPCMindsetNameChangedEvent) isNPCMindsetEvent() {}
 
 // 比べ方をそろえると同じ名前への変更（書き方だけを直す）は、名前のタグを 1 つにする（同じタグを 1 つのイベントに 2 度書かないため）
-func (e *NPCMindsetNameChangedEvent) Tags() []domain.Tag {
+func (e *NPCMindsetNameChangedEvent) WriteTags() []domain.Tag {
 	previous, next := NPCMindsetNameTag(e.PreviousName), NPCMindsetNameTag(e.Name)
 	if previous == next {
 		return []domain.Tag{next, NPCMindsetNameOwnerTag(e.NPCMindsetID)}

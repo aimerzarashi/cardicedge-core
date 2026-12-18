@@ -85,7 +85,7 @@ func (c *StudioRuleHandler) ChangeBoardSpec(
 	if err != nil {
 		return ChangedStudioRule{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleID), revision,
 		func(state studiorule.StudioRuleChangeBoardSpecState) ([]domain.Event, error) {
 			return studiorule.DecideStudioRuleChangeBoardSpec(state, studiorule.StudioRuleChangeBoardSpecCommand{
@@ -148,7 +148,7 @@ func (c *StudioRuleHandler) register(ctx context.Context, name studiorule.Name) 
 			if err != nil {
 				return ChangedStudioRule{}, err
 			}
-			saved, err := domain.ExecuteOnce(
+			saved, err := domain.ExecuteBoundaryOnce(
 				ctx, c.store, studiorule.StudioRuleRegisterBoundary(studioRuleID, name),
 				func(state studiorule.StudioRuleRegisterState) ([]domain.Event, error) {
 					return studiorule.DecideStudioRuleRegister(state, studiorule.StudioRuleRegisterCommand{

@@ -142,7 +142,7 @@ func TestDecideNPCMindsetRegister_MakesADraftWithTheDefaultWeightsAndTheName(t *
 	}, events)
 	require.Equal(t, []domain.Tag{
 		npcmindset.NPCMindsetActionWeightsSpecTag(f.id), npcmindset.NPCMindsetCriterionWeightsSpecTag(f.id), npcmindset.NPCMindsetLifecycleTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	require.Equal(t, npcmindset.DefaultActionWeights(), f.actionWeights(t, events...))
 	require.Equal(t, npcmindset.DefaultCriterionWeights(), f.criterionWeights(t, events...))
 	require.Equal(t, npcmindset.StatusDraft, f.status(t, events...))
@@ -193,7 +193,7 @@ func TestDecideNPCMindsetSetActionWeights_ReplacesAllWeights(t *testing.T) {
 	require.Equal(t, []domain.Event{&npcmindset.NPCMindsetActionWeightsChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), NPCMindsetID: f.id, ActionWeights: weights, ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{npcmindset.NPCMindsetActionWeightsSpecTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{npcmindset.NPCMindsetActionWeightsSpecTag(f.id)}, events[0].WriteTags())
 	require.Equal(t, weights, f.actionWeights(t, then(history, events)...))
 }
 
@@ -207,7 +207,7 @@ func TestDecideNPCMindsetSetCriterionWeights_ReplacesAllWeights(t *testing.T) {
 	require.Equal(t, []domain.Event{&npcmindset.NPCMindsetCriterionWeightsChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), NPCMindsetID: f.id, CriterionWeights: weights, ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{npcmindset.NPCMindsetCriterionWeightsSpecTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{npcmindset.NPCMindsetCriterionWeightsSpecTag(f.id)}, events[0].WriteTags())
 	require.Equal(t, weights, f.criterionWeights(t, then(history, events)...))
 }
 
@@ -314,7 +314,7 @@ func TestDecideNPCMindsetPublish_PublishesTheDraft(t *testing.T) {
 	require.Equal(t, []domain.Event{&npcmindset.NPCMindsetPublishedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), NPCMindsetID: f.id, PublishedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{npcmindset.NPCMindsetLifecycleTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{npcmindset.NPCMindsetLifecycleTag(f.id)}, events[0].WriteTags())
 }
 
 func TestDecideNPCMindsetStatus_MovesBetweenPublishedAndRetired(t *testing.T) {
@@ -357,7 +357,7 @@ func TestDecideNPCMindsetDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) 
 	require.Equal(t, []domain.Tag{
 		npcmindset.NPCMindsetActionWeightsSpecTag(f.id), npcmindset.NPCMindsetCriterionWeightsSpecTag(f.id), npcmindset.NPCMindsetLifecycleTag(f.id),
 		npcmindset.NPCMindsetNameTag(npcmindsettest.Name(t, "バランス")), npcmindset.NPCMindsetNameOwnerTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	f.other(t, 41).register(t, "バランス", then(history, events)...)
 }
 
@@ -479,7 +479,7 @@ func TestDecideNPCMindsetRename_ReleasesThePreviousName(t *testing.T) {
 	require.Equal(t, []domain.Tag{
 		npcmindset.NPCMindsetNameTag(npcmindsettest.Name(t, "バランス")), npcmindset.NPCMindsetNameTag(npcmindsettest.Name(t, "侵略型")),
 		npcmindset.NPCMindsetNameOwnerTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	f.other(t, 41).register(t, "バランス", then(history, events)...)
 }
 

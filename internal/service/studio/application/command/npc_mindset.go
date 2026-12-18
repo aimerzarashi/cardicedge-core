@@ -55,7 +55,7 @@ func (c *NPCMindsetHandler) Register(ctx context.Context, nameValue string) (Cha
 			if err != nil {
 				return ChangedNPCMindset{}, err
 			}
-			saved, err := domain.ExecuteOnce(
+			saved, err := domain.ExecuteBoundaryOnce(
 				ctx, c.store, npcmindset.NPCMindsetRegisterBoundary(npcMindsetID, name),
 				func(state npcmindset.NPCMindsetRegisterState) ([]domain.Event, error) {
 					return npcmindset.DecideNPCMindsetRegister(state, npcmindset.NPCMindsetRegisterCommand{
@@ -98,7 +98,7 @@ func (c *NPCMindsetHandler) Rename(
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcmindset.NPCMindsetRenameBoundary(npcMindsetID, name), revision,
 		func(state npcmindset.NPCMindsetRenameState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetRename(state, npcmindset.NPCMindsetRenameCommand{
@@ -132,7 +132,7 @@ func (c *NPCMindsetHandler) SetActionWeights(
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcmindset.NPCMindsetSetActionWeightsBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetSetActionWeightsState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetSetActionWeights(state, npcmindset.NPCMindsetSetActionWeightsCommand{
@@ -163,7 +163,7 @@ func (c *NPCMindsetHandler) SetCriterionWeights(
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcmindset.NPCMindsetSetCriterionWeightsBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetSetCriterionWeightsState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetSetCriterionWeights(
@@ -271,7 +271,7 @@ func (c *NPCMindsetHandler) Publish(ctx context.Context, id uuid.UUID, revision 
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcmindset.NPCMindsetPublishBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetPublishState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetPublish(state, npcmindset.NPCMindsetPublishCommand{
@@ -292,7 +292,7 @@ func (c *NPCMindsetHandler) Retire(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcmindset.NPCMindsetRetireBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetRetireState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetRetire(state, npcmindset.NPCMindsetRetireCommand{
@@ -314,7 +314,7 @@ func (c *NPCMindsetHandler) Delete(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return err
 	}
-	_, executed := domain.ExecuteSince(
+	_, executed := domain.ExecuteBoundarySince(
 		ctx, c.store, npcmindset.NPCMindsetDeleteBoundary(npcMindsetID), revision,
 		func(state npcmindset.NPCMindsetDeleteState) ([]domain.Event, error) {
 			return npcmindset.DecideNPCMindsetDelete(state, npcmindset.NPCMindsetDeleteCommand{

@@ -30,7 +30,7 @@ var starterSetRegisteredEventName = domain.NewEventName("StarterSetRegisteredEve
 
 func (*StarterSetRegisteredEvent) isStarterSetEvent() {}
 
-func (e *StarterSetRegisteredEvent) Tags() []domain.Tag {
+func (e *StarterSetRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetGrantDecksSpecTag(e.StarterSetID), StarterSetUnlockBoardsSpecTag(e.StarterSetID), StarterSetUnlockNPCAvatarsSpecTag(e.StarterSetID), StarterSetLifecycleTag(e.StarterSetID)}
 }
 
@@ -63,7 +63,7 @@ var starterSetGrantDecksUnassignedEventName = domain.NewEventName("StarterSetGra
 
 func (*StarterSetGrantDecksUnassignedEvent) isStarterSetEvent() {}
 
-func (e *StarterSetGrantDecksUnassignedEvent) Tags() []domain.Tag {
+func (e *StarterSetGrantDecksUnassignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetGrantDecksSpecTag(e.StarterSetID)}
 }
 
@@ -95,7 +95,7 @@ var starterSetGrantDecksAssignedEventName = domain.NewEventName("StarterSetGrant
 
 func (*StarterSetGrantDecksAssignedEvent) isStarterSetEvent() {}
 
-func (e *StarterSetGrantDecksAssignedEvent) Tags() []domain.Tag {
+func (e *StarterSetGrantDecksAssignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetGrantDecksSpecTag(e.StarterSetID)}
 }
 
@@ -127,7 +127,7 @@ var starterSetUnlockBoardsUnassignedEventName = domain.NewEventName("StarterSetU
 
 func (*StarterSetUnlockBoardsUnassignedEvent) isStarterSetEvent() {}
 
-func (e *StarterSetUnlockBoardsUnassignedEvent) Tags() []domain.Tag {
+func (e *StarterSetUnlockBoardsUnassignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetUnlockBoardsSpecTag(e.StarterSetID)}
 }
 
@@ -159,7 +159,7 @@ var starterSetUnlockBoardsAssignedEventName = domain.NewEventName("StarterSetUnl
 
 func (*StarterSetUnlockBoardsAssignedEvent) isStarterSetEvent() {}
 
-func (e *StarterSetUnlockBoardsAssignedEvent) Tags() []domain.Tag {
+func (e *StarterSetUnlockBoardsAssignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetUnlockBoardsSpecTag(e.StarterSetID)}
 }
 
@@ -191,7 +191,7 @@ var starterSetUnlockNPCAvatarsUnassignedEventName = domain.NewEventName("Starter
 
 func (*StarterSetUnlockNPCAvatarsUnassignedEvent) isStarterSetEvent() {}
 
-func (e *StarterSetUnlockNPCAvatarsUnassignedEvent) Tags() []domain.Tag {
+func (e *StarterSetUnlockNPCAvatarsUnassignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetUnlockNPCAvatarsSpecTag(e.StarterSetID)}
 }
 
@@ -223,7 +223,7 @@ var starterSetUnlockNPCAvatarsAssignedEventName = domain.NewEventName("StarterSe
 
 func (*StarterSetUnlockNPCAvatarsAssignedEvent) isStarterSetEvent() {}
 
-func (e *StarterSetUnlockNPCAvatarsAssignedEvent) Tags() []domain.Tag {
+func (e *StarterSetUnlockNPCAvatarsAssignedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetUnlockNPCAvatarsSpecTag(e.StarterSetID)}
 }
 
@@ -254,7 +254,7 @@ var starterSetPublishedEventName = domain.NewEventName("StarterSetPublishedEvent
 
 func (*StarterSetPublishedEvent) isStarterSetEvent() {}
 
-func (e *StarterSetPublishedEvent) Tags() []domain.Tag {
+func (e *StarterSetPublishedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetLifecycleTag(e.StarterSetID), StarterSetPublicationTag()}
 }
 
@@ -285,7 +285,7 @@ var starterSetRetiredEventName = domain.NewEventName("StarterSetRetiredEvent")
 
 func (*StarterSetRetiredEvent) isStarterSetEvent() {}
 
-func (e *StarterSetRetiredEvent) Tags() []domain.Tag {
+func (e *StarterSetRetiredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StarterSetLifecycleTag(e.StarterSetID), StarterSetPublicationTag()}
 }
 
@@ -318,7 +318,7 @@ var starterSetDeletedEventName = domain.NewEventName("StarterSetDeletedEvent")
 
 func (*StarterSetDeletedEvent) isStarterSetEvent() {}
 
-func (e *StarterSetDeletedEvent) Tags() []domain.Tag {
+func (e *StarterSetDeletedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		StarterSetGrantDecksSpecTag(e.StarterSetID), StarterSetUnlockBoardsSpecTag(e.StarterSetID), StarterSetUnlockNPCAvatarsSpecTag(e.StarterSetID), StarterSetLifecycleTag(e.StarterSetID),
 		StarterSetNameTag(e.Name), StarterSetNameOwnerTag(e.StarterSetID),

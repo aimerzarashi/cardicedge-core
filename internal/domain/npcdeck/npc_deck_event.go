@@ -27,7 +27,7 @@ var npcDeckRegisteredEventName = domain.NewEventName("NPCDeckRegisteredEvent")
 
 func (*NPCDeckRegisteredEvent) isNPCDeckEvent() {}
 
-func (e *NPCDeckRegisteredEvent) Tags() []domain.Tag {
+func (e *NPCDeckRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCDeckSpecTag(e.NPCDeckID), NPCDeckLifecycleTag(e.NPCDeckID)}
 }
 
@@ -65,7 +65,7 @@ var npcDeckCardCountsChangedEventName = domain.NewEventName("NPCDeckCardCountsCh
 
 func (*NPCDeckCardCountsChangedEvent) isNPCDeckEvent() {}
 
-func (e *NPCDeckCardCountsChangedEvent) Tags() []domain.Tag {
+func (e *NPCDeckCardCountsChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCDeckSpecTag(e.NPCDeckID)}
 }
 
@@ -95,7 +95,7 @@ var npcDeckPublishedEventName = domain.NewEventName("NPCDeckPublishedEvent")
 
 func (*NPCDeckPublishedEvent) isNPCDeckEvent() {}
 
-func (e *NPCDeckPublishedEvent) Tags() []domain.Tag {
+func (e *NPCDeckPublishedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCDeckLifecycleTag(e.NPCDeckID)}
 }
 
@@ -125,7 +125,7 @@ var npcDeckRetiredEventName = domain.NewEventName("NPCDeckRetiredEvent")
 
 func (*NPCDeckRetiredEvent) isNPCDeckEvent() {}
 
-func (e *NPCDeckRetiredEvent) Tags() []domain.Tag {
+func (e *NPCDeckRetiredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCDeckLifecycleTag(e.NPCDeckID)}
 }
 
@@ -158,7 +158,7 @@ var npcDeckDeletedEventName = domain.NewEventName("NPCDeckDeletedEvent")
 
 func (*NPCDeckDeletedEvent) isNPCDeckEvent() {}
 
-func (e *NPCDeckDeletedEvent) Tags() []domain.Tag {
+func (e *NPCDeckDeletedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		NPCDeckSpecTag(e.NPCDeckID), NPCDeckLifecycleTag(e.NPCDeckID), NPCDeckNameTag(e.Name), NPCDeckNameOwnerTag(e.NPCDeckID),
 	}

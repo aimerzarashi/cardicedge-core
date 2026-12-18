@@ -75,8 +75,8 @@ func (r *mutationResolver) ChangeCreatureEffects(ctx context.Context, input mode
 	return &model.ChangeCreatureEffectsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
-// ChangeCreatureItemRestrictions is the resolver for the changeCreatureItemRestrictions field.
-func (r *mutationResolver) ChangeCreatureItemRestrictions(ctx context.Context, input model.ChangeCreatureItemRestrictionsInput) (model.ChangeCreatureItemRestrictionsResult, error) {
+// ChangeCreatureRestrictions is the resolver for the changeCreatureRestrictions field.
+func (r *mutationResolver) ChangeCreatureRestrictions(ctx context.Context, input model.ChangeCreatureRestrictionsInput) (model.ChangeCreatureRestrictionsResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
@@ -84,29 +84,11 @@ func (r *mutationResolver) ChangeCreatureItemRestrictions(ctx context.Context, i
 	if err != nil {
 		return nil, err
 	}
-	changed, err := r.cardCommands.ChangeCreatureItemRestrictions(ctx, input.ID, input.Revision, itemRestrictions)
-	if invalid := validationErrors(err); invalid != nil {
-		return invalid, nil
-	}
-	if result := cardChangeError(err); result != nil {
-		return result, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	return &model.ChangeCreatureItemRestrictionsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
-}
-
-// ChangeCreaturePlacementRestrictions is the resolver for the changeCreaturePlacementRestrictions field.
-func (r *mutationResolver) ChangeCreaturePlacementRestrictions(ctx context.Context, input model.ChangeCreaturePlacementRestrictionsInput) (model.ChangeCreaturePlacementRestrictionsResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
 	placementRestrictions, err := toLandElements(input.PlacementRestrictions)
 	if err != nil {
 		return nil, err
 	}
-	changed, err := r.cardCommands.ChangeCreaturePlacementRestrictions(ctx, input.ID, input.Revision, placementRestrictions)
+	changed, err := r.cardCommands.ChangeCreatureRestrictions(ctx, input.ID, input.Revision, itemRestrictions, placementRestrictions)
 	if invalid := validationErrors(err); invalid != nil {
 		return invalid, nil
 	}
@@ -116,7 +98,7 @@ func (r *mutationResolver) ChangeCreaturePlacementRestrictions(ctx context.Conte
 	if err != nil {
 		return nil, err
 	}
-	return &model.ChangeCreaturePlacementRestrictionsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
+	return &model.ChangeCreatureRestrictionsSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // RegisterCreature is the resolver for the registerCreature field.

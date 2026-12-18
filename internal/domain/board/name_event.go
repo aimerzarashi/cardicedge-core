@@ -17,7 +17,7 @@ var boardNameRegisteredEventName = domain.NewEventName("BoardNameRegisteredEvent
 func (*BoardNameRegisteredEvent) isBoardEvent() {}
 
 // ボードのタグを付けないのは、名簿の操作とレイアウト・状態の操作を衝突させないため
-func (e *BoardNameRegisteredEvent) Tags() []domain.Tag {
+func (e *BoardNameRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{BoardNameTag(e.Name), BoardNameOwnerTag(e.BoardID)}
 }
 
@@ -38,7 +38,7 @@ func decodeBoardNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte
 }
 
 // 名簿の上で、このボードの名前を変えた事実。前の名前を持つのは、手放したことを前の名前のタグにも残すため
-// （card.CardNameChangedEvent と同じ）
+// （card.NameChangedEvent と同じ）
 type BoardNameChangedEvent struct {
 	domain.EventMeta
 	PreviousName        Name
@@ -52,7 +52,7 @@ var boardNameChangedEventName = domain.NewEventName("BoardNameChangedEvent")
 func (*BoardNameChangedEvent) isBoardEvent() {}
 
 // 比べ方をそろえると同じ名前への変更（書き方だけを直す）は、名前のタグを 1 つにする（同じタグを 1 つのイベントに 2 度書かないため）
-func (e *BoardNameChangedEvent) Tags() []domain.Tag {
+func (e *BoardNameChangedEvent) WriteTags() []domain.Tag {
 	previous, next := BoardNameTag(e.PreviousName), BoardNameTag(e.Name)
 	if previous == next {
 		return []domain.Tag{next, BoardNameOwnerTag(e.BoardID)}

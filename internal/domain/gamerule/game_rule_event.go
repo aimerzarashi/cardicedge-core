@@ -27,7 +27,7 @@ var gameRuleRegisteredEventName = domain.NewEventName("GameRuleRegisteredEvent")
 
 func (*GameRuleRegisteredEvent) isGameRuleEvent() {}
 
-func (e *GameRuleRegisteredEvent) Tags() []domain.Tag {
+func (e *GameRuleRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		GameRuleLifecycleTag(e.GameRuleID), GameRulePlayerSpecTag(e.GameRuleID), GameRuleMatchSpecTag(e.GameRuleID),
 	}
@@ -62,7 +62,7 @@ var gameRulePlayerSpecChangedEventName = domain.NewEventName("GameRulePlayerSpec
 
 func (*GameRulePlayerSpecChangedEvent) isGameRuleEvent() {}
 
-func (e *GameRulePlayerSpecChangedEvent) Tags() []domain.Tag {
+func (e *GameRulePlayerSpecChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{GameRulePlayerSpecTag(e.GameRuleID)}
 }
 
@@ -94,7 +94,7 @@ var gameRuleMatchSpecChangedEventName = domain.NewEventName("GameRuleMatchSpecCh
 
 func (*GameRuleMatchSpecChangedEvent) isGameRuleEvent() {}
 
-func (e *GameRuleMatchSpecChangedEvent) Tags() []domain.Tag {
+func (e *GameRuleMatchSpecChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{GameRuleMatchSpecTag(e.GameRuleID)}
 }
 

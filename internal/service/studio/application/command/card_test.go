@@ -40,9 +40,9 @@ func TestCardHandler_RegisterSavesTheCardOfTheKindWithDefaults(t *testing.T) {
 	require.Equal(t, card.DefaultAttack.Int(), creature.Attack)
 	require.Equal(t, card.DefaultItemCategory.String(), item.Category)
 	require.Equal(t, command.SpellEffect{}, spell.Effect)
-	require.True(t, loadCardState(t, ctx, store, creature.ID, card.CardChangeCreatureStatsBoundary).Creature)
-	require.True(t, loadCardState(t, ctx, store, item.ID, card.CardChangeItemEffectsBoundary).Item)
-	require.True(t, loadCardState(t, ctx, store, spell.ID, card.CardChangeSpellEffectBoundary).Spell)
+	require.True(t, loadCardState(t, ctx, store, card.ChangeCreatureStatsCommand{CardID: resolveCardID(t, ctx, creature.ID)}).Creature)
+	require.True(t, loadCardState(t, ctx, store, card.ChangeItemEffectsCommand{CardID: resolveCardID(t, ctx, item.ID)}).Item)
+	require.True(t, loadCardState(t, ctx, store, card.ChangeSpellEffectCommand{CardID: resolveCardID(t, ctx, spell.ID)}).Spell)
 }
 
 // 名前は種類をまたいで一意で、正規化した名前で比べる
@@ -187,9 +187,8 @@ func TestCardHandler_RenameChangesTheNameInTheRoster(t *testing.T) {
 	require.Greater(t, renamed.Revision, registered.Revision)
 	cardName, err := card.NewName(name)
 	require.NoError(t, err)
-	require.Equal(t, cardName, loadCardState(t, ctx, store, registered.ID, func(cardID card.ID) domain.Boundary[card.CardRenameState] {
-		return card.CardRenameBoundary(cardID, cardName)
-	}).Current)
+	rename := card.RenameCommand{CardID: resolveCardID(t, ctx, registered.ID), Name: cardName}
+	require.Equal(t, cardName, loadCardState(t, ctx, store, rename).Current)
 	// 前の名前は手放され、ほかのカードが使える
 	_, reuseErr := handler.RegisterItem(ctx, registered.Name)
 	require.NoError(t, reuseErr)
@@ -419,8 +418,22 @@ func TestCardHandler_PublishesSpellWithoutEffectAndRemovesTheEffectAfterPublishi
 	require.Equal(t, card.StatusPublished, loadCardStatus(t, ctx, store, other.ID))
 }
 
-// 公開（ライフサイクルの状態）と性能の変更は別の境界なので、互いの書き込みで画面の revision を古くしない
-func TestCardHandler_SpecAndLifecycleDoNotConflict(t *testing.T) {
+// 公開・使用不可は性能のタグを読まないので、性能の変更で画面の revision を古くしない
+func TestCardHandler_SpecChangeDoesNotStaleLifecycleOperations(t *testing.T) {
+	ctx := operatorContext(t, rdbtest.Tx(t))
+	handler, _ := newCardHandler(t, ctx)
+	registered, err := handler.RegisterItem(ctx, uniqueCardName())
+	require.NoError(t, err)
+
+	_, changeErr := handler.ChangeCost(ctx, registered.ID, registered.Revision, 30)
+	_, publishErr := handler.Publish(ctx, registered.ID, registered.Revision)
+
+	require.NoError(t, changeErr)
+	require.NoError(t, publishErr)
+}
+
+// 性能の変更は自分のライフサイクルのタグも revision と比べるので、公開の後の古い revision では断る
+func TestCardHandler_LifecycleChangeStalesSpecChanges(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	handler, _ := newCardHandler(t, ctx)
 	registered, err := handler.RegisterItem(ctx, uniqueCardName())
@@ -430,7 +443,7 @@ func TestCardHandler_SpecAndLifecycleDoNotConflict(t *testing.T) {
 	_, changeErr := handler.ChangeCost(ctx, registered.ID, registered.Revision, 30)
 
 	require.NoError(t, publishErr)
-	require.NoError(t, changeErr)
+	require.ErrorIs(t, changeErr, command.ErrRevisionConflict)
 }
 
 // 性能はどの状態でも変えられる（公開した後に直せるようにする。core#223）
@@ -462,11 +475,9 @@ func TestCardHandler_ChangesTheSpecOfEachKind(t *testing.T) {
 	require.NoError(t, err)
 	statsChanged, err := handler.ChangeCreatureStats(ctx, creature.ID, elementsChanged.Revision, 30, 40)
 	require.NoError(t, err)
-	itemRestrictionsChanged, err := handler.ChangeCreatureItemRestrictions(ctx, creature.ID, statsChanged.Revision, []string{"scroll"})
+	restrictionsChanged, err := handler.ChangeCreatureRestrictions(ctx, creature.ID, statsChanged.Revision, []string{"scroll"}, []string{"wind"})
 	require.NoError(t, err)
-	placementRestrictionsChanged, err := handler.ChangeCreaturePlacementRestrictions(ctx, creature.ID, itemRestrictionsChanged.Revision, []string{"wind"})
-	require.NoError(t, err)
-	_, creatureEffectsErr := handler.ChangeCreatureEffects(ctx, creature.ID, placementRestrictionsChanged.Revision, []command.Effect{{Kind: command.EffectForbidInvasion}})
+	_, creatureEffectsErr := handler.ChangeCreatureEffects(ctx, creature.ID, restrictionsChanged.Revision, []command.Effect{{Kind: command.EffectForbidInvasion}})
 	require.NoError(t, creatureEffectsErr)
 	categoryChanged, err := handler.ChangeItemCategory(ctx, item.ID, item.Revision, "armor")
 	require.NoError(t, err)
@@ -475,17 +486,38 @@ func TestCardHandler_ChangesTheSpecOfEachKind(t *testing.T) {
 	_, spellEffectErr := handler.ChangeSpellEffect(ctx, spell.ID, spell.Revision, command.SpellEffect{Damage: &command.SpellDamage{Amount: 30}})
 	require.NoError(t, spellEffectErr)
 
-	require.Equal(t, []string{"fire", "water"}, loadCardState(t, ctx, store, creature.ID, card.CardChangeCreatureElementsBoundary).Elements.Strings())
-	stats := loadCardState(t, ctx, store, creature.ID, card.CardChangeCreatureStatsBoundary)
+	creatureID := resolveCardID(t, ctx, creature.ID)
+	itemID := resolveCardID(t, ctx, item.ID)
+	spellID := resolveCardID(t, ctx, spell.ID)
+	require.Equal(t, []string{"fire", "water"}, loadCardState(t, ctx, store, card.ChangeCreatureElementsCommand{CardID: creatureID}).Elements.Strings())
+	stats := loadCardState(t, ctx, store, card.ChangeCreatureStatsCommand{CardID: creatureID})
 	require.Equal(t, 30, stats.Attack.Int())
 	require.Equal(t, 40, stats.HitPoints.Int())
-	require.Equal(t, []string{"scroll"}, loadCardState(t, ctx, store, creature.ID, card.CardChangeCreatureItemRestrictionsBoundary).ItemRestrictions.Strings())
-	require.Equal(t, []string{"wind"}, loadCardState(t, ctx, store, creature.ID, card.CardChangeCreaturePlacementRestrictionsBoundary).PlacementRestrictions.Strings())
-	require.Len(t, loadCardState(t, ctx, store, creature.ID, card.CardChangeCreatureEffectsBoundary).Effects, 1)
-	itemState := loadCardState(t, ctx, store, item.ID, card.CardChangeItemEffectsBoundary)
+	restrictions := loadCardState(t, ctx, store, card.ChangeCreatureRestrictionsCommand{CardID: creatureID})
+	require.Equal(t, []string{"scroll"}, restrictions.ItemRestrictions.Strings())
+	require.Equal(t, []string{"wind"}, restrictions.PlacementRestrictions.Strings())
+	require.Len(t, loadCardState(t, ctx, store, card.ChangeCreatureEffectsCommand{CardID: creatureID}).Effects, 1)
+	itemState := loadCardState(t, ctx, store, card.ChangeItemEffectsCommand{CardID: itemID})
 	require.Equal(t, card.ItemCategoryArmor, itemState.Category)
 	require.Len(t, itemState.Effects, 1)
-	require.False(t, loadCardState(t, ctx, store, spell.ID, card.CardChangeSpellEffectBoundary).Effect.IsNone())
+	require.False(t, loadCardState(t, ctx, store, card.ChangeSpellEffectCommand{CardID: spellID}).Effect.IsNone())
+}
+
+// 片方だけ変えるつもりでも、両方の全体を渡す（変えない方は今の値のまま残る）
+func TestCardHandler_ChangeCreatureRestrictionsKeepsTheUnchangedSide(t *testing.T) {
+	ctx := operatorContext(t, rdbtest.Tx(t))
+	handler, store := newCardHandler(t, ctx)
+	creature, err := handler.RegisterCreature(ctx, uniqueCardName())
+	require.NoError(t, err)
+	first, err := handler.ChangeCreatureRestrictions(ctx, creature.ID, creature.Revision, []string{"weapon"}, []string{"fire"})
+	require.NoError(t, err)
+
+	_, changeErr := handler.ChangeCreatureRestrictions(ctx, creature.ID, first.Revision, []string{"weapon", "armor"}, []string{"fire"})
+
+	require.NoError(t, changeErr)
+	restrictions := loadCardState(t, ctx, store, card.ChangeCreatureRestrictionsCommand{CardID: resolveCardID(t, ctx, creature.ID)})
+	require.Equal(t, []string{"weapon", "armor"}, restrictions.ItemRestrictions.Strings())
+	require.Equal(t, []string{"fire"}, restrictions.PlacementRestrictions.Strings())
 }
 
 func TestCardHandler_RejectsInvalidSpecInput(t *testing.T) {
@@ -521,6 +553,30 @@ func TestCardHandler_RejectsInvalidSpecInput(t *testing.T) {
 				return err
 			},
 			want: []input.Error{&input.TooSmall{Field: "attack", Min: 0}, &input.TooSmall{Field: "hitPoints", Min: 1}},
+		},
+		{
+			name: "unknown_item_category",
+			change: func() error {
+				_, err := handler.ChangeCreatureRestrictions(ctx, creature.ID, creature.Revision, []string{"shield"}, []string{"fire"})
+				return err
+			},
+			want: []input.Error{&input.InvalidFormat{Field: "itemRestrictions"}},
+		},
+		{
+			name: "duplicated_placement_element",
+			change: func() error {
+				_, err := handler.ChangeCreatureRestrictions(ctx, creature.ID, creature.Revision, []string{"scroll"}, []string{"fire", "fire"})
+				return err
+			},
+			want: []input.Error{&input.InvalidFormat{Field: "placementRestrictions"}},
+		},
+		{
+			name: "both_restrictions_invalid",
+			change: func() error {
+				_, err := handler.ChangeCreatureRestrictions(ctx, creature.ID, creature.Revision, []string{"shield"}, []string{"fire", "fire"})
+				return err
+			},
+			want: []input.Error{&input.InvalidFormat{Field: "itemRestrictions"}, &input.InvalidFormat{Field: "placementRestrictions"}},
 		},
 		{
 			name: "effect_not_allowed_for_creatures",
@@ -594,27 +650,29 @@ func resolveCardID(t *testing.T, ctx context.Context, publicID uuid.UUID) card.I
 	return cardID
 }
 
-// コマンドと同じく、コマンドの境界で読んで状態を作る
-func loadCardState[S any](t *testing.T, ctx context.Context, store domain.EventStore, publicID uuid.UUID, boundaryOf func(card.ID) domain.Boundary[S]) S {
+// コマンドと同じく、コマンドが読むタグで読んで状態を作る
+func loadCardState[S any](t *testing.T, ctx context.Context, store domain.EventStore, command domain.Command[S]) S {
 	t.Helper()
-	b := boundaryOf(resolveCardID(t, ctx, publicID))
-	loaded, err := store.Load(ctx, b.Tags()...)
+	loaded, err := store.Load(ctx, append(command.RevisionTags(), command.ReferenceTags()...)...)
 	require.NoError(t, err)
-	state, err := b.Evolve(loaded)
+	state, err := command.Evolve(loaded)
 	require.NoError(t, err)
 	return state
 }
 
 func loadCardStatus(t *testing.T, ctx context.Context, store domain.EventStore, publicID uuid.UUID) card.Status {
 	t.Helper()
-	return loadCardState(t, ctx, store, publicID, card.CardPublishBoundary).Status
+	state := loadCardState(t, ctx, store, card.PublishCommand{CardID: resolveCardID(t, ctx, publicID)})
+	registered, ok := state.Lifecycle.(card.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
 // 画面の revision になる、性能・ライフサイクルの状態のタグの最後のイベントの位置
 func loadCardPosition(t *testing.T, ctx context.Context, store domain.EventStore, publicID uuid.UUID) int64 {
 	t.Helper()
 	cardID := resolveCardID(t, ctx, publicID)
-	loaded, err := store.Load(ctx, card.CardSpecTag(cardID), card.CardLifecycleTag(cardID))
+	loaded, err := store.Load(ctx, card.SpecTag(cardID), card.LifecycleTag(cardID))
 	require.NoError(t, err)
 	require.NotEmpty(t, loaded)
 	return loaded[len(loaded)-1].Position

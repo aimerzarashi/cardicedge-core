@@ -104,39 +104,37 @@ func (d deckTest) grantDeckID(t *testing.T, ctx context.Context, publicID uuid.U
 	return grantDeckID
 }
 
-// コマンドと同じく、コマンドの境界で読んで、状態と画面の revision と比べる位置を返す
-func loadGrantDeckState[S any](t *testing.T, ctx context.Context, d deckTest, publicID uuid.UUID, boundaryOf func(grantdeck.ID) domain.Boundary[S]) (S, int64) {
+// コマンドと同じく、コマンドのタグで読んで、状態と画面の revision と比べる位置を返す
+func loadGrantDeckState[S any](t *testing.T, ctx context.Context, d deckTest, command domain.Command[S]) (S, int64) {
 	t.Helper()
-	b := boundaryOf(d.grantDeckID(t, ctx, publicID))
-	loaded, err := d.store.Load(ctx, b.Tags()...)
+	loaded, err := d.store.Load(ctx, append(command.RevisionTags(), command.ReferenceTags()...)...)
 	require.NoError(t, err)
-	state, err := b.Evolve(loaded)
+	state, err := command.Evolve(loaded)
 	require.NoError(t, err)
-	return state, b.Position(loaded)
+	return state, domain.LastPositionOf(command.RevisionTags(), loaded)
 }
 
-func (d deckTest) loadGrantDeckCards(t *testing.T, ctx context.Context, publicID uuid.UUID) grantdeck.GrantDeckSetCardCountsState {
+func (d deckTest) loadGrantDeckCards(t *testing.T, ctx context.Context, publicID uuid.UUID) grantdeck.SetCardCountsState {
 	t.Helper()
-	state, _ := loadGrantDeckState(t, ctx, d, publicID, func(grantDeckID grantdeck.ID) domain.Boundary[grantdeck.GrantDeckSetCardCountsState] {
-		return grantdeck.GrantDeckSetCardCountsBoundary(grantDeckID, nil)
-	})
+	command := grantdeck.SetCardCountsCommand{GrantDeckID: d.grantDeckID(t, ctx, publicID)}
+	state, _ := loadGrantDeckState(t, ctx, d, command)
 	return state
 }
 
 func (d deckTest) loadGrantDeckStatus(t *testing.T, ctx context.Context, publicID uuid.UUID) grantdeck.Status {
 	t.Helper()
-	state, _ := loadGrantDeckState(t, ctx, d, publicID, grantdeck.GrantDeckPublishBoundary)
-	return state.Status
+	state, _ := loadGrantDeckState(t, ctx, d, grantdeck.PublishCommand{GrantDeckID: d.grantDeckID(t, ctx, publicID)})
+	registered, ok := state.Lifecycle.(grantdeck.Registered)
+	require.True(t, ok)
+	return registered.Status
 }
 
-// 名前の変更の境界で読んだ今の名前と、名前のイベントの位置
-func (d deckTest) loadGrantDeckName(t *testing.T, ctx context.Context, publicID uuid.UUID, nameValue string) (grantdeck.GrantDeckRenameState, int64) {
+// 名前の変更のコマンドで読んだ今の名前と、名前のイベントの位置
+func (d deckTest) loadGrantDeckName(t *testing.T, ctx context.Context, publicID uuid.UUID, nameValue string) (grantdeck.RenameState, int64) {
 	t.Helper()
 	name, err := grantdeck.NewName(nameValue)
 	require.NoError(t, err)
-	return loadGrantDeckState(t, ctx, d, publicID, func(grantDeckID grantdeck.ID) domain.Boundary[grantdeck.GrantDeckRenameState] {
-		return grantdeck.GrantDeckRenameBoundary(grantDeckID, name)
-	})
+	return loadGrantDeckState(t, ctx, d, grantdeck.RenameCommand{GrantDeckID: d.grantDeckID(t, ctx, publicID), Name: name})
 }
 
 // first を 3 枚・second を 2 枚（合計 5 枚）入れて公開したNPC のデッキ

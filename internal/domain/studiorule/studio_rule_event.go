@@ -26,7 +26,7 @@ var studioRuleRegisteredEventName = domain.NewEventName("StudioRuleRegisteredEve
 
 func (*StudioRuleRegisteredEvent) isStudioRuleEvent() {}
 
-func (e *StudioRuleRegisteredEvent) Tags() []domain.Tag {
+func (e *StudioRuleRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StudioRuleLifecycleTag(e.StudioRuleID), StudioRuleBoardSpecTag(e.StudioRuleID)}
 }
 
@@ -59,7 +59,7 @@ var studioRuleBoardSpecChangedEventName = domain.NewEventName("StudioRuleBoardSp
 
 func (*StudioRuleBoardSpecChangedEvent) isStudioRuleEvent() {}
 
-func (e *StudioRuleBoardSpecChangedEvent) Tags() []domain.Tag {
+func (e *StudioRuleBoardSpecChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{StudioRuleBoardSpecTag(e.StudioRuleID)}
 }
 

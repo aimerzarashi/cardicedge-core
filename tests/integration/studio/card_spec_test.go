@@ -233,50 +233,35 @@ func TestChangeCreatureElementsAndStats_ChangesCreatureAfterProjected(t *testing
 	})
 }
 
-func TestChangeCreatureItemRestrictions_ChangesCreatureAfterProjected(t *testing.T) {
+func TestChangeCreatureRestrictions_ChangesCreatureAfterProjected(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	card := registerCreature(t, token, "ドラゴン-"+testhelper.UniqueID(t))["creature"].(map[string]any)
 
-	changed := client.Data(t, token, `mutation ($input: ChangeCreatureItemRestrictionsInput!) {
-		changeCreatureItemRestrictions(input: $input) { __typename ... on ChangeCreatureItemRestrictionsSuccess { id revision } ... on ValidationErrors { errors { __typename field } } }
-	}`, map[string]any{"input": map[string]any{"id": card["id"], "revision": card["revision"], "itemRestrictions": []string{"SCROLL", "ARMOR"}}}, "changeCreatureItemRestrictions")
-	invalid := client.Data(t, token, `mutation ($input: ChangeCreatureItemRestrictionsInput!) {
-		changeCreatureItemRestrictions(input: $input) { __typename ... on ValidationErrors { errors { __typename field } } }
-	}`, map[string]any{"input": map[string]any{"id": card["id"], "revision": changed["revision"], "itemRestrictions": []string{"ARMOR", "ARMOR"}}}, "changeCreatureItemRestrictions")
+	changed := client.Data(t, token, `mutation ($input: ChangeCreatureRestrictionsInput!) {
+		changeCreatureRestrictions(input: $input) { __typename ... on ChangeCreatureRestrictionsSuccess { id revision } ... on ValidationErrors { errors { __typename field } } }
+	}`, map[string]any{"input": map[string]any{
+		"id": card["id"], "revision": card["revision"], "itemRestrictions": []string{"SCROLL", "ARMOR"}, "placementRestrictions": []string{"WIND", "FIRE"},
+	}}, "changeCreatureRestrictions")
+	invalid := client.Data(t, token, `mutation ($input: ChangeCreatureRestrictionsInput!) {
+		changeCreatureRestrictions(input: $input) { __typename ... on ValidationErrors { errors { __typename field } } }
+	}`, map[string]any{"input": map[string]any{
+		"id": card["id"], "revision": changed["revision"], "itemRestrictions": []string{"ARMOR", "ARMOR"}, "placementRestrictions": []string{"NEUTRAL"},
+	}}, "changeCreatureRestrictions")
 
-	require.Equal(t, "ChangeCreatureItemRestrictionsSuccess", changed["__typename"])
+	require.Equal(t, "ChangeCreatureRestrictionsSuccess", changed["__typename"])
 	require.Equal(t, card["id"], changed["id"])
 	require.NotEqual(t, card["revision"], changed["revision"])
-	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{map[string]any{"__typename": "FieldInvalidFormat", "field": "itemRestrictions"}}}, invalid)
+	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{
+		map[string]any{"__typename": "FieldInvalidFormat", "field": "itemRestrictions"},
+		map[string]any{"__typename": "FieldInvalidFormat", "field": "placementRestrictions"},
+	}}, invalid)
 	testhelper.Eventually(t, func(c *assert.CollectT) {
-		got, err := client.TryData(t.Context(), token, `query ($id: UUID!) { card(id: $id) { ... on Creature { itemRestrictions revision } } }`, map[string]any{"id": card["id"]}, "card")
+		got, err := client.TryData(t.Context(), token, `query ($id: UUID!) { card(id: $id) { ... on Creature { itemRestrictions placementRestrictions revision } } }`, map[string]any{"id": card["id"]}, "card")
 		if assert.NoError(c, err) {
-			assert.Equal(c, map[string]any{"itemRestrictions": []any{"ARMOR", "SCROLL"}, "revision": changed["revision"]}, got)
-		}
-	})
-}
-
-func TestChangeCreaturePlacementRestrictions_ChangesCreatureAfterProjected(t *testing.T) {
-	t.Parallel()
-	token := operators.Token(t)
-	card := registerCreature(t, token, "ドラゴン-"+testhelper.UniqueID(t))["creature"].(map[string]any)
-
-	changed := client.Data(t, token, `mutation ($input: ChangeCreaturePlacementRestrictionsInput!) {
-		changeCreaturePlacementRestrictions(input: $input) { __typename ... on ChangeCreaturePlacementRestrictionsSuccess { id revision } ... on ValidationErrors { errors { __typename field } } }
-	}`, map[string]any{"input": map[string]any{"id": card["id"], "revision": card["revision"], "placementRestrictions": []string{"WIND", "FIRE"}}}, "changeCreaturePlacementRestrictions")
-	invalid := client.Data(t, token, `mutation ($input: ChangeCreaturePlacementRestrictionsInput!) {
-		changeCreaturePlacementRestrictions(input: $input) { __typename ... on ValidationErrors { errors { __typename field } } }
-	}`, map[string]any{"input": map[string]any{"id": card["id"], "revision": changed["revision"], "placementRestrictions": []string{"NEUTRAL"}}}, "changeCreaturePlacementRestrictions")
-
-	require.Equal(t, "ChangeCreaturePlacementRestrictionsSuccess", changed["__typename"])
-	require.Equal(t, card["id"], changed["id"])
-	require.NotEqual(t, card["revision"], changed["revision"])
-	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{map[string]any{"__typename": "FieldInvalidFormat", "field": "placementRestrictions"}}}, invalid)
-	testhelper.Eventually(t, func(c *assert.CollectT) {
-		got, err := client.TryData(t.Context(), token, `query ($id: UUID!) { card(id: $id) { ... on Creature { placementRestrictions revision } } }`, map[string]any{"id": card["id"]}, "card")
-		if assert.NoError(c, err) {
-			assert.Equal(c, map[string]any{"placementRestrictions": []any{"FIRE", "WIND"}, "revision": changed["revision"]}, got)
+			assert.Equal(c, map[string]any{
+				"itemRestrictions": []any{"ARMOR", "SCROLL"}, "placementRestrictions": []any{"FIRE", "WIND"}, "revision": changed["revision"],
+			}, got)
 		}
 	})
 }

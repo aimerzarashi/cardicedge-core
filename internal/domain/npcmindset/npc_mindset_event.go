@@ -29,7 +29,7 @@ var npcMindsetRegisteredEventName = domain.NewEventName("NPCMindsetRegisteredEve
 
 func (*NPCMindsetRegisteredEvent) isNPCMindsetEvent() {}
 
-func (e *NPCMindsetRegisteredEvent) Tags() []domain.Tag {
+func (e *NPCMindsetRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		NPCMindsetActionWeightsSpecTag(e.NPCMindsetID), NPCMindsetCriterionWeightsSpecTag(e.NPCMindsetID), NPCMindsetLifecycleTag(e.NPCMindsetID),
 	}
@@ -63,7 +63,7 @@ var npcMindsetActionWeightsChangedEventName = domain.NewEventName("NPCMindsetAct
 
 func (*NPCMindsetActionWeightsChangedEvent) isNPCMindsetEvent() {}
 
-func (e *NPCMindsetActionWeightsChangedEvent) Tags() []domain.Tag {
+func (e *NPCMindsetActionWeightsChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCMindsetActionWeightsSpecTag(e.NPCMindsetID)}
 }
 
@@ -95,7 +95,7 @@ var npcMindsetCriterionWeightsChangedEventName = domain.NewEventName("NPCMindset
 
 func (*NPCMindsetCriterionWeightsChangedEvent) isNPCMindsetEvent() {}
 
-func (e *NPCMindsetCriterionWeightsChangedEvent) Tags() []domain.Tag {
+func (e *NPCMindsetCriterionWeightsChangedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCMindsetCriterionWeightsSpecTag(e.NPCMindsetID)}
 }
 
@@ -125,7 +125,7 @@ var npcMindsetPublishedEventName = domain.NewEventName("NPCMindsetPublishedEvent
 
 func (*NPCMindsetPublishedEvent) isNPCMindsetEvent() {}
 
-func (e *NPCMindsetPublishedEvent) Tags() []domain.Tag {
+func (e *NPCMindsetPublishedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCMindsetLifecycleTag(e.NPCMindsetID)}
 }
 
@@ -155,7 +155,7 @@ var npcMindsetRetiredEventName = domain.NewEventName("NPCMindsetRetiredEvent")
 
 func (*NPCMindsetRetiredEvent) isNPCMindsetEvent() {}
 
-func (e *NPCMindsetRetiredEvent) Tags() []domain.Tag {
+func (e *NPCMindsetRetiredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{NPCMindsetLifecycleTag(e.NPCMindsetID)}
 }
 
@@ -188,7 +188,7 @@ var npcMindsetDeletedEventName = domain.NewEventName("NPCMindsetDeletedEvent")
 
 func (*NPCMindsetDeletedEvent) isNPCMindsetEvent() {}
 
-func (e *NPCMindsetDeletedEvent) Tags() []domain.Tag {
+func (e *NPCMindsetDeletedEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		NPCMindsetActionWeightsSpecTag(e.NPCMindsetID), NPCMindsetCriterionWeightsSpecTag(e.NPCMindsetID), NPCMindsetLifecycleTag(e.NPCMindsetID),
 		NPCMindsetNameTag(e.Name), NPCMindsetNameOwnerTag(e.NPCMindsetID),

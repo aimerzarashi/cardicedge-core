@@ -61,17 +61,13 @@ func (c *GrantDeckHandler) Register(ctx context.Context, nameValue string) (Chan
 			if err != nil {
 				return ChangedGrantDeck{}, err
 			}
-			saved, err := domain.ExecuteOnce(
-				ctx, c.store, grantdeck.GrantDeckRegisterBoundary(grantDeckID, name),
-				func(state grantdeck.GrantDeckRegisterState) ([]domain.Event, error) {
-					return grantdeck.DecideGrantDeckRegister(state, grantdeck.GrantDeckRegisterCommand{
-						GrantDeckID:            grantDeckID,
-						PublicID:               publicID,
-						Name:                   name,
-						RegisteredByOperatorID: operatorID,
-					}, c.now())
-				},
-			)
+			command := grantdeck.RegisterCommand{
+				GrantDeckID:            grantDeckID,
+				PublicID:               publicID,
+				Name:                   name,
+				RegisteredByOperatorID: operatorID,
+			}
+			saved, err := domain.ExecuteOnce(ctx, c.store, command, c.now())
 			if err != nil {
 				return ChangedGrantDeck{}, err
 			}
@@ -84,12 +80,12 @@ func (c *GrantDeckHandler) Register(ctx context.Context, nameValue string) (Chan
 	return registered, nil
 }
 
-// 変える・消す操作は、どれも revision が画面で見た時点。無い・削除したなら ErrGrantDeckNotFound、その時点より後に、操作が書く境界で
-// この配布デッキが変わっていれば ErrRevisionConflict。変わらない操作（同じ名前等）は revision を進めない。
+// 変える・消す操作は、どれも revision が画面で見た時点。登録していなければ ErrGrantDeckNotFound、削除したなら ErrGrantDeckDeleted、
+// その時点より後に、操作が読むタグでこの配布デッキが変わっていれば ErrRevisionConflict。変わらない操作（同じ名前等）は revision を進めない。
 // 名前・枚数は状態によらず変えられる（core#223）
 
 // 名前を変える。入力の誤りは input.Errors、ほかの配布デッキが使っている名前は ErrGrantDeckNameAlreadyInUse。
-// 書くのは名簿のタグだけなので、枚数・状態の変更とは衝突しない
+// 読むのはライフサイクルと名簿のタグだけで、書くのは名簿のタグだけなので、枚数の変更とは衝突しない
 func (c *GrantDeckHandler) Rename(
 	ctx context.Context, id uuid.UUID, revision int64, nameValue string,
 ) (ChangedGrantDeck, error) {
@@ -101,16 +97,12 @@ func (c *GrantDeckHandler) Rename(
 	if err != nil {
 		return ChangedGrantDeck{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckRenameBoundary(grantDeckID, name), revision,
-		func(state grantdeck.GrantDeckRenameState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckRename(state, grantdeck.GrantDeckRenameCommand{
-				GrantDeckID:         grantDeckID,
-				Name:                name,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := grantdeck.RenameCommand{
+		GrantDeckID:         grantDeckID,
+		Name:                name,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedGrantDeck{}, grantDeckError(err)
 	}
@@ -135,18 +127,14 @@ func (c *GrantDeckHandler) SetCardCounts(
 	if err != nil {
 		return ChangedGrantDeck{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckSetCardCountsBoundary(grantDeckID, requested.setCardIDs()), revision,
-		func(state grantdeck.GrantDeckSetCardCountsState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckSetCardCounts(state, grantdeck.GrantDeckSetCardCountsCommand{
-				GrantDeckID:         grantDeckID,
-				Set:                 requested.set,
-				Remove:              requested.remove,
-				MatchSpec:           rules,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := grantdeck.SetCardCountsCommand{
+		GrantDeckID:         grantDeckID,
+		Set:                 requested.set,
+		Remove:              requested.remove,
+		MatchSpec:           rules,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if unavailable, ok := errors.AsType[*grantdeck.CardsUnavailableError](err); ok {
 		return ChangedGrantDeck{}, requested.unavailable(unavailable.CardIDs)
 	}
@@ -166,15 +154,8 @@ func (c *GrantDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedGrantDeck{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckPublishBoundary(grantDeckID), revision,
-		func(state grantdeck.GrantDeckPublishState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckPublish(state, grantdeck.GrantDeckPublishCommand{
-				GrantDeckID:           grantDeckID,
-				PublishedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := grantdeck.PublishCommand{GrantDeckID: grantDeckID, PublishedByOperatorID: operatorID}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedGrantDeck{}, grantDeckError(err)
 	}
@@ -187,15 +168,8 @@ func (c *GrantDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return ChangedGrantDeck{}, err
 	}
-	next, err := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckRetireBoundary(grantDeckID), revision,
-		func(state grantdeck.GrantDeckRetireState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckRetire(state, grantdeck.GrantDeckRetireCommand{
-				GrantDeckID:         grantDeckID,
-				RetiredByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := grantdeck.RetireCommand{GrantDeckID: grantDeckID, RetiredByOperatorID: operatorID}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedGrantDeck{}, grantDeckError(err)
 	}
@@ -210,15 +184,8 @@ func (c *GrantDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision in
 	if err != nil {
 		return err
 	}
-	_, executed := domain.ExecuteSince(
-		ctx, c.store, grantdeck.GrantDeckDeleteBoundary(grantDeckID), revision,
-		func(state grantdeck.GrantDeckDeleteState) ([]domain.Event, error) {
-			return grantdeck.DecideGrantDeckDelete(state, grantdeck.GrantDeckDeleteCommand{
-				GrantDeckID:         grantDeckID,
-				DeletedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := grantdeck.DeleteCommand{GrantDeckID: grantDeckID, DeletedByOperatorID: operatorID}
+	_, executed := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	return grantDeckError(executed)
 }
 
@@ -248,6 +215,8 @@ func grantDeckError(err error) error {
 	switch {
 	case errors.Is(err, grantdeck.ErrGrantDeckNotFound):
 		return ErrGrantDeckNotFound
+	case errors.Is(err, grantdeck.ErrGrantDeckDeleted):
+		return ErrGrantDeckDeleted
 	case errors.Is(err, grantdeck.ErrNameAlreadyRegistered):
 		return ErrGrantDeckNameAlreadyInUse
 	case errors.Is(err, grantdeck.ErrNotDraft):

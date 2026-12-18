@@ -61,7 +61,7 @@ func (c *NPCDeckHandler) Register(ctx context.Context, nameValue string) (Change
 			if err != nil {
 				return ChangedNPCDeck{}, err
 			}
-			saved, err := domain.ExecuteOnce(
+			saved, err := domain.ExecuteBoundaryOnce(
 				ctx, c.store, npcdeck.NPCDeckRegisterBoundary(npcDeckID, name),
 				func(state npcdeck.NPCDeckRegisterState) ([]domain.Event, error) {
 					return npcdeck.DecideNPCDeckRegister(state, npcdeck.NPCDeckRegisterCommand{
@@ -101,7 +101,7 @@ func (c *NPCDeckHandler) Rename(
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcdeck.NPCDeckRenameBoundary(npcDeckID, name), revision,
 		func(state npcdeck.NPCDeckRenameState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckRename(state, npcdeck.NPCDeckRenameCommand{
@@ -135,7 +135,7 @@ func (c *NPCDeckHandler) SetCardCounts(
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcdeck.NPCDeckSetCardCountsBoundary(npcDeckID, requested.setCardIDs()), revision,
 		func(state npcdeck.NPCDeckSetCardCountsState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckSetCardCounts(state, npcdeck.NPCDeckSetCardCountsCommand{
@@ -166,7 +166,7 @@ func (c *NPCDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision int
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcdeck.NPCDeckPublishBoundary(npcDeckID), revision,
 		func(state npcdeck.NPCDeckPublishState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckPublish(state, npcdeck.NPCDeckPublishCommand{
@@ -187,7 +187,7 @@ func (c *NPCDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision int6
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, npcdeck.NPCDeckRetireBoundary(npcDeckID), revision,
 		func(state npcdeck.NPCDeckRetireState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckRetire(state, npcdeck.NPCDeckRetireCommand{
@@ -210,7 +210,7 @@ func (c *NPCDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision int6
 	if err != nil {
 		return err
 	}
-	_, executed := domain.ExecuteSince(
+	_, executed := domain.ExecuteBoundarySince(
 		ctx, c.store, npcdeck.NPCDeckDeleteBoundary(npcDeckID), revision,
 		func(state npcdeck.NPCDeckDeleteState) ([]domain.Event, error) {
 			return npcdeck.DecideNPCDeckDelete(state, npcdeck.NPCDeckDeleteCommand{

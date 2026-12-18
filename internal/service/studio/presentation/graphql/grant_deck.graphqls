@@ -43,8 +43,14 @@ type GrantDeckNameAlreadyInUseError {
   message: String!
 }
 
-"配布デッキが無い（削除したものを含む）"
+"配布デッキが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）"
 type GrantDeckNotFoundError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"配布デッキはもう削除されている（既にある配布デッキを指す操作でだけ返す。削除した後は、どの操作も受け付けない）"
+type GrantDeckDeletedError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
 }
@@ -149,6 +155,7 @@ union RenameGrantDeckResult =
     RenameGrantDeckSuccess
   | ValidationErrors
   | GrantDeckNotFoundError
+  | GrantDeckDeletedError
   | GrantDeckNameAlreadyInUseError
   | RevisionConflictError
   | ForbiddenError
@@ -176,6 +183,7 @@ union SetGrantDeckCardCountsResult =
     SetGrantDeckCardCountsSuccess
   | ValidationErrors
   | GrantDeckNotFoundError
+  | GrantDeckDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -197,6 +205,7 @@ type DeleteGrantDeckSuccess {
 union DeleteGrantDeckResult =
     DeleteGrantDeckSuccess
   | GrantDeckNotFoundError
+  | GrantDeckDeletedError
   | GrantDeckNotDraftError
   | RevisionConflictError
   | ForbiddenError
@@ -223,6 +232,7 @@ type PublishGrantDeckSuccess {
 union PublishGrantDeckResult =
     PublishGrantDeckSuccess
   | GrantDeckNotFoundError
+  | GrantDeckDeletedError
   | RevisionConflictError
   | ForbiddenError
 
@@ -246,6 +256,7 @@ type RetireGrantDeckSuccess {
 union RetireGrantDeckResult =
     RetireGrantDeckSuccess
   | GrantDeckNotFoundError
+  | GrantDeckDeletedError
   | InvalidGrantDeckStatusTransitionError
   | RevisionConflictError
   | ForbiddenError

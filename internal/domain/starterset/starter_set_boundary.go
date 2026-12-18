@@ -35,7 +35,7 @@ func StarterSetSetGrantDecksBoundary(
 ) domain.Boundary[StarterSetSetGrantDecksState] {
 	readTags := make([]domain.Tag, 0, len(grantDeckIDs))
 	for _, grantDeckID := range grantDeckIDs {
-		readTags = append(readTags, grantdeck.GrantDeckLifecycleTag(grantDeckID))
+		readTags = append(readTags, grantdeck.LifecycleTag(grantDeckID))
 	}
 	return domain.NewBoundary(
 		[]domain.Tag{StarterSetGrantDecksSpecTag(starterSetID)}, readTags,

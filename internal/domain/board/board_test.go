@@ -580,7 +580,7 @@ func TestDecideBoardRegister_MakesAnEmptyDraftOfTheDefaultSizeWithTheName(t *tes
 		},
 		&board.BoardNameRegisteredEvent{EventMeta: domain.NewEventMeta(changedAt), Name: boardtest.Name(t, "草原"), BoardID: f.id},
 	}, events)
-	require.Equal(t, []domain.Tag{board.BoardLayoutSpecTag(f.id), board.BoardDefaultRulesSpecTag(f.id), board.BoardLifecycleTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{board.BoardLayoutSpecTag(f.id), board.BoardDefaultRulesSpecTag(f.id), board.BoardLifecycleTag(f.id)}, events[0].WriteTags())
 	require.Equal(t, board.EmptyLayout(boardtest.Size(t, 8, 8)), f.layout(t, events...))
 	require.Equal(t, initialDefaultRules(t), f.defaultRules(t, events...))
 	require.Equal(t, board.StatusDraft, f.status(t, events...))
@@ -665,7 +665,7 @@ func TestDecideBoardChangeDefaultRules_ReplacesAllValues(t *testing.T) {
 	require.Equal(t, []domain.Event{&board.BoardDefaultRulesChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, DefaultRules: rules, ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{board.BoardDefaultRulesSpecTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{board.BoardDefaultRulesSpecTag(f.id)}, events[0].WriteTags())
 	require.Equal(t, rules, f.defaultRules(t, then(history, events)...))
 }
 
@@ -719,7 +719,7 @@ func TestDecideBoardChangeLayout_EmitsTheDifferenceInOrder(t *testing.T) {
 		Unpaired:            []board.Pair{},
 		ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{board.BoardLayoutSpecTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{board.BoardLayoutSpecTag(f.id)}, events[0].WriteTags())
 	require.Equal(t, after, f.layout(t, then(history, events)...))
 }
 
@@ -846,7 +846,7 @@ func TestDecideBoardPublish_PublishesWithoutCheckingTheLayout(t *testing.T) {
 	events := f.publish(t, f.draft(t)...)
 
 	require.Equal(t, []domain.Event{&board.BoardPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, PublishedByOperatorID: f.operatorID}}, events)
-	require.Equal(t, []domain.Tag{board.BoardLifecycleTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{board.BoardLifecycleTag(f.id)}, events[0].WriteTags())
 }
 
 func TestDecideBoardStatus_MovesBetweenPublishedAndRetired(t *testing.T) {
@@ -885,7 +885,7 @@ func TestDecideBoardDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 	require.Equal(t, []domain.Tag{
 		board.BoardLayoutSpecTag(f.id), board.BoardDefaultRulesSpecTag(f.id), board.BoardLifecycleTag(f.id),
 		board.BoardNameTag(boardtest.Name(t, "草原")), board.BoardNameOwnerTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	f.other(t, 31).register(t, "草原", then(history, events)...)
 }
 
@@ -1003,7 +1003,7 @@ func TestDecideBoardRename_ReleasesThePreviousName(t *testing.T) {
 	}}, events)
 	require.Equal(t, []domain.Tag{
 		board.BoardNameTag(boardtest.Name(t, "草原")), board.BoardNameTag(boardtest.Name(t, "砂漠")), board.BoardNameOwnerTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	f.other(t, 31).register(t, "草原", then(history, events)...)
 }
 

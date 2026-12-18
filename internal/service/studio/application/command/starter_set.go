@@ -72,7 +72,7 @@ func (c *StarterSetHandler) Register(ctx context.Context, nameValue string) (Cha
 			if err != nil {
 				return ChangedStarterSet{}, err
 			}
-			saved, err := domain.ExecuteOnce(
+			saved, err := domain.ExecuteBoundaryOnce(
 				ctx, c.store, starterset.StarterSetRegisterBoundary(starterSetID, name),
 				func(state starterset.StarterSetRegisterState) ([]domain.Event, error) {
 					return starterset.DecideStarterSetRegister(state, starterset.StarterSetRegisterCommand{
@@ -112,7 +112,7 @@ func (c *StarterSetHandler) Rename(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, starterset.StarterSetRenameBoundary(starterSetID, name), revision,
 		func(state starterset.StarterSetRenameState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetRename(state, starterset.StarterSetRenameCommand{
@@ -145,7 +145,7 @@ func (c *StarterSetHandler) SetGrantDecks(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, starterset.StarterSetSetGrantDecksBoundary(starterSetID, ids), revision,
 		func(state starterset.StarterSetSetGrantDecksState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetSetGrantDecks(state, starterset.StarterSetSetGrantDecksCommand{
@@ -178,7 +178,7 @@ func (c *StarterSetHandler) SetUnlockBoards(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, starterset.StarterSetSetUnlockBoardsBoundary(starterSetID, ids), revision,
 		func(state starterset.StarterSetSetUnlockBoardsState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetSetUnlockBoards(state, starterset.StarterSetSetUnlockBoardsCommand{
@@ -212,7 +212,7 @@ func (c *StarterSetHandler) SetUnlockNPCAvatars(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, starterset.StarterSetSetUnlockNPCAvatarsBoundary(starterSetID, ids), revision,
 		func(state starterset.StarterSetSetUnlockNPCAvatarsState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetSetUnlockNPCAvatars(
@@ -247,7 +247,7 @@ func (c *StarterSetHandler) Publish(ctx context.Context, id uuid.UUID, revision 
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, starterset.StarterSetPublishBoundary(starterSetID), revision,
 		func(state starterset.StarterSetPublishState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetPublish(state, starterset.StarterSetPublishCommand{
@@ -272,7 +272,7 @@ func (c *StarterSetHandler) Retire(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	next, err := domain.ExecuteSince(
+	next, err := domain.ExecuteBoundarySince(
 		ctx, c.store, starterset.StarterSetRetireBoundary(starterSetID), revision,
 		func(state starterset.StarterSetRetireState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetRetire(state, starterset.StarterSetRetireCommand{
@@ -296,7 +296,7 @@ func (c *StarterSetHandler) Delete(ctx context.Context, id uuid.UUID, revision i
 	if err != nil {
 		return err
 	}
-	_, executed := domain.ExecuteSince(
+	_, executed := domain.ExecuteBoundarySince(
 		ctx, c.store, starterset.StarterSetDeleteBoundary(starterSetID), revision,
 		func(state starterset.StarterSetDeleteState) ([]domain.Event, error) {
 			return starterset.DecideStarterSetDelete(state, starterset.StarterSetDeleteCommand{

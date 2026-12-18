@@ -81,7 +81,7 @@ func TestDecideNPCDeckRegister_MakesAnEmptyDraftWithTheName(t *testing.T) {
 		&npcdeck.NPCDeckRegisteredEvent{EventMeta: domain.NewEventMeta(changedAt), NPCDeckID: f.id, PublicID: publicID, RegisteredByOperatorID: f.operatorID},
 		&npcdeck.NPCDeckNameRegisteredEvent{EventMeta: domain.NewEventMeta(changedAt), Name: npcdecktest.Name(t, "火のデッキ"), NPCDeckID: f.id},
 	}, events)
-	require.Equal(t, []domain.Tag{npcdeck.NPCDeckSpecTag(f.id), npcdeck.NPCDeckLifecycleTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{npcdeck.NPCDeckSpecTag(f.id), npcdeck.NPCDeckLifecycleTag(f.id)}, events[0].WriteTags())
 	require.Equal(t, npcdeck.StatusDraft, f.status(t, events...))
 	require.Empty(t, f.cards(t, events...))
 }
@@ -192,8 +192,8 @@ func TestNPCDeckSetCardCountsBoundary_ReadsTheCardLifecycleWithoutWritingOrCompa
 
 	loaded := load(b, history...)
 
-	require.Equal(t, domain.Versions{card.CardLifecycleTag(cardtest.ID(t, 1)): 2}, b.Condition(loaded).Read)
-	require.NotContains(t, b.Condition(loaded).Write, card.CardLifecycleTag(cardtest.ID(t, 1)))
+	require.Equal(t, domain.Versions{card.LifecycleTag(cardtest.ID(t, 1)): 2}, b.Condition(loaded).Read)
+	require.NotContains(t, b.Condition(loaded).Write, card.LifecycleTag(cardtest.ID(t, 1)))
 	require.Equal(t, int64(1), b.Condition(loaded).Write[npcdeck.NPCDeckSpecTag(f.id)])
 	require.Equal(t, int64(1), b.Position(loaded))
 }
@@ -242,7 +242,7 @@ func TestDecideNPCDeckPublish_PublishesWithoutCheckingTheCards(t *testing.T) {
 	events := f.publish(t, f.draft(t)...)
 
 	require.Equal(t, []domain.Event{&npcdeck.NPCDeckPublishedEvent{EventMeta: domain.NewEventMeta(changedAt), NPCDeckID: f.id, PublishedByOperatorID: f.operatorID}}, events)
-	require.Equal(t, []domain.Tag{npcdeck.NPCDeckLifecycleTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{npcdeck.NPCDeckLifecycleTag(f.id)}, events[0].WriteTags())
 }
 
 func TestDecideNPCDeckStatus_MovesAndIgnoresTheSameStatus(t *testing.T) {
@@ -281,7 +281,7 @@ func TestDecideNPCDeckDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 	}}, events)
 	require.Equal(t, []domain.Tag{
 		npcdeck.NPCDeckSpecTag(f.id), npcdeck.NPCDeckLifecycleTag(f.id), npcdeck.NPCDeckNameTag(npcdecktest.Name(t, "火のデッキ")), npcdeck.NPCDeckNameOwnerTag(f.id),
-	}, events[0].Tags())
+	}, events[0].WriteTags())
 	f.other(t, 21).register(t, "火のデッキ", then(history, events)...)
 }
 
@@ -325,7 +325,7 @@ func TestDecideNPCDeckRename_ReleasesThePreviousName(t *testing.T) {
 	require.Equal(t, []domain.Event{&npcdeck.NPCDeckNameChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), PreviousName: npcdecktest.Name(t, "火のデッキ"), Name: npcdecktest.Name(t, "炎のデッキ"), NPCDeckID: f.id, ChangedByOperatorID: f.operatorID,
 	}}, events)
-	require.Equal(t, []domain.Tag{npcdeck.NPCDeckNameTag(npcdecktest.Name(t, "火のデッキ")), npcdeck.NPCDeckNameTag(npcdecktest.Name(t, "炎のデッキ")), npcdeck.NPCDeckNameOwnerTag(f.id)}, events[0].Tags())
+	require.Equal(t, []domain.Tag{npcdeck.NPCDeckNameTag(npcdecktest.Name(t, "火のデッキ")), npcdeck.NPCDeckNameTag(npcdecktest.Name(t, "炎のデッキ")), npcdeck.NPCDeckNameOwnerTag(f.id)}, events[0].WriteTags())
 	f.other(t, 21).register(t, "火のデッキ", then(history, events)...)
 }
 
