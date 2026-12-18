@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -29,7 +30,7 @@ func TestStudioRuleHandler_RegisterStartsWithTheDefaultSpec(t *testing.T) {
 
 	require.NoError(t, err)
 	studioRuleID := studioRuleIDByName(t, ctx, store, name)
-	state, _ := loadStudioRule(t, ctx, store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleID))
+	state, _ := loadStudioRule(t, ctx, store, studiorule.ChangeBoardSpecCommand{StudioRuleID: studioRuleID})
 	publicID, err := identifier.New(loadRegistry(t, ctx), studiorule.NewID).PublicID(ctx, studioRuleID)
 	require.NoError(t, err)
 	require.Equal(t, registered.ID, publicID)
@@ -86,7 +87,7 @@ func TestStudioRuleHandler_ChangeBoardSpecSavesTheSpec(t *testing.T) {
 	changed, err := handler.ChangeBoardSpec(ctx, registered.ID, registered.Revision, command.StudioRuleBoardSpecInput{MinSize: 4, MaxSize: 16})
 
 	require.NoError(t, err)
-	state, position := loadStudioRule(t, ctx, store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleIDByName(t, ctx, store, name)))
+	state, position := loadStudioRule(t, ctx, store, studiorule.ChangeBoardSpecCommand{StudioRuleID: studioRuleIDByName(t, ctx, store, name)})
 	require.Equal(t, 4, state.Spec.Size.MinSize.Int())
 	require.Equal(t, 16, state.Spec.Size.MaxSize.Int())
 	require.Equal(t, position, changed.Revision)
@@ -175,7 +176,7 @@ func TestStudioRuleHandler_RegisterInitialOnlyWhenNoRulesWereRegistered(t *testi
 	require.NoError(t, err)
 	require.True(t, first)
 	require.False(t, second)
-	state, _ := loadStudioRule(t, ctx, store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleIDByName(t, ctx, store, domain.DefaultName)))
+	state, _ := loadStudioRule(t, ctx, store, studiorule.ChangeBoardSpecCommand{StudioRuleID: studioRuleIDByName(t, ctx, store, domain.DefaultName)})
 	require.Equal(t, studiorule.DefaultBoardSpec(), state.Spec)
 }
 
@@ -231,7 +232,7 @@ func TestStudioRuleHandler_GetDefaultReadsTheBoardSpecOfTheRuleNamedDefault(t *t
 	studioRuleID := studioRuleIDByName(t, ctx, store, domain.DefaultName)
 	publicID, err := identifier.New(loadRegistry(t, ctx), studiorule.NewID).PublicID(ctx, studioRuleID)
 	require.NoError(t, err)
-	_, position := loadStudioRule(t, ctx, store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleID))
+	_, position := loadStudioRule(t, ctx, store, studiorule.ChangeBoardSpecCommand{StudioRuleID: studioRuleID})
 	_, err = handler.ChangeBoardSpec(ctx, publicID, position, command.StudioRuleBoardSpecInput{MinSize: 4, MaxSize: 16})
 	require.NoError(t, err)
 
@@ -255,20 +256,20 @@ func studioRuleIDByName(t *testing.T, ctx context.Context, store domain.EventSto
 	t.Helper()
 	name, err := studiorule.NewName(nameValue)
 	require.NoError(t, err)
-	loaded, err := store.Load(ctx, studiorule.StudioRuleNameTag(name))
+	loaded, err := store.Load(ctx, studiorule.NameTag(name))
 	require.NoError(t, err)
-	state, err := studiorule.EvolveStudioRuleNameUser(name, loaded)
+	state, err := studiorule.EvolveNameUser(name, loaded)
 	require.NoError(t, err)
 	require.True(t, state.Used)
 	return state.StudioRuleID
 }
 
-// コマンドと同じく、境界のタグで読んで State と、画面の revision と比べる位置を返す
-func loadStudioRule[S any](t *testing.T, ctx context.Context, store domain.EventStore, b domain.Boundary[S]) (S, int64) {
+// コマンドと同じく、コマンドが読むタグで読んで State と、画面の revision と比べる位置を返す
+func loadStudioRule[S any](t *testing.T, ctx context.Context, store domain.EventStore, command domain.Command[S]) (S, int64) {
 	t.Helper()
-	loaded, err := store.Load(ctx, b.Tags()...)
-	require.NoError(t, err)
-	state, err := b.Evolve(loaded)
-	require.NoError(t, err)
-	return state, b.Position(loaded)
+	loaded, loadErr := store.Load(ctx, slices.Concat(command.RevisionTags(), command.ReferenceTags())...)
+	require.NoError(t, loadErr)
+	state, evolveErr := command.Evolve(loaded)
+	require.NoError(t, evolveErr)
+	return state, domain.LastPositionOf(command.RevisionTags(), loaded)
 }

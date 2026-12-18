@@ -47,7 +47,7 @@ func (c *StudioRuleHandler) Register(ctx context.Context, nameValue string) (Cha
 		return ChangedStudioRule{}, err
 	}
 	registered, err := c.register(ctx, name)
-	if errors.Is(err, studiorule.ErrStudioRuleNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
+	if errors.Is(err, studiorule.ErrNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
 		// 同じ名前の登録が同時に来て先を越されたのも、名前が使われていたのと同じ
 		return ChangedStudioRule{}, ErrStudioRuleNameAlreadyInUse
 	}
@@ -56,7 +56,7 @@ func (c *StudioRuleHandler) Register(ctx context.Context, nameValue string) (Cha
 
 // 起動時に呼ぶ。判断の仕方と、先を越されたときの扱いは GameRuleHandler.RegisterInitial と同じ
 func (c *StudioRuleHandler) RegisterInitial(ctx context.Context) (bool, error) {
-	registered, err := c.store.HasTagType(ctx, studiorule.StudioRuleLifecycleTagType())
+	registered, err := c.store.HasTagType(ctx, studiorule.LifecycleTagType())
 	if err != nil || registered {
 		return false, err
 	}
@@ -65,7 +65,7 @@ func (c *StudioRuleHandler) RegisterInitial(ctx context.Context) (bool, error) {
 		return false, err
 	}
 	if _, err := c.register(ctx, name); err != nil {
-		if errors.Is(err, studiorule.ErrStudioRuleNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
+		if errors.Is(err, studiorule.ErrNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
 			return false, nil
 		}
 		return false, err
@@ -85,16 +85,12 @@ func (c *StudioRuleHandler) ChangeBoardSpec(
 	if err != nil {
 		return ChangedStudioRule{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, studiorule.StudioRuleChangeBoardSpecBoundary(studioRuleID), revision,
-		func(state studiorule.StudioRuleChangeBoardSpecState) ([]domain.Event, error) {
-			return studiorule.DecideStudioRuleChangeBoardSpec(state, studiorule.StudioRuleChangeBoardSpecCommand{
-				StudioRuleID:        studioRuleID,
-				Spec:                spec,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := studiorule.ChangeBoardSpecCommand{
+		StudioRuleID:        studioRuleID,
+		Spec:                spec,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if errors.Is(err, studiorule.ErrStudioRuleNotFound) {
 		return ChangedStudioRule{}, ErrStudioRuleNotFound
 	}
@@ -114,29 +110,23 @@ func (c *StudioRuleHandler) GetDefault(ctx context.Context) (studiorule.BoardSpe
 	if err != nil {
 		return studiorule.BoardSpec{}, err
 	}
-	nameLoaded, err := c.store.Load(ctx, studiorule.StudioRuleNameTag(name))
+	nameLoaded, err := c.store.Load(ctx, studiorule.NameTag(name))
 	if err != nil {
 		return studiorule.BoardSpec{}, err
 	}
-	nameUser, err := studiorule.EvolveStudioRuleNameUser(name, nameLoaded)
+	nameUser, err := studiorule.EvolveNameUser(name, nameLoaded)
 	if err != nil {
 		return studiorule.BoardSpec{}, err
 	}
 	if !nameUser.Used {
 		return studiorule.BoardSpec{}, ErrDefaultStudioRuleNotFound
 	}
-	specLoaded, err := c.store.Load(ctx, studiorule.StudioRuleBoardSpecTag(nameUser.StudioRuleID))
+	specLoaded, err := c.store.Load(ctx, studiorule.BoardSpecTag(nameUser.StudioRuleID))
 	if err != nil {
 		return studiorule.BoardSpec{}, err
 	}
-	state, err := studiorule.EvolveStudioRuleBoardSpecRead(nameUser.StudioRuleID, specLoaded)
-	if errors.Is(err, studiorule.ErrStudioRuleNotFound) {
-		return studiorule.BoardSpec{}, ErrDefaultStudioRuleNotFound
-	}
-	if err != nil {
-		return studiorule.BoardSpec{}, err
-	}
-	return state.Spec, nil
+	// 名前を使っているルールは登録済み（名前の登録は登録と同じ保存で書く）なので、ライフサイクルは読まない
+	return studiorule.EvolveBoardSpec(nameUser.StudioRuleID, specLoaded)
 }
 
 // 登録の流れと、衝突のやり直しを取引の外で囲む理由は GameRuleHandler.register と同じ
@@ -148,16 +138,12 @@ func (c *StudioRuleHandler) register(ctx context.Context, name studiorule.Name) 
 			if err != nil {
 				return ChangedStudioRule{}, err
 			}
-			saved, err := domain.ExecuteBoundaryOnce(
-				ctx, c.store, studiorule.StudioRuleRegisterBoundary(studioRuleID, name),
-				func(state studiorule.StudioRuleRegisterState) ([]domain.Event, error) {
-					return studiorule.DecideStudioRuleRegister(state, studiorule.StudioRuleRegisterCommand{
-						StudioRuleID: studioRuleID,
-						PublicID:     publicID,
-						Name:         name,
-					}, c.now())
-				},
-			)
+			command := studiorule.RegisterCommand{
+				StudioRuleID: studioRuleID,
+				PublicID:     publicID,
+				Name:         name,
+			}
+			saved, err := domain.ExecuteOnce(ctx, c.store, command, c.now())
 			if err != nil {
 				return ChangedStudioRule{}, err
 			}

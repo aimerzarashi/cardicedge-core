@@ -70,7 +70,7 @@ func (c *GameRuleHandler) Register(ctx context.Context, nameValue string) (Chang
 		return ChangedGameRule{}, err
 	}
 	registered, err := c.register(ctx, name)
-	if errors.Is(err, gamerule.ErrGameRuleNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
+	if errors.Is(err, gamerule.ErrNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
 		// 同じ名前の登録が同時に来て先を越されたのも、名前が使われていたのと同じ
 		return ChangedGameRule{}, ErrGameRuleNameAlreadyInUse
 	}
@@ -87,16 +87,12 @@ func (c *GameRuleHandler) register(ctx context.Context, name gamerule.Name) (Cha
 			if err != nil {
 				return ChangedGameRule{}, err
 			}
-			saved, err := domain.ExecuteBoundaryOnce(
-				ctx, c.store, gamerule.GameRuleRegisterBoundary(gameRuleID, name),
-				func(state gamerule.GameRuleRegisterState) ([]domain.Event, error) {
-					return gamerule.DecideGameRuleRegister(state, gamerule.GameRuleRegisterCommand{
-						GameRuleID: gameRuleID,
-						PublicID:   publicID,
-						Name:       name,
-					}, c.now())
-				},
-			)
+			command := gamerule.RegisterCommand{
+				GameRuleID: gameRuleID,
+				PublicID:   publicID,
+				Name:       name,
+			}
+			saved, err := domain.ExecuteOnce(ctx, c.store, command, c.now())
 			if err != nil {
 				return ChangedGameRule{}, err
 			}
@@ -108,7 +104,7 @@ func (c *GameRuleHandler) register(ctx context.Context, name gamerule.Name) (Cha
 // 起動時に呼ぶ。ルールを一度も登録していないときだけ、既定の名前で登録し、登録したかを返す。
 // 判断は GameRuleLifecycleTag の種類だけで読む。値を決めずに読むのは、この起動時の 1 回だけ（README の「境界の決め方」）
 func (c *GameRuleHandler) RegisterInitial(ctx context.Context) (bool, error) {
-	registered, err := c.store.HasTagType(ctx, gamerule.GameRuleLifecycleTagType())
+	registered, err := c.store.HasTagType(ctx, gamerule.LifecycleTagType())
 	if err != nil || registered {
 		return false, err
 	}
@@ -118,7 +114,7 @@ func (c *GameRuleHandler) RegisterInitial(ctx context.Context) (bool, error) {
 	}
 	if _, err := c.register(ctx, name); err != nil {
 		// 同じ設定の複数台が同時に起動して先を越された。同じ名前のタグを取り合うので、後の台は衝突するか、名簿に載った名前を見る
-		if errors.Is(err, gamerule.ErrGameRuleNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
+		if errors.Is(err, gamerule.ErrNameAlreadyRegistered) || errors.Is(err, domain.ErrConflict) {
 			return false, nil
 		}
 		return false, err
@@ -141,16 +137,12 @@ func (c *GameRuleHandler) ChangePlayerSpec(
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, gamerule.GameRuleChangePlayerSpecBoundary(gameRuleID), revision,
-		func(state gamerule.GameRuleChangePlayerSpecState) ([]domain.Event, error) {
-			return gamerule.DecideGameRuleChangePlayerSpec(state, gamerule.GameRuleChangePlayerSpecCommand{
-				GameRuleID:          gameRuleID,
-				Spec:                spec,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := gamerule.ChangePlayerSpecCommand{
+		GameRuleID:          gameRuleID,
+		Spec:                spec,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedGameRule{}, gameRuleChangeError(err)
 	}
@@ -169,16 +161,12 @@ func (c *GameRuleHandler) ChangeMatchSpec(
 	if err != nil {
 		return ChangedGameRule{}, err
 	}
-	next, err := domain.ExecuteBoundarySince(
-		ctx, c.store, gamerule.GameRuleChangeMatchSpecBoundary(gameRuleID), revision,
-		func(state gamerule.GameRuleChangeMatchSpecState) ([]domain.Event, error) {
-			return gamerule.DecideGameRuleChangeMatchSpec(state, gamerule.GameRuleChangeMatchSpecCommand{
-				GameRuleID:          gameRuleID,
-				Spec:                spec,
-				ChangedByOperatorID: operatorID,
-			}, c.now())
-		},
-	)
+	command := gamerule.ChangeMatchSpecCommand{
+		GameRuleID:          gameRuleID,
+		Spec:                spec,
+		ChangedByOperatorID: operatorID,
+	}
+	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedGameRule{}, gameRuleChangeError(err)
 	}
@@ -196,32 +184,26 @@ func (c *GameRuleHandler) GetDefault(ctx context.Context) (gamerule.MatchSpec, e
 	if err != nil {
 		return gamerule.MatchSpec{}, err
 	}
-	// 保存しない読み出しなので境界（domain.Boundary）を作らず、タグで読んで Evolve だけを当てる
+	// 保存しない読み出しなのでコマンドを作らず、タグで読んで Evolve だけを当てる
 	// （読むタグは保存のときに確かめるタグで、ここで使うと意味がずれるため）。
 	// 名前から ID を引いてから spec を読むので、読みは 2 回に分かれる
-	nameLoaded, err := c.store.Load(ctx, gamerule.GameRuleNameTag(name))
+	nameLoaded, err := c.store.Load(ctx, gamerule.NameTag(name))
 	if err != nil {
 		return gamerule.MatchSpec{}, err
 	}
-	nameUser, err := gamerule.EvolveGameRuleNameUser(name, nameLoaded)
+	nameUser, err := gamerule.EvolveNameUser(name, nameLoaded)
 	if err != nil {
 		return gamerule.MatchSpec{}, err
 	}
 	if !nameUser.Used {
 		return gamerule.MatchSpec{}, ErrDefaultGameRuleNotFound
 	}
-	specLoaded, err := c.store.Load(ctx, gamerule.GameRuleMatchSpecTag(nameUser.GameRuleID))
+	specLoaded, err := c.store.Load(ctx, gamerule.MatchSpecTag(nameUser.GameRuleID))
 	if err != nil {
 		return gamerule.MatchSpec{}, err
 	}
-	state, err := gamerule.EvolveGameRuleMatchSpecRead(nameUser.GameRuleID, specLoaded)
-	if errors.Is(err, gamerule.ErrGameRuleNotFound) {
-		return gamerule.MatchSpec{}, ErrDefaultGameRuleNotFound
-	}
-	if err != nil {
-		return gamerule.MatchSpec{}, err
-	}
-	return state.Spec, nil
+	// 名前を使っているルールは登録済み（名前の登録は登録と同じ保存で書く）なので、ライフサイクルは読まない
+	return gamerule.EvolveMatchSpec(nameUser.GameRuleID, specLoaded)
 }
 
 // 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は GrantDeckHandler.prepare と同じ

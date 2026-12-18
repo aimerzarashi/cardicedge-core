@@ -27,10 +27,10 @@ type fixture struct {
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
-	studioRuleID, err := studiorule.NewID(7)
-	require.NoError(t, err)
-	operatorID, err := operator.NewID(10)
-	require.NoError(t, err)
+	studioRuleID, idErr := studiorule.NewID(7)
+	require.NoError(t, idErr)
+	operatorID, operatorErr := operator.NewID(10)
+	require.NoError(t, operatorErr)
 	return fixture{id: studioRuleID, operatorID: operatorID}
 }
 
@@ -52,12 +52,12 @@ func name(t *testing.T, value string) studiorule.Name {
 
 func boardSpecOf(t *testing.T, minSize, maxSize int) studiorule.BoardSpec {
 	t.Helper()
-	minValue, err := board.NewMinSize(minSize)
-	require.NoError(t, err)
-	maxValue, err := board.NewMaxSize(maxSize)
-	require.NoError(t, err)
-	sizeRange, err := board.NewSizeRange(minValue, maxValue)
-	require.NoError(t, err)
+	minValue, minErr := board.NewMinSize(minSize)
+	require.NoError(t, minErr)
+	maxValue, maxErr := board.NewMaxSize(maxSize)
+	require.NoError(t, maxErr)
+	sizeRange, rangeErr := board.NewSizeRange(minValue, maxValue)
+	require.NoError(t, rangeErr)
 	return studiorule.BoardSpec{Size: sizeRange}
 }
 
@@ -76,12 +76,7 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	return recorded
 }
 
-// Load と同じく、境界のタグのどれかを持つイベントだけを返す
-func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
-	return loadTags(b.Tags(), history...)
-}
-
-// Load と同じく、渡したタグのどれかを持つイベントだけを返す（境界を作らない読み出し GetDefault の確かめに使う）
+// Load と同じく、渡したタグのどれかを持つイベントだけを返す（コマンドを作らない読み出しの確かめにも使う）
 func loadTags(tags []domain.Tag, history ...domain.Event) []domain.RecordedEvent {
 	var events []domain.RecordedEvent
 	for _, recorded := range recordedEvents(history...) {
@@ -92,11 +87,30 @@ func loadTags(tags []domain.Tag, history ...domain.Event) []domain.RecordedEvent
 	return events
 }
 
-func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
+// Load と同じく、コマンドが読むタグのどれかを持つイベントだけを返す
+func load[S any](command domain.Command[S], history ...domain.Event) []domain.RecordedEvent {
+	return loadTags(slices.Concat(command.RevisionTags(), command.ReferenceTags()), history...)
+}
+
+func evolve[S any](t *testing.T, command domain.Command[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := b.Evolve(load(b, history...))
+	state, err := command.Evolve(load(command, history...))
 	require.NoError(t, err)
 	return state
+}
+
+// history の後に、コマンドが読んで判断する（判断の誤りを確かめるテストは decideError）
+func decide[S any](t *testing.T, command domain.Command[S], history ...domain.Event) []domain.Event {
+	t.Helper()
+	events, err := command.Decide(evolve(t, command, history...), changedAt)
+	require.NoError(t, err)
+	return events
+}
+
+func decideError[S any](t *testing.T, command domain.Command[S], history ...domain.Event) error {
+	t.Helper()
+	_, err := command.Decide(evolve(t, command, history...), changedAt)
+	return err
 }
 
 func then(history []domain.Event, events []domain.Event) []domain.Event {
@@ -106,14 +120,12 @@ func then(history []domain.Event, events []domain.Event) []domain.Event {
 // 登録した後の記録（登録と名前の登録の 2 つのイベント）
 func (f fixture) register(t *testing.T, value string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	ruleName := name(t, value)
-	events, err := studiorule.DecideStudioRuleRegister(
-		evolve(t, studiorule.StudioRuleRegisterBoundary(f.id, ruleName), history...),
-		studiorule.StudioRuleRegisterCommand{StudioRuleID: f.id, PublicID: publicID, Name: ruleName},
-		registeredAt,
-	)
-	require.NoError(t, err)
-	return events
+	return decide(t, f.registerCommand(t, value), history...)
+}
+
+func (f fixture) registerCommand(t *testing.T, value string) studiorule.RegisterCommand {
+	t.Helper()
+	return studiorule.RegisterCommand{StudioRuleID: f.id, PublicID: publicID, Name: name(t, value)}
 }
 
 func (f fixture) registered(t *testing.T) []domain.Event {
@@ -121,18 +133,16 @@ func (f fixture) registered(t *testing.T) []domain.Event {
 	return f.register(t, "デフォルト")
 }
 
-func (f fixture) boardSpecCommand(t *testing.T, minSize, maxSize int) studiorule.StudioRuleChangeBoardSpecCommand {
+func (f fixture) boardSpecCommand(t *testing.T, minSize, maxSize int) studiorule.ChangeBoardSpecCommand {
 	t.Helper()
-	return studiorule.StudioRuleChangeBoardSpecCommand{
+	return studiorule.ChangeBoardSpecCommand{
 		StudioRuleID: f.id, Spec: boardSpecOf(t, minSize, maxSize), ChangedByOperatorID: f.operatorID,
 	}
 }
 
-func (f fixture) changeBoardSpec(t *testing.T, cmd studiorule.StudioRuleChangeBoardSpecCommand, history ...domain.Event) []domain.Event {
+func (f fixture) changeBoardSpec(
+	t *testing.T, command studiorule.ChangeBoardSpecCommand, history ...domain.Event,
+) []domain.Event {
 	t.Helper()
-	events, err := studiorule.DecideStudioRuleChangeBoardSpec(
-		evolve(t, studiorule.StudioRuleChangeBoardSpecBoundary(f.id), history...), cmd, changedAt,
-	)
-	require.NoError(t, err)
-	return events
+	return decide(t, command, history...)
 }

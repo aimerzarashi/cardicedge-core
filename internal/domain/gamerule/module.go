@@ -7,13 +7,13 @@ func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
 		TagTypes: []domain.TagType{
-			gameRuleLifecycleTagType, gameRulePlayerSpecTagType, gameRuleMatchSpecTagType, gameRuleNameTagType,
+			lifecycleTagType, playerSpecTagType, matchSpecTagType, nameTagType,
 		},
 		EventTypes: []domain.EventTypeDef{
-			{Name: gameRuleRegisteredEventName, Decode: decodeGameRuleRegisteredEvent},
-			{Name: gameRuleNameRegisteredEventName, Decode: decodeGameRuleNameRegisteredEvent},
-			{Name: gameRulePlayerSpecChangedEventName, Decode: decodeGameRulePlayerSpecChangedEvent},
-			{Name: gameRuleMatchSpecChangedEventName, Decode: decodeGameRuleMatchSpecChangedEvent},
+			{Name: registeredEventName, Decode: decodeGameRuleRegisteredEvent},
+			{Name: nameRegisteredEventName, Decode: decodeGameRuleNameRegisteredEvent},
+			{Name: playerSpecChangedEventName, Decode: decodeGameRulePlayerSpecChangedEvent},
+			{Name: matchSpecChangedEventName, Decode: decodeGameRuleMatchSpecChangedEvent},
 		},
 	}
 }

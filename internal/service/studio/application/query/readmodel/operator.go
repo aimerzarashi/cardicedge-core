@@ -43,7 +43,7 @@ type OperatorSubject struct {
 func (state Operator) Evolve(event domain.Event) Operator {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *operator.OperatorRegisteredEvent:
+	case *operator.RegisteredEvent:
 		state.OperatorID = e.PublicID
 		state.RegisteredAt = occurredAt
 		state.UpdatedAt = occurredAt
@@ -53,10 +53,10 @@ func (state Operator) Evolve(event domain.Event) Operator {
 			Emails:       []OperatorEmail{},
 			Subjects:     []OperatorSubject{},
 		}
-	case *operator.OperatorEmailRegisteredEvent:
+	case *operator.EmailRegisteredEvent:
 		state.Metadata.Emails = prepend(state.Metadata.Emails, OperatorEmail{Email: e.Email.String(), RegisteredAt: occurredAt})
 		state = state.touched(occurredAt)
-	case *operator.OperatorAccountLinkedEvent:
+	case *operator.AccountLinkedEvent:
 		state.Metadata.Subjects = prepend(state.Metadata.Subjects, OperatorSubject{
 			Email: e.Email.String(), Issuer: e.Issuer.String(), Subject: e.Subject.String(), LinkedAt: occurredAt,
 		})
