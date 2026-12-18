@@ -23,13 +23,13 @@ func TestOperator_EvolveKeepsEmailsAndSubjectsNewestFirst(t *testing.T) {
 	subject, err := operator.NewSubject("subject-1")
 	require.NoError(t, err)
 	events := []domain.Event{
-		&operator.OperatorRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), OperatorID: operatorID, PublicID: publicID},
-		&operator.OperatorEmailRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Email: firstEmail, OperatorID: operatorID},
-		&operator.OperatorAccountLinkedEvent{
+		&operator.RegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), OperatorID: operatorID, PublicID: publicID},
+		&operator.EmailRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Email: firstEmail, OperatorID: operatorID},
+		&operator.AccountLinkedEvent{
 			EventMeta: domain.NewEventMeta(registeredAt.Add(time.Hour)),
 			Email:     firstEmail, Issuer: issuer, Subject: subject, OperatorID: operatorID,
 		},
-		&operator.OperatorEmailRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt.Add(2 * time.Hour)), Email: secondEmail, OperatorID: operatorID},
+		&operator.EmailRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt.Add(2 * time.Hour)), Email: secondEmail, OperatorID: operatorID},
 	}
 
 	var state readmodel.Operator
@@ -60,7 +60,7 @@ func TestOperator_EvolveKeepsEmailsAndSubjectsNewestFirst(t *testing.T) {
 func TestOperator_EvolveRegisteredStartsWithEmptyLists(t *testing.T) {
 	registeredAt := time.Date(2026, 12, 8, 9, 0, 0, 0, time.UTC)
 
-	state := readmodel.Operator{}.Evolve(&operator.OperatorRegisteredEvent{
+	state := readmodel.Operator{}.Evolve(&operator.RegisteredEvent{
 		EventMeta: domain.NewEventMeta(registeredAt), OperatorID: mustOperatorID(t, 1), PublicID: uuid.New(),
 	})
 

@@ -160,15 +160,76 @@ Go の名前にもパッケージのリソースの頭を付けない（`grantde
 
 ## DCB の制御
 
-2026-12-18 オーナー（core#229）。card・grantdeck が新しい形で、ほかのパッケージは移している途中（境界 `Boundary` の形。2 段目で移して `Boundary` を消す）。
+2026-12-18 オーナー（core#229）。card・grantdeck・operator・gamerule・studiorule が新しい形で、ほかのパッケージは移している途中（境界 `Boundary` の形。2 段目で移して `Boundary` を消す）。
+
+矢印は「もとにするもの」への向き（A → B は、A が B から作られる・B をもとに動く）、番号は流れの順。load・save は domain の外（イベントストア）で、流れ（`ExecuteSince`・`ExecuteOnce`）がつなぐ。
 
 ```mermaid
-flowchart LR
-  command -->|RevisionTags・ReferenceTags| load
-  load -->|読んだイベント| evolve["command.Evolve"]
-  evolve -->|State| decide["command.Decide"]
-  decide -->|新しいイベントと WriteTags| save
-  load -->|読んだタグの版| save
+flowchart TB
+    subgraph domain["domain"]
+        direction TB
+
+        subgraph row0[" "]
+            direction LR
+            revision_tags["revision<br/>tags"]
+            reference_tags["reference<br/>tags"]
+        end
+
+        subgraph row1[" "]
+            direction LR
+            command["command"]
+            evolve["evolve"]
+            loaded_events["loaded<br/>events"]
+        end
+
+        subgraph row2[" "]
+            direction LR
+            state["state"]
+            write_tags["write<br/>tags"]
+        end
+
+        subgraph row3[" "]
+            direction LR
+            decide["decide"]
+            new_events["new<br/>events"]
+        end
+
+        revision_tags -->|①| command
+        reference_tags -->|①| command
+        evolve -->|④| command
+        evolve -->|④| loaded_events
+        state -->|⑤| evolve
+        decide -->|⑥| state
+        decide -->|⑥| command
+        new_events -->|⑦| decide
+        write_tags -->|⑧| new_events
+    end
+
+    load["load"]
+    save["save"]
+
+    load -->|②| revision_tags
+    load -->|②| reference_tags
+    loaded_events -->|③| load
+
+    save -->|⑨| revision_tags
+    save -->|⑨| reference_tags
+    save -->|⑨| write_tags
+    save -->|⑨| new_events
+
+    classDef process fill:#ffeb00,stroke:#222,stroke-width:2px,color:#222
+    classDef commandNode fill:#ff9e85,stroke:#222,stroke-width:2px,color:#222
+    classDef normal fill:#fff,stroke:#222,stroke-width:2px,color:#222
+
+    class revision_tags,reference_tags,evolve,decide process
+    class command commandNode
+    class loaded_events,state,write_tags,new_events,load,save normal
+
+    style domain fill:transparent,stroke:#555,stroke-width:2px,stroke-dasharray:8 5,color:inherit
+    style row0 fill:transparent,stroke:transparent
+    style row1 fill:transparent,stroke:transparent
+    style row2 fill:transparent,stroke:transparent
+    style row3 fill:transparent,stroke:transparent
 ```
 
 | 置き場所 | 持つもの |

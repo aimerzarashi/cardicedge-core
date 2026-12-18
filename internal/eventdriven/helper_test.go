@@ -86,18 +86,15 @@ func (f fixture) registerOperatorIn(t *testing.T, ctx context.Context) operator.
 	require.NoError(t, err)
 	email, err := operator.NewEmail(uuid.NewString() + "@example.com")
 	require.NoError(t, err)
-	b := operator.OperatorRegisterBoundary(operatorID, email)
-	loaded, err := f.store.Load(ctx, b.Tags()...)
-	require.NoError(t, err)
-	state, err := b.Evolve(loaded)
-	require.NoError(t, err)
-	events, err := operator.DecideOperatorRegister(
-		state,
-		operator.OperatorRegisterCommand{OperatorID: operatorID, PublicID: uuid.New(), Email: email},
-		time.Now(),
-	)
-	require.NoError(t, err)
-	_, saveErr := f.store.Save(ctx, b.Condition(loaded), events)
+	command := operator.RegisterCommand{OperatorID: operatorID, PublicID: uuid.New(), Email: email}
+	readTags := slices.Concat(command.RevisionTags(), command.ReferenceTags())
+	loaded, loadErr := f.store.Load(ctx, readTags...)
+	require.NoError(t, loadErr)
+	state, evolveErr := command.Evolve(loaded)
+	require.NoError(t, evolveErr)
+	events, decideErr := command.Decide(state, time.Now())
+	require.NoError(t, decideErr)
+	_, saveErr := f.store.Save(ctx, domain.NewSaveCondition(readTags, loaded, events), events)
 	require.NoError(t, saveErr)
 	return operatorID
 }
@@ -109,10 +106,10 @@ func unitOf(operatorID operator.ID) eventdriven.Unit {
 // 2 つのイベントを、どちらもオペレーターの ID を単位にして購読する
 func operatorSubscriptions() []eventdriven.Subscription {
 	return []eventdriven.Subscription{
-		eventdriven.On(func(event *operator.OperatorRegisteredEvent) eventdriven.Unit {
+		eventdriven.On(func(event *operator.RegisteredEvent) eventdriven.Unit {
 			return unitOf(event.OperatorID)
 		}),
-		eventdriven.On(func(event *operator.OperatorEmailRegisteredEvent) eventdriven.Unit {
+		eventdriven.On(func(event *operator.EmailRegisteredEvent) eventdriven.Unit {
 			return unitOf(event.OperatorID)
 		}),
 	}
@@ -128,10 +125,10 @@ var sharedUnit = eventdriven.NewUnit("shared")
 
 func sharedUnitSubscriptions() []eventdriven.Subscription {
 	return []eventdriven.Subscription{
-		eventdriven.On(func(*operator.OperatorRegisteredEvent) eventdriven.Unit {
+		eventdriven.On(func(*operator.RegisteredEvent) eventdriven.Unit {
 			return sharedUnit
 		}),
-		eventdriven.On(func(*operator.OperatorEmailRegisteredEvent) eventdriven.Unit {
+		eventdriven.On(func(*operator.EmailRegisteredEvent) eventdriven.Unit {
 			return sharedUnit
 		}),
 	}
@@ -161,16 +158,16 @@ func recordingProjection(id int16, name string, subscriptions []eventdriven.Subs
 
 func operatorIDOf(event domain.Event) string {
 	switch e := event.(type) {
-	case *operator.OperatorRegisteredEvent:
+	case *operator.RegisteredEvent:
 		return unitOf(e.OperatorID).String()
-	case *operator.OperatorEmailRegisteredEvent:
+	case *operator.EmailRegisteredEvent:
 		return unitOf(e.OperatorID).String()
 	}
 	return ""
 }
 
 func isRegistered(event domain.Event) bool {
-	_, ok := event.(*operator.OperatorRegisteredEvent)
+	_, ok := event.(*operator.RegisteredEvent)
 	return ok
 }
 

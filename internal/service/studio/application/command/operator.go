@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
@@ -31,7 +32,7 @@ func (c *OperatorHandler) Register(ctx context.Context, emailValue string) error
 		return err
 	}
 	if err := c.register(ctx, email); err != nil {
-		if errors.Is(err, operator.ErrOperatorEmailAlreadyRegistered) {
+		if errors.Is(err, operator.ErrEmailAlreadyRegistered) {
 			return ErrOperatorEmailAlreadyRegistered
 		}
 		return err
@@ -46,13 +47,13 @@ func (c *OperatorHandler) RegisterInitial(ctx context.Context, emailValue string
 	if err != nil {
 		return false, err
 	}
-	registered, err := c.store.HasTagType(ctx, operator.OperatorLifecycleTagType())
+	registered, err := c.store.HasTagType(ctx, operator.LifecycleTagType())
 	if err != nil || registered {
 		return false, err
 	}
 	if err := c.register(ctx, email); err != nil {
 		// 同じ設定の複数台が同時に起動して先を越された。同じアドレスのタグを取り合い、後の台は読み直して名簿に載ったアドレスを見る
-		if errors.Is(err, operator.ErrOperatorEmailAlreadyRegistered) {
+		if errors.Is(err, operator.ErrEmailAlreadyRegistered) {
 			return false, nil
 		}
 		return false, err
@@ -69,14 +70,8 @@ func (c *OperatorHandler) register(ctx context.Context, email operator.Email) er
 			if err != nil {
 				return nil, err
 			}
-			return domain.ExecuteBoundaryOnce(ctx, c.store, operator.OperatorRegisterBoundary(operatorID, email),
-				func(state operator.OperatorRegisterState) ([]domain.Event, error) {
-					return operator.DecideOperatorRegister(
-						state,
-						operator.OperatorRegisterCommand{OperatorID: operatorID, PublicID: publicID, Email: email},
-						c.now(),
-					)
-				})
+			command := operator.RegisterCommand{OperatorID: operatorID, PublicID: publicID, Email: email}
+			return domain.ExecuteOnce(ctx, c.store, command, c.now())
 		})
 	})
 	return err
@@ -99,11 +94,11 @@ func (c *OperatorHandler) Authenticate(
 	}
 	account := operator.Account{Issuer: issuer, Subject: subject}
 	// ① アカウントのタグだけを読む。ほとんどの呼び出しは紐づけ済みでここで終わるので、紐づけの境界（アドレスのタグも読む）を通さない
-	accountLoaded, err := c.store.Load(ctx, operator.OperatorAccountTag(account))
+	accountLoaded, err := c.store.Load(ctx, operator.AccountTag(account))
 	if err != nil {
 		return ctx, err
 	}
-	accountState, err := operator.EvolveOperatorAccount(account, accountLoaded)
+	accountState, err := operator.EvolveAccount(account, accountLoaded)
 	if err != nil {
 		return ctx, err
 	}
@@ -115,36 +110,27 @@ func (c *OperatorHandler) Authenticate(
 	if !emailVerified || err != nil {
 		return ctx, nil
 	}
-	// ② 紐づけの境界。① の後に同じアカウントの紐づけに先を越されても、境界がアカウントのタグも読むので、読み直せば紐づけ済みが見える
-	// 紐づいたオペレーター。nil ならオペレーターではない（decide は読み直すたびに呼ばれるので、毎回入れ直す）
-	var linked *operator.ID
-	if err := domain.ExecuteBoundary(ctx, c.store, operator.OperatorAccountLinkBoundary(account, email),
-		func(state operator.OperatorAccountLinkState) ([]domain.Event, error) {
-			linked = nil
-			if state.Account.Linked {
-				linked = &state.Account.Operator
-				return nil, nil
-			}
-			events, err := operator.DecideOperatorAccountLink(
-				state, operator.OperatorAccountLinkCommand{Account: account, Email: email}, c.now(),
-			)
-			// 名簿に無いアドレスと、前のアカウントで紐づけ済みのアドレス（DB の作り直し・iss の変更の後）は、オペレーターではない
-			if errors.Is(err, operator.ErrOperatorEmailNotRegistered) ||
-				errors.Is(err, operator.ErrOperatorEmailAlreadyLinked) {
-				return nil, nil
-			}
-			if err != nil {
-				return nil, err
-			}
-			linked = &state.EmailUser
-			return events, nil
-		}); err != nil {
-		return ctx, err
+	// ② 紐づけ。① の後に同じアカウントの紐づけに先を越されても、コマンドがアカウントのタグも読むので、読み直せば紐づけ済みが見える
+	command := operator.LinkAccountCommand{Account: account, Email: email}
+	saved, linkErr := domain.RetryOnConflict(ctx, func() ([]domain.RecordedEvent, error) {
+		return domain.ExecuteOnce(ctx, c.store, command, c.now())
+	})
+	var alreadyLinked *operator.AccountAlreadyLinkedError
+	if errors.As(linkErr, &alreadyLinked) {
+		return authentication.WithOperator(ctx, alreadyLinked.OperatorID), nil
 	}
-	if linked == nil {
+	// 名簿に無いアドレスと、前のアカウントで紐づけ済みのアドレス（DB の作り直し・iss の変更の後）は、オペレーターではない
+	if errors.Is(linkErr, operator.ErrEmailNotRegistered) || errors.Is(linkErr, operator.ErrEmailAlreadyLinked) {
 		return ctx, nil
 	}
-	return authentication.WithOperator(ctx, *linked), nil
+	if linkErr != nil {
+		return ctx, linkErr
+	}
+	linked, ok := saved[0].Event.(*operator.AccountLinkedEvent)
+	if !ok {
+		return ctx, fmt.Errorf("operator: unexpected link event %T", saved[0].Event)
+	}
+	return authentication.WithOperator(ctx, linked.OperatorID), nil
 }
 
 func newEmail(value string) (operator.Email, error) {

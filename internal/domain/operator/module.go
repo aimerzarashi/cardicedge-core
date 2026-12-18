@@ -7,12 +7,12 @@ func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
 		TagTypes: []domain.TagType{
-			operatorLifecycleTagType, operatorEmailTagType, operatorAccountTagType,
+			lifecycleTagType, emailTagType, accountTagType,
 		},
 		EventTypes: []domain.EventTypeDef{
-			{Name: operatorRegisteredEventName, Decode: decodeOperatorRegisteredEvent},
-			{Name: operatorEmailRegisteredEventName, Decode: decodeOperatorEmailRegisteredEvent},
-			{Name: operatorAccountLinkedEventName, Decode: decodeOperatorAccountLinkedEvent},
+			{Name: registeredEventName, Decode: decodeOperatorRegisteredEvent},
+			{Name: emailRegisteredEventName, Decode: decodeOperatorEmailRegisteredEvent},
+			{Name: accountLinkedEventName, Decode: decodeOperatorAccountLinkedEvent},
 		},
 	}
 }
