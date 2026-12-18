@@ -7,6 +7,25 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
+var (
+	creatureRegisteredEventName          = domain.NewEventName("CardCreatureRegisteredEvent")
+	itemRegisteredEventName              = domain.NewEventName("CardItemRegisteredEvent")
+	spellRegisteredEventName             = domain.NewEventName("CardSpellRegisteredEvent")
+	publishedEventName                   = domain.NewEventName("CardPublishedEvent")
+	retiredEventName                     = domain.NewEventName("CardRetiredEvent")
+	costChangedEventName                 = domain.NewEventName("CardCostChangedEvent")
+	rarityChangedEventName               = domain.NewEventName("CardRarityChangedEvent")
+	creatureElementsChangedEventName     = domain.NewEventName("CardCreatureElementsChangedEvent")
+	creatureStatsChangedEventName        = domain.NewEventName("CardCreatureStatsChangedEvent")
+	creatureRestrictionsChangedEventName = domain.NewEventName("CardCreatureRestrictionsChangedEvent")
+	creatureEffectsChangedEventName      = domain.NewEventName("CardCreatureEffectsChangedEvent")
+	itemCategoryChangedEventName         = domain.NewEventName("CardItemCategoryChangedEvent")
+	itemEffectsChangedEventName          = domain.NewEventName("CardItemEffectsChangedEvent")
+	spellEffectChangedEventName          = domain.NewEventName("CardSpellEffectChangedEvent")
+	nameRegisteredEventName              = domain.NewEventName("CardNameRegisteredEvent")
+	nameChangedEventName                 = domain.NewEventName("CardNameChangedEvent")
+)
+
 // カードのイベントは、変える面のタグを付ける。登録は性能とライフサイクルの状態の両方（SpecTag・LifecycleTag）、
 // 公開・使用不可はライフサイクルの状態だけ、性能の変更は性能だけ。名前は名簿の事実（NameRegisteredEvent）なので持たない。
 // カードの ID を payload に持つのは、タグを中身から決めるため（domain_events は entity の ID を持たない）。
@@ -46,8 +65,6 @@ func (*CreatureRegisteredEvent) SchemaVersion() int {
 	return 1
 }
 
-var creatureRegisteredEventName = domain.NewEventName("CardCreatureRegisteredEvent")
-
 // payload の形を変えるときは SchemaVersion を上げ、ここで古い版を読み替える（1.0.0 までは版を上げずに書き直す）
 func decodeCardCreatureRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &CreatureRegisteredEvent{EventMeta: meta}
@@ -82,8 +99,6 @@ func (*ItemRegisteredEvent) SchemaVersion() int {
 	return 1
 }
 
-var itemRegisteredEventName = domain.NewEventName("CardItemRegisteredEvent")
-
 func decodeCardItemRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &ItemRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -116,8 +131,6 @@ func (*SpellRegisteredEvent) SchemaVersion() int {
 	return 1
 }
 
-var spellRegisteredEventName = domain.NewEventName("CardSpellRegisteredEvent")
-
 func decodeCardSpellRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &SpellRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -147,8 +160,6 @@ func (*PublishedEvent) SchemaVersion() int {
 	return 1
 }
 
-var publishedEventName = domain.NewEventName("CardPublishedEvent")
-
 func decodeCardPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &PublishedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -177,8 +188,6 @@ func (*RetiredEvent) EventType() domain.EventName {
 func (*RetiredEvent) SchemaVersion() int {
 	return 1
 }
-
-var retiredEventName = domain.NewEventName("CardRetiredEvent")
 
 func decodeCardRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &RetiredEvent{EventMeta: meta}
@@ -210,8 +219,6 @@ func (*CostChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var costChangedEventName = domain.NewEventName("CardCostChangedEvent")
-
 func decodeCardCostChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &CostChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -241,8 +248,6 @@ func (*RarityChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var rarityChangedEventName = domain.NewEventName("CardRarityChangedEvent")
-
 func decodeCardRarityChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &RarityChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -271,8 +276,6 @@ func (*CreatureElementsChangedEvent) EventType() domain.EventName {
 func (*CreatureElementsChangedEvent) SchemaVersion() int {
 	return 1
 }
-
-var creatureElementsChangedEventName = domain.NewEventName("CardCreatureElementsChangedEvent")
 
 func decodeCardCreatureElementsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &CreatureElementsChangedEvent{EventMeta: meta}
@@ -304,8 +307,6 @@ func (*CreatureStatsChangedEvent) EventType() domain.EventName {
 func (*CreatureStatsChangedEvent) SchemaVersion() int {
 	return 1
 }
-
-var creatureStatsChangedEventName = domain.NewEventName("CardCreatureStatsChangedEvent")
 
 func decodeCardCreatureStatsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &CreatureStatsChangedEvent{EventMeta: meta}
@@ -339,8 +340,6 @@ func (*CreatureRestrictionsChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var creatureRestrictionsChangedEventName = domain.NewEventName("CardCreatureRestrictionsChangedEvent")
-
 func decodeCardCreatureRestrictionsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &CreatureRestrictionsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -369,8 +368,6 @@ func (*CreatureEffectsChangedEvent) EventType() domain.EventName {
 func (*CreatureEffectsChangedEvent) SchemaVersion() int {
 	return 1
 }
-
-var creatureEffectsChangedEventName = domain.NewEventName("CardCreatureEffectsChangedEvent")
 
 func decodeCardCreatureEffectsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &CreatureEffectsChangedEvent{EventMeta: meta}
@@ -401,8 +398,6 @@ func (*ItemCategoryChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var itemCategoryChangedEventName = domain.NewEventName("CardItemCategoryChangedEvent")
-
 func decodeCardItemCategoryChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &ItemCategoryChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -431,8 +426,6 @@ func (*ItemEffectsChangedEvent) EventType() domain.EventName {
 func (*ItemEffectsChangedEvent) SchemaVersion() int {
 	return 1
 }
-
-var itemEffectsChangedEventName = domain.NewEventName("CardItemEffectsChangedEvent")
 
 func decodeCardItemEffectsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &ItemEffectsChangedEvent{EventMeta: meta}
@@ -463,8 +456,6 @@ func (*SpellEffectChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-var spellEffectChangedEventName = domain.NewEventName("CardSpellEffectChangedEvent")
-
 func decodeCardSpellEffectChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &SpellEffectChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -494,8 +485,6 @@ func (*NameRegisteredEvent) EventType() domain.EventName {
 func (*NameRegisteredEvent) SchemaVersion() int {
 	return 1
 }
-
-var nameRegisteredEventName = domain.NewEventName("CardNameRegisteredEvent")
 
 func decodeCardNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &NameRegisteredEvent{EventMeta: meta}
@@ -534,8 +523,6 @@ func (*NameChangedEvent) EventType() domain.EventName {
 func (*NameChangedEvent) SchemaVersion() int {
 	return 1
 }
-
-var nameChangedEventName = domain.NewEventName("CardNameChangedEvent")
 
 func decodeCardNameChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &NameChangedEvent{EventMeta: meta}

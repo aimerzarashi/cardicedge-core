@@ -7,6 +7,16 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
+var (
+	registeredEventName        = domain.NewEventName("GrantDeckRegisteredEvent")
+	cardCountsChangedEventName = domain.NewEventName("GrantDeckCardCountsChangedEvent")
+	publishedEventName         = domain.NewEventName("GrantDeckPublishedEvent")
+	retiredEventName           = domain.NewEventName("GrantDeckRetiredEvent")
+	deletedEventName           = domain.NewEventName("GrantDeckDeletedEvent")
+	nameRegisteredEventName    = domain.NewEventName("GrantDeckNameRegisteredEvent")
+	nameChangedEventName       = domain.NewEventName("GrantDeckNameChangedEvent")
+)
+
 // 配布デッキのイベントは、変える面のタグを付ける（登録は性能とライフサイクルの状態、枚数の変更は性能、公開・使用不可はライフサイクルの状態、
 // 削除はライフサイクルの状態と名簿のタグ）。名前は名簿の事実（NameRegisteredEvent）なので持たない
 type Event interface {
@@ -35,8 +45,6 @@ func (*RegisteredEvent) EventType() domain.EventName {
 func (*RegisteredEvent) SchemaVersion() int {
 	return 1
 }
-
-var registeredEventName = domain.NewEventName("GrantDeckRegisteredEvent")
 
 func decodeGrantDeckRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &RegisteredEvent{EventMeta: meta}
@@ -74,8 +82,6 @@ type CardCountChange struct {
 	Delta  int
 }
 
-var cardCountsChangedEventName = domain.NewEventName("GrantDeckCardCountsChangedEvent")
-
 func decodeGrantDeckCardCountsChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &CardCountsChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -104,8 +110,6 @@ func (*PublishedEvent) SchemaVersion() int {
 	return 1
 }
 
-var publishedEventName = domain.NewEventName("GrantDeckPublishedEvent")
-
 func decodeGrantDeckPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &PublishedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -133,8 +137,6 @@ func (*RetiredEvent) EventType() domain.EventName {
 func (*RetiredEvent) SchemaVersion() int {
 	return 1
 }
-
-var retiredEventName = domain.NewEventName("GrantDeckRetiredEvent")
 
 func decodeGrantDeckRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &RetiredEvent{EventMeta: meta}
@@ -173,8 +175,6 @@ func (*DeletedEvent) SchemaVersion() int {
 	return 1
 }
 
-var deletedEventName = domain.NewEventName("GrantDeckDeletedEvent")
-
 func decodeGrantDeckDeletedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &DeletedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
@@ -204,8 +204,6 @@ func (*NameRegisteredEvent) EventType() domain.EventName {
 func (*NameRegisteredEvent) SchemaVersion() int {
 	return 1
 }
-
-var nameRegisteredEventName = domain.NewEventName("GrantDeckNameRegisteredEvent")
 
 func decodeGrantDeckNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &NameRegisteredEvent{EventMeta: meta}
@@ -243,8 +241,6 @@ func (*NameChangedEvent) EventType() domain.EventName {
 func (*NameChangedEvent) SchemaVersion() int {
 	return 1
 }
-
-var nameChangedEventName = domain.NewEventName("GrantDeckNameChangedEvent")
 
 func decodeGrantDeckNameChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &NameChangedEvent{EventMeta: meta}
