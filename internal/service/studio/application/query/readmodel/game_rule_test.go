@@ -33,9 +33,9 @@ func TestGameRule_EvolveKeepsSpecsNameAndRevision(t *testing.T) {
 	}{
 		{1, &gamerule.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(registeredAt), GameRuleID: gameRuleID, PublicID: publicID,
+			Name:       name,
 			PlayerSpec: gamerule.DefaultPlayerSpec(), MatchSpec: gamerule.DefaultMatchSpec(),
 		}},
-		{2, &gamerule.NameRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Name: name, GameRuleID: gameRuleID}},
 		{7, &gamerule.MatchSpecChangedEvent{EventMeta: domain.NewEventMeta(changedAt), GameRuleID: gameRuleID, MatchSpec: matchSpec, ChangedByOperatorID: operatorID}},
 	}
 

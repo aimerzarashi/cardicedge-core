@@ -17,24 +17,34 @@ func TestDecideRegister_MakesAnEmptyDraftOfTheDefaultSizeWithTheName(t *testing.
 
 	require.Equal(t, []domain.Event{
 		&board.RegisteredEvent{
-			EventMeta: domain.NewEventMeta(changedAt), BoardID: f.id, PublicID: publicID, Width: boardtest.Width(t, 8), Height: boardtest.Height(t, 8),
-			DefaultRules: initialDefaultRules(t), RegisteredByOperatorID: f.operatorID,
+			EventMeta:              domain.NewEventMeta(changedAt),
+			BoardID:                f.id,
+			PublicID:               publicID,
+			Name:                   boardtest.Name(t, "草原"),
+			Width:                  boardtest.Width(t, 8),
+			Height:                 boardtest.Height(t, 8),
+			DefaultRules:           initialDefaultRules(t),
+			RegisteredByOperatorID: f.operatorID,
 		},
-		&board.NameRegisteredEvent{EventMeta: domain.NewEventMeta(changedAt), Name: boardtest.Name(t, "草原"), BoardID: f.id},
 	}, events)
 	require.Equal(t, board.EmptyLayout(boardtest.Size(t, 8, 8)), f.layout(t, events...))
 	require.Equal(t, initialDefaultRules(t), f.defaultRules(t, events...))
 	require.Equal(t, board.StatusDraft, f.status(t, events...))
 }
 
-// 登録のイベントは、レイアウト・既定のルール・ライフサイクルの状態のタグを書き、登録したときの性能を持つ
-func TestDecideRegister_WritesTheSpecAndLifecycleTags(t *testing.T) {
+// 登録のイベントは、レイアウト・既定のルール・ライフサイクルの状態のタグと、名簿のタグを書く
+func TestDecideRegister_WritesTheSpecLifecycleAndNameTags(t *testing.T) {
 	f := newFixture(t)
 
 	events := f.draft(t)
 
-	require.Equal(t, []domain.Tag{board.LayoutSpecTag(f.id), board.DefaultRulesSpecTag(f.id), board.LifecycleTag(f.id)}, events[0].WriteTags())
-	require.Equal(t, []domain.Tag{board.NameTag(boardtest.Name(t, "草原")), board.NameOwnerTag(f.id)}, events[1].WriteTags())
+	require.Equal(t, []domain.Tag{
+		board.LayoutSpecTag(f.id),
+		board.DefaultRulesSpecTag(f.id),
+		board.LifecycleTag(f.id),
+		board.NameTag(boardtest.Name(t, "草原")),
+		board.NameOwnerTag(f.id),
+	}, events[0].WriteTags())
 }
 
 // 既定の 8×8 が範囲の外なら、範囲の中に収める

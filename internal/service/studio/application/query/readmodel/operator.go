@@ -50,12 +50,9 @@ func (state Operator) Evolve(event domain.Event) Operator {
 		state.Metadata = OperatorMetadata{
 			RegisteredAt: occurredAt,
 			UpdatedAt:    occurredAt,
-			Emails:       []OperatorEmail{},
+			Emails:       []OperatorEmail{{Email: e.Email.String(), RegisteredAt: occurredAt}},
 			Subjects:     []OperatorSubject{},
 		}
-	case *operator.EmailRegisteredEvent:
-		state.Metadata.Emails = prepend(state.Metadata.Emails, OperatorEmail{Email: e.Email.String(), RegisteredAt: occurredAt})
-		state = state.touched(occurredAt)
 	case *operator.AccountLinkedEvent:
 		state.Metadata.Subjects = prepend(state.Metadata.Subjects, OperatorSubject{
 			Email: e.Email.String(), Issuer: e.Issuer.String(), Subject: e.Subject.String(), LinkedAt: occurredAt,

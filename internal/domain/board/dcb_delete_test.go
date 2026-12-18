@@ -56,7 +56,7 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 
 	require.Equal(t, boardtest.Name(t, "草原"), evolve(t, command, history...).Name)
 	require.Equal(t, int64(3), condition.Write[board.NameTag(boardtest.Name(t, "草原"))])
-	require.Equal(t, int64(6), domain.LastPositionOf(command.RevisionTags(), loaded))
+	require.Equal(t, int64(4), domain.LastPositionOf(command.RevisionTags(), loaded))
 	require.Equal(t, int64(1), condition.Read[board.LayoutSpecTag(f.id)])
 	require.Equal(t, int64(1), condition.Read[board.DefaultRulesSpecTag(f.id)])
 }

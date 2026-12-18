@@ -85,7 +85,7 @@ func evolveCurrentName(grantDeckID ID, events []domain.RecordedEvent) (Name, err
 			continue
 		}
 		switch e := recorded.Event.(type) {
-		case *NameRegisteredEvent:
+		case *RegisteredEvent:
 			current = e.Name
 		case *NameChangedEvent:
 			current = e.Name
@@ -107,7 +107,7 @@ func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
 			continue
 		}
 		switch e := recorded.Event.(type) {
-		case *NameRegisteredEvent:
+		case *RegisteredEvent:
 			user, used = e.GrantDeckID, true
 		case *NameChangedEvent:
 			// 書き方だけを変えた（同じタグの）変更は、手放してすぐ同じ配布デッキが使う

@@ -36,8 +36,10 @@ func TestStudioRule_EvolveKeepsSpecNameAndRevision(t *testing.T) {
 		position int64
 		event    domain.Event
 	}{
-		{1, &studiorule.RegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), StudioRuleID: studioRuleID, PublicID: publicID, BoardSpec: studiorule.DefaultBoardSpec()}},
-		{2, &studiorule.NameRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Name: name, StudioRuleID: studioRuleID}},
+		{1, &studiorule.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(registeredAt), StudioRuleID: studioRuleID, PublicID: publicID,
+			Name: name, BoardSpec: studiorule.DefaultBoardSpec(),
+		}},
 		{7, &studiorule.BoardSpecChangedEvent{
 			EventMeta: domain.NewEventMeta(changedAt), StudioRuleID: studioRuleID, BoardSpec: boardSpec, ChangedByOperatorID: operatorID,
 		}},

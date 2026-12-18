@@ -15,10 +15,20 @@ func TestDecideRegister_MakesAnEmptyDraftWithTheName(t *testing.T) {
 	events := f.register(t, "火のデッキ")
 
 	require.Equal(t, []domain.Event{
-		&npcdeck.RegisteredEvent{EventMeta: domain.NewEventMeta(changedAt), NPCDeckID: f.id, PublicID: publicID, RegisteredByOperatorID: f.operatorID},
-		&npcdeck.NameRegisteredEvent{EventMeta: domain.NewEventMeta(changedAt), Name: npcdecktest.Name(t, "火のデッキ"), NPCDeckID: f.id},
+		&npcdeck.RegisteredEvent{
+			EventMeta:              domain.NewEventMeta(changedAt),
+			NPCDeckID:              f.id,
+			PublicID:               publicID,
+			Name:                   npcdecktest.Name(t, "火のデッキ"),
+			RegisteredByOperatorID: f.operatorID,
+		},
 	}, events)
-	require.Equal(t, []domain.Tag{npcdeck.SpecTag(f.id), npcdeck.LifecycleTag(f.id)}, events[0].WriteTags())
+	require.Equal(t, []domain.Tag{
+		npcdeck.SpecTag(f.id),
+		npcdeck.LifecycleTag(f.id),
+		npcdeck.NameTag(npcdecktest.Name(t, "火のデッキ")),
+		npcdeck.NameOwnerTag(f.id),
+	}, events[0].WriteTags())
 	require.Equal(t, npcdeck.StatusDraft, f.status(t, events...))
 	require.Empty(t, f.cards(t, events...))
 }

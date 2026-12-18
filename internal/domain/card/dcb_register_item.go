@@ -46,11 +46,12 @@ func (c RegisterItemCommand) Decide(state RegisterItemState, now time.Time) ([]d
 		EventMeta:              domain.NewEventMeta(now),
 		CardID:                 c.CardID,
 		PublicID:               c.PublicID,
+		Name:                   c.Name,
 		Cost:                   DefaultCost,
 		Rarity:                 DefaultRarity,
 		Category:               DefaultItemCategory,
 		Effects:                effect.DefaultEffects(),
 		RegisteredByOperatorID: c.RegisteredByOperatorID,
 	}
-	return []domain.Event{event, nameRegistered(c.CardID, c.Name, now)}, nil
+	return []domain.Event{event}, nil
 }

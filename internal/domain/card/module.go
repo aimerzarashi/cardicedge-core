@@ -22,7 +22,6 @@ func Types() domain.ModuleTypes {
 			{Name: itemCategoryChangedEventName, Decode: decodeCardItemCategoryChangedEvent},
 			{Name: itemEffectsChangedEventName, Decode: decodeCardItemEffectsChangedEvent},
 			{Name: spellEffectChangedEventName, Decode: decodeCardSpellEffectChangedEvent},
-			{Name: nameRegisteredEventName, Decode: decodeCardNameRegisteredEvent},
 			{Name: nameChangedEventName, Decode: decodeCardNameChangedEvent},
 		},
 	}

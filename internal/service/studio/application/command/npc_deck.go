@@ -43,7 +43,7 @@ type ChangedNPCDeck struct {
 
 // 空の NPC のデッキ（準備中）を作る。操作した人は context のオペレーター。入力の誤りは input.Errors、
 // 使われている名前（状態によらず、すべての NPC のデッキの中で）なら ErrNPCDeckNameAlreadyInUse。
-// revision は保存した最後のイベント（名前の登録）の位置（画面はここまで投影が進むのを待つ。名前の無い行を読まないため）
+// revision は名前も持つ登録のイベントの位置
 func (c *NPCDeckHandler) Register(ctx context.Context, nameValue string) (ChangedNPCDeck, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

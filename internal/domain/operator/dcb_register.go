@@ -7,7 +7,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// オペレーターの登録と名簿への登録は 1 つの事実なので、1 つの Decide が 2 つのイベントを返す。
+// オペレーターの登録とメールアドレスの名簿への登録は 1 つの事実なので、メールアドレスも持つ 1 つのイベントにする。
 // ID と公開 ID は、識別子の発行で先に取る
 type RegisterCommand struct {
 	OperatorID ID
@@ -15,7 +15,8 @@ type RegisterCommand struct {
 	Email      Email
 }
 
-// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書くライフサイクル）を revision のタグにそろえる
+// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書くライフサイクル）を revision のタグにそろえる。
+// メールアドレスのタグは、ほかのオペレーターのイベントも載るので含めない
 func (c RegisterCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(c.OperatorID)}
 }
@@ -53,11 +54,7 @@ func (c RegisterCommand) Decide(state RegisterState, now time.Time) ([]domain.Ev
 			EventMeta:  domain.NewEventMeta(now),
 			OperatorID: c.OperatorID,
 			PublicID:   c.PublicID,
-		},
-		&EmailRegisteredEvent{
-			EventMeta:  domain.NewEventMeta(now),
 			Email:      c.Email,
-			OperatorID: c.OperatorID,
 		},
 	}, nil
 }

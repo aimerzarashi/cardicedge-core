@@ -37,7 +37,7 @@ type ChangedNPCMindset struct {
 
 // 準備中の思考パターンを作る。登録のときの重みはすべて 1（domain の既定値）。操作した人は context のオペレーター。
 // 入力の誤りは input.Errors、使われている名前（状態によらず、すべての思考パターンの中で）なら ErrNPCMindsetNameAlreadyInUse。
-// revision は保存した最後のイベント（名前の登録）の位置（理由は NPCDeckHandler.Register と同じ）
+// revision は名前も持つ登録のイベントの位置
 func (c *NPCMindsetHandler) Register(ctx context.Context, nameValue string) (ChangedNPCMindset, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

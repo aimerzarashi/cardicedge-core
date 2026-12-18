@@ -21,17 +21,17 @@ var (
 	npcMindsetChangedAt    = time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 )
 
-func TestNPCMindset_RegisteredAndNameEventsMakeDraftRowWithDefaultWeights(t *testing.T) {
+func TestNPCMindset_RegisteredMakesDraftRowWithTheNameAndDefaultWeights(t *testing.T) {
 	publicID := uuid.New()
 	by := mustOperatorID(t, 10)
 	npcMindsetID := npcmindsettest.ID(t, 1)
 
 	state := readmodel.NPCMindset{}.
-		Evolve(5, &npcmindset.RegisteredEvent{
+		Evolve(6, &npcmindset.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), NPCMindsetID: npcMindsetID, PublicID: publicID,
+			Name:          npcmindsettest.Name(t, "Ｂalance"),
 			ActionWeights: npcmindset.DefaultActionWeights(), CriterionWeights: npcmindset.DefaultCriterionWeights(), RegisteredByOperatorID: by,
-		}).
-		Evolve(6, &npcmindset.NameRegisteredEvent{EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), Name: npcmindsettest.Name(t, "Ｂalance"), NPCMindsetID: npcMindsetID})
+		})
 
 	require.Equal(t, publicID, state.NPCMindsetID)
 	require.Equal(t, "balance", state.SortName)
@@ -137,20 +137,20 @@ func TestNPCMindset_DeletedMarksRowDeleted(t *testing.T) {
 }
 
 func TestNPCMindset_IgnoresEventsOfOtherResources(t *testing.T) {
-	state := readmodel.NPCMindset{}.Evolve(5, &board.NameRegisteredEvent{
+	state := readmodel.NPCMindset{}.Evolve(5, &board.RegisteredEvent{
 		EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), Name: boardtest.Name(t, "草原"), BoardID: boardtest.ID(t, 1),
 	})
 
 	require.Equal(t, readmodel.NPCMindset{}, state)
 }
 
-// 登録と名前「バランス」を当てた行（revision は 6）
+// 名前「バランス」で登録した行（revision は 6）
 func registeredNPCMindset(t *testing.T, npcMindsetID npcmindset.ID) readmodel.NPCMindset {
 	t.Helper()
 	return readmodel.NPCMindset{}.
-		Evolve(5, &npcmindset.RegisteredEvent{
+		Evolve(6, &npcmindset.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), NPCMindsetID: npcMindsetID, PublicID: uuid.New(),
+			Name:          npcmindsettest.Name(t, "バランス"),
 			ActionWeights: npcmindset.DefaultActionWeights(), CriterionWeights: npcmindset.DefaultCriterionWeights(), RegisteredByOperatorID: mustOperatorID(t, 10),
-		}).
-		Evolve(6, &npcmindset.NameRegisteredEvent{EventMeta: domain.NewEventMeta(npcMindsetRegisteredAt), Name: npcmindsettest.Name(t, "バランス"), NPCMindsetID: npcMindsetID})
+		})
 }

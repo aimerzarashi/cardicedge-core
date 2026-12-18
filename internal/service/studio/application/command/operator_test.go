@@ -160,31 +160,6 @@ func TestOperatorHandler_RegisterConcurrentlyRejectsSameEmail(t *testing.T) {
 	require.Equal(t, 1, succeeded)
 }
 
-// 投影 operators は、登録で行を作り、アドレスの登録をその行に当てる。単位の中は id の順に当たるので、登録の id が小さいことを守る
-func TestOperatorHandler_RegisterSavesOperatorBeforeEmail(t *testing.T) {
-	ctx := rdbtest.Tx(t)
-	handler := newOperatorHandler(t, ctx)
-
-	require.NoError(t, handler.Register(ctx, uniqueEmail()))
-
-	exec, err := rdb.GetExecutor(ctx)
-	require.NoError(t, err)
-	// rdbtest.Tx の取引の中なので、見えるのはこのテストが保存した行だけ
-	rows, err := exec.QueryContext(ctx, `SELECT et.name FROM domain_events e
-		JOIN domain_event_types et ON et.id = e.event_type_id
-		ORDER BY e.id`)
-	require.NoError(t, err)
-	defer rows.Close()
-	var eventTypes []string
-	for rows.Next() {
-		var eventType string
-		require.NoError(t, rows.Scan(&eventType))
-		eventTypes = append(eventTypes, eventType)
-	}
-	require.NoError(t, rows.Err())
-	require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"}, eventTypes)
-}
-
 func TestOperatorHandler_RegisterInitialOnlyWhenNoOperatorWasRegistered(t *testing.T) {
 	// オペレーターが 1 人もいない DB を前提にするので、ほかのテストの行が無い DB で確かめる
 	db, _ := rdbtest.NewDatabase(t)

@@ -71,7 +71,7 @@ func EvolveNameUser(name Name, events []domain.RecordedEvent) (NameUserState, er
 		if !recorded.HasTag(tag) {
 			continue
 		}
-		e, ok := recorded.Event.(*NameRegisteredEvent)
+		e, ok := recorded.Event.(*RegisteredEvent)
 		if !ok {
 			return NameUserState{}, ErrInvalidGameRuleNameState
 		}

@@ -79,11 +79,6 @@ func (state StarterSet) Evolve(position int64, event domain.Event) StarterSet {
 	switch e := event.(type) {
 	case *starterset.RegisteredEvent:
 		state = registeredStarterSet(e, position, occurredAt)
-	case *starterset.NameRegisteredEvent:
-		// 名前は登録と同じ保存で書くので、日時も人も登録のものと同じ。revision は進める（名前の変更のコマンドが名簿の位置と比べるため）
-		state.SortName = domain.NormalizeName(e.Name.String())
-		state.Metadata.Name = e.Name.String()
-		state.Metadata.Revision = position
 	case *starterset.NameChangedEvent:
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
@@ -116,13 +111,14 @@ func (state StarterSet) Evolve(position int64, event domain.Event) StarterSet {
 	return state
 }
 
-// 名前は名簿のイベントで入る（登録のイベントは名前を持たない）。3 つの割り当ては空で始まる
+// 3 つの割り当ては空で始まる
 func registeredStarterSet(e *starterset.RegisteredEvent, position int64, occurredAt time.Time) StarterSet {
 	return StarterSet{
 		StarterSetID: e.PublicID,
+		SortName:     domain.NormalizeName(e.Name.String()),
 		Status:       StarterSetStatusDraft,
 		Metadata: StarterSetMetadata{
-			ID: e.PublicID, Status: StarterSetStatusDraft, Revision: position,
+			ID: e.PublicID, Name: e.Name.String(), Status: StarterSetStatusDraft, Revision: position,
 			RegisteredAt: occurredAt, UpdatedAt: occurredAt,
 		},
 		RegisteredBy: e.RegisteredByOperatorID,

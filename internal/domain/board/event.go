@@ -14,23 +14,25 @@ var (
 	publishedEventName           = domain.NewEventName("BoardPublishedEvent")
 	retiredEventName             = domain.NewEventName("BoardRetiredEvent")
 	deletedEventName             = domain.NewEventName("BoardDeletedEvent")
-	nameRegisteredEventName      = domain.NewEventName("BoardNameRegisteredEvent")
 	nameChangedEventName         = domain.NewEventName("BoardNameChangedEvent")
 )
 
-// ボードのイベントは、変える面のタグを付ける（登録はレイアウト・既定のルール・ライフサイクルの状態、レイアウトの変更はレイアウト、
-// 既定のルールの変更は既定のルール、公開・使用不可はライフサイクルの状態、削除はライフサイクルの状態と名簿のタグ）。
-// 名前は名簿の事実（NameRegisteredEvent）なので持たない
+// ボードのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、レイアウトの変更はレイアウト、
+// 既定のルールの変更は既定のルール、公開・使用不可はライフサイクルの状態、削除はライフサイクルの状態と名簿のタグ、
+// 名前の変更は名簿のタグ）
 type Event interface {
 	domain.Event
 	isBoardEvent()
 }
 
-// 登録の直後の大きさと既定のルールを明示して持つ。DefaultSize や既定の値の定数を変えても、過去のボードの意味が変わらないため
+// 登録の直後の大きさと既定のルールを明示して持つ。DefaultSize や既定の値の定数を変えても、過去のボードの意味が変わらないため。
+// 名前の登録を別のイベントにしないのは、1 回の登録は 1 つの事実で、分けると投影が 2 つのイベントの順に頼り、
+// 名前のイベントでも revision を進める決まりが要ったため（core#230）
 type RegisteredEvent struct {
 	domain.EventMeta
 	BoardID                ID
 	PublicID               uuid.UUID
+	Name                   Name
 	Width                  Width
 	Height                 Height
 	DefaultRules           DefaultRules
@@ -40,7 +42,13 @@ type RegisteredEvent struct {
 func (*RegisteredEvent) isBoardEvent() {}
 
 func (e *RegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LayoutSpecTag(e.BoardID), DefaultRulesSpecTag(e.BoardID), LifecycleTag(e.BoardID)}
+	return []domain.Tag{
+		LayoutSpecTag(e.BoardID),
+		DefaultRulesSpecTag(e.BoardID),
+		LifecycleTag(e.BoardID),
+		NameTag(e.Name),
+		NameOwnerTag(e.BoardID),
+	}
 }
 
 func (*RegisteredEvent) EventType() domain.EventName {
@@ -217,36 +225,6 @@ func (*DeletedEvent) SchemaVersion() int {
 
 func decodeBoardDeletedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
 	event := &DeletedEvent{EventMeta: meta}
-	if err := domain.UnmarshalPayload(payload, event); err != nil {
-		return nil, err
-	}
-	return event, nil
-}
-
-// 名前の名簿に、この名前をこのボードが使うと載せた事実
-type NameRegisteredEvent struct {
-	domain.EventMeta
-	Name    Name
-	BoardID ID
-}
-
-func (*NameRegisteredEvent) isBoardEvent() {}
-
-// ボードのタグを付けないのは、名簿の操作とレイアウト・状態の操作を衝突させないため
-func (e *NameRegisteredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{NameTag(e.Name), NameOwnerTag(e.BoardID)}
-}
-
-func (*NameRegisteredEvent) EventType() domain.EventName {
-	return nameRegisteredEventName
-}
-
-func (*NameRegisteredEvent) SchemaVersion() int {
-	return 1
-}
-
-func decodeBoardNameRegisteredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &NameRegisteredEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

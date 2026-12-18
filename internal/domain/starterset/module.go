@@ -21,7 +21,6 @@ func Types() domain.ModuleTypes {
 			{Name: publishedEventName, Decode: decodeStarterSetPublishedEvent},
 			{Name: retiredEventName, Decode: decodeStarterSetRetiredEvent},
 			{Name: deletedEventName, Decode: decodeStarterSetDeletedEvent},
-			{Name: nameRegisteredEventName, Decode: decodeStarterSetNameRegisteredEvent},
 			{Name: nameChangedEventName, Decode: decodeStarterSetNameChangedEvent},
 		},
 	}

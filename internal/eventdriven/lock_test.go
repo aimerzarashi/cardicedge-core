@@ -44,8 +44,8 @@ func TestHub_HandlesEachEventOnceAcrossHubs(t *testing.T) {
 	}, waitFor, tick)
 	time.Sleep(5 * options.FullPollInterval)
 	for _, operatorID := range operatorIDs {
-		require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"}, recorder.eventTypesOf(operatorID))
-		require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorEmailRegisteredEvent"},
+		require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"}, recorder.eventTypesOf(operatorID))
+		require.Equal(t, []string{"OperatorRegisteredEvent", "OperatorAccountLinkedEvent"},
 			queryStrings(t, f.ctx, `SELECT event_type FROM applied WHERE unit = $1 ORDER BY seq`, unitOf(operatorID).String()))
 	}
 }

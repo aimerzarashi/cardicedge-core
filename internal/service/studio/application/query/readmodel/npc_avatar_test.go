@@ -24,16 +24,16 @@ var (
 	npcAvatarChangedAt    = time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 )
 
-func TestNPCAvatar_RegisteredAndNameEventsMakeDraftRowWithoutAssignments(t *testing.T) {
+func TestNPCAvatar_RegisteredMakesDraftRowWithTheNameAndWithoutAssignments(t *testing.T) {
 	publicID := uuid.New()
 	by := mustOperatorID(t, 10)
 	npcAvatarID := npcavatartest.ID(t, 1)
 
 	state := readmodel.NPCAvatar{}.
-		Evolve(5, &npcavatar.RegisteredEvent{
-			EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), NPCAvatarID: npcAvatarID, PublicID: publicID, RegisteredByOperatorID: by,
-		}).
-		Evolve(6, &npcavatar.NameRegisteredEvent{EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), Name: npcavatartest.Name(t, "Ｇorigan"), NPCAvatarID: npcAvatarID})
+		Evolve(6, &npcavatar.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), NPCAvatarID: npcAvatarID, PublicID: publicID,
+			Name: npcavatartest.Name(t, "Ｇorigan"), RegisteredByOperatorID: by,
+		})
 
 	require.Equal(t, publicID, state.NPCAvatarID)
 	require.Equal(t, "gorigan", state.SortName)
@@ -140,22 +140,22 @@ func TestNPCAvatar_DeletedMarksRowDeleted(t *testing.T) {
 }
 
 func TestNPCAvatar_IgnoresEventsOfOtherResources(t *testing.T) {
-	state := readmodel.NPCAvatar{}.Evolve(5, &board.NameRegisteredEvent{
+	state := readmodel.NPCAvatar{}.Evolve(5, &board.RegisteredEvent{
 		EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), Name: boardtest.Name(t, "草原"), BoardID: boardtest.ID(t, 1),
 	})
 
 	require.Equal(t, readmodel.NPCAvatar{}, state)
 }
 
-// 登録と名前「ゴリガン」を当て、デッキ 1・2 と思考パターン 3 を割り当てた行（revision は 8）
+// 名前「ゴリガン」で登録し、デッキ 1・2 と思考パターン 3 を割り当てた行（revision は 8）
 func assignedNPCAvatar(t *testing.T, npcAvatarID npcavatar.ID) readmodel.NPCAvatar {
 	t.Helper()
 	by := mustOperatorID(t, 10)
 	return readmodel.NPCAvatar{}.
-		Evolve(5, &npcavatar.RegisteredEvent{
-			EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), NPCAvatarID: npcAvatarID, PublicID: uuid.New(), RegisteredByOperatorID: by,
+		Evolve(6, &npcavatar.RegisteredEvent{
+			EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), NPCAvatarID: npcAvatarID, PublicID: uuid.New(),
+			Name: npcavatartest.Name(t, "ゴリガン"), RegisteredByOperatorID: by,
 		}).
-		Evolve(6, &npcavatar.NameRegisteredEvent{EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), Name: npcavatartest.Name(t, "ゴリガン"), NPCAvatarID: npcAvatarID}).
 		Evolve(7, &npcavatar.DecksAssignedEvent{
 			EventMeta: domain.NewEventMeta(npcAvatarRegisteredAt), NPCAvatarID: npcAvatarID, NPCDeckIDs: npcDeckIDs(t, 1, 2), AssignedByOperatorID: by,
 		}).

@@ -46,10 +46,11 @@ func (c RegisterSpellCommand) Decide(state RegisterSpellState, now time.Time) ([
 		EventMeta:              domain.NewEventMeta(now),
 		CardID:                 c.CardID,
 		PublicID:               c.PublicID,
+		Name:                   c.Name,
 		Cost:                   DefaultCost,
 		Rarity:                 DefaultRarity,
 		Effect:                 effect.NoSpellEffect(),
 		RegisteredByOperatorID: c.RegisteredByOperatorID,
 	}
-	return []domain.Event{event, nameRegistered(c.CardID, c.Name, now)}, nil
+	return []domain.Event{event}, nil
 }

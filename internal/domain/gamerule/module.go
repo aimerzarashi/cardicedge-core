@@ -11,7 +11,6 @@ func Types() domain.ModuleTypes {
 		},
 		EventTypes: []domain.EventTypeDef{
 			{Name: registeredEventName, Decode: decodeGameRuleRegisteredEvent},
-			{Name: nameRegisteredEventName, Decode: decodeGameRuleNameRegisteredEvent},
 			{Name: playerSpecChangedEventName, Decode: decodeGameRulePlayerSpecChangedEvent},
 			{Name: matchSpecChangedEventName, Decode: decodeGameRuleMatchSpecChangedEvent},
 		},

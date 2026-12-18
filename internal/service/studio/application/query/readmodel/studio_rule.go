@@ -40,11 +40,13 @@ func (state StudioRule) Evolve(position int64, event domain.Event) StudioRule {
 	switch e := event.(type) {
 	case *studiorule.RegisteredEvent:
 		state.StudioRuleID = e.PublicID
-		state.RegisteredAt = occurredAt
-		state.Metadata = StudioRuleMetadata{RegisteredAt: occurredAt, BoardSpec: studioRuleBoardSpecMetadata(e.BoardSpec)}
-	case *studiorule.NameRegisteredEvent:
 		state.NormalizedName = domain.NormalizeName(e.Name.String())
-		state.Metadata.Name = e.Name.String()
+		state.RegisteredAt = occurredAt
+		state.Metadata = StudioRuleMetadata{
+			RegisteredAt: occurredAt,
+			Name:         e.Name.String(),
+			BoardSpec:    studioRuleBoardSpecMetadata(e.BoardSpec),
+		}
 	case *studiorule.BoardSpecChangedEvent:
 		state.Metadata.BoardSpec = studioRuleBoardSpecMetadata(e.BoardSpec)
 	default:

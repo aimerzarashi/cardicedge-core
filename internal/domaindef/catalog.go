@@ -21,7 +21,7 @@ var Types = Catalog{
 			},
 			EventTypes: []NamedTypeDef{
 				{ID: 1001, Name: "OperatorRegisteredEvent"},
-				{ID: 1002, Name: "OperatorEmailRegisteredEvent"},
+				// 1002 は空き。メールアドレスの登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1003, Name: "OperatorAccountLinkedEvent"},
 			},
 		},
@@ -36,7 +36,7 @@ var Types = Catalog{
 			},
 			EventTypes: []NamedTypeDef{
 				{ID: 1101, Name: "GameRuleRegisteredEvent"},
-				{ID: 1102, Name: "GameRuleNameRegisteredEvent"},
+				// 1102 は空き。名前の登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1103, Name: "GameRulePlayerSpecChangedEvent"},
 				{ID: 1104, Name: "GameRuleMatchSpecChangedEvent"},
 			},
@@ -51,7 +51,7 @@ var Types = Catalog{
 			},
 			EventTypes: []NamedTypeDef{
 				{ID: 1201, Name: "StudioRuleRegisteredEvent"},
-				{ID: 1202, Name: "StudioRuleNameRegisteredEvent"},
+				// 1202 は空き。名前の登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1203, Name: "StudioRuleBoardSpecChangedEvent"},
 			},
 		},
@@ -80,7 +80,7 @@ var Types = Catalog{
 				{ID: 1313, Name: "CardItemCategoryChangedEvent"},
 				{ID: 1314, Name: "CardItemEffectsChangedEvent"},
 				{ID: 1315, Name: "CardSpellEffectChangedEvent"},
-				{ID: 1316, Name: "CardNameRegisteredEvent"},
+				// 1316 は空き。名前の登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1317, Name: "CardNameChangedEvent"},
 			},
 		},
@@ -99,7 +99,7 @@ var Types = Catalog{
 				{ID: 1403, Name: "GrantDeckPublishedEvent"},
 				{ID: 1404, Name: "GrantDeckRetiredEvent"},
 				{ID: 1405, Name: "GrantDeckDeletedEvent"},
-				{ID: 1406, Name: "GrantDeckNameRegisteredEvent"},
+				// 1406 は空き。名前の登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1407, Name: "GrantDeckNameChangedEvent"},
 			},
 		},
@@ -118,7 +118,7 @@ var Types = Catalog{
 				{ID: 1503, Name: "NPCDeckPublishedEvent"},
 				{ID: 1504, Name: "NPCDeckRetiredEvent"},
 				{ID: 1505, Name: "NPCDeckDeletedEvent"},
-				{ID: 1506, Name: "NPCDeckNameRegisteredEvent"},
+				// 1506 は空き。名前の登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1507, Name: "NPCDeckNameChangedEvent"},
 			},
 		},
@@ -139,7 +139,7 @@ var Types = Catalog{
 				{ID: 1604, Name: "BoardPublishedEvent"},
 				{ID: 1605, Name: "BoardRetiredEvent"},
 				{ID: 1606, Name: "BoardDeletedEvent"},
-				{ID: 1607, Name: "BoardNameRegisteredEvent"},
+				// 1607 は空き。名前の登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1608, Name: "BoardNameChangedEvent"},
 			},
 		},
@@ -160,7 +160,7 @@ var Types = Catalog{
 				{ID: 1704, Name: "NPCMindsetPublishedEvent"},
 				{ID: 1705, Name: "NPCMindsetRetiredEvent"},
 				{ID: 1706, Name: "NPCMindsetDeletedEvent"},
-				{ID: 1707, Name: "NPCMindsetNameRegisteredEvent"},
+				// 1707 は空き。名前の登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1708, Name: "NPCMindsetNameChangedEvent"},
 			},
 		},
@@ -183,7 +183,7 @@ var Types = Catalog{
 				{ID: 1806, Name: "NPCAvatarPublishedEvent"},
 				{ID: 1807, Name: "NPCAvatarRetiredEvent"},
 				{ID: 1808, Name: "NPCAvatarDeletedEvent"},
-				{ID: 1809, Name: "NPCAvatarNameRegisteredEvent"},
+				// 1809 は空き。名前の登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1810, Name: "NPCAvatarNameChangedEvent"},
 			},
 		},
@@ -210,7 +210,7 @@ var Types = Catalog{
 				{ID: 1908, Name: "StarterSetPublishedEvent"},
 				{ID: 1909, Name: "StarterSetRetiredEvent"},
 				{ID: 1910, Name: "StarterSetDeletedEvent"},
-				{ID: 1911, Name: "StarterSetNameRegisteredEvent"},
+				// 1911 は空き。名前の登録を登録のイベントにまとめた（リリース前。core#230）
 				{ID: 1912, Name: "StarterSetNameChangedEvent"},
 			},
 		},
