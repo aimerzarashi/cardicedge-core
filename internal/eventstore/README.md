@@ -92,8 +92,8 @@ DDL と、人が調べるための view（`domain_events_view` 等。タグを `
 
 ## タグ
 
-- 種類の名前は「リソースの名前 ＋ `Tag`」（`OperatorLifecycleTag`・`OperatorEmailTag`・`OperatorAccountTag`）で、モジュールが `domain.NewTagType` で宣言する。イベントの名前（「リソースの名前 ＋ 起きたこと ＋ `Event`」）とそろえ、タグを作る関数と同じ名前にする（DB・ログ・コードで 1 つの名前で引けるように）。値の中身（ID・アドレス等）は名前に入れない（何で 1 つを指すかはリソースで決まり、値の作り方は関数が持つため。2026-12-08 オーナー）。種類の id と名前は変えない（変えたいときは新しい種類を足す）
-- 値の組み立て方はモジュールが種類ごとの関数に閉じ（`operator.OperatorLifecycleTag`・`OperatorEmailTag`・`OperatorAccountTag`）、ストアは中身を見ない
+- 種類の名前は「リソースの名前 ＋ `Tag`」（`OperatorLifecycleTag`・`OperatorEmailTag`・`OperatorAccountTag`）で、モジュールが `domain.NewTagType` で宣言する。イベントの名前（「リソースの名前 ＋ 起きたこと ＋ `Event`」）とそろえる。タグを作る関数は、パッケージの名前がリソースを表すので頭を付けない（`operator.LifecycleTag`。DB・ログの種類の名前は全体で一意にするため頭を付けたまま。core#229）。値の中身（ID・アドレス等）は名前に入れない（何で 1 つを指すかはリソースで決まり、値の作り方は関数が持つため。2026-12-08 オーナー）。種類の id と名前は変えない（変えたいときは新しい種類を足す）
+- 値の組み立て方はモジュールが種類ごとの関数に閉じ（`operator.LifecycleTag`・`EmailTag`・`AccountTag`）、ストアは中身を見ない
 - 中身を索引とログに残したくない値（メールアドレス・JWT の (iss, sub)）は `domain.NewHashedTagValue` でハッシュにする（今は SHA-256。値の頭に方式の名前 `sha256:` を付ける。方式はこの関数だけで決める。2026-12-07 オーナー）。payload は中身をそのまま持つ
 - 複数の値をつなぐときは、区切りのあいまいさを避ける（`OperatorAccountTag` は iss の文字数を頭に付ける）
 
@@ -104,7 +104,7 @@ DDL と、人が調べるための view（`domain_events_view` 等。タグを `
 → Decide（イベントを作る。版は付けない）→ store.Save(ctx, 読んだイベントと出すイベントから作った保存の条件, events)
 ```
 
-2026-12-18 に、境界（`domain.Boundary`）と Decide の関数を分ける形から、コマンドがタグ・Evolve・Decide を持つ形に変えた（core#229。考え方は [domain の README](../domain/README.md) の「DCB の制御」）。card・grantdeck が新しい形で、ほかのパッケージは移している途中（境界と `ExecuteBoundarySince`・`ExecuteBoundary`・`ExecuteBoundaryOnce`。core#228 の形）。
+2026-12-18 に、境界（`domain.Boundary`）と Decide の関数を分ける形から、コマンドがタグ・Evolve・Decide を持つ形に変えた（core#229。考え方は [domain の README](../domain/README.md) の「DCB の制御」）。card・grantdeck・operator・gamerule・studiorule が新しい形で、ほかのパッケージは移している途中（境界と `ExecuteBoundarySince`・`ExecuteBoundary`・`ExecuteBoundaryOnce`。core#228 の形）。
 
 - コマンドと State・Evolve・Decide は 1 対 1 対 1。コマンド（`domain.Command[S]`）は、ドメインのパッケージの `dcb_<コマンド>.go` に、State と並べて置く（ファイルの分け方は [domain の README](../domain/README.md) の「パッケージの中のファイル」）（`card.PublishCommand`・`grantdeck.SetCardCountsCommand` 等）
 - コマンドは、読むタグを 2 つに分けて持つ: revision のタグ（自分の entity のタグ。画面の revision と比べる）と参照のタグ（ほかの entity のイベントも載るタグ。比べない）。流れは 2 つを合わせて 1 回で読む。書くタグはコマンドに言わせず、イベントの型が `WriteTags()` で決める
@@ -226,9 +226,9 @@ registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) 
 
   | 認証の順 | Load するタグ | いつ |
   |---|---|---|
-  | ① | `OperatorAccountTag`（JWT の (iss, sub)） | 毎回。紐づいていれば終わり（紐づけの境界を通さない速い道） |
-  | ② | 紐づけの境界 `OperatorAccountLinkBoundary`（`OperatorAccountTag`・`OperatorEmailTag`。どちらも書くタグ） | ① で見つからないとき。名簿に無いアドレス・前のアカウントで紐づけ済みのアドレスならオペレーターでない |
-  | 書く | ② の境界が作った条件で Save | ② でまだ紐づいていないとき。衝突したら ② を読み直す（アカウントが紐づけ済みなら、そのオペレーター） |
+  | ① | `OperatorAccountTag`（JWT の (iss, sub)） | 毎回。紐づいていれば終わり（紐づけのコマンドを通さない速い道） |
+  | ② | 紐づけのコマンド `operator.LinkAccountCommand` の参照のタグ（`OperatorAccountTag`・`OperatorEmailTag`。どちらも書くタグ） | ① で見つからないとき。名簿に無いアドレス・前のアカウントで紐づけ済みのアドレスならオペレーターでない |
+  | 書く | ② で読んだイベントから作った条件で Save | ② でまだ紐づいていないとき。衝突したら ② を読み直す（アカウントが紐づけ済みなら、Decide が `AccountAlreadyLinkedError` でそのオペレーターを返す） |
 
 - **値を決めずに種類だけで読むのは、起動時の 1 回だけの判断に限る。** 初期オペレーターは「`OperatorLifecycleTag` が 1 つも無ければ登録する」で判断する（`HasTagType`）。衝突の確かめの外の読み出しなので、ふだんの判断には使わない。同じ設定の複数台が同時に起動しても、同じメールアドレスのタグを取り合って 1 人になる。版の行は消えないので「一度でも登録されたか」の判断で、オペレーターの削除を作るときに見直す。ゲーム全体のルール・studio_rules（core#221）も同じ形で、「`GameRuleLifecycleTag`（`StudioRuleLifecycleTag`）が 1 つも無ければ、名前「デフォルト」で登録する」。複数台は同じ名前のタグを取り合って 1 つになる
 
@@ -239,7 +239,7 @@ registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) 
   | `GameRulePlayerSpecChangedEvent` | `GameRulePlayerSpecTag` | `GameRuleID` |
   | `GameRuleMatchSpecChangedEvent` | `GameRuleMatchSpecTag` | `GameRuleID` |
 
-  登録は名前のタグを Load して名簿を作り、発行したばかりの ID のルールは Load せずに初期の状態から判断して、2 つのイベントを 1 回で Save する（studio_rules も同じ。spec は `StudioRuleBoardSpecTag` の 1 つ）。登録の入力は名前だけで、登録のイベントが既定の spec を明示して持つ。spec は互いに衝突しない単位（プレイヤー・対戦）ごとにタグと変更の操作を分け、ほかの spec の変更で revision を古くしない（2026-12-12 オーナー）
+  登録は名前のタグと、発行したばかりの ID のルールのライフサイクル・spec のタグを Load し（登録のコマンドの revision のタグ。ほかのコマンドと同じく、自分のライフサイクルのタグを読む）、2 つのイベントを 1 回で Save する（studio_rules も同じ。spec は `StudioRuleBoardSpecTag` の 1 つ）。登録の入力は名前だけで、登録のイベントが既定の spec を明示して持つ。spec は互いに衝突しない単位（プレイヤー・対戦）ごとにタグと変更の操作を分け、ほかの spec の変更で revision を古くしない（2026-12-12 オーナー）
 - **名簿のタグは値ごとに付け、今の値を変える・手放す操作のために、持ち主の ID のタグも付ける。** 値の無いタグ（名簿全体で 1 つ）にすると、関係の無い値の操作どうしも衝突し、名簿のすべてを読むことになる（core#223 で一度そうして、同時の登録が衝突し続けた）。値の組み立て方（正規化、区切りのあいまいさを避ける）はドメインの関数に閉じる。カードの名前（core#223）:
 
   | イベント | タグ |

@@ -177,9 +177,9 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriber: subscribers.Operators,
 			// 単位はオペレーター。登録とアドレスの登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *operator.OperatorRegisteredEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
-				eventdriven.On(func(e *operator.OperatorEmailRegisteredEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
-				eventdriven.On(func(e *operator.OperatorAccountLinkedEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
+				eventdriven.On(func(e *operator.RegisteredEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
+				eventdriven.On(func(e *operator.EmailRegisteredEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
+				eventdriven.On(func(e *operator.AccountLinkedEvent) eventdriven.Unit { return idUnit(e.OperatorID) }),
 			},
 			Apply: func(ctx context.Context, _ int64, event domain.Event) error {
 				return applyOperator(ctx, operators, event)
@@ -189,10 +189,10 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriber: subscribers.GameRule,
 			// 単位はルール。登録と名前の登録は同じ取引で書くので、同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *gamerule.GameRuleRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
-				eventdriven.On(func(e *gamerule.GameRuleNameRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
-				eventdriven.On(func(e *gamerule.GameRulePlayerSpecChangedEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
-				eventdriven.On(func(e *gamerule.GameRuleMatchSpecChangedEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
+				eventdriven.On(func(e *gamerule.RegisteredEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
+				eventdriven.On(func(e *gamerule.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
+				eventdriven.On(func(e *gamerule.PlayerSpecChangedEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
+				eventdriven.On(func(e *gamerule.MatchSpecChangedEvent) eventdriven.Unit { return idUnit(e.GameRuleID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
 				return applyGameRule(ctx, gameRule, position, event)
@@ -202,9 +202,9 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriber: subscribers.StudioRule,
 			// 単位の決め方は game_rules と同じ
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *studiorule.StudioRuleRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
-				eventdriven.On(func(e *studiorule.StudioRuleNameRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
-				eventdriven.On(func(e *studiorule.StudioRuleBoardSpecChangedEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
+				eventdriven.On(func(e *studiorule.RegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
+				eventdriven.On(func(e *studiorule.NameRegisteredEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
+				eventdriven.On(func(e *studiorule.BoardSpecChangedEvent) eventdriven.Unit { return idUnit(e.StudioRuleID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
 				return applyStudioRule(ctx, studioRule, position, event)
@@ -662,11 +662,11 @@ func cardIDOf(event domain.Event) (card.ID, bool) {
 // 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrOperatorNotProjected で止まり、受け箱に残る）
 func applyOperator(ctx context.Context, operators *repository.OperatorWriter, event domain.Event) error {
 	switch e := event.(type) {
-	case *operator.OperatorRegisteredEvent:
+	case *operator.RegisteredEvent:
 		return operators.Upsert(ctx, readmodel.Operator{}.Evolve(e))
-	case *operator.OperatorEmailRegisteredEvent:
+	case *operator.EmailRegisteredEvent:
 		return evolveOperator(ctx, operators, e.OperatorID, e)
-	case *operator.OperatorAccountLinkedEvent:
+	case *operator.AccountLinkedEvent:
 		return evolveOperator(ctx, operators, e.OperatorID, e)
 	default:
 		return fmt.Errorf("studio: operators does not apply %s", event.EventType())
@@ -683,7 +683,7 @@ func evolveOperator(ctx context.Context, operators *repository.OperatorWriter, o
 
 // 登録は空の状態から行を作り、ほかは今の行に当てる（行が無ければ repository.ErrGameRuleNotProjected）
 func applyGameRule(ctx context.Context, gameRule *repository.GameRuleWriter, position int64, event domain.Event) error {
-	if registered, ok := event.(*gamerule.GameRuleRegisteredEvent); ok {
+	if registered, ok := event.(*gamerule.RegisteredEvent); ok {
 		return gameRule.Upsert(ctx, readmodel.GameRule{}.Evolve(position, registered))
 	}
 	gameRuleID, ok := gameRuleIDOf(event)
@@ -699,7 +699,7 @@ func applyGameRule(ctx context.Context, gameRule *repository.GameRuleWriter, pos
 
 // 当て方は applyGameRule と同じ（行が無ければ repository.ErrStudioRuleNotProjected）
 func applyStudioRule(ctx context.Context, studioRule *repository.StudioRuleWriter, position int64, event domain.Event) error {
-	if registered, ok := event.(*studiorule.StudioRuleRegisteredEvent); ok {
+	if registered, ok := event.(*studiorule.RegisteredEvent); ok {
 		return studioRule.Upsert(ctx, readmodel.StudioRule{}.Evolve(position, registered))
 	}
 	studioRuleID, ok := studioRuleIDOf(event)
@@ -716,11 +716,11 @@ func applyStudioRule(ctx context.Context, studioRule *repository.StudioRuleWrite
 // 登録より後のルールのイベントが指すルール（共通の口を持たせない理由は cardIDOf と同じ）
 func gameRuleIDOf(event domain.Event) (gamerule.ID, bool) {
 	switch e := event.(type) {
-	case *gamerule.GameRuleNameRegisteredEvent:
+	case *gamerule.NameRegisteredEvent:
 		return e.GameRuleID, true
-	case *gamerule.GameRulePlayerSpecChangedEvent:
+	case *gamerule.PlayerSpecChangedEvent:
 		return e.GameRuleID, true
-	case *gamerule.GameRuleMatchSpecChangedEvent:
+	case *gamerule.MatchSpecChangedEvent:
 		return e.GameRuleID, true
 	}
 	return 0, false
@@ -728,9 +728,9 @@ func gameRuleIDOf(event domain.Event) (gamerule.ID, bool) {
 
 func studioRuleIDOf(event domain.Event) (studiorule.ID, bool) {
 	switch e := event.(type) {
-	case *studiorule.StudioRuleNameRegisteredEvent:
+	case *studiorule.NameRegisteredEvent:
 		return e.StudioRuleID, true
-	case *studiorule.StudioRuleBoardSpecChangedEvent:
+	case *studiorule.BoardSpecChangedEvent:
 		return e.StudioRuleID, true
 	}
 	return 0, false

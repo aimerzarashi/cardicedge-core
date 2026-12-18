@@ -14,7 +14,7 @@ import (
 
 var (
 	registeredAt = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
-	linkedAt     = registeredAt.Add(time.Hour)
+	changedAt    = registeredAt.Add(time.Hour)
 )
 
 func operatorID(t *testing.T, value int64) operator.ID {
@@ -33,10 +33,10 @@ func email(t *testing.T, value string) operator.Email {
 
 func account(t *testing.T, subjectValue string) operator.Account {
 	t.Helper()
-	issuer, err := operator.NewIssuer("https://issuer.example.com")
-	require.NoError(t, err)
-	subject, err := operator.NewSubject(subjectValue)
-	require.NoError(t, err)
+	issuer, issuerErr := operator.NewIssuer("https://issuer.example.com")
+	require.NoError(t, issuerErr)
+	subject, subjectErr := operator.NewSubject(subjectValue)
+	require.NoError(t, subjectErr)
 	return operator.Account{Issuer: issuer, Subject: subject}
 }
 
@@ -55,43 +55,53 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	return recorded
 }
 
-// Load と同じく、境界のタグのどれかを持つイベントだけを返す
-func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
+func readTags[S any](command domain.Command[S]) []domain.Tag {
+	return slices.Concat(command.RevisionTags(), command.ReferenceTags())
+}
+
+// Load と同じく、コマンドが読むタグのどれかを持つイベントだけを返す
+func load[S any](command domain.Command[S], history ...domain.Event) []domain.RecordedEvent {
+	tags := readTags(command)
 	var events []domain.RecordedEvent
 	for _, recorded := range recordedEvents(history...) {
-		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(b.Tags(), tag) }) {
+		if slices.ContainsFunc(recorded.Event.WriteTags(), func(tag domain.Tag) bool { return slices.Contains(tags, tag) }) {
 			events = append(events, recorded)
 		}
 	}
 	return events
 }
 
-// 境界を読んで状態を作る
-func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
+func evolve[S any](t *testing.T, command domain.Command[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := b.Evolve(load(b, history...))
+	state, err := command.Evolve(load(command, history...))
 	require.NoError(t, err)
 	return state
 }
 
-func register(t *testing.T, id operator.ID, address operator.Email, history ...domain.Event) []domain.Event {
+// history の後に、コマンドが読んで判断する（判断の誤りを確かめるテストは decideError）
+func decide[S any](t *testing.T, command domain.Command[S], history ...domain.Event) []domain.Event {
 	t.Helper()
-	events, err := operator.DecideOperatorRegister(
-		evolve(t, operator.OperatorRegisterBoundary(id, address), history...),
-		operator.OperatorRegisterCommand{OperatorID: id, PublicID: uuid.New(), Email: address},
-		registeredAt,
-	)
+	events, err := command.Decide(evolve(t, command, history...), changedAt)
 	require.NoError(t, err)
 	return events
 }
 
+func decideError[S any](t *testing.T, command domain.Command[S], history ...domain.Event) error {
+	t.Helper()
+	_, err := command.Decide(evolve(t, command, history...), changedAt)
+	return err
+}
+
+func registerCommand(id operator.ID, address operator.Email) operator.RegisterCommand {
+	return operator.RegisterCommand{OperatorID: id, PublicID: uuid.New(), Email: address}
+}
+
+func register(t *testing.T, id operator.ID, address operator.Email, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, registerCommand(id, address), history...)
+}
+
 func link(t *testing.T, acc operator.Account, address operator.Email, history ...domain.Event) []domain.Event {
 	t.Helper()
-	events, err := operator.DecideOperatorAccountLink(
-		evolve(t, operator.OperatorAccountLinkBoundary(acc, address), history...),
-		operator.OperatorAccountLinkCommand{Account: acc, Email: address},
-		linkedAt,
-	)
-	require.NoError(t, err)
-	return events
+	return decide(t, operator.LinkAccountCommand{Account: acc, Email: address}, history...)
 }

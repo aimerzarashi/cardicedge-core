@@ -38,14 +38,14 @@ type StudioRuleBoardSpecMetadata struct {
 func (state StudioRule) Evolve(position int64, event domain.Event) StudioRule {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *studiorule.StudioRuleRegisteredEvent:
+	case *studiorule.RegisteredEvent:
 		state.StudioRuleID = e.PublicID
 		state.RegisteredAt = occurredAt
 		state.Metadata = StudioRuleMetadata{RegisteredAt: occurredAt, BoardSpec: studioRuleBoardSpecMetadata(e.BoardSpec)}
-	case *studiorule.StudioRuleNameRegisteredEvent:
+	case *studiorule.NameRegisteredEvent:
 		state.NormalizedName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
-	case *studiorule.StudioRuleBoardSpecChangedEvent:
+	case *studiorule.BoardSpecChangedEvent:
 		state.Metadata.BoardSpec = studioRuleBoardSpecMetadata(e.BoardSpec)
 	default:
 		return state

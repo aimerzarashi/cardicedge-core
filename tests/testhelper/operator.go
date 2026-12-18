@@ -50,11 +50,11 @@ func (o *Operators) Register(t *testing.T, emailValue string) operator.ID {
 	require.NoError(t, o.commands.Register(ctx, emailValue))
 	email, err := operator.NewEmail(emailValue)
 	require.NoError(t, err)
-	loaded, err := o.store.Load(ctx, operator.OperatorEmailTag(email))
+	loaded, err := o.store.Load(ctx, operator.EmailTag(email))
 	require.NoError(t, err)
 	// 登録のイベントのうち、アドレスの名簿のイベントが登録したオペレーターを持つ
 	for _, recorded := range loaded {
-		if registered, ok := recorded.Event.(*operator.OperatorEmailRegisteredEvent); ok {
+		if registered, ok := recorded.Event.(*operator.EmailRegisteredEvent); ok {
 			return registered.OperatorID
 		}
 	}
@@ -79,9 +79,9 @@ func (o *Operators) Linked(t *testing.T, subjectValue string) (operator.ID, bool
 	subject, err := operator.NewSubject(subjectValue)
 	require.NoError(t, err)
 	account := operator.Account{Issuer: issuer, Subject: subject}
-	loaded, err := o.store.Load(rdb.WithDB(t.Context(), o.db), operator.OperatorAccountTag(account))
+	loaded, err := o.store.Load(rdb.WithDB(t.Context(), o.db), operator.AccountTag(account))
 	require.NoError(t, err)
-	accountState, err := operator.EvolveOperatorAccount(account, loaded)
+	accountState, err := operator.EvolveAccount(account, loaded)
 	require.NoError(t, err)
 	return accountState.Operator, accountState.Linked
 }

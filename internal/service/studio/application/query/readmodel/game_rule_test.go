@@ -31,12 +31,12 @@ func TestGameRule_EvolveKeepsSpecsNameAndRevision(t *testing.T) {
 		position int64
 		event    domain.Event
 	}{
-		{1, &gamerule.GameRuleRegisteredEvent{
+		{1, &gamerule.RegisteredEvent{
 			EventMeta: domain.NewEventMeta(registeredAt), GameRuleID: gameRuleID, PublicID: publicID,
 			PlayerSpec: gamerule.DefaultPlayerSpec(), MatchSpec: gamerule.DefaultMatchSpec(),
 		}},
-		{2, &gamerule.GameRuleNameRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Name: name, GameRuleID: gameRuleID}},
-		{7, &gamerule.GameRuleMatchSpecChangedEvent{EventMeta: domain.NewEventMeta(changedAt), GameRuleID: gameRuleID, MatchSpec: matchSpec, ChangedByOperatorID: operatorID}},
+		{2, &gamerule.NameRegisteredEvent{EventMeta: domain.NewEventMeta(registeredAt), Name: name, GameRuleID: gameRuleID}},
+		{7, &gamerule.MatchSpecChangedEvent{EventMeta: domain.NewEventMeta(changedAt), GameRuleID: gameRuleID, MatchSpec: matchSpec, ChangedByOperatorID: operatorID}},
 	}
 
 	var state readmodel.GameRule

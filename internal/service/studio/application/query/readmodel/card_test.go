@@ -82,7 +82,7 @@ func TestCard_RegisteredAndNameEventsMakeDraftRowOfTheKind(t *testing.T) {
 func TestCard_IgnoresEventsOfOtherKinds(t *testing.T) {
 	state := readmodel.Card{CardID: uuid.New(), CardType: readmodel.CardTypeCreature}
 
-	evolved := state.Evolve(9, &operator.OperatorRegisteredEvent{})
+	evolved := state.Evolve(9, &operator.RegisteredEvent{})
 
 	require.Equal(t, state, evolved)
 }

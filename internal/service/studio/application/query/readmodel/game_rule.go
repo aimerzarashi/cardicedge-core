@@ -60,7 +60,7 @@ type GameRuleMatchSpecMetadata struct {
 func (state GameRule) Evolve(position int64, event domain.Event) GameRule {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *gamerule.GameRuleRegisteredEvent:
+	case *gamerule.RegisteredEvent:
 		state.GameRuleID = e.PublicID
 		state.RegisteredAt = occurredAt
 		state.Metadata = GameRuleMetadata{
@@ -68,12 +68,12 @@ func (state GameRule) Evolve(position int64, event domain.Event) GameRule {
 			PlayerSpec:   gameRulePlayerSpecMetadata(e.PlayerSpec),
 			MatchSpec:    gameRuleMatchSpecMetadata(e.MatchSpec),
 		}
-	case *gamerule.GameRuleNameRegisteredEvent:
+	case *gamerule.NameRegisteredEvent:
 		state.NormalizedName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
-	case *gamerule.GameRulePlayerSpecChangedEvent:
+	case *gamerule.PlayerSpecChangedEvent:
 		state.Metadata.PlayerSpec = gameRulePlayerSpecMetadata(e.PlayerSpec)
-	case *gamerule.GameRuleMatchSpecChangedEvent:
+	case *gamerule.MatchSpecChangedEvent:
 		state.Metadata.MatchSpec = gameRuleMatchSpecMetadata(e.MatchSpec)
 	default:
 		return state

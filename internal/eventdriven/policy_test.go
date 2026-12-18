@@ -155,7 +155,7 @@ func TestPolicy_StopsAtFailedEventOfUnit(t *testing.T) {
 	recorder := newPolicyRecorder()
 	var failing atomic.Int64
 	recorder.failWhen = func(event domain.Event) bool {
-		registered, ok := event.(*operator.OperatorRegisteredEvent)
+		registered, ok := event.(*operator.RegisteredEvent)
 		return ok && registered.OperatorID.Int64() == failing.Load()
 	}
 	require.NoError(t, hub.RegisterPolicy(recorder.policy(2, "recorder", operatorSubscriptions())))

@@ -6,11 +6,11 @@ import "gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
-		TagTypes:    []domain.TagType{studioRuleLifecycleTagType, studioRuleBoardSpecTagType, studioRuleNameTagType},
+		TagTypes:    []domain.TagType{lifecycleTagType, boardSpecTagType, nameTagType},
 		EventTypes: []domain.EventTypeDef{
-			{Name: studioRuleRegisteredEventName, Decode: decodeStudioRuleRegisteredEvent},
-			{Name: studioRuleNameRegisteredEventName, Decode: decodeStudioRuleNameRegisteredEvent},
-			{Name: studioRuleBoardSpecChangedEventName, Decode: decodeStudioRuleBoardSpecChangedEvent},
+			{Name: registeredEventName, Decode: decodeStudioRuleRegisteredEvent},
+			{Name: nameRegisteredEventName, Decode: decodeStudioRuleNameRegisteredEvent},
+			{Name: boardSpecChangedEventName, Decode: decodeStudioRuleBoardSpecChangedEvent},
 		},
 	}
 }

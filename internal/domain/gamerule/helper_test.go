@@ -27,10 +27,10 @@ type fixture struct {
 
 func newFixture(t *testing.T) fixture {
 	t.Helper()
-	gameRuleID, err := gamerule.NewID(7)
-	require.NoError(t, err)
-	operatorID, err := operator.NewID(10)
-	require.NoError(t, err)
+	gameRuleID, idErr := gamerule.NewID(7)
+	require.NoError(t, idErr)
+	operatorID, operatorErr := operator.NewID(10)
+	require.NoError(t, operatorErr)
 	return fixture{id: gameRuleID, operatorID: operatorID}
 }
 
@@ -65,12 +65,7 @@ func recordedEvents(history ...domain.Event) []domain.RecordedEvent {
 	return recorded
 }
 
-// Load と同じく、境界のタグのどれかを持つイベントだけを返す
-func load[S any](b domain.Boundary[S], history ...domain.Event) []domain.RecordedEvent {
-	return loadTags(b.Tags(), history...)
-}
-
-// Load と同じく、渡したタグのどれかを持つイベントだけを返す（境界を作らない読み出し GetDefault の確かめに使う）
+// Load と同じく、渡したタグのどれかを持つイベントだけを返す（コマンドを作らない読み出しの確かめにも使う）
 func loadTags(tags []domain.Tag, history ...domain.Event) []domain.RecordedEvent {
 	var events []domain.RecordedEvent
 	for _, recorded := range recordedEvents(history...) {
@@ -81,11 +76,30 @@ func loadTags(tags []domain.Tag, history ...domain.Event) []domain.RecordedEvent
 	return events
 }
 
-func evolve[S any](t *testing.T, b domain.Boundary[S], history ...domain.Event) S {
+// Load と同じく、コマンドが読むタグのどれかを持つイベントだけを返す
+func load[S any](command domain.Command[S], history ...domain.Event) []domain.RecordedEvent {
+	return loadTags(slices.Concat(command.RevisionTags(), command.ReferenceTags()), history...)
+}
+
+func evolve[S any](t *testing.T, command domain.Command[S], history ...domain.Event) S {
 	t.Helper()
-	state, err := b.Evolve(load(b, history...))
+	state, err := command.Evolve(load(command, history...))
 	require.NoError(t, err)
 	return state
+}
+
+// history の後に、コマンドが読んで判断する（判断の誤りを確かめるテストは decideError）
+func decide[S any](t *testing.T, command domain.Command[S], history ...domain.Event) []domain.Event {
+	t.Helper()
+	events, err := command.Decide(evolve(t, command, history...), changedAt)
+	require.NoError(t, err)
+	return events
+}
+
+func decideError[S any](t *testing.T, command domain.Command[S], history ...domain.Event) error {
+	t.Helper()
+	_, err := command.Decide(evolve(t, command, history...), changedAt)
+	return err
 }
 
 func then(history []domain.Event, events []domain.Event) []domain.Event {
@@ -95,14 +109,12 @@ func then(history []domain.Event, events []domain.Event) []domain.Event {
 // 登録した後の記録（登録と名前の登録の 2 つのイベント）
 func (f fixture) register(t *testing.T, value string, history ...domain.Event) []domain.Event {
 	t.Helper()
-	ruleName := name(t, value)
-	events, err := gamerule.DecideGameRuleRegister(
-		evolve(t, gamerule.GameRuleRegisterBoundary(f.id, ruleName), history...),
-		gamerule.GameRuleRegisterCommand{GameRuleID: f.id, PublicID: publicID, Name: ruleName},
-		registeredAt,
-	)
-	require.NoError(t, err)
-	return events
+	return decide(t, f.registerCommand(t, value), history...)
+}
+
+func (f fixture) registerCommand(t *testing.T, value string) gamerule.RegisterCommand {
+	t.Helper()
+	return gamerule.RegisterCommand{GameRuleID: f.id, PublicID: publicID, Name: name(t, value)}
 }
 
 func (f fixture) registered(t *testing.T) []domain.Event {
@@ -110,38 +122,34 @@ func (f fixture) registered(t *testing.T) []domain.Event {
 	return f.register(t, "デフォルト")
 }
 
-func (f fixture) playerSpecCommand(t *testing.T, maxDecks int) gamerule.GameRuleChangePlayerSpecCommand {
+func (f fixture) playerSpecCommand(t *testing.T, maxDecks int) gamerule.ChangePlayerSpecCommand {
 	t.Helper()
 	spec := gamerule.DefaultPlayerSpec()
 	decks, err := player.NewMaxDecks(maxDecks)
 	require.NoError(t, err)
 	spec.MaxDecks = decks
-	return gamerule.GameRuleChangePlayerSpecCommand{GameRuleID: f.id, Spec: spec, ChangedByOperatorID: f.operatorID}
+	return gamerule.ChangePlayerSpecCommand{GameRuleID: f.id, Spec: spec, ChangedByOperatorID: f.operatorID}
 }
 
-func (f fixture) matchSpecCommand(t *testing.T, maxHandCards int) gamerule.GameRuleChangeMatchSpecCommand {
+func (f fixture) matchSpecCommand(t *testing.T, maxHandCards int) gamerule.ChangeMatchSpecCommand {
 	t.Helper()
 	spec := gamerule.DefaultMatchSpec()
 	handCards, err := gamerule.NewMaxHandCards(maxHandCards)
 	require.NoError(t, err)
 	spec.MaxHandCards = handCards
-	return gamerule.GameRuleChangeMatchSpecCommand{GameRuleID: f.id, Spec: spec, ChangedByOperatorID: f.operatorID}
+	return gamerule.ChangeMatchSpecCommand{GameRuleID: f.id, Spec: spec, ChangedByOperatorID: f.operatorID}
 }
 
-func (f fixture) changePlayerSpec(t *testing.T, cmd gamerule.GameRuleChangePlayerSpecCommand, history ...domain.Event) []domain.Event {
+func (f fixture) changePlayerSpec(
+	t *testing.T, command gamerule.ChangePlayerSpecCommand, history ...domain.Event,
+) []domain.Event {
 	t.Helper()
-	events, err := gamerule.DecideGameRuleChangePlayerSpec(
-		evolve(t, gamerule.GameRuleChangePlayerSpecBoundary(f.id), history...), cmd, changedAt,
-	)
-	require.NoError(t, err)
-	return events
+	return decide(t, command, history...)
 }
 
-func (f fixture) changeMatchSpec(t *testing.T, cmd gamerule.GameRuleChangeMatchSpecCommand, history ...domain.Event) []domain.Event {
+func (f fixture) changeMatchSpec(
+	t *testing.T, command gamerule.ChangeMatchSpecCommand, history ...domain.Event,
+) []domain.Event {
 	t.Helper()
-	events, err := gamerule.DecideGameRuleChangeMatchSpec(
-		evolve(t, gamerule.GameRuleChangeMatchSpecBoundary(f.id), history...), cmd, changedAt,
-	)
-	require.NoError(t, err)
-	return events
+	return decide(t, command, history...)
 }
