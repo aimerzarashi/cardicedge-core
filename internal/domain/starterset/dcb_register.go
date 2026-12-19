@@ -22,7 +22,7 @@ type RegisterCommand struct {
 // 名前の持ち主）を revision のタグにそろえる
 func (c RegisterCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{
-		GrantDecksSpecTag(c.StarterSetID),
+		UnlockPresetDecksSpecTag(c.StarterSetID),
 		UnlockBoardsSpecTag(c.StarterSetID),
 		UnlockNPCAvatarsSpecTag(c.StarterSetID),
 		LifecycleTag(c.StarterSetID),

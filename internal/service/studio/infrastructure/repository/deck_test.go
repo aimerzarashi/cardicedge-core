@@ -10,9 +10,9 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
@@ -22,7 +22,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/infrastructure/repository"
 )
 
-// grant_decks と npc_decks は同じ書き方・読み方なので、表ごとの違いだけを持たせて同じテストを流す
+// preset_decks と npc_decks は同じ書き方・読み方なので、表ごとの違いだけを持たせて同じテストを流す
 type deckFixture struct {
 	ctx   context.Context
 	table string
@@ -39,10 +39,10 @@ type deckFixture struct {
 
 func deckFixtures() map[string]func(t *testing.T) deckFixture {
 	return map[string]func(t *testing.T) deckFixture{
-		"grant_decks": func(t *testing.T) deckFixture {
-			f, registry, operators := newDeckFixtureBase(t, "grant_decks")
-			decks := identifier.New(registry, grantdeck.NewID)
-			writer := repository.NewGrantDeckWriter(decks, f.cards, operators)
+		"preset_decks": func(t *testing.T) deckFixture {
+			f, registry, operators := newDeckFixtureBase(t, "preset_decks")
+			decks := identifier.New(registry, presetdeck.NewID)
+			writer := repository.NewPresetDeckWriter(decks, f.cards, operators)
 			f.issue = func(t *testing.T) (uuid.UUID, func() (readmodel.Deck, error)) {
 				t.Helper()
 				deckID, publicID, err := decks.Issue(f.ctx)
@@ -52,7 +52,7 @@ func deckFixtures() map[string]func(t *testing.T) deckFixture {
 				}
 			}
 			f.upsert, f.delete = writer.Upsert, writer.Delete
-			f.reader, f.notFound = repository.NewGrantDeckReader(), query.ErrGrantDeckNotFound
+			f.reader, f.notFound = repository.NewPresetDeckReader(), query.ErrPresetDeckNotFound
 			return f
 		},
 		"npc_decks": func(t *testing.T) deckFixture {

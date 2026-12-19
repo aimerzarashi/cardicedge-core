@@ -10,7 +10,7 @@ import (
 
 // ライフサイクルの状態。ほかのパッケージの Evolve も、NPC のアバターが使えるかを読むのに使う（スターターセットに新しく割り当てる等）。
 // 保存済みのイベントを信じて当てるだけで、並び（登録の前の公開・削除の後のイベント）は確かめない（壊れたイベントを出させないのは Decide。
-// grantdeck.EvolveLifecycle と同じ）。エラーにするのは、ライフサイクルのタグに来るはずのない種類のイベント（コードの誤り）だけ
+// presetdeck.EvolveLifecycle と同じ）。エラーにするのは、ライフサイクルのタグに来るはずのない種類のイベント（コードの誤り）だけ
 func EvolveLifecycle(npcAvatarID ID, events []domain.RecordedEvent) (Lifecycle, error) {
 	var lifecycle Lifecycle = Unregistered{}
 	tag := LifecycleTag(npcAvatarID)

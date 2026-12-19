@@ -10,10 +10,10 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck/grantdecktest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck/presetdecktest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset/startersettest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
@@ -40,7 +40,7 @@ func TestStarterSet_RegisteredMakesDraftRowWithTheNameAndWithoutAssignments(t *t
 	require.Equal(t, readmodel.StarterSetStatusDraft, state.Status)
 	require.Equal(t, by, state.RegisteredBy)
 	require.Equal(t, by, state.UpdatedBy)
-	require.Empty(t, state.GrantDeckIDs)
+	require.Empty(t, state.PresetDeckIDs)
 	require.Empty(t, state.BoardIDs)
 	require.Empty(t, state.NPCAvatarIDs)
 	require.Equal(t, readmodel.StarterSetMetadata{
@@ -54,63 +54,63 @@ func TestStarterSet_LaterEventsAdvanceRevision(t *testing.T) {
 	starterSetID := startersettest.ID(t, 1)
 	by := mustOperatorID(t, 12)
 	tests := map[string]struct {
-		event      domain.Event
-		status     readmodel.StarterSetStatus
-		name       string
-		grantDecks []grantdeck.ID
-		boards     []board.ID
-		npcAvatars []npcavatar.ID
+		event             domain.Event
+		status            readmodel.StarterSetStatus
+		name              string
+		unlockPresetDecks []presetdeck.ID
+		boards            []board.ID
+		npcAvatars        []npcavatar.ID
 	}{
 		"name_changed": {
 			event: &starterset.NameChangedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), PreviousName: startersettest.Name(t, "スターター"), Name: startersettest.Name(t, "Ｆirst"),
 				StarterSetID: starterSetID, ChangedByOperatorID: by,
 			},
-			status: readmodel.StarterSetStatusDraft, name: "Ｆirst", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
+			status: readmodel.StarterSetStatusDraft, name: "Ｆirst", unlockPresetDecks: presetDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
-		"grant_decks_unassigned": {
-			event: &starterset.GrantDecksUnassignedEvent{
-				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs(t, 1), UnassignedByOperatorID: by,
+		"unlock_preset_decks_unassigned": {
+			event: &starterset.UnlockPresetDecksUnassignedEvent{
+				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, PresetDeckIDs: presetDeckIDs(t, 1), UnassignedByOperatorID: by,
 			},
-			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
+			status: readmodel.StarterSetStatusDraft, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
-		"grant_decks_assigned": {
-			event: &starterset.GrantDecksAssignedEvent{
-				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs(t, 5), AssignedByOperatorID: by,
+		"unlock_preset_decks_assigned": {
+			event: &starterset.UnlockPresetDecksAssignedEvent{
+				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, PresetDeckIDs: presetDeckIDs(t, 5), AssignedByOperatorID: by,
 			},
-			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2, 5), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
+			status: readmodel.StarterSetStatusDraft, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 1, 2, 5), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"unlock_boards_unassigned": {
 			event: &starterset.UnlockBoardsUnassignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, BoardIDs: boardIDs(t, 3), UnassignedByOperatorID: by,
 			},
-			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: []board.ID{}, npcAvatars: npcAvatarIDs(t, 4),
+			status: readmodel.StarterSetStatusDraft, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 1, 2), boards: []board.ID{}, npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"unlock_boards_assigned": {
 			event: &starterset.UnlockBoardsAssignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, BoardIDs: boardIDs(t, 6), AssignedByOperatorID: by,
 			},
-			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3, 6), npcAvatars: npcAvatarIDs(t, 4),
+			status: readmodel.StarterSetStatusDraft, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 1, 2), boards: boardIDs(t, 3, 6), npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"unlock_npc_avatars_unassigned": {
 			event: &starterset.UnlockNPCAvatarsUnassignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, NPCAvatarIDs: npcAvatarIDs(t, 4), UnassignedByOperatorID: by,
 			},
-			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: []npcavatar.ID{},
+			status: readmodel.StarterSetStatusDraft, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: []npcavatar.ID{},
 		},
 		"unlock_npc_avatars_assigned": {
 			event: &starterset.UnlockNPCAvatarsAssignedEvent{
 				EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, NPCAvatarIDs: npcAvatarIDs(t, 7), AssignedByOperatorID: by,
 			},
-			status: readmodel.StarterSetStatusDraft, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4, 7),
+			status: readmodel.StarterSetStatusDraft, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4, 7),
 		},
 		"published": {
 			event:  &starterset.PublishedEvent{EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, PublishedByOperatorID: by},
-			status: readmodel.StarterSetStatusPublished, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
+			status: readmodel.StarterSetStatusPublished, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"retired": {
 			event:  &starterset.RetiredEvent{EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, RetiredByOperatorID: by},
-			status: readmodel.StarterSetStatusRetired, name: "スターター", grantDecks: grantDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
+			status: readmodel.StarterSetStatusRetired, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 	}
 	for name, tt := range tests {
@@ -121,7 +121,7 @@ func TestStarterSet_LaterEventsAdvanceRevision(t *testing.T) {
 			require.Equal(t, tt.status, state.Metadata.Status)
 			require.Equal(t, tt.name, state.Metadata.Name)
 			require.Equal(t, domain.NormalizeName(tt.name), state.SortName)
-			require.Equal(t, tt.grantDecks, state.GrantDeckIDs)
+			require.Equal(t, tt.unlockPresetDecks, state.PresetDeckIDs)
 			require.Equal(t, tt.boards, state.BoardIDs)
 			require.Equal(t, tt.npcAvatars, state.NPCAvatarIDs)
 			require.Equal(t, int64(20), state.Metadata.Revision)
@@ -136,12 +136,12 @@ func TestStarterSet_AssignmentsDoNotChangeTheGivenState(t *testing.T) {
 	starterSetID := startersettest.ID(t, 1)
 	before := assignedStarterSet(t, starterSetID)
 
-	after := before.Evolve(20, &starterset.GrantDecksUnassignedEvent{
-		EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs(t, 1), UnassignedByOperatorID: mustOperatorID(t, 10),
+	after := before.Evolve(20, &starterset.UnlockPresetDecksUnassignedEvent{
+		EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, PresetDeckIDs: presetDeckIDs(t, 1), UnassignedByOperatorID: mustOperatorID(t, 10),
 	})
 
-	require.Equal(t, grantDeckIDs(t, 1, 2), before.GrantDeckIDs)
-	require.Equal(t, grantDeckIDs(t, 2), after.GrantDeckIDs)
+	require.Equal(t, presetDeckIDs(t, 1, 2), before.PresetDeckIDs)
+	require.Equal(t, presetDeckIDs(t, 2), after.PresetDeckIDs)
 }
 
 func TestStarterSet_DeletedMarksRowDeleted(t *testing.T) {
@@ -162,7 +162,7 @@ func TestStarterSet_IgnoresEventsOfOtherResources(t *testing.T) {
 	require.Equal(t, readmodel.StarterSet{}, state)
 }
 
-// 名前「スターター」で登録し、配布デッキ 1・2、ボード 3、NPC のアバター 4 を割り当てた行（revision は 9）
+// 名前「スターター」で登録し、プリセットデッキ 1・2、ボード 3、NPC のアバター 4 を割り当てた行（revision は 9）
 func assignedStarterSet(t *testing.T, starterSetID starterset.ID) readmodel.StarterSet {
 	t.Helper()
 	by := mustOperatorID(t, 10)
@@ -171,8 +171,8 @@ func assignedStarterSet(t *testing.T, starterSetID starterset.ID) readmodel.Star
 			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, PublicID: uuid.New(),
 			Name: startersettest.Name(t, "スターター"), RegisteredByOperatorID: by,
 		}).
-		Evolve(7, &starterset.GrantDecksAssignedEvent{
-			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, GrantDeckIDs: grantDeckIDs(t, 1, 2), AssignedByOperatorID: by,
+		Evolve(7, &starterset.UnlockPresetDecksAssignedEvent{
+			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, PresetDeckIDs: presetDeckIDs(t, 1, 2), AssignedByOperatorID: by,
 		}).
 		Evolve(8, &starterset.UnlockBoardsAssignedEvent{
 			EventMeta: domain.NewEventMeta(starterSetRegisteredAt), StarterSetID: starterSetID, BoardIDs: boardIDs(t, 3), AssignedByOperatorID: by,
@@ -182,11 +182,11 @@ func assignedStarterSet(t *testing.T, starterSetID starterset.ID) readmodel.Star
 		})
 }
 
-func grantDeckIDs(t *testing.T, values ...int64) []grantdeck.ID {
+func presetDeckIDs(t *testing.T, values ...int64) []presetdeck.ID {
 	t.Helper()
-	ids := make([]grantdeck.ID, len(values))
+	ids := make([]presetdeck.ID, len(values))
 	for i, value := range values {
-		ids[i] = grantdecktest.ID(t, value)
+		ids[i] = presetdecktest.ID(t, value)
 	}
 	return ids
 }

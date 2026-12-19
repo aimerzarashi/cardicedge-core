@@ -4,7 +4,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 )
 
-// ライフサイクルの状態。ほかのリソースの Evolve も、カードが使えるかを読むのに使う（配布デッキに新しく入れるカード等）。
+// ライフサイクルの状態。ほかのリソースの Evolve も、カードが使えるかを読むのに使う（プリセットデッキに新しく入れるカード等）。
 // 保存済みのイベントを信じて当てるだけで、並び（登録の前の公開・二重の登録）は確かめない（壊れたイベントを出させないのは Decide。
 // 2026-12-17 オーナー）。エラーにするのは、ライフサイクルのタグに来るはずのない種類のイベント（コードの誤り）だけ
 func EvolveLifecycle(cardID ID, events []domain.RecordedEvent) (Lifecycle, error) {

@@ -13,7 +13,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 )
 
-// 持ち方は配るデッキと同じで、自分の割り当てのタグだけを書く
+// 持ち方は解放するプリセットデッキと同じで、自分の割り当てのタグだけを書く
 func TestDecideSetUnlockNPCAvatars_UnassignsThenAssignsTheDifference(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedNPCAvatars(t, 1, 4))
@@ -102,7 +102,7 @@ func TestDecideSetUnlockNPCAvatars_RejectsUnregisteredAndDeleted(t *testing.T) {
 	}
 }
 
-// 割り当てる NPC のアバターのライフサイクルのタグは読むだけ（理由は配るデッキと同じ）
+// 割り当てる NPC のアバターのライフサイクルのタグは読むだけ（理由は解放するプリセットデッキと同じ）
 func TestSetUnlockNPCAvatarsCommand_ReadsTheNPCAvatarLifecycleWithoutWritingOrComparingIt(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedNPCAvatars(t, 1))

@@ -11,8 +11,8 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
@@ -21,19 +21,19 @@ import (
 
 // デッキのコマンドのテストの道具。ルールは合計 5 枚・同じカードは 3 枚まで（既定の 40 枚より小さくして確かめる）
 type deckTest struct {
-	store      domain.EventStore
-	registry   *domaindef.Registry
-	cards      *command.CardHandler
-	grantDecks *command.GrantDeckHandler
-	npcDecks   *command.NPCDeckHandler
-	rules      gamerule.MatchSpec
+	store       domain.EventStore
+	registry    *domaindef.Registry
+	cards       *command.CardHandler
+	presetDecks *command.PresetDeckHandler
+	npcDecks    *command.NPCDeckHandler
+	rules       gamerule.MatchSpec
 }
 
 func newDeckTest(t *testing.T, ctx context.Context) deckTest {
 	t.Helper()
 	registry, err := domaindef.Load(ctx)
 	require.NoError(t, err)
-	store, err := eventstore.New(registry, card.Types(), grantdeck.Types(), npcdeck.Types())
+	store, err := eventstore.New(registry, card.Types(), presetdeck.Types(), npcdeck.Types())
 	require.NoError(t, err)
 	rules := gamerule.DefaultMatchSpec()
 	rules.TotalCardCount, err = card.NewDeckTotalCount(5)
@@ -43,12 +43,12 @@ func newDeckTest(t *testing.T, ctx context.Context) deckTest {
 	getRules := func(context.Context) (gamerule.MatchSpec, error) { return rules, nil }
 	cardIdentifier := identifier.New(registry, card.NewID)
 	return deckTest{
-		store:      store,
-		registry:   registry,
-		cards:      command.NewCardHandler(store, cardIdentifier, time.Now),
-		grantDecks: command.NewGrantDeckHandler(store, identifier.New(registry, grantdeck.NewID), cardIdentifier, getRules, time.Now),
-		npcDecks:   command.NewNPCDeckHandler(store, identifier.New(registry, npcdeck.NewID), cardIdentifier, getRules, time.Now),
-		rules:      rules,
+		store:       store,
+		registry:    registry,
+		cards:       command.NewCardHandler(store, cardIdentifier, time.Now),
+		presetDecks: command.NewPresetDeckHandler(store, identifier.New(registry, presetdeck.NewID), cardIdentifier, getRules, time.Now),
+		npcDecks:    command.NewNPCDeckHandler(store, identifier.New(registry, npcdeck.NewID), cardIdentifier, getRules, time.Now),
+		rules:       rules,
 	}
 }
 
@@ -66,14 +66,14 @@ func (d deckTest) publishedCards(t *testing.T, ctx context.Context, n int) []uui
 	return ids
 }
 
-// first を 3 枚・second を 2 枚（合計 5 枚）入れて公開した配布デッキ
-func (d deckTest) publishedGrantDeck(t *testing.T, ctx context.Context, first, second uuid.UUID) command.ChangedGrantDeck {
+// first を 3 枚・second を 2 枚（合計 5 枚）入れて公開したプリセットデッキ
+func (d deckTest) publishedPresetDeck(t *testing.T, ctx context.Context, first, second uuid.UUID) command.ChangedPresetDeck {
 	t.Helper()
-	registered, err := d.grantDecks.Register(ctx, uniqueCardName())
+	registered, err := d.presetDecks.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
-	counted, err := d.grantDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: first, Count: 3}, {CardID: second, Count: 2}})
+	counted, err := d.presetDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: first, Count: 3}, {CardID: second, Count: 2}})
 	require.NoError(t, err)
-	published, err := d.grantDecks.Publish(ctx, registered.ID, counted.Revision)
+	published, err := d.presetDecks.Publish(ctx, registered.ID, counted.Revision)
 	require.NoError(t, err)
 	return published
 }
@@ -97,15 +97,15 @@ func (d deckTest) quantity(t *testing.T, value int) card.DeckQuantity {
 	return quantity
 }
 
-func (d deckTest) grantDeckID(t *testing.T, ctx context.Context, publicID uuid.UUID) grantdeck.ID {
+func (d deckTest) presetDeckID(t *testing.T, ctx context.Context, publicID uuid.UUID) presetdeck.ID {
 	t.Helper()
-	grantDeckID, err := identifier.New(d.registry, grantdeck.NewID).Resolve(ctx, publicID)
+	presetDeckID, err := identifier.New(d.registry, presetdeck.NewID).Resolve(ctx, publicID)
 	require.NoError(t, err)
-	return grantDeckID
+	return presetDeckID
 }
 
 // コマンドと同じく、コマンドのタグで読んで、状態と画面の revision と比べる位置を返す
-func loadGrantDeckState[S any](t *testing.T, ctx context.Context, d deckTest, command domain.Command[S]) (S, int64) {
+func loadPresetDeckState[S any](t *testing.T, ctx context.Context, d deckTest, command domain.Command[S]) (S, int64) {
 	t.Helper()
 	loaded, err := d.store.Load(ctx, append(command.RevisionTags(), command.ReferenceTags()...)...)
 	require.NoError(t, err)
@@ -114,27 +114,27 @@ func loadGrantDeckState[S any](t *testing.T, ctx context.Context, d deckTest, co
 	return state, domain.LastPositionOf(command.RevisionTags(), loaded)
 }
 
-func (d deckTest) loadGrantDeckCards(t *testing.T, ctx context.Context, publicID uuid.UUID) grantdeck.SetCardCountsState {
+func (d deckTest) loadPresetDeckCards(t *testing.T, ctx context.Context, publicID uuid.UUID) presetdeck.SetCardCountsState {
 	t.Helper()
-	command := grantdeck.SetCardCountsCommand{GrantDeckID: d.grantDeckID(t, ctx, publicID)}
-	state, _ := loadGrantDeckState(t, ctx, d, command)
+	command := presetdeck.SetCardCountsCommand{PresetDeckID: d.presetDeckID(t, ctx, publicID)}
+	state, _ := loadPresetDeckState(t, ctx, d, command)
 	return state
 }
 
-func (d deckTest) loadGrantDeckStatus(t *testing.T, ctx context.Context, publicID uuid.UUID) grantdeck.Status {
+func (d deckTest) loadPresetDeckStatus(t *testing.T, ctx context.Context, publicID uuid.UUID) presetdeck.Status {
 	t.Helper()
-	state, _ := loadGrantDeckState(t, ctx, d, grantdeck.PublishCommand{GrantDeckID: d.grantDeckID(t, ctx, publicID)})
-	registered, ok := state.Lifecycle.(grantdeck.Registered)
+	state, _ := loadPresetDeckState(t, ctx, d, presetdeck.PublishCommand{PresetDeckID: d.presetDeckID(t, ctx, publicID)})
+	registered, ok := state.Lifecycle.(presetdeck.Registered)
 	require.True(t, ok)
 	return registered.Status
 }
 
 // 名前の変更のコマンドで読んだ今の名前と、名前のイベントの位置
-func (d deckTest) loadGrantDeckName(t *testing.T, ctx context.Context, publicID uuid.UUID, nameValue string) (grantdeck.RenameState, int64) {
+func (d deckTest) loadPresetDeckName(t *testing.T, ctx context.Context, publicID uuid.UUID, nameValue string) (presetdeck.RenameState, int64) {
 	t.Helper()
-	name, err := grantdeck.NewName(nameValue)
+	name, err := presetdeck.NewName(nameValue)
 	require.NoError(t, err)
-	return loadGrantDeckState(t, ctx, d, grantdeck.RenameCommand{GrantDeckID: d.grantDeckID(t, ctx, publicID), Name: name})
+	return loadPresetDeckState(t, ctx, d, presetdeck.RenameCommand{PresetDeckID: d.presetDeckID(t, ctx, publicID), Name: name})
 }
 
 // first を 3 枚・second を 2 枚（合計 5 枚）入れて公開した NPC のデッキ

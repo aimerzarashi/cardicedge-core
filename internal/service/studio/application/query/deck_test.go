@@ -14,13 +14,13 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 )
 
-// 配布デッキと NPC のデッキの一覧は同じ決まりなので、両方のハンドラーを同じ表で確かめる
+// プリセットデッキと NPC のデッキの一覧は同じ決まりなので、両方のハンドラーを同じ表で確かめる
 type deckLister func(ctx context.Context, list query.ListDecksFunc, filter query.DeckFilter, first *int, after *string) (pagination.Connection[query.Deck], error)
 
 func deckListers() map[string]deckLister {
 	return map[string]deckLister{
-		"grant_deck": func(ctx context.Context, list query.ListDecksFunc, filter query.DeckFilter, first *int, after *string) (pagination.Connection[query.Deck], error) {
-			return query.NewGrantDeckHandler(list, nil).List(ctx, filter, first, after)
+		"preset_deck": func(ctx context.Context, list query.ListDecksFunc, filter query.DeckFilter, first *int, after *string) (pagination.Connection[query.Deck], error) {
+			return query.NewPresetDeckHandler(list, nil).List(ctx, filter, first, after)
 		},
 		"npc_deck": func(ctx context.Context, list query.ListDecksFunc, filter query.DeckFilter, first *int, after *string) (pagination.Connection[query.Deck], error) {
 			return query.NewNPCDeckHandler(list, nil).List(ctx, filter, first, after)

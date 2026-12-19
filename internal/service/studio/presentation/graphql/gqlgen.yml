@@ -30,9 +30,9 @@ models:
     model:
       - gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model.BigInt
   # cards は resolver で返す（カード名をデータローダーで引いてから並べるため。core#24）
-  GrantDeck:
+  PresetDeck:
     model:
-      - gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model.GrantDeck
+      - gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model.PresetDeck
     fields:
       cards:
         resolver: true
@@ -45,12 +45,12 @@ models:
         resolver: true
       mindsets:
         resolver: true
-  # grantDecks・unlockBoards は resolver で返す（公開 ID から配布デッキ・ボードを引いてから並べるため。core#92）
+  # unlockPresetDecks・unlockBoards は resolver で返す（公開 ID からプリセットデッキ・ボードを引いてから並べるため。core#92）
   StarterSet:
     model:
       - gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model.StarterSet
     fields:
-      grantDecks:
+      unlockPresetDecks:
         resolver: true
       unlockBoards:
         resolver: true

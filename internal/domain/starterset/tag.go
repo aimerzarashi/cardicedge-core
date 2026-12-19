@@ -7,19 +7,19 @@ import (
 )
 
 var (
-	grantDecksSpecTagType       = domain.NewTagType("StarterSetGrantDecksSpecTag")
-	unlockBoardsSpecTagType     = domain.NewTagType("StarterSetUnlockBoardsSpecTag")
-	unlockNPCAvatarsSpecTagType = domain.NewTagType("StarterSetUnlockNPCAvatarsSpecTag")
-	lifecycleTagType            = domain.NewTagType("StarterSetLifecycleTag")
-	publicationTagType          = domain.NewTagType("StarterSetPublicationTag")
-	nameTagType                 = domain.NewTagType("StarterSetNameTag")
-	nameOwnerTagType            = domain.NewTagType("StarterSetNameOwnerTag")
+	unlockPresetDecksSpecTagType = domain.NewTagType("StarterSetUnlockPresetDecksSpecTag")
+	unlockBoardsSpecTagType      = domain.NewTagType("StarterSetUnlockBoardsSpecTag")
+	unlockNPCAvatarsSpecTagType  = domain.NewTagType("StarterSetUnlockNPCAvatarsSpecTag")
+	lifecycleTagType             = domain.NewTagType("StarterSetLifecycleTag")
+	publicationTagType           = domain.NewTagType("StarterSetPublicationTag")
+	nameTagType                  = domain.NewTagType("StarterSetNameTag")
+	nameOwnerTagType             = domain.NewTagType("StarterSetNameOwnerTag")
 )
 
-// スターターセット 1 つの配るデッキのタグ。解放するボード・NPC のアバターと分けるのは、別の操作（別の画面の欄）で変え、
+// スターターセット 1 つの解放するプリセットデッキのタグ。解放するボード・NPC のアバターと分けるのは、別の操作（別の画面の欄）で変え、
 // 互いに衝突させず revision も古くしないため（性能は衝突しない単位ごとに分ける。core#227 の決定 C）
-func GrantDecksSpecTag(starterSetID ID) domain.Tag {
-	return domain.NewTag(grantDecksSpecTagType, domain.NewTagValue(strconv.FormatInt(starterSetID.Int64(), 10)))
+func UnlockPresetDecksSpecTag(starterSetID ID) domain.Tag {
+	return domain.NewTag(unlockPresetDecksSpecTagType, domain.NewTagValue(strconv.FormatInt(starterSetID.Int64(), 10)))
 }
 
 // スターターセット 1 つの解放するボードのタグ

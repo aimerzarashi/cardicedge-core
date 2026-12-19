@@ -9,7 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 解放するボードの割り当て。SetGrantDecksCommand と同じ形
+// 解放するボードの割り当て。SetUnlockPresetDecksCommand と同じ形
 type SetUnlockBoardsCommand struct {
 	StarterSetID        ID
 	BoardIDs            []board.ID
@@ -21,7 +21,7 @@ func (c SetUnlockBoardsCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(c.StarterSetID), UnlockBoardsSpecTag(c.StarterSetID)}
 }
 
-// 割り当てるボードのライフサイクルのタグ。読む理由は SetGrantDecksCommand と同じ
+// 割り当てるボードのライフサイクルのタグ。読む理由は SetUnlockPresetDecksCommand と同じ
 func (c SetUnlockBoardsCommand) ReferenceTags() []domain.Tag {
 	tags := make([]domain.Tag, 0, len(c.BoardIDs))
 	for _, boardID := range c.BoardIDs {
@@ -58,7 +58,7 @@ func (c SetUnlockBoardsCommand) Evolve(events []domain.RecordedEvent) (SetUnlock
 	return SetUnlockBoardsState{Lifecycle: lifecycle, BoardIDs: assigned, BoardLifecycles: boardLifecycles}, nil
 }
 
-// 解放するボードのタグを持つイベントを順に当てる。持ち方は evolveGrantDecks と同じ
+// 解放するボードのタグを持つイベントを順に当てる。持ち方は evolveUnlockPresetDecks と同じ
 func evolveUnlockBoards(starterSetID ID, events []domain.RecordedEvent) ([]board.ID, error) {
 	var assigned []board.ID
 	tag := UnlockBoardsSpecTag(starterSetID)
@@ -83,7 +83,7 @@ func evolveUnlockBoards(starterSetID ID, events []domain.RecordedEvent) ([]board
 	return assigned, nil
 }
 
-// 状態を見ない理由と出し方、新しく割り当てるものが公開中だけなのは SetGrantDecksCommand と同じ
+// 状態を見ない理由と出し方、新しく割り当てるものが公開中だけなのは SetUnlockPresetDecksCommand と同じ
 func (c SetUnlockBoardsCommand) Decide(state SetUnlockBoardsState, now time.Time) ([]domain.Event, error) {
 	if _, err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
@@ -119,7 +119,7 @@ func (c SetUnlockBoardsCommand) Decide(state SetUnlockBoardsState, now time.Time
 	return events, nil
 }
 
-// 使えないものの分け方は SetGrantDecksState.unavailable と同じ
+// 使えないものの分け方は SetUnlockPresetDecksState.unavailable と同じ
 func (s SetUnlockBoardsState) unavailable(assigned []board.ID) *AssignmentUnavailableError[board.ID] {
 	var unavailable AssignmentUnavailableError[board.ID]
 	for _, boardID := range assigned {

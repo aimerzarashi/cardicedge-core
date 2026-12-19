@@ -17,7 +17,7 @@ func fromQueryStarterSet(starterSet query.StarterSet) (*model.StarterSet, error)
 	return &model.StarterSet{
 		ID: starterSet.ID, Name: starterSet.Name, Status: status, Revision: starterSet.Revision,
 		RegisteredAt: starterSet.RegisteredAt, UpdatedAt: starterSet.UpdatedAt,
-		GrantDeckIDs: starterSet.GrantDecks, UnlockBoardIDs: starterSet.UnlockBoards, UnlockNPCAvatarIDs: starterSet.UnlockNPCAvatars,
+		UnlockPresetDeckIDs: starterSet.UnlockPresetDecks, UnlockBoardIDs: starterSet.UnlockBoards, UnlockNPCAvatarIDs: starterSet.UnlockNPCAvatars,
 	}, nil
 }
 

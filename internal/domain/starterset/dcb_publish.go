@@ -44,7 +44,7 @@ func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, err
 	return PublishState{Lifecycle: lifecycle, PublishedStarterSetIDs: published}, nil
 }
 
-// 公開に満たす中身の条件は持たない（配るデッキが要るかは使うとき（配布の流れ）に確かめる。core#227 の決定 H）。
+// 公開に満たす中身の条件は持たない（解放するプリセットデッキが要るかは使うとき（配布の流れ）に確かめる。core#227 の決定 H）。
 // 公開中は同時に MaxPublished までで、公開の枠（すべてのスターターセットの公開と使用不可）を読んで確かめる（決定 J）
 func (c PublishCommand) Decide(state PublishState, now time.Time) ([]domain.Event, error) {
 	registered, lifecycleErr := requireRegistered(state.Lifecycle)

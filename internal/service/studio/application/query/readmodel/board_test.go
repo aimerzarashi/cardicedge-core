@@ -10,9 +10,9 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck/grantdecktest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck/presetdecktest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 )
 
@@ -217,9 +217,9 @@ func TestBoard_DeletedMarksRowDeleted(t *testing.T) {
 }
 
 func TestBoard_IgnoresEventsOfOtherResources(t *testing.T) {
-	state := readmodel.Board{}.Evolve(5, &grantdeck.NameChangedEvent{
-		EventMeta: domain.NewEventMeta(boardRegisteredAt), PreviousName: grantdecktest.Name(t, "Old"),
-		Name: grantdecktest.Name(t, "Starter"), GrantDeckID: grantdecktest.ID(t, 1), ChangedByOperatorID: mustOperatorID(t, 10),
+	state := readmodel.Board{}.Evolve(5, &presetdeck.NameChangedEvent{
+		EventMeta: domain.NewEventMeta(boardRegisteredAt), PreviousName: presetdecktest.Name(t, "Old"),
+		Name: presetdecktest.Name(t, "Starter"), PresetDeckID: presetdecktest.ID(t, 1), ChangedByOperatorID: mustOperatorID(t, 10),
 	})
 
 	require.Equal(t, readmodel.Board{}, state)

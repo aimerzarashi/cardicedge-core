@@ -16,15 +16,15 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 )
 
-// grant_decks・npc_decks を読む（一覧と詳細）
+// preset_decks・npc_decks を読む（一覧と詳細）
 type DeckReader struct {
 	table deckTable
 	// 行が無いときに返す、デッキの種類ごとの「見つからない」
 	notFound error
 }
 
-func NewGrantDeckReader() *DeckReader {
-	return &DeckReader{table: grantDeckTable, notFound: query.ErrGrantDeckNotFound}
+func NewPresetDeckReader() *DeckReader {
+	return &DeckReader{table: presetDeckTable, notFound: query.ErrPresetDeckNotFound}
 }
 
 func NewNPCDeckReader() *DeckReader {

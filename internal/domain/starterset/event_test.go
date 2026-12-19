@@ -15,18 +15,18 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 	f := newFixture(t)
 	draft := f.draft(t)
 	published := f.published(t)
-	withGrantDecks := then(draft, publishedGrantDecks(t, 1, 2))
+	withUnlockPresetDecks := then(draft, publishedPresetDecks(t, 1, 2))
 	withBoards := then(draft, publishedBoards(t, 1, 2))
 	withNPCAvatars := then(draft, publishedNPCAvatars(t, 1, 2))
-	assignedGrantDecks := then(withGrantDecks, f.setGrantDecks(t, f.setGrantDecksCommand(t, 1), withGrantDecks...))
+	assignedUnlockPresetDecks := then(withUnlockPresetDecks, f.setUnlockPresetDecks(t, f.setUnlockPresetDecksCommand(t, 1), withUnlockPresetDecks...))
 	assignedBoards := then(withBoards, f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1), withBoards...))
 	assignedNPCAvatars := then(
 		withNPCAvatars, f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), withNPCAvatars...),
 	)
 	events := slices.Concat(
 		draft,
-		f.setGrantDecks(t, f.setGrantDecksCommand(t, 1), withGrantDecks...),
-		f.setGrantDecks(t, f.setGrantDecksCommand(t, 2), assignedGrantDecks...),
+		f.setUnlockPresetDecks(t, f.setUnlockPresetDecksCommand(t, 1), withUnlockPresetDecks...),
+		f.setUnlockPresetDecks(t, f.setUnlockPresetDecksCommand(t, 2), assignedUnlockPresetDecks...),
 		f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1), withBoards...),
 		f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 2), assignedBoards...),
 		f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), withNPCAvatars...),

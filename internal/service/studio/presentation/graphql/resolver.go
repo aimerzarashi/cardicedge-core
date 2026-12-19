@@ -66,13 +66,13 @@ type CardReader interface {
 	List(ctx context.Context, filter query.CardFilter, first *int, after *string) (pagination.Connection[query.Card], error)
 }
 
-// 実装は command.GrantDeckHandler
-type GrantDeckCommands interface {
-	Register(ctx context.Context, name string) (command.ChangedGrantDeck, error)
-	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedGrantDeck, error)
-	SetCardCounts(ctx context.Context, id uuid.UUID, revision int64, cards []command.CardCountInput) (command.ChangedGrantDeck, error)
-	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedGrantDeck, error)
-	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedGrantDeck, error)
+// 実装は command.PresetDeckHandler
+type PresetDeckCommands interface {
+	Register(ctx context.Context, name string) (command.ChangedPresetDeck, error)
+	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedPresetDeck, error)
+	SetCardCounts(ctx context.Context, id uuid.UUID, revision int64, cards []command.CardCountInput) (command.ChangedPresetDeck, error)
+	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedPresetDeck, error)
+	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedPresetDeck, error)
 	Delete(ctx context.Context, id uuid.UUID, revision int64) error
 }
 
@@ -86,7 +86,7 @@ type NPCDeckCommands interface {
 	Delete(ctx context.Context, id uuid.UUID, revision int64) error
 }
 
-// 実装は query.GrantDeckHandler・query.NPCDeckHandler
+// 実装は query.PresetDeckHandler・query.NPCDeckHandler
 type DeckReader interface {
 	List(ctx context.Context, filter query.DeckFilter, first *int, after *string) (pagination.Connection[query.Deck], error)
 	Get(ctx context.Context, id uuid.UUID) (query.Deck, error)
@@ -149,7 +149,7 @@ type NPCAvatarReader interface {
 type StarterSetCommands interface {
 	Register(ctx context.Context, name string) (command.ChangedStarterSet, error)
 	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedStarterSet, error)
-	SetGrantDecks(ctx context.Context, id uuid.UUID, revision int64, grantDeckIDs []uuid.UUID) (command.ChangedStarterSet, error)
+	SetUnlockPresetDecks(ctx context.Context, id uuid.UUID, revision int64, presetDeckIDs []uuid.UUID) (command.ChangedStarterSet, error)
 	SetUnlockBoards(ctx context.Context, id uuid.UUID, revision int64, boardIDs []uuid.UUID) (command.ChangedStarterSet, error)
 	SetUnlockNPCAvatars(ctx context.Context, id uuid.UUID, revision int64, npcAvatarIDs []uuid.UUID) (command.ChangedStarterSet, error)
 	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedStarterSet, error)
@@ -172,8 +172,8 @@ type Resolver struct {
 	studioRuleReader  StudioRuleReader
 	cardCommands      CardCommands
 	cards             CardReader
-	grantDecks        GrantDeckCommands
-	grantDecksReader  DeckReader
+	presetDecks       PresetDeckCommands
+	presetDecksReader DeckReader
 	npcDecks          NPCDeckCommands
 	npcDecksReader    DeckReader
 	boards            BoardCommands
@@ -191,7 +191,7 @@ func NewResolver(
 	gameRule GameRuleCommands, gameRuleReader GameRuleReader,
 	studioRule StudioRuleCommands, studioRuleReader StudioRuleReader,
 	cardCommands CardCommands, cards CardReader,
-	grantDecks GrantDeckCommands, grantDecksReader DeckReader,
+	presetDecks PresetDeckCommands, presetDecksReader DeckReader,
 	npcDecks NPCDeckCommands, npcDecksReader DeckReader,
 	boards BoardCommands, boardsReader BoardReader,
 	npcMindsets NPCMindsetCommands, npcMindsetsReader NPCMindsetReader,
@@ -206,8 +206,8 @@ func NewResolver(
 		studioRuleReader:  studioRuleReader,
 		cardCommands:      cardCommands,
 		cards:             cards,
-		grantDecks:        grantDecks,
-		grantDecksReader:  grantDecksReader,
+		presetDecks:       presetDecks,
+		presetDecksReader: presetDecksReader,
 		npcDecks:          npcDecks,
 		npcDecksReader:    npcDecksReader,
 		boards:            boards,

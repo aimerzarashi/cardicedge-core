@@ -12,9 +12,9 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
@@ -29,7 +29,7 @@ import (
 type starterSetFixture struct {
 	ctx                  context.Context
 	starterSets          domain.Identifier[starterset.ID]
-	grantDecks           domain.Identifier[grantdeck.ID]
+	presetDecks          domain.Identifier[presetdeck.ID]
 	boards               domain.Identifier[board.ID]
 	npcAvatars           domain.Identifier[npcavatar.ID]
 	writer               *repository.StarterSetWriter
@@ -47,12 +47,12 @@ func newStarterSetFixture(t *testing.T) starterSetFixture {
 	registeredBy, registeredByPublicID, err := operators.Issue(ctx)
 	require.NoError(t, err)
 	starterSets := identifier.New(registry, starterset.NewID)
-	grantDecks := identifier.New(registry, grantdeck.NewID)
+	presetDecks := identifier.New(registry, presetdeck.NewID)
 	boards := identifier.New(registry, board.NewID)
 	npcAvatars := identifier.New(registry, npcavatar.NewID)
 	return starterSetFixture{
-		ctx: ctx, starterSets: starterSets, grantDecks: grantDecks, boards: boards, npcAvatars: npcAvatars,
-		writer: repository.NewStarterSetWriter(starterSets, grantDecks, boards, npcAvatars, operators), reader: repository.NewStarterSetReader(),
+		ctx: ctx, starterSets: starterSets, presetDecks: presetDecks, boards: boards, npcAvatars: npcAvatars,
+		writer: repository.NewStarterSetWriter(starterSets, presetDecks, boards, npcAvatars, operators), reader: repository.NewStarterSetReader(),
 		registeredBy: registeredBy, registeredByPublicID: registeredByPublicID,
 	}
 }
@@ -98,13 +98,13 @@ func issue[I domain.ID](t *testing.T, ctx context.Context, identifier domain.Ide
 func TestStarterSetWriter_GetReturnsUpsertedStarterSetByInternalID(t *testing.T) {
 	f := newStarterSetFixture(t)
 	starterSetID, publicID := issue(t, f.ctx, f.starterSets)
-	firstDeck, _ := issue(t, f.ctx, f.grantDecks)
-	secondDeck, _ := issue(t, f.ctx, f.grantDecks)
+	firstDeck, _ := issue(t, f.ctx, f.presetDecks)
+	secondDeck, _ := issue(t, f.ctx, f.presetDecks)
 	boardID, _ := issue(t, f.ctx, f.boards)
 	npcAvatarID, _ := issue(t, f.ctx, f.npcAvatars)
 	state := f.starterSet("starter", "Starter")
 	state.StarterSetID, state.Metadata.ID = publicID, publicID
-	state.GrantDeckIDs = []grantdeck.ID{secondDeck, firstDeck}
+	state.PresetDeckIDs = []presetdeck.ID{secondDeck, firstDeck}
 	state.BoardIDs = []board.ID{boardID}
 	state.NPCAvatarIDs = []npcavatar.ID{npcAvatarID}
 	require.NoError(t, f.writer.Upsert(f.ctx, state))
@@ -127,12 +127,12 @@ func TestStarterSetWriter_GetRejectsStarterSetNotProjected(t *testing.T) {
 // 割り当ては割り当てた順のまま公開 ID で返し、空の割り当ては空の一覧で返す
 func TestStarterSetReader_GetReturnsAssignmentsInOrder(t *testing.T) {
 	f := newStarterSetFixture(t)
-	firstDeck, firstDeckPublicID := issue(t, f.ctx, f.grantDecks)
-	secondDeck, secondDeckPublicID := issue(t, f.ctx, f.grantDecks)
+	firstDeck, firstDeckPublicID := issue(t, f.ctx, f.presetDecks)
+	secondDeck, secondDeckPublicID := issue(t, f.ctx, f.presetDecks)
 	boardID, boardPublicID := issue(t, f.ctx, f.boards)
 	state := f.starterSet("starter", "Ｓtarter")
 	state.Status, state.Metadata.Status = readmodel.StarterSetStatusPublished, readmodel.StarterSetStatusPublished
-	state.GrantDeckIDs = []grantdeck.ID{secondDeck, firstDeck}
+	state.PresetDeckIDs = []presetdeck.ID{secondDeck, firstDeck}
 	state.BoardIDs = []board.ID{boardID}
 	require.NoError(t, f.writer.Upsert(f.ctx, state))
 
@@ -141,7 +141,7 @@ func TestStarterSetReader_GetReturnsAssignmentsInOrder(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, query.StarterSet{
 		ID: state.StarterSetID, Name: "Ｓtarter", Status: readmodel.StarterSetStatusPublished,
-		GrantDecks: []uuid.UUID{secondDeckPublicID, firstDeckPublicID}, UnlockBoards: []uuid.UUID{boardPublicID}, UnlockNPCAvatars: []uuid.UUID{},
+		UnlockPresetDecks: []uuid.UUID{secondDeckPublicID, firstDeckPublicID}, UnlockBoards: []uuid.UUID{boardPublicID}, UnlockNPCAvatars: []uuid.UUID{},
 		Revision: 3, RegisteredAt: state.Metadata.RegisteredAt, UpdatedAt: state.Metadata.UpdatedAt,
 		RegisteredBy: f.registeredByPublicID, UpdatedBy: f.registeredByPublicID,
 	}, got)

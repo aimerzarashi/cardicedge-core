@@ -78,7 +78,7 @@ func (c *GameRuleHandler) Register(ctx context.Context, nameValue string) (Chang
 }
 
 // 登録は ID の発行と保存を同じ取引にするので、衝突のやり直しを取引の外で囲む。名前のタグで衝突したら、ID を発行し直して判断し直す
-// （読み直せば名前が使われていると分かる）。理由は GrantDeckHandler.Register と同じ
+// （読み直せば名前が使われていると分かる）。理由は PresetDeckHandler.Register と同じ
 func (c *GameRuleHandler) register(ctx context.Context, name gamerule.Name) (ChangedGameRule, error) {
 	return domain.RetryOnConflict(ctx, func() (ChangedGameRule, error) {
 		// 発行した ID とイベントを同じ取引で確定する（登録できなければ、ID も残さない）
@@ -206,7 +206,7 @@ func (c *GameRuleHandler) GetDefault(ctx context.Context) (gamerule.MatchSpec, e
 	return gamerule.EvolveMatchSpec(nameUser.GameRuleID, specLoaded)
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は GrantDeckHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は PresetDeckHandler.prepare と同じ
 func (c *GameRuleHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, gamerule.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

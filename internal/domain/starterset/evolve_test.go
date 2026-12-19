@@ -48,22 +48,22 @@ func TestLifecycle_OnlyDeletedIsTerminal(t *testing.T) {
 // 1 回の Load にほかの面・リソースのイベントが並んでも、それぞれのタグを持つイベントだけを当てる
 func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	f := newFixture(t)
-	history := then(f.draft(t), publishedGrantDecks(t, 1))
+	history := then(f.draft(t), publishedPresetDecks(t, 1))
 	history = then(history, publishedBoards(t, 2))
 	history = then(history, publishedNPCAvatars(t, 3))
-	history = then(history, f.setGrantDecks(t, f.setGrantDecksCommand(t, 1), history...))
+	history = then(history, f.setUnlockPresetDecks(t, f.setUnlockPresetDecksCommand(t, 1), history...))
 	history = then(history, f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 2), history...))
 	history = then(history, f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 3), history...))
 	history = then(history, f.publish(t, history...))
 	recorded := recordedEvents(history...)
 
-	grantDecks, grantDecksErr := f.setGrantDecksCommand(t).Evolve(recorded)
+	unlockPresetDecks, unlockPresetDecksErr := f.setUnlockPresetDecksCommand(t).Evolve(recorded)
 	unlockBoards, unlockBoardsErr := f.setUnlockBoardsCommand(t).Evolve(recorded)
 	unlockNPCAvatars, unlockNPCAvatarsErr := f.setUnlockNPCAvatarsCommand(t).Evolve(recorded)
 	publish, publishErr := f.publishCommand().Evolve(recorded)
 
-	require.NoError(t, errors.Join(grantDecksErr, unlockBoardsErr, unlockNPCAvatarsErr, publishErr))
-	require.Equal(t, grantDeckIDs(t, 1), grantDecks.GrantDeckIDs)
+	require.NoError(t, errors.Join(unlockPresetDecksErr, unlockBoardsErr, unlockNPCAvatarsErr, publishErr))
+	require.Equal(t, presetDeckIDs(t, 1), unlockPresetDecks.PresetDeckIDs)
 	require.Equal(t, boardIDs(t, 2), unlockBoards.BoardIDs)
 	require.Equal(t, npcAvatarIDs(t, 3), unlockNPCAvatars.NPCAvatarIDs)
 	require.Equal(t, starterset.Registered{Status: starterset.StatusPublished}, publish.Lifecycle)
