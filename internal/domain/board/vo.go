@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
 )
 
 type ID int64
@@ -329,11 +328,36 @@ func (k TileKind) String() string {
 	return string(k)
 }
 
+// 土地の属性 1 つ。火・地・水・風・無・複。複は火・地・水・風の 4 色のマークが描かれた特殊な土地を表す値の 1 つ（組み合わせは持たない）。
+// クリーチャーの属性とは別の概念なので型を分ける（比べ方（地形効果）は match の決まり）
+type LandElement string
+
+const (
+	LandElementFire    LandElement = "fire"
+	LandElementEarth   LandElement = "earth"
+	LandElementWater   LandElement = "water"
+	LandElementWind    LandElement = "wind"
+	LandElementNeutral LandElement = "neutral"
+	LandElementMulti   LandElement = "multi"
+)
+
+func NewLandElement(value string) (LandElement, error) {
+	switch element := LandElement(value); element {
+	case LandElementFire, LandElementEarth, LandElementWater, LandElementWind, LandElementNeutral, LandElementMulti:
+		return element, nil
+	}
+	return "", fmt.Errorf("%w: %q", ErrLandElementUnknown, value)
+}
+
+func (e LandElement) String() string {
+	return string(e)
+}
+
 // Element は土地のときだけ値を持ち、そうでなければ空。属性の有無は種類と組で ValidateLayout が確かめる
 type Tile struct {
 	Position Position
 	Kind     TileKind
-	Element  element.Land
+	Element  LandElement
 }
 
 // 向きが無いので、並べ方の小さい方を A にそろえて 1 通りにする（a,b と b,a を同じつながりにし、map の key にできるように）

@@ -79,7 +79,7 @@ func opponentCreatureElements(t testing.TB, values []string) effect.Constraints 
 	t.Helper()
 	var constraints []effect.Constraint
 	if len(values) > 0 {
-		elements, err := effect.NewCreatureElements(values)
+		elements, err := effect.NewTargetCreatureElements(values)
 		require.NoError(t, err)
 		constraints = append(constraints, effect.NewOpponentCreatureElementConstraint(elements))
 	}
@@ -117,7 +117,7 @@ func UseCreatureAsItem(t testing.TB, elements ...string) effect.Effect {
 	if len(elements) == 0 {
 		elements = []string{"fire", "earth", "water", "wind", "neutral"}
 	}
-	values, err := effect.NewCreatureElements(elements)
+	values, err := effect.NewTargetCreatureElements(elements)
 	require.NoError(t, err)
 	return effect.NewUseCreatureAsItemEffect(values)
 }

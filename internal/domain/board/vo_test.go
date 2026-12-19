@@ -557,3 +557,18 @@ func TestReadiness_ListsProblemsInFixedOrderWithPositions(t *testing.T) {
 		})
 	}
 }
+
+func TestNewLandElement_AcceptsTheSixElements(t *testing.T) {
+	for _, value := range []string{"fire", "earth", "water", "wind", "neutral", "multi"} {
+		element, err := board.NewLandElement(value)
+
+		require.NoError(t, err)
+		require.Equal(t, value, element.String())
+	}
+}
+
+func TestNewLandElement_RejectsUnknown(t *testing.T) {
+	_, err := board.NewLandElement("light")
+
+	require.ErrorIs(t, err, board.ErrLandElementUnknown)
+}

@@ -19,7 +19,7 @@ core/internal/domain の全パッケージ（集約と語彙）の関係（core#
 
 | 依存レベル | パッケージ | 種類 | サービス | 役目 |
 |---|---|---|---|---|
-| 0 | `element` | 語彙 | ― | カードとボードが共に使う属性（クリーチャーの属性 `Creature` と土地の属性 `Land`。別の概念なので型も別。集合の決まりは持たない） |
+| 0 | `element` | 語彙 | ― | カードと効果が共に使うクリーチャーの属性 1 つの型 `Creature`（カードは効果を読むので、カードに置くと循環する。集合の決まりは持たない）。土地の属性は、マスの属性（`board.LandElement`。無・複を含む 6 つ）と配置制限（`card.PlacementRestriction`。4 つ）で意味も値も違うので、ここに置かない |
 | 0 | `matchaction` | 語彙 | ― | 対戦で選べる行動の種類（`Action` と `Actions()`）。思考パターンの重みの種類であり、`match` の選択肢の種類でもあるため、両方より基礎側（レベル 0）に置く |
 | 0 | `operator` | 集約 | studio | オペレーター |
 | 0 | `player` | 集約 | game | プレイヤー（持てる数の値 `MaxDecks`・`MaxAvatars` も持つ） |
@@ -67,7 +67,6 @@ graph TD
   creature --> element
   effect --> element
   board --> card
-  board --> element
   studiorule --> board
   gamerule --> card
   gamerule --> player
@@ -81,7 +80,7 @@ graph TD
   startergrant --> card
 ```
 
-- `creature / item / spell` → `element` は `creature` だけ（クリーチャー自身の属性と配置制限）。`item`・`spell` は `element` を読まない
+- `creature / item / spell` → `element` は `creature` だけ（クリーチャー自身の属性）。`item`・`spell` は `element` を読まない
 - `gamerule`・`studiorule` は使用可否を持たないので `master` を読まない。持たせるときは `master` という名前が合うかを見直す
 - `match` は語彙の大半を読む（カードの性能・効果・ボードの形・全体のルールを、対戦を始めるときに写して使うため）
 - `match` → `npcmindset` は、NPC の参加者に写す重みの型。写すのは対戦を始めるとき（記録したイベントだけで同じ対戦を再生できるようにするため）で、データの集約（`npcmindset`）がやり方（`npcdecision`）を読む逆向きにはしない
@@ -131,7 +130,7 @@ graph TD
 ## 気をつけること
 
 - `effect` は `board` を読まない（施設が効果を持つときに足す `board` → `effect` の線と循環するため）。効果の定義が指すボードの語彙は `element` のレベルに降ろす。属性ではない語彙（マスの種類等）を指すようになったら、その語彙の置き場所と範囲を相談する
-- 集合の決まりは持ち主の側に置く: クリーチャー自身の属性（無以外は 1〜4 つを組み合わせて持て、無は無だけ）・配置制限（火・地・水・風の 0〜4 個）・アイテム制限（分類の 0〜3 個）は `creature`、制約の属性（1 つ以上。無とほかを一緒に選べる）は `effect`
+- 集合の決まりは持ち主の側に置く: クリーチャー自身の属性（無以外は 1〜4 つを組み合わせて持て、無は無だけ）・配置制限（火・地・水・風の 0〜4 個）・アイテム制限（分類の 0〜3 個）は `creature`、効果が対象にする属性 `TargetCreatureElements`（1 つ以上。無とほかを一緒に選べる）は `effect`
 - `card` は「カードとは何か」を説明するときに種類によらず出てくる語彙で、「ほかから参照されるか」で置き場所を決めない
 - 名前の型 `Name`（長さの上限・エラー・検証も）は、パッケージごとに持つ。取り違えをコンパイルで防ぎ、上限をリソースごとに変えられるようにするため。検証だけを総称型の関数にまとめる案は、どのパッケージからでも好きな上限でほかのパッケージの `Name` を作れ、factory_enforcer でも見つけられないので採らなかった。比べ方 `NormalizeName` はマスタとルールの両方が使うので、`master` ではなく domain の直下に置く（2026-12-19 オーナー。core#231）
 - 施設を作るときは `board` → `effect` の線を足す

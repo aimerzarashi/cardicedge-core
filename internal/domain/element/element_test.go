@@ -22,18 +22,3 @@ func TestNewCreature_RejectsMulti(t *testing.T) {
 
 	require.ErrorIs(t, err, element.ErrCreatureUnknown)
 }
-
-func TestNewLand_AcceptsTheSixElements(t *testing.T) {
-	for _, value := range []string{"fire", "earth", "water", "wind", "neutral", "multi"} {
-		land, err := element.NewLand(value)
-
-		require.NoError(t, err)
-		require.Equal(t, value, land.String())
-	}
-}
-
-func TestNewLand_RejectsUnknown(t *testing.T) {
-	_, err := element.NewLand("light")
-
-	require.ErrorIs(t, err, element.ErrLandUnknown)
-}
