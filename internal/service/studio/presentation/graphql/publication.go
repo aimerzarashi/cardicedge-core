@@ -132,22 +132,35 @@ func toQueryMasterKind(kind model.MasterKind) (query.MasterKind, error) {
 	}
 }
 
+// null と空のリストを区別する理由は toAvailabilities と同じ
+func toQueryMasterKinds(values []model.MasterKind) ([]query.MasterKind, error) {
+	if values == nil {
+		return nil, nil
+	}
+	kinds := make([]query.MasterKind, 0, len(values))
+	for _, value := range values {
+		kind, err := toQueryMasterKind(value)
+		if err != nil {
+			return nil, err
+		}
+		kinds = append(kinds, kind)
+	}
+	return kinds, nil
+}
+
 func toPublishCandidateFilter(filter *model.PublishCandidateFilter) (query.PublishCandidateFilter, error) {
 	if filter == nil {
 		return query.PublishCandidateFilter{}, nil
 	}
-	if filter.Kinds == nil {
-		return query.PublishCandidateFilter{NameContains: filter.NameContains}, nil
+	kinds, err := toQueryMasterKinds(filter.Kinds)
+	if err != nil {
+		return query.PublishCandidateFilter{}, err
 	}
-	kinds := make([]query.MasterKind, 0, len(filter.Kinds))
-	for _, value := range filter.Kinds {
-		kind, err := toQueryMasterKind(value)
-		if err != nil {
-			return query.PublishCandidateFilter{}, err
-		}
-		kinds = append(kinds, kind)
+	publications, err := toPublications(filter.Publications)
+	if err != nil {
+		return query.PublishCandidateFilter{}, err
 	}
-	return query.PublishCandidateFilter{NameContains: filter.NameContains, Kinds: kinds}, nil
+	return query.PublishCandidateFilter{NameContains: filter.NameContains, Kinds: kinds, Publications: publications}, nil
 }
 
 // 種類は query（読む側）と command（公開する側）で同じ文字列

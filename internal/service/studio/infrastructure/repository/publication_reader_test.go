@@ -69,22 +69,31 @@ func TestPublicationReader_ListOrdersEveryKindByKindThenName(t *testing.T) {
 	}, candidateNames(candidates))
 }
 
-// 公開済みで変更の無いものは出さない。使用不可のものも、公開して game に伝えるために出す
-func TestPublicationReader_ListReturnsUnpublishedAndChangedOnly(t *testing.T) {
+func TestPublicationReader_ListFiltersByPublication(t *testing.T) {
 	ctx := rdbtest.Tx(t)
-	changedID := uuid.New()
+	publishedID, changedID := uuid.New(), uuid.New()
 	insertRows(t, ctx,
-		&models.Card{CardID: uuid.NewString(), CardType: 1, SortName: "a", Availability: "available", Publication: "published", Metadata: candidateMetadata(t, "A")},
+		&models.Card{CardID: publishedID.String(), CardType: 1, SortName: "a", Availability: "available", Publication: "published", Metadata: candidateMetadata(t, "A")},
 		&models.Card{CardID: changedID.String(), CardType: 1, SortName: "b", Availability: "unavailable", Publication: "changed", Metadata: candidateMetadata(t, "B")},
+		&models.Card{CardID: uuid.NewString(), CardType: 1, SortName: "c", Availability: "available", Publication: "unpublished", Metadata: candidateMetadata(t, "C")},
 	)
+	publishedAndChanged := query.ListPublishCandidatesCondition{
+		Publications: []readmodel.Publication{readmodel.PublicationPublished, readmodel.PublicationChanged},
+	}
 
-	candidates, err := repository.NewPublicationReader().List(ctx, query.ListPublishCandidatesCondition{})
+	candidates, err := repository.NewPublicationReader().List(ctx, publishedAndChanged)
 
 	require.NoError(t, err)
-	require.Equal(t, []query.PublishCandidate{{
-		Kind: query.MasterKindCard, ID: changedID, Name: "B",
-		Availability: readmodel.AvailabilityUnavailable, Publication: readmodel.PublicationChanged, Revision: 7,
-	}}, candidates)
+	require.Equal(t, []query.PublishCandidate{
+		{
+			Kind: query.MasterKindCard, ID: publishedID, Name: "A",
+			Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationPublished, Revision: 7,
+		},
+		{
+			Kind: query.MasterKindCard, ID: changedID, Name: "B",
+			Availability: readmodel.AvailabilityUnavailable, Publication: readmodel.PublicationChanged, Revision: 7,
+		},
+	}, candidates)
 }
 
 // 名前の % と _ は、どの文字にも当たる記号でなく、その文字として探す

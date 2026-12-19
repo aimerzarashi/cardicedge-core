@@ -2947,7 +2947,7 @@ func (this ProphecyShopTile) GetX() int { return this.X }
 // 行
 func (this ProphecyShopTile) GetY() int { return this.Y }
 
-// 公開の候補（未公開か、変更ありのマスタ）
+// 公開の候補（公開済みのものは、絞り込みで求めたときだけ入る）
 type PublishCandidate struct {
 	// 種類
 	Kind MasterKind `json:"kind"`
@@ -2957,7 +2957,7 @@ type PublishCandidate struct {
 	Name string `json:"name"`
 	// 使用可否（使用不可のものは、中身を確かめずに公開できる）
 	Availability Availability `json:"availability"`
-	// 公開の状態（未公開か変更あり）
+	// 公開の状態
 	Publication Publication `json:"publication"`
 	// 更新の番号（画面が見ていた版。公開の入力にそのまま渡す。利用者には見せない）
 	Revision int64 `json:"revision"`
@@ -2969,11 +2969,13 @@ type PublishCandidateFilter struct {
 	NameContains *string `json:"nameContains,omitempty"`
 	// 種類（指定が無ければすべて。空のリストは入力の誤り）
 	Kinds []MasterKind `json:"kinds,omitempty"`
+	// 公開の状態（指定が無ければ未公開と変更あり。空のリストは入力の誤り）
+	Publications []Publication `json:"publications,omitempty"`
 }
 
 // 公開の候補の一覧
 type PublishCandidates struct {
-	// 候補のすべて（種類の順（MasterKind の並び）、同じ種類の中は名前の順）
+	// 条件に合うもののすべて（種類の順（MasterKind の並び）、同じ種類の中は名前の順）
 	Candidates []*PublishCandidate `json:"candidates"`
 }
 

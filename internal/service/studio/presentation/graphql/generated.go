@@ -26598,7 +26598,7 @@ func (ec *executionContext) unmarshalInputPublishCandidateFilter(ctx context.Con
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"nameContains", "kinds"}
+	fieldsInOrder := [...]string{"nameContains", "kinds", "publications"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -26619,6 +26619,13 @@ func (ec *executionContext) unmarshalInputPublishCandidateFilter(ctx context.Con
 				return it, err
 			}
 			it.Kinds = data
+		case "publications":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publications"))
+			data, err := ec.unmarshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Publications = data
 		}
 	}
 	return it, nil
