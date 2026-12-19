@@ -125,10 +125,10 @@ func (w *StarterSetWriter) Upsert(ctx context.Context, state readmodel.StarterSe
 	if err != nil {
 		return err
 	}
-	row := &models.StarterSet{StarterSetID: state.StarterSetID.String(), SortName: state.SortName, Status: string(state.Status), Metadata: raw}
+	row := &models.StarterSet{StarterSetID: state.StarterSetID.String(), SortName: state.SortName, Availability: string(state.Availability), Publication: string(state.Publication), Metadata: raw}
 	return row.Upsert(ctx, exec, true,
 		[]string{models.StarterSetColumns.StarterSetID},
-		boil.Whitelist(models.StarterSetColumns.SortName, models.StarterSetColumns.Status, models.StarterSetColumns.Metadata),
+		boil.Whitelist(models.StarterSetColumns.SortName, models.StarterSetColumns.Availability, models.StarterSetColumns.Publication, models.StarterSetColumns.Metadata),
 		boil.Infer(),
 	)
 }
@@ -151,7 +151,11 @@ func starterSetFromRow(row *models.StarterSet) (readmodel.StarterSet, error) {
 	if err != nil {
 		return readmodel.StarterSet{}, err
 	}
-	status, err := readmodel.NewStarterSetStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return readmodel.StarterSet{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return readmodel.StarterSet{}, err
 	}
@@ -159,5 +163,5 @@ func starterSetFromRow(row *models.StarterSet) (readmodel.StarterSet, error) {
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return readmodel.StarterSet{}, fmt.Errorf("starter_sets.metadata of %s: %w", row.StarterSetID, err)
 	}
-	return readmodel.StarterSet{StarterSetID: starterSetID, SortName: row.SortName, Status: status, Metadata: metadata}, nil
+	return readmodel.StarterSet{StarterSetID: starterSetID, SortName: row.SortName, Availability: availability, Publication: publication, Metadata: metadata}, nil
 }

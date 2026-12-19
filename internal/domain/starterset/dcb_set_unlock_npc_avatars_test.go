@@ -53,27 +53,42 @@ func TestDecideSetUnlockNPCAvatars_EmitsNothingWhenNothingChanges(t *testing.T) 
 	require.Empty(t, events)
 }
 
-func TestDecideSetUnlockNPCAvatars_RejectsNewNPCAvatarsNotPublished(t *testing.T) {
+// 新しく割り当てるものは使用可だけで、公開したことが無くても入れられる（解放するプリセットデッキと同じ）
+func TestDecideSetUnlockNPCAvatars_RejectsNewNPCAvatarsNotAvailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), registeredNPCAvatars(t, 1))
 	history = then(history, publishedNPCAvatars(t, 2, 4))
-	history = then(history, retiredNPCAvatars(t, 2))
+	history = then(history, unavailableNPCAvatars(t, 2))
+	history = then(history, registeredNPCAvatars(t, 5))
+	history = then(history, deletedNPCAvatars(t, 5))
 
-	err := decideError(t, f.setUnlockNPCAvatarsCommand(t, 4, 3, 2, 1), history...)
+	err := decideError(t, f.setUnlockNPCAvatarsCommand(t, 4, 3, 2, 1, 5), history...)
 
 	unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[npcavatar.ID]](err)
 	require.True(t, ok)
 	require.ErrorIs(t, err, starterset.ErrAssignmentUnavailable)
-	require.Equal(t, npcAvatarIDs(t, 3), unavailable.NotFoundIDs)
-	require.Equal(t, npcAvatarIDs(t, 2, 1), unavailable.UnavailableIDs)
+	require.Equal(t, npcAvatarIDs(t, 3, 5), unavailable.NotFoundIDs)
+	require.Equal(t, npcAvatarIDs(t, 2), unavailable.UnavailableIDs)
+}
+
+func TestDecideSetUnlockNPCAvatars_AcceptsNewNPCAvatarsNeverPublished(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), registeredNPCAvatars(t, 1))
+
+	events := f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), history...)
+
+	require.Equal(t, []domain.Event{&starterset.UnlockNPCAvatarsAssignedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, NPCAvatarIDs: npcAvatarIDs(t, 1),
+		AssignedByOperatorID: f.operatorID,
+	}}, events)
 }
 
 // 今の一覧のものは、使用不可になっていても残せる
-func TestDecideSetUnlockNPCAvatars_KeepsNPCAvatarsAlreadyAssignedAfterTheyAreRetired(t *testing.T) {
+func TestDecideSetUnlockNPCAvatars_KeepsNPCAvatarsAlreadyAssignedAfterTheyBecomeUnavailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedNPCAvatars(t, 1, 2))
 	history = then(history, f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), history...))
-	history = then(history, retiredNPCAvatars(t, 1))
+	history = then(history, unavailableNPCAvatars(t, 1))
 
 	events := f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1, 2), history...)
 
@@ -102,18 +117,24 @@ func TestDecideSetUnlockNPCAvatars_RejectsUnregisteredAndDeleted(t *testing.T) {
 	}
 }
 
-// 割り当てる NPC のアバターのライフサイクルのタグは読むだけ（理由は解放するプリセットデッキと同じ）
-func TestSetUnlockNPCAvatarsCommand_ReadsTheNPCAvatarLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+// 割り当てる NPC のアバターのライフサイクルと使用可否のタグは読むだけ（理由は解放するプリセットデッキと同じ）
+func TestSetUnlockNPCAvatarsCommand_ReadsTheNPCAvatarLifecycleAndAvailabilityWithoutWritingOrComparingThem(t *testing.T) {
 	f := newFixture(t)
-	history := then(f.draft(t), publishedNPCAvatars(t, 1))
+	history := then(f.draft(t), registeredNPCAvatars(t, 1))
+	history = then(history, unavailableNPCAvatars(t, 1))
+	history = then(history, availableNPCAvatars(t, 1))
 	command := f.setUnlockNPCAvatarsCommand(t, 1)
 	loaded := load(command, history...)
 	events := decide(t, command, history...)
 
 	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
-	npcAvatarTag := npcavatar.LifecycleTag(npcavatartest.ID(t, 1))
-	require.Equal(t, domain.Versions{starterset.LifecycleTag(f.id): 1, npcAvatarTag: 2}, condition.Read)
-	require.NotContains(t, events[0].WriteTags(), npcAvatarTag)
+	npcAvatarID := npcavatartest.ID(t, 1)
+	require.Equal(t, domain.Versions{
+		starterset.LifecycleTag(f.id):          1,
+		npcavatar.LifecycleTag(npcAvatarID):    1,
+		npcavatar.AvailabilityTag(npcAvatarID): 3,
+	}, condition.Read)
+	require.NotContains(t, events[0].WriteTags(), npcavatar.LifecycleTag(npcAvatarID))
 	require.Equal(t, int64(1), domain.LastPositionOf(command.RevisionTags(), loaded))
 }

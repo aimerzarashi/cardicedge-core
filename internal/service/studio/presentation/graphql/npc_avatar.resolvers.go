@@ -112,8 +112,8 @@ func (r *mutationResolver) DeleteNpcAvatar(ctx context.Context, input model.Dele
 		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
 	case errors.Is(err, command.ErrNPCAvatarDeleted):
 		return &model.NpcAvatarDeletedError{Message: "npc avatar deleted"}, nil
-	case errors.Is(err, command.ErrNPCAvatarNotDraft):
-		return &model.NpcAvatarNotDraftError{Message: "npc avatar is not draft"}, nil
+	case errors.Is(err, command.ErrNPCAvatarAlreadyPublished):
+		return &model.NpcAvatarAlreadyPublishedError{Message: "npc avatar already published"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -122,12 +122,16 @@ func (r *mutationResolver) DeleteNpcAvatar(ctx context.Context, input model.Dele
 	return &model.DeleteNpcAvatarSuccess{ID: input.ID}, nil
 }
 
-// PublishNpcAvatar is the resolver for the publishNpcAvatar field.
-func (r *mutationResolver) PublishNpcAvatar(ctx context.Context, input model.PublishNpcAvatarInput) (model.PublishNpcAvatarResult, error) {
+// ChangeNpcAvatarAvailability is the resolver for the changeNpcAvatarAvailability field.
+func (r *mutationResolver) ChangeNpcAvatarAvailability(ctx context.Context, input model.ChangeNpcAvatarAvailabilityInput) (model.ChangeNpcAvatarAvailabilityResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
-	published, err := r.npcAvatars.Publish(ctx, input.ID, input.Revision)
+	availability, err := toAvailability(input.Availability)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.npcAvatars.ChangeAvailability(ctx, input.ID, input.Revision, string(availability))
 	switch {
 	case errors.Is(err, command.ErrNPCAvatarNotFound):
 		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
@@ -138,28 +142,7 @@ func (r *mutationResolver) PublishNpcAvatar(ctx context.Context, input model.Pub
 	case err != nil:
 		return nil, err
 	}
-	return &model.PublishNpcAvatarSuccess{ID: published.ID, Revision: published.Revision}, nil
-}
-
-// RetireNpcAvatar is the resolver for the retireNpcAvatar field.
-func (r *mutationResolver) RetireNpcAvatar(ctx context.Context, input model.RetireNpcAvatarInput) (model.RetireNpcAvatarResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	retired, err := r.npcAvatars.Retire(ctx, input.ID, input.Revision)
-	switch {
-	case errors.Is(err, command.ErrNPCAvatarNotFound):
-		return &model.NpcAvatarNotFoundError{Message: "npc avatar not found"}, nil
-	case errors.Is(err, command.ErrNPCAvatarDeleted):
-		return &model.NpcAvatarDeletedError{Message: "npc avatar deleted"}, nil
-	case errors.Is(err, command.ErrInvalidNPCAvatarStatusTransition):
-		return &model.InvalidNpcAvatarStatusTransitionError{Message: "invalid npc avatar status transition"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RetireNpcAvatarSuccess{ID: retired.ID, Revision: retired.Revision}, nil
+	return &model.ChangeNpcAvatarAvailabilitySuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // Decks is the resolver for the decks field.
@@ -167,7 +150,7 @@ func (r *npcAvatarResolver) Decks(ctx context.Context, obj *model.NpcAvatar) ([]
 	decks := make([]*model.NpcDeck, 0, len(obj.DeckIDs))
 	for _, id := range obj.DeckIDs {
 		npcDeck, err := r.npcDecksReader.Get(ctx, id)
-		// 割り当てたデッキは公開中で、公開したデッキは消せないため、無いのは投影が遅れているときだけ。画面を止めずに飛ばす
+		// 無いのは、未公開のまま割り当てて削除したか、投影が遅れているとき（公開のときには断る）。画面を止めずに飛ばす
 		if errors.Is(err, query.ErrNPCDeckNotFound) {
 			continue
 		}
@@ -188,7 +171,7 @@ func (r *npcAvatarResolver) Mindsets(ctx context.Context, obj *model.NpcAvatar) 
 	mindsets := make([]*model.NpcMindset, 0, len(obj.MindsetIDs))
 	for _, id := range obj.MindsetIDs {
 		npcMindset, err := r.npcMindsetsReader.Get(ctx, id)
-		// 割り当てた思考パターンは公開中で、公開したものは消せないため、無いのは投影が遅れているときだけ。画面を止めずに飛ばす
+		// 無いのは、未公開のまま割り当てて削除したか、投影が遅れているとき（公開のときには断る）。画面を止めずに飛ばす
 		if errors.Is(err, query.ErrNPCMindsetNotFound) {
 			continue
 		}

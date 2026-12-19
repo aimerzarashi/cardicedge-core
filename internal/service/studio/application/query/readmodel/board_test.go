@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck/presetdecktest"
@@ -34,7 +35,8 @@ func TestBoard_RegisteredMakesEmptyDraftRowWithTheName(t *testing.T) {
 
 	require.Equal(t, publicID, state.BoardID)
 	require.Equal(t, "fire 草原", state.SortName)
-	require.Equal(t, readmodel.BoardStatusDraft, state.Status)
+	require.Equal(t, readmodel.AvailabilityAvailable, state.Availability)
+	require.Equal(t, readmodel.PublicationUnpublished, state.Publication)
 	require.Equal(t, by, state.RegisteredBy)
 	require.Equal(t, by, state.UpdatedBy)
 	rules := readmodel.BoardDefaultRules{
@@ -42,7 +44,7 @@ func TestBoard_RegisteredMakesEmptyDraftRowWithTheName(t *testing.T) {
 		DiceMin: 1, DiceMax: 6, BaseLandValue: 100, LapBonusPerTerritory: 20,
 	}
 	require.Equal(t, readmodel.BoardMetadata{
-		ID: publicID, Name: "Ｆire 草原", Status: readmodel.BoardStatusDraft, Revision: 6, Width: 8, Height: 6,
+		ID: publicID, Name: "Ｆire 草原", Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Revision: 6, Width: 8, Height: 6,
 		Tiles: []readmodel.BoardTile{}, Connections: []readmodel.BoardConnection{}, Pairs: []readmodel.BoardPair{},
 		DefaultRules: rules,
 		PublishProblems: []readmodel.BoardPublishProblem{
@@ -59,47 +61,50 @@ func TestBoard_LaterEventsAdvanceRevision(t *testing.T) {
 	by := mustOperatorID(t, 12)
 	rules := boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40)
 	tests := map[string]struct {
-		event  domain.Event
-		status readmodel.BoardStatus
-		name   string
-		rules  board.DefaultRules
+		event        domain.Event
+		availability readmodel.Availability
+		publication  readmodel.Publication
+		name         string
+		rules        board.DefaultRules
 	}{
 		"name_changed": {
 			event: &board.NameChangedEvent{
 				EventMeta: domain.NewEventMeta(boardChangedAt), PreviousName: boardtest.Name(t, "草原"), Name: boardtest.Name(t, "Ｓand"),
 				BoardID: boardID, ChangedByOperatorID: by,
 			},
-			status: readmodel.BoardStatusDraft,
-			name:   "Ｓand",
-			rules:  board.InitialDefaultRules(),
+			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationUnpublished,
+			name:  "Ｓand",
+			rules: board.InitialDefaultRules(),
 		},
 		"default_rules_changed": {
 			event: &board.DefaultRulesChangedEvent{
 				EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, DefaultRules: rules, ChangedByOperatorID: by,
 			},
-			status: readmodel.BoardStatusDraft,
-			name:   "草原",
-			rules:  rules,
+			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationUnpublished,
+			name:  "草原",
+			rules: rules,
 		},
 		"published": {
-			event:  &board.PublishedEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, PublishedByOperatorID: by},
-			status: readmodel.BoardStatusPublished,
-			name:   "草原",
-			rules:  board.InitialDefaultRules(),
+			event:        &board.PublishedEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, PublishedByOperatorID: by},
+			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationPublished,
+			name:  "草原",
+			rules: board.InitialDefaultRules(),
 		},
-		"retired": {
-			event:  &board.RetiredEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, RetiredByOperatorID: by},
-			status: readmodel.BoardStatusRetired,
-			name:   "草原",
-			rules:  board.InitialDefaultRules(),
+		"availability_changed": {
+			event:        &board.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, Availability: master.AvailabilityUnavailable, ChangedByOperatorID: by},
+			availability: readmodel.AvailabilityUnavailable, publication: readmodel.PublicationUnpublished,
+			name:  "草原",
+			rules: board.InitialDefaultRules(),
 		},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			state := registeredBoard(t, boardID).Evolve(9, tt.event)
 
-			require.Equal(t, tt.status, state.Status)
-			require.Equal(t, tt.status, state.Metadata.Status)
+			require.Equal(t, tt.availability, state.Availability)
+			require.Equal(t, tt.publication, state.Publication)
+			require.Equal(t, tt.availability, state.Metadata.Availability)
+			require.Equal(t, tt.publication, state.Metadata.Publication)
 			require.Equal(t, tt.name, state.Metadata.Name)
 			require.Equal(t, domain.NormalizeName(tt.name), state.SortName)
 			require.Equal(t, tt.rules.TargetMagic, state.Metadata.DefaultRules.TargetMagic)
@@ -239,7 +244,7 @@ func registeredBoard(t *testing.T, boardID board.ID) readmodel.Board {
 func layoutChanged(t *testing.T, boardID board.ID, before, after board.Layout, by operator.ID) *board.LayoutChangedEvent {
 	t.Helper()
 	command := board.ChangeLayoutCommand{BoardID: boardID, Layout: after, ChangedByOperatorID: by}
-	draft := board.Registered{Status: board.StatusDraft}
+	draft := board.Registered{}
 	state := board.ChangeLayoutState{Lifecycle: draft, Layout: before}
 	events, err := command.Decide(state, boardChangedAt)
 	require.NoError(t, err)

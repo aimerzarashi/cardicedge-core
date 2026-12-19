@@ -14,27 +14,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// boards.status の値。domain の board.Status を使わない理由は CardStatus と同じ
-type BoardStatus string
-
-const (
-	BoardStatusDraft     BoardStatus = "draft"
-	BoardStatusPublished BoardStatus = "published"
-	BoardStatusRetired   BoardStatus = "retired"
-)
-
-// DB の status など、外から来た値を状態にする
-func NewBoardStatus(value string) (BoardStatus, error) {
-	status := BoardStatus(value)
-	switch status {
-	case BoardStatusDraft, BoardStatusPublished, BoardStatusRetired:
-		return status, nil
-	default:
-		return "", fmt.Errorf("readmodel: unknown board status: %q", value)
-	}
-}
-
-// 値は domain の board.TileKind と同じ。domain の型を使わない理由は BoardStatus と同じ
+// 値は domain の board.TileKind と同じ。domain の型を使わない理由は Availability と同じ
 type BoardTileKind string
 
 const (
@@ -206,12 +186,13 @@ func (p BoardPair) compare(other BoardPair) int {
 	return cmp.Or(p.A.compare(other.A), p.B.compare(other.B))
 }
 
-// boards の 1 行。個別の列（SortName・Status）は並べ替え・絞り込み用、Metadata は表示用
+// boards の 1 行。個別の列（SortName・Availability・Publication）は並べ替え・絞り込み用、Metadata は表示用
 type Board struct {
-	BoardID  uuid.UUID
-	SortName string
-	Status   BoardStatus
-	Metadata BoardMetadata
+	BoardID      uuid.UUID
+	SortName     string
+	Availability Availability
+	Publication  Publication
+	Metadata     BoardMetadata
 	// イベントはオペレーターを内部 ID で持つため、内部 ID で持ち、書くときに公開 ID に引き直す
 	RegisteredBy operator.ID
 	UpdatedBy    operator.ID
@@ -221,9 +202,10 @@ type Board struct {
 
 // 日時はイベントの発生時刻から作る（DB の現在時刻は使わない）。マスは y → x、つながりと対は a → b の順
 type BoardMetadata struct {
-	ID     uuid.UUID   `json:"id"`
-	Name   string      `json:"name"`
-	Status BoardStatus `json:"status"`
+	ID           uuid.UUID    `json:"id"`
+	Name         string       `json:"name"`
+	Availability Availability `json:"availability"`
+	Publication  Publication  `json:"publication"`
 	// 画面が変える操作に渡す値。ボードのタグか、そのボードの名前の名簿のイベントの最後の位置（domain_events.id）。
 	// コマンドは操作ごとに違うタグを読んで比べるので、どのイベントでも進める
 	Revision     int64             `json:"revision"`
@@ -235,7 +217,7 @@ type BoardMetadata struct {
 	DefaultRules BoardDefaultRules `json:"default_rules"`
 	TileCounts   BoardTileCounts   `json:"tile_counts"`
 	// 公開できない理由（空なら目安を満たす）。レイアウトが変わるたびに投影が計算し直し、読むときは計算しない。
-	// 公開の操作では確かめないので、公開中・使用不可のボードにも理由がありうる
+	// 使用不可のボードは確かめずに公開でき、公開した後にも変えられるので、公開したことがあるボードにも理由がありうる
 	PublishProblems []BoardPublishProblem `json:"publish_problems"`
 	RegisteredAt    time.Time             `json:"registered_at"`
 	UpdatedAt       time.Time             `json:"updated_at"`
@@ -260,9 +242,9 @@ func (state Board) Evolve(position int64, event domain.Event) Board {
 		state.Metadata.DefaultRules = toBoardDefaultRules(e.DefaultRules)
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
 	case *board.PublishedEvent:
-		state = state.changeStatus(BoardStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *board.RetiredEvent:
-		state = state.changeStatus(BoardStatusRetired, position, occurredAt, e.RetiredByOperatorID)
+		state = state.published(position, occurredAt, e.PublishedByOperatorID)
+	case *board.AvailabilityChangedEvent:
+		state = state.availabilityChanged(Availability(e.Availability), position, occurredAt, e.ChangedByOperatorID)
 	case *board.DeletedEvent:
 		state.Deleted = true
 	}
@@ -271,12 +253,14 @@ func (state Board) Evolve(position int64, event domain.Event) Board {
 
 func registeredBoard(e *board.RegisteredEvent, position int64, occurredAt time.Time) Board {
 	return Board{
-		BoardID:  e.PublicID,
-		SortName: domain.NormalizeName(e.Name.String()),
-		Status:   BoardStatusDraft,
+		BoardID:      e.PublicID,
+		SortName:     domain.NormalizeName(e.Name.String()),
+		Availability: AvailabilityAvailable,
+		Publication:  PublicationUnpublished,
 		Metadata: BoardMetadata{
-			ID: e.PublicID, Name: e.Name.String(), Status: BoardStatusDraft, Revision: position,
-			Width: e.Width.Int(), Height: e.Height.Int(),
+			ID: e.PublicID, Name: e.Name.String(), Availability: AvailabilityAvailable, Publication: PublicationUnpublished,
+			Revision: position,
+			Width:    e.Width.Int(), Height: e.Height.Int(),
 			Tiles: []BoardTile{}, Connections: []BoardConnection{}, Pairs: []BoardPair{},
 			DefaultRules: toBoardDefaultRules(e.DefaultRules), PublishProblems: publishProblems(nil, nil, nil),
 			RegisteredAt: occurredAt, UpdatedAt: occurredAt,
@@ -366,14 +350,24 @@ func publishProblems(tiles []BoardTile, connections []BoardConnection, pairs []B
 	return result
 }
 
-func (state Board) changeStatus(status BoardStatus, position int64, occurredAt time.Time, by operator.ID) Board {
-	state.Status = status
-	state.Metadata.Status = status
+func (state Board) availabilityChanged(availability Availability, position int64, occurredAt time.Time, by operator.ID) Board {
+	state.Availability = availability
+	state.Metadata.Availability = availability
 	return state.changed(position, occurredAt, by)
+}
+
+// 公開も revision を進める（画面は、操作が返した revision まで投影が追いつくのを待つため）
+func (state Board) published(position int64, occurredAt time.Time, by operator.ID) Board {
+	state = state.changed(position, occurredAt, by)
+	state.Publication = PublicationPublished
+	state.Metadata.Publication = PublicationPublished
+	return state
 }
 
 // 変えた操作の位置・日時・人を残す
 func (state Board) changed(position int64, occurredAt time.Time, by operator.ID) Board {
+	state.Publication = state.Publication.afterChange()
+	state.Metadata.Publication = state.Publication
 	state.Metadata.Revision = position
 	state.Metadata.UpdatedAt = occurredAt
 	state.UpdatedBy = by

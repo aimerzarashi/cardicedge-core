@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
@@ -21,11 +22,11 @@ func (c SetUnlockNPCAvatarsCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(c.StarterSetID), UnlockNPCAvatarsSpecTag(c.StarterSetID)}
 }
 
-// 割り当てる NPC のアバターのライフサイクルのタグ。読む理由は SetUnlockPresetDecksCommand と同じ
+// 割り当てる NPC のアバターのライフサイクルと使用可否のタグ。読む理由は SetUnlockPresetDecksCommand と同じ
 func (c SetUnlockNPCAvatarsCommand) ReferenceTags() []domain.Tag {
-	tags := make([]domain.Tag, 0, len(c.NPCAvatarIDs))
+	tags := make([]domain.Tag, 0, 2*len(c.NPCAvatarIDs))
 	for _, npcAvatarID := range c.NPCAvatarIDs {
-		tags = append(tags, npcavatar.LifecycleTag(npcAvatarID))
+		tags = append(tags, npcavatar.LifecycleTag(npcAvatarID), npcavatar.AvailabilityTag(npcAvatarID))
 	}
 	return tags
 }
@@ -36,6 +37,8 @@ type SetUnlockNPCAvatarsState struct {
 	NPCAvatarIDs []npcavatar.ID
 	// 割り当てる NPC のアバターのライフサイクルの状態（読むタグで読む）。登録していない NPC のアバターは npcavatar.Unregistered
 	NPCAvatarLifecycles map[npcavatar.ID]npcavatar.Lifecycle
+	// 無い（登録していない・削除した）ものを除くのはライフサイクルの役目で、ここは使用可否だけを持つ
+	NPCAvatarAvailabilities map[npcavatar.ID]master.Availability
 }
 
 func (c SetUnlockNPCAvatarsCommand) Evolve(events []domain.RecordedEvent) (SetUnlockNPCAvatarsState, error) {
@@ -43,25 +46,34 @@ func (c SetUnlockNPCAvatarsCommand) Evolve(events []domain.RecordedEvent) (SetUn
 	if err != nil {
 		return SetUnlockNPCAvatarsState{}, err
 	}
-	assigned, assignedErr := evolveUnlockNPCAvatars(c.StarterSetID, events)
+	assigned, assignedErr := EvolveUnlockNPCAvatars(c.StarterSetID, events)
 	if assignedErr != nil {
 		return SetUnlockNPCAvatarsState{}, assignedErr
 	}
 	npcAvatarLifecycles := make(map[npcavatar.ID]npcavatar.Lifecycle, len(c.NPCAvatarIDs))
+	npcAvatarAvailabilities := make(map[npcavatar.ID]master.Availability, len(c.NPCAvatarIDs))
 	for _, npcAvatarID := range c.NPCAvatarIDs {
 		npcAvatarLifecycle, npcAvatarErr := npcavatar.EvolveLifecycle(npcAvatarID, events)
 		if npcAvatarErr != nil {
 			return SetUnlockNPCAvatarsState{}, npcAvatarErr
 		}
 		npcAvatarLifecycles[npcAvatarID] = npcAvatarLifecycle
+		npcAvatarAvailability, availabilityErr := npcavatar.EvolveAvailability(npcAvatarID, events)
+		if availabilityErr != nil {
+			return SetUnlockNPCAvatarsState{}, availabilityErr
+		}
+		npcAvatarAvailabilities[npcAvatarID] = npcAvatarAvailability
 	}
 	return SetUnlockNPCAvatarsState{
-		Lifecycle: lifecycle, NPCAvatarIDs: assigned, NPCAvatarLifecycles: npcAvatarLifecycles,
+		Lifecycle:               lifecycle,
+		NPCAvatarIDs:            assigned,
+		NPCAvatarLifecycles:     npcAvatarLifecycles,
+		NPCAvatarAvailabilities: npcAvatarAvailabilities,
 	}, nil
 }
 
-// 解放する NPC のアバターのタグを持つイベントを順に当てる。持ち方は evolveUnlockPresetDecks と同じ
-func evolveUnlockNPCAvatars(starterSetID ID, events []domain.RecordedEvent) ([]npcavatar.ID, error) {
+// 解放する NPC のアバターのタグを持つイベントを順に当てる。持ち方は EvolveUnlockPresetDecks と同じ
+func EvolveUnlockNPCAvatars(starterSetID ID, events []domain.RecordedEvent) ([]npcavatar.ID, error) {
 	var assigned []npcavatar.ID
 	tag := UnlockNPCAvatarsSpecTag(starterSetID)
 	for _, recorded := range events {
@@ -85,9 +97,9 @@ func evolveUnlockNPCAvatars(starterSetID ID, events []domain.RecordedEvent) ([]n
 	return assigned, nil
 }
 
-// 状態を見ない理由と出し方、新しく割り当てるものが公開中だけなのは SetUnlockPresetDecksCommand と同じ
+// 状態を見ない理由と出し方、新しく割り当てるものが使用可だけなのは SetUnlockPresetDecksCommand と同じ
 func (c SetUnlockNPCAvatarsCommand) Decide(state SetUnlockNPCAvatarsState, now time.Time) ([]domain.Event, error) {
-	if _, err := requireRegistered(state.Lifecycle); err != nil {
+	if err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
 	}
 	if duplicated(c.NPCAvatarIDs) {
@@ -127,11 +139,11 @@ func (s SetUnlockNPCAvatarsState) unavailable(
 ) *AssignmentUnavailableError[npcavatar.ID] {
 	var unavailable AssignmentUnavailableError[npcavatar.ID]
 	for _, npcAvatarID := range assigned {
-		registered, ok := s.NPCAvatarLifecycles[npcAvatarID].(npcavatar.Registered)
+		_, registered := s.NPCAvatarLifecycles[npcAvatarID].(npcavatar.Registered)
 		switch {
-		case !ok:
+		case !registered:
 			unavailable.NotFoundIDs = append(unavailable.NotFoundIDs, npcAvatarID)
-		case registered.Status != npcavatar.StatusPublished:
+		case s.NPCAvatarAvailabilities[npcAvatarID] != master.AvailabilityAvailable:
 			unavailable.UnavailableIDs = append(unavailable.UnavailableIDs, npcAvatarID)
 		}
 	}

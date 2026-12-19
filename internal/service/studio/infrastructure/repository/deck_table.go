@@ -11,11 +11,12 @@ import (
 // preset_decks・npc_decks の 1 行。2 つの表は列が同じなので、書き方と読み方をこの形で共有し、表ごとの違い（表の名前・鍵の列・
 // sqlboiler の型）だけを deckTable に持たせる
 type deckRow struct {
-	DeckID     string
-	SortName   string
-	Status     string
-	TotalCount int
-	Metadata   []byte
+	DeckID       string
+	SortName     string
+	Availability string
+	Publication  string
+	TotalCount   int
+	Metadata     []byte
 }
 
 type deckTable struct {
@@ -36,13 +37,13 @@ var presetDeckTable = deckTable{
 		if err != nil {
 			return deckRow{}, err
 		}
-		return deckRow{DeckID: row.PresetDeckID, SortName: row.SortName, Status: row.Status, TotalCount: row.TotalCount, Metadata: row.Metadata}, nil
+		return deckRow{DeckID: row.PresetDeckID, SortName: row.SortName, Availability: row.Availability, Publication: row.Publication, TotalCount: row.TotalCount, Metadata: row.Metadata}, nil
 	},
 	upsert: func(ctx context.Context, exec boil.ContextExecutor, row deckRow) error {
-		model := &models.PresetDeck{PresetDeckID: row.DeckID, SortName: row.SortName, Status: row.Status, TotalCount: row.TotalCount, Metadata: row.Metadata}
+		model := &models.PresetDeck{PresetDeckID: row.DeckID, SortName: row.SortName, Availability: row.Availability, Publication: row.Publication, TotalCount: row.TotalCount, Metadata: row.Metadata}
 		return model.Upsert(ctx, exec, true,
 			[]string{models.PresetDeckColumns.PresetDeckID},
-			boil.Whitelist(models.PresetDeckColumns.SortName, models.PresetDeckColumns.Status, models.PresetDeckColumns.TotalCount, models.PresetDeckColumns.Metadata),
+			boil.Whitelist(models.PresetDeckColumns.SortName, models.PresetDeckColumns.Availability, models.PresetDeckColumns.Publication, models.PresetDeckColumns.TotalCount, models.PresetDeckColumns.Metadata),
 			boil.Infer(),
 		)
 	},
@@ -60,13 +61,13 @@ var npcDeckTable = deckTable{
 		if err != nil {
 			return deckRow{}, err
 		}
-		return deckRow{DeckID: row.NPCDeckID, SortName: row.SortName, Status: row.Status, TotalCount: row.TotalCount, Metadata: row.Metadata}, nil
+		return deckRow{DeckID: row.NPCDeckID, SortName: row.SortName, Availability: row.Availability, Publication: row.Publication, TotalCount: row.TotalCount, Metadata: row.Metadata}, nil
 	},
 	upsert: func(ctx context.Context, exec boil.ContextExecutor, row deckRow) error {
-		model := &models.NPCDeck{NPCDeckID: row.DeckID, SortName: row.SortName, Status: row.Status, TotalCount: row.TotalCount, Metadata: row.Metadata}
+		model := &models.NPCDeck{NPCDeckID: row.DeckID, SortName: row.SortName, Availability: row.Availability, Publication: row.Publication, TotalCount: row.TotalCount, Metadata: row.Metadata}
 		return model.Upsert(ctx, exec, true,
 			[]string{models.NPCDeckColumns.NPCDeckID},
-			boil.Whitelist(models.NPCDeckColumns.SortName, models.NPCDeckColumns.Status, models.NPCDeckColumns.TotalCount, models.NPCDeckColumns.Metadata),
+			boil.Whitelist(models.NPCDeckColumns.SortName, models.NPCDeckColumns.Availability, models.NPCDeckColumns.Publication, models.NPCDeckColumns.TotalCount, models.NPCDeckColumns.Metadata),
 			boil.Infer(),
 		)
 	},

@@ -6,12 +6,14 @@ import "gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
-		TagTypes:    []domain.TagType{specTagType, lifecycleTagType, nameTagType, nameOwnerTagType},
+		TagTypes: []domain.TagType{
+			specTagType, lifecycleTagType, availabilityTagType, publicationTagType, nameTagType, nameOwnerTagType,
+		},
 		EventTypes: []domain.EventTypeDef{
 			{Name: registeredEventName, Decode: decodeNPCDeckRegisteredEvent},
 			{Name: cardCountsChangedEventName, Decode: decodeNPCDeckCardCountsChangedEvent},
 			{Name: publishedEventName, Decode: decodeNPCDeckPublishedEvent},
-			{Name: retiredEventName, Decode: decodeNPCDeckRetiredEvent},
+			{Name: availabilityChangedEventName, Decode: decodeNPCDeckAvailabilityChangedEvent},
 			{Name: deletedEventName, Decode: decodeNPCDeckDeletedEvent},
 			{Name: nameChangedEventName, Decode: decodeNPCDeckNameChangedEvent},
 		},

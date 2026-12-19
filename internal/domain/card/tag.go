@@ -7,10 +7,12 @@ import (
 )
 
 var (
-	specTagType      = domain.NewTagType("CardSpecTag")
-	lifecycleTagType = domain.NewTagType("CardLifecycleTag")
-	nameTagType      = domain.NewTagType("CardNameTag")
-	nameOwnerTagType = domain.NewTagType("CardNameOwnerTag")
+	specTagType         = domain.NewTagType("CardSpecTag")
+	lifecycleTagType    = domain.NewTagType("CardLifecycleTag")
+	availabilityTagType = domain.NewTagType("CardAvailabilityTag")
+	publicationTagType  = domain.NewTagType("CardPublicationTag")
+	nameTagType         = domain.NewTagType("CardNameTag")
+	nameOwnerTagType    = domain.NewTagType("CardNameOwnerTag")
 )
 
 // カード 1 枚の性能（コスト・希少度・種類ごとの性能）の判断の境界。種類（クリーチャー・アイテム・スペル）によらない。
@@ -19,9 +21,19 @@ func SpecTag(cardID ID) domain.Tag {
 	return domain.NewTag(specTagType, domain.NewTagValue(strconv.FormatInt(cardID.Int64(), 10)))
 }
 
-// カード 1 枚のライフサイクルの状態（準備中・公開中・使用不可）の判断の境界
+// カード 1 枚のライフサイクルの状態（登録・削除）のタグ
 func LifecycleTag(cardID ID) domain.Tag {
 	return domain.NewTag(lifecycleTagType, domain.NewTagValue(strconv.FormatInt(cardID.Int64(), 10)))
+}
+
+// カード 1 枚の使用可否のタグ。ライフサイクルと分けるのは、使用可否を変えても編集の画面を古くしないため（core#231）
+func AvailabilityTag(cardID ID) domain.Tag {
+	return domain.NewTag(availabilityTagType, domain.NewTagValue(strconv.FormatInt(cardID.Int64(), 10)))
+}
+
+// カード 1 枚の公開のタグ。書くのは公開だけ。ほかの面と分けるのは、公開は何度もするので、そのたびに編集の画面を古くしないため（core#231）
+func PublicationTag(cardID ID) domain.Tag {
+	return domain.NewTag(publicationTagType, domain.NewTagValue(strconv.FormatInt(cardID.Int64(), 10)))
 }
 
 // 名前の名簿のうち、1 つの名前の判断の境界。種類をまたいで 1 つの名簿にする（クリーチャーとアイテムで同じ名前を使えない）。
@@ -36,8 +48,8 @@ func NameOwnerTag(cardID ID) domain.Tag {
 	return domain.NewTag(nameOwnerTagType, domain.NewTagValue(strconv.FormatInt(cardID.Int64(), 10)))
 }
 
-// 登録の revision のタグ。登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書くライフサイクル・性能・
-// 名前の持ち主）を revision のタグにそろえる。名前のタグはほかのカードのイベントも載るので参照のタグ
+// 登録の revision のタグ。登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書くライフサイクル・使用可否・
+// 性能・名前の持ち主）を revision のタグにそろえる。名前のタグはほかのカードのイベントも載るので参照のタグ
 func registrationRevisionTags(cardID ID) []domain.Tag {
-	return []domain.Tag{LifecycleTag(cardID), SpecTag(cardID), NameOwnerTag(cardID)}
+	return []domain.Tag{LifecycleTag(cardID), AvailabilityTag(cardID), SpecTag(cardID), NameOwnerTag(cardID)}
 }

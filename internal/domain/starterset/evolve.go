@@ -1,14 +1,12 @@
 package starterset
 
 import (
-	"slices"
-
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
-// ライフサイクルの状態。保存済みのイベントを信じて当てるだけで、並び（登録の前の公開・削除の後のイベント）は確かめない
+// ライフサイクルの状態。保存済みのイベントを信じて当てるだけで、並び（削除の後のイベント）は確かめない
 // （壊れたイベントを出させないのは Decide）。エラーにするのは、ライフサイクルのタグに来るはずのない種類のイベント（コードの誤り）だけ。
-// このスターターセットのライフサイクルのタグを持つイベントだけを当てる（公開の枠のタグで読むと、ほかのスターターセットの公開・使用不可も並ぶため）
 func EvolveLifecycle(starterSetID ID, events []domain.RecordedEvent) (Lifecycle, error) {
 	var lifecycle Lifecycle = Unregistered{}
 	tag := LifecycleTag(starterSetID)
@@ -18,11 +16,7 @@ func EvolveLifecycle(starterSetID ID, events []domain.RecordedEvent) (Lifecycle,
 		}
 		switch recorded.Event.(type) {
 		case *RegisteredEvent:
-			lifecycle = Registered{Status: StatusDraft}
-		case *PublishedEvent:
-			lifecycle = Registered{Status: StatusPublished}
-		case *RetiredEvent:
-			lifecycle = Registered{Status: StatusRetired}
+			lifecycle = Registered{}
 		case *DeletedEvent:
 			lifecycle = Deleted{}
 		default:
@@ -32,9 +26,47 @@ func EvolveLifecycle(starterSetID ID, events []domain.RecordedEvent) (Lifecycle,
 	return lifecycle, nil
 }
 
+// 使用可否。登録していなければ使用不可（有るかはライフサイクルで見る）。参照する側の判断も読む
+func EvolveAvailability(starterSetID ID, events []domain.RecordedEvent) (master.Availability, error) {
+	availability := master.AvailabilityUnavailable
+	tag := AvailabilityTag(starterSetID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch e := recorded.Event.(type) {
+		case *RegisteredEvent:
+			availability = master.AvailabilityAvailable
+		case *AvailabilityChangedEvent:
+			availability = e.Availability
+		default:
+			return "", ErrInvalidStarterSetState
+		}
+	}
+	return availability, nil
+}
+
+// 公開したことがあるか。参照する側の判断も読む
+func EvolvePublished(starterSetID ID, events []domain.RecordedEvent) (bool, error) {
+	published := false
+	tag := PublicationTag(starterSetID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch recorded.Event.(type) {
+		case *PublishedEvent:
+			published = true
+		default:
+			return false, ErrInvalidStarterSetState
+		}
+	}
+	return published, nil
+}
+
 // 1 つのスターターセットの今の名前。持ち主のタグを持つイベントだけを当てる。登録していなければ空（有るかはライフサイクルで見る）。
 // 削除した後も、手放した名前のまま返す
-func evolveCurrentName(starterSetID ID, events []domain.RecordedEvent) (Name, error) {
+func EvolveCurrentName(starterSetID ID, events []domain.RecordedEvent) (Name, error) {
 	var current Name
 	tag := NameOwnerTag(starterSetID)
 	for _, recorded := range events {
@@ -83,32 +115,4 @@ func evolveNameUse(name Name, events []domain.RecordedEvent) (ID, bool, error) {
 		}
 	}
 	return user, used, nil
-}
-
-// 公開の枠のタグを持つイベントを順に当てて、今公開中のスターターセットを作る（すべてのスターターセットの公開・使用不可が並ぶ）。
-// 公開の枠のタグに来るのは公開・使用不可だけなので、公開中のセットの公開・公開していないセットの使用不可が並ぶのは壊れた記録
-// （公開中にもう一度公開するときはイベントを作らない）
-func evolvePublished(events []domain.RecordedEvent) ([]ID, error) {
-	var published []ID
-	tag := PublicationTag()
-	for _, recorded := range events {
-		if !recorded.HasTag(tag) {
-			continue
-		}
-		switch e := recorded.Event.(type) {
-		case *PublishedEvent:
-			if slices.Contains(published, e.StarterSetID) {
-				return nil, ErrInvalidStarterSetPublicationState
-			}
-			published = append(slices.Clone(published), e.StarterSetID)
-		case *RetiredEvent:
-			if !slices.Contains(published, e.StarterSetID) {
-				return nil, ErrInvalidStarterSetPublicationState
-			}
-			published = slices.DeleteFunc(slices.Clone(published), func(id ID) bool { return id == e.StarterSetID })
-		default:
-			return nil, ErrInvalidStarterSetPublicationState
-		}
-	}
-	return published, nil
 }

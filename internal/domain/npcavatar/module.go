@@ -7,7 +7,7 @@ func Types() domain.ModuleTypes {
 	return domain.ModuleTypes{
 		EntityTypes: []domain.EntityType{entityType},
 		TagTypes: []domain.TagType{
-			decksSpecTagType, mindsetsSpecTagType, lifecycleTagType,
+			decksSpecTagType, mindsetsSpecTagType, lifecycleTagType, availabilityTagType, publicationTagType,
 			nameTagType, nameOwnerTagType,
 		},
 		EventTypes: []domain.EventTypeDef{
@@ -17,7 +17,7 @@ func Types() domain.ModuleTypes {
 			{Name: mindsetsUnassignedEventName, Decode: decodeNPCAvatarMindsetsUnassignedEvent},
 			{Name: mindsetsAssignedEventName, Decode: decodeNPCAvatarMindsetsAssignedEvent},
 			{Name: publishedEventName, Decode: decodeNPCAvatarPublishedEvent},
-			{Name: retiredEventName, Decode: decodeNPCAvatarRetiredEvent},
+			{Name: availabilityChangedEventName, Decode: decodeNPCAvatarAvailabilityChangedEvent},
 			{Name: deletedEventName, Decode: decodeNPCAvatarDeletedEvent},
 			{Name: nameChangedEventName, Decode: decodeNPCAvatarNameChangedEvent},
 		},

@@ -24,23 +24,22 @@ func renameCard(t *testing.T, token string, id, revision any, name string) map[s
 	return client.Data(t, token, renameCardMutation, map[string]any{"input": map[string]any{"id": id, "revision": revision, "name": name}}, "renameCard")
 }
 
-// どの状態のカードでも名前を変えられ、詳細は変えた名前と revision になる
-func TestRenameCard_RenamesCardOfAnyStatusAfterProjected(t *testing.T) {
+// 公開した後のカードでも名前を変えられ、詳細は変えた名前と revision になる
+func TestRenameCard_RenamesUnpublishedAndPublishedCardsAfterProjected(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
-	draft := registerCreature(t, token, "ドラゴン-"+id)["creature"].(map[string]any)
-	published := registerItem(t, token, "ポーション-"+id)["item"].(map[string]any)
-	publishedRevision := publishCard(t, token, published["id"], published["revision"])["revision"]
+	unpublished := registerCreature(t, token, "ドラゴン-"+id)["creature"].(map[string]any)
+	published := requirePublished(t, token, "CARD", registerItem(t, token, "ポーション-"+id)["item"].(map[string]any))
 
-	renamedDraft := renameCard(t, token, draft["id"], draft["revision"], "ワイバーン-"+id)
-	renamedPublished := renameCard(t, token, published["id"], publishedRevision, "エリクサー-"+id)
+	renamedUnpublished := renameCard(t, token, unpublished["id"], unpublished["revision"], "ワイバーン-"+id)
+	renamedPublished := renameCard(t, token, published["id"], published["revision"], "エリクサー-"+id)
 
-	require.Equal(t, "RenameCardSuccess", renamedDraft["__typename"])
+	require.Equal(t, "RenameCardSuccess", renamedUnpublished["__typename"])
 	require.Equal(t, "RenameCardSuccess", renamedPublished["__typename"])
 	want := map[any][2]any{
-		draft["id"]:     {"ワイバーン-" + id, renamedDraft["revision"]},
-		published["id"]: {"エリクサー-" + id, renamedPublished["revision"]},
+		unpublished["id"]: {"ワイバーン-" + id, renamedUnpublished["revision"]},
+		published["id"]:   {"エリクサー-" + id, renamedPublished["revision"]},
 	}
 	testhelper.Eventually(t, func(c *assert.CollectT) {
 		for cardID, nameAndRevision := range want {

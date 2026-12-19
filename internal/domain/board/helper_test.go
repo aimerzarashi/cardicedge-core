@@ -11,6 +11,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -116,16 +117,18 @@ func (f fixture) draft(t *testing.T) []domain.Event {
 	return f.register(t, "草原")
 }
 
-func (f fixture) published(t *testing.T) []domain.Event {
+// 使用可で公開できる記録（richLayout と publishedRules に変えた後）
+func (f fixture) publishable(t *testing.T) []domain.Event {
 	t.Helper()
 	history := f.draft(t)
-	return then(history, f.publish(t, history...))
+	history = then(history, f.changeLayout(t, richLayout(t), history...))
+	return then(history, f.changeDefaultRules(t, publishedRules(t), history...))
 }
 
-func (f fixture) retired(t *testing.T) []domain.Event {
+func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
-	history := f.published(t)
-	return then(history, f.retire(t, history...))
+	history := f.publishable(t)
+	return then(history, f.publish(t, history...))
 }
 
 // 削除した後の記録
@@ -136,7 +139,7 @@ func (f fixture) deleted(t *testing.T) []domain.Event {
 }
 
 func (f fixture) publishCommand() board.PublishCommand {
-	return board.PublishCommand{BoardID: f.id, PublishedByOperatorID: f.operatorID}
+	return board.PublishCommand{BoardID: f.id, SizeRange: f.rules, PublishedByOperatorID: f.operatorID}
 }
 
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
@@ -144,13 +147,35 @@ func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	return decide(t, f.publishCommand(), history...)
 }
 
-func (f fixture) retireCommand() board.RetireCommand {
-	return board.RetireCommand{BoardID: f.id, RetiredByOperatorID: f.operatorID}
+// 公開のイベントの期待値。中身は引数で渡し、公開のコマンドが持ち出す項目をすべて比べる
+func (f fixture) snapshot(t *testing.T, availability master.Availability, layout board.Layout, rules board.DefaultRules) *board.PublishedEvent {
+	t.Helper()
+	return &board.PublishedEvent{
+		EventMeta:             domain.NewEventMeta(changedAt),
+		BoardID:               f.id,
+		Name:                  boardtest.Name(t, "草原"),
+		Availability:          availability,
+		Size:                  layout.Size(),
+		Tiles:                 layout.Tiles(),
+		Connections:           layout.Connections(),
+		Pairs:                 layout.Pairs(),
+		DefaultRules:          rules,
+		PublishedByOperatorID: f.operatorID,
+	}
 }
 
-func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
+func (f fixture) changeAvailabilityCommand(availability master.Availability) board.ChangeAvailabilityCommand {
+	return board.ChangeAvailabilityCommand{BoardID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID}
+}
+
+func (f fixture) changeAvailability(t *testing.T, availability master.Availability, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, f.retireCommand(), history...)
+	return decide(t, f.changeAvailabilityCommand(availability), history...)
+}
+
+func (f fixture) availability(t *testing.T, history ...domain.Event) master.Availability {
+	t.Helper()
+	return evolve(t, f.changeAvailabilityCommand(master.AvailabilityAvailable), history...).Availability
 }
 
 func (f fixture) deleteCommand() board.DeleteCommand {
@@ -197,15 +222,6 @@ func (f fixture) withLayout(t *testing.T, layout board.Layout) []domain.Event {
 	return then(history, f.changeLayout(t, layout, history...))
 }
 
-func (f fixture) status(t *testing.T, history ...domain.Event) board.Status {
-	t.Helper()
-	lifecycle, err := board.EvolveLifecycle(f.id, recordedEvents(history...))
-	require.NoError(t, err)
-	registered, ok := lifecycle.(board.Registered)
-	require.True(t, ok)
-	return registered.Status
-}
-
 func (f fixture) layout(t *testing.T, history ...domain.Event) board.Layout {
 	t.Helper()
 	return evolve(t, f.changeLayoutCommand(board.EmptyLayout(boardtest.Size(t, 1, 1))), history...).Layout
@@ -222,6 +238,24 @@ func lineLayout(t *testing.T) board.Layout {
 	return boardtest.Layout(t, boardtest.Size(t, 3, 3),
 		[]board.Tile{boardtest.Tile(t, 0, 0, "base", ""), boardtest.Tile(t, 1, 0, "land", "fire"), boardtest.Tile(t, 2, 0, "checkpoint", "")},
 		[]board.Connection{boardtest.Connection(t, 0, 0, 1, 0), boardtest.Connection(t, 1, 0, 2, 0)})
+}
+
+// 公開の中身の全項目（マス・つながり・対）を持つ 4×2。対の端は、つながりでなく対で拠点から行ける
+func richLayout(t *testing.T) board.Layout {
+	t.Helper()
+	return boardtest.Layout(t, boardtest.Size(t, 4, 2),
+		[]board.Tile{
+			boardtest.Tile(t, 0, 0, "base", ""), boardtest.Tile(t, 1, 0, "land", "fire"), boardtest.Tile(t, 2, 0, "checkpoint", ""),
+			boardtest.Tile(t, 3, 0, "warp", ""), boardtest.Tile(t, 3, 1, "warp", ""),
+		},
+		[]board.Connection{boardtest.Connection(t, 0, 0, 1, 0), boardtest.Connection(t, 1, 0, 2, 0), boardtest.Connection(t, 2, 0, 3, 0)},
+		boardtest.Pair(t, 3, 0, 3, 1))
+}
+
+// 登録の直後と違う既定のルール（公開の中身が、登録の値でなく変えた後の値であることを確かめるため）
+func publishedRules(t *testing.T) board.DefaultRules {
+	t.Helper()
+	return boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40)
 }
 
 func initialDefaultRules(t *testing.T) board.DefaultRules {

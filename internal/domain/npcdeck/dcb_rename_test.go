@@ -9,7 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck/npcdecktest"
 )
 
-// 名前を変えると、前の名前は手放され、ほかの NPC のデッキが使える
+// 名前を変えると、前の名前は手放され、ほかのNPC のデッキが使える
 func TestDecideRename_ReleasesThePreviousName(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)

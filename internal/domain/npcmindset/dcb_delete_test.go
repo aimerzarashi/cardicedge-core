@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
 )
@@ -62,11 +63,14 @@ func TestDecideDelete_ComparesTheWeightsPositions(t *testing.T) {
 	require.Equal(t, int64(3), position)
 }
 
-// 公開したものは NPC のアバターから使われうるため、準備中だけ消せる
-func TestDecideDelete_RejectsNotDraft(t *testing.T) {
+// 公開したことがあるものは NPC のアバターから使われうるため、使用不可にしても消せない
+func TestDecideDelete_RejectsAfterPublished(t *testing.T) {
 	tests := map[string]func(f fixture, t *testing.T) []domain.Event{
 		"published": fixture.published,
-		"retired":   fixture.retired,
+		"unavailable_after_published": func(f fixture, t *testing.T) []domain.Event {
+			history := f.published(t)
+			return then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
+		},
 	}
 	for name, history := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -74,9 +78,21 @@ func TestDecideDelete_RejectsNotDraft(t *testing.T) {
 
 			err := decideError(t, f.deleteCommand(), history(f, t)...)
 
-			require.ErrorIs(t, err, npcmindset.ErrNotDraft)
+			require.ErrorIs(t, err, npcmindset.ErrAlreadyPublished)
 		})
 	}
+}
+
+// 削除は、使用可否と重み 2 つのタグも読んで、画面が見た後に変わっていれば断る。公開のタグは読むだけで、画面の revision と比べない
+func TestDeleteCommand_ReadsTheSpecAndAvailabilityTagsToo(t *testing.T) {
+	f := newFixture(t)
+	command := f.deleteCommand()
+
+	require.ElementsMatch(t, []domain.Tag{
+		npcmindset.LifecycleTag(f.id), npcmindset.AvailabilityTag(f.id), npcmindset.NameOwnerTag(f.id),
+		npcmindset.ActionWeightsSpecTag(f.id), npcmindset.CriterionWeightsSpecTag(f.id),
+	}, command.RevisionTags())
+	require.Equal(t, []domain.Tag{npcmindset.PublicationTag(f.id)}, command.ReferenceTags())
 }
 
 func TestDecideDelete_RejectsUnregisteredAndDeleted(t *testing.T) {

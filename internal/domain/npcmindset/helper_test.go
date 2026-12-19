@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/matchaction"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
@@ -111,16 +112,18 @@ func (f fixture) draft(t *testing.T) []domain.Event {
 	return f.register(t, "バランス")
 }
 
-func (f fixture) published(t *testing.T) []domain.Event {
+// 登録の直後と違う重み（公開の中身が、登録の値でなく変えた後の値であることを確かめるため）にした記録
+func (f fixture) publishable(t *testing.T) []domain.Event {
 	t.Helper()
 	history := f.draft(t)
-	return then(history, f.publish(t, history...))
+	history = then(history, f.setActionWeights(t, aggressiveActionWeights(t), history...))
+	return then(history, f.setCriterionWeights(t, aggressiveCriterionWeights(t), history...))
 }
 
-func (f fixture) retired(t *testing.T) []domain.Event {
+func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
-	history := f.published(t)
-	return then(history, f.retire(t, history...))
+	history := f.publishable(t)
+	return then(history, f.publish(t, history...))
 }
 
 // 削除した後の記録
@@ -139,13 +142,36 @@ func (f fixture) publishCommand() npcmindset.PublishCommand {
 	return npcmindset.PublishCommand{NPCMindsetID: f.id, PublishedByOperatorID: f.operatorID}
 }
 
-func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
+// 公開のイベントの期待値。重みは変えた後の値を渡す
+func (f fixture) snapshot(
+	t *testing.T, availability master.Availability, actionWeights npcmindset.ActionWeights, criterionWeights npcmindset.CriterionWeights,
+) *npcmindset.PublishedEvent {
 	t.Helper()
-	return decide(t, f.retireCommand(), history...)
+	return &npcmindset.PublishedEvent{
+		EventMeta:             domain.NewEventMeta(changedAt),
+		NPCMindsetID:          f.id,
+		Name:                  npcmindsettest.Name(t, "バランス"),
+		Availability:          availability,
+		ActionWeights:         actionWeights,
+		CriterionWeights:      criterionWeights,
+		PublishedByOperatorID: f.operatorID,
+	}
 }
 
-func (f fixture) retireCommand() npcmindset.RetireCommand {
-	return npcmindset.RetireCommand{NPCMindsetID: f.id, RetiredByOperatorID: f.operatorID}
+func (f fixture) changeAvailability(t *testing.T, availability master.Availability, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, f.changeAvailabilityCommand(availability), history...)
+}
+
+func (f fixture) changeAvailabilityCommand(availability master.Availability) npcmindset.ChangeAvailabilityCommand {
+	return npcmindset.ChangeAvailabilityCommand{
+		NPCMindsetID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID,
+	}
+}
+
+func (f fixture) availability(t *testing.T, history ...domain.Event) master.Availability {
+	t.Helper()
+	return evolve(t, f.changeAvailabilityCommand(master.AvailabilityAvailable), history...).Availability
 }
 
 func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
@@ -195,15 +221,6 @@ func (f fixture) setCriterionWeightsCommand(
 	return npcmindset.SetCriterionWeightsCommand{
 		NPCMindsetID: f.id, CriterionWeights: weights, ChangedByOperatorID: f.operatorID,
 	}
-}
-
-func (f fixture) status(t *testing.T, history ...domain.Event) npcmindset.Status {
-	t.Helper()
-	lifecycle, err := npcmindset.EvolveLifecycle(f.id, recordedEvents(history...))
-	require.NoError(t, err)
-	registered, ok := lifecycle.(npcmindset.Registered)
-	require.True(t, ok)
-	return registered.Status
 }
 
 func (f fixture) actionWeights(t *testing.T, history ...domain.Event) npcmindset.ActionWeights {

@@ -44,6 +44,11 @@ type DirectiveRoot struct {
 }
 
 type ComplexityRoot struct {
+	AssignmentMissingProblem struct {
+		Kind    func(childComplexity int) int
+		Message func(childComplexity int) int
+	}
+
 	AttackModifierEffect struct {
 		Kind  func(childComplexity int) int
 		Value func(childComplexity int) int
@@ -72,21 +77,26 @@ type ComplexityRoot struct {
 	}
 
 	Board struct {
+		Availability    func(childComplexity int) int
 		Connections     func(childComplexity int) int
 		DefaultRules    func(childComplexity int) int
 		Height          func(childComplexity int) int
 		ID              func(childComplexity int) int
 		Name            func(childComplexity int) int
 		Pairs           func(childComplexity int) int
+		Publication     func(childComplexity int) int
 		PublishProblems func(childComplexity int) int
 		RegisteredAt    func(childComplexity int) int
 		Revision        func(childComplexity int) int
 		SizeRange       func(childComplexity int) int
-		Status          func(childComplexity int) int
 		TileCounts      func(childComplexity int) int
 		Tiles           func(childComplexity int) int
 		UpdatedAt       func(childComplexity int) int
 		Width           func(childComplexity int) int
+	}
+
+	BoardAlreadyPublishedError struct {
+		Message func(childComplexity int) int
 	}
 
 	BoardConnection struct {
@@ -114,10 +124,6 @@ type ComplexityRoot struct {
 		Message func(childComplexity int) int
 	}
 
-	BoardNotDraftError struct {
-		Message func(childComplexity int) int
-	}
-
 	BoardNotFoundError struct {
 		Message func(childComplexity int) int
 	}
@@ -125,6 +131,10 @@ type ComplexityRoot struct {
 	BoardPosition struct {
 		X func(childComplexity int) int
 		Y func(childComplexity int) int
+	}
+
+	BoardSizeOutOfRangeProblem struct {
+		Message func(childComplexity int) int
 	}
 
 	BoardSizeRange struct {
@@ -193,12 +203,22 @@ type ComplexityRoot struct {
 		Y func(childComplexity int) int
 	}
 
+	ChangeBoardAvailabilitySuccess struct {
+		ID       func(childComplexity int) int
+		Revision func(childComplexity int) int
+	}
+
 	ChangeBoardDefaultRulesSuccess struct {
 		ID       func(childComplexity int) int
 		Revision func(childComplexity int) int
 	}
 
 	ChangeBoardLayoutSuccess struct {
+		ID       func(childComplexity int) int
+		Revision func(childComplexity int) int
+	}
+
+	ChangeCardAvailabilitySuccess struct {
 		ID       func(childComplexity int) int
 		Revision func(childComplexity int) int
 	}
@@ -253,7 +273,32 @@ type ComplexityRoot struct {
 		Revision func(childComplexity int) int
 	}
 
+	ChangeNpcAvatarAvailabilitySuccess struct {
+		ID       func(childComplexity int) int
+		Revision func(childComplexity int) int
+	}
+
+	ChangeNpcDeckAvailabilitySuccess struct {
+		ID       func(childComplexity int) int
+		Revision func(childComplexity int) int
+	}
+
+	ChangeNpcMindsetAvailabilitySuccess struct {
+		ID       func(childComplexity int) int
+		Revision func(childComplexity int) int
+	}
+
+	ChangePresetDeckAvailabilitySuccess struct {
+		ID       func(childComplexity int) int
+		Revision func(childComplexity int) int
+	}
+
 	ChangeSpellEffectSuccess struct {
+		ID       func(childComplexity int) int
+		Revision func(childComplexity int) int
+	}
+
+	ChangeStarterSetAvailabilitySuccess struct {
 		ID       func(childComplexity int) int
 		Revision func(childComplexity int) int
 	}
@@ -275,6 +320,7 @@ type ComplexityRoot struct {
 	Creature struct {
 		AllowedEffectKinds    func(childComplexity int) int
 		Attack                func(childComplexity int) int
+		Availability          func(childComplexity int) int
 		Cost                  func(childComplexity int) int
 		Effects               func(childComplexity int) int
 		Elements              func(childComplexity int) int
@@ -283,10 +329,10 @@ type ComplexityRoot struct {
 		ItemRestrictions      func(childComplexity int) int
 		Name                  func(childComplexity int) int
 		PlacementRestrictions func(childComplexity int) int
+		Publication           func(childComplexity int) int
 		Rarity                func(childComplexity int) int
 		RegisteredAt          func(childComplexity int) int
 		Revision              func(childComplexity int) int
-		Status                func(childComplexity int) int
 		UpdatedAt             func(childComplexity int) int
 	}
 
@@ -297,6 +343,18 @@ type ComplexityRoot struct {
 	DeckCard struct {
 		Card  func(childComplexity int) int
 		Count func(childComplexity int) int
+	}
+
+	DeckCardDuplicatesExceededProblem struct {
+		Cards    func(childComplexity int) int
+		MaxCount func(childComplexity int) int
+		Message  func(childComplexity int) int
+	}
+
+	DeckTotalCardCountMismatchedProblem struct {
+		Message       func(childComplexity int) int
+		RequiredCount func(childComplexity int) int
+		TotalCount    func(childComplexity int) int
 	}
 
 	DeleteBoardSuccess struct {
@@ -492,45 +550,18 @@ type ComplexityRoot struct {
 		Minimum func(childComplexity int) int
 	}
 
-	InvalidBoardStatusTransitionError struct {
-		Message func(childComplexity int) int
-	}
-
-	InvalidCardStatusTransitionError struct {
-		Message func(childComplexity int) int
-	}
-
-	InvalidNpcAvatarStatusTransitionError struct {
-		Message func(childComplexity int) int
-	}
-
-	InvalidNpcDeckStatusTransitionError struct {
-		Message func(childComplexity int) int
-	}
-
-	InvalidNpcMindsetStatusTransitionError struct {
-		Message func(childComplexity int) int
-	}
-
-	InvalidPresetDeckStatusTransitionError struct {
-		Message func(childComplexity int) int
-	}
-
-	InvalidStarterSetStatusTransitionError struct {
-		Message func(childComplexity int) int
-	}
-
 	Item struct {
 		AllowedEffectKinds func(childComplexity int) int
+		Availability       func(childComplexity int) int
 		Category           func(childComplexity int) int
 		Cost               func(childComplexity int) int
 		Effects            func(childComplexity int) int
 		ID                 func(childComplexity int) int
 		Name               func(childComplexity int) int
+		Publication        func(childComplexity int) int
 		Rarity             func(childComplexity int) int
 		RegisteredAt       func(childComplexity int) int
 		Revision           func(childComplexity int) int
-		Status             func(childComplexity int) int
 		UpdatedAt          func(childComplexity int) int
 	}
 
@@ -544,14 +575,34 @@ type ComplexityRoot struct {
 		Y       func(childComplexity int) int
 	}
 
+	MasterNotFoundError struct {
+		Message func(childComplexity int) int
+	}
+
+	MasterPublishRefused struct {
+		Problems func(childComplexity int) int
+	}
+
+	MasterPublished struct {
+		Revision func(childComplexity int) int
+	}
+
+	MasterReference struct {
+		ID   func(childComplexity int) int
+		Kind func(childComplexity int) int
+		Name func(childComplexity int) int
+	}
+
 	MultipleDiceSpellEffect struct {
 		Count func(childComplexity int) int
 		Turns func(childComplexity int) int
 	}
 
 	Mutation struct {
+		ChangeBoardAvailability        func(childComplexity int, input model.ChangeBoardAvailabilityInput) int
 		ChangeBoardDefaultRules        func(childComplexity int, input model.ChangeBoardDefaultRulesInput) int
 		ChangeBoardLayout              func(childComplexity int, input model.ChangeBoardLayoutInput) int
+		ChangeCardAvailability         func(childComplexity int, input model.ChangeCardAvailabilityInput) int
 		ChangeCardCost                 func(childComplexity int, input model.ChangeCardCostInput) int
 		ChangeCardRarity               func(childComplexity int, input model.ChangeCardRarityInput) int
 		ChangeCreatureEffects          func(childComplexity int, input model.ChangeCreatureEffectsInput) int
@@ -562,7 +613,12 @@ type ComplexityRoot struct {
 		ChangeGameRulePlayerSpec       func(childComplexity int, input model.ChangeGameRulePlayerSpecInput) int
 		ChangeItemCategory             func(childComplexity int, input model.ChangeItemCategoryInput) int
 		ChangeItemEffects              func(childComplexity int, input model.ChangeItemEffectsInput) int
+		ChangeNpcAvatarAvailability    func(childComplexity int, input model.ChangeNpcAvatarAvailabilityInput) int
+		ChangeNpcDeckAvailability      func(childComplexity int, input model.ChangeNpcDeckAvailabilityInput) int
+		ChangeNpcMindsetAvailability   func(childComplexity int, input model.ChangeNpcMindsetAvailabilityInput) int
+		ChangePresetDeckAvailability   func(childComplexity int, input model.ChangePresetDeckAvailabilityInput) int
 		ChangeSpellEffect              func(childComplexity int, input model.ChangeSpellEffectInput) int
+		ChangeStarterSetAvailability   func(childComplexity int, input model.ChangeStarterSetAvailabilityInput) int
 		ChangeStudioRuleBoardSpec      func(childComplexity int, input model.ChangeStudioRuleBoardSpecInput) int
 		DeleteBoard                    func(childComplexity int, input model.DeleteBoardInput) int
 		DeleteNpcAvatar                func(childComplexity int, input model.DeleteNpcAvatarInput) int
@@ -570,13 +626,7 @@ type ComplexityRoot struct {
 		DeleteNpcMindset               func(childComplexity int, input model.DeleteNpcMindsetInput) int
 		DeletePresetDeck               func(childComplexity int, input model.DeletePresetDeckInput) int
 		DeleteStarterSet               func(childComplexity int, input model.DeleteStarterSetInput) int
-		PublishBoard                   func(childComplexity int, input model.PublishBoardInput) int
-		PublishCard                    func(childComplexity int, input model.PublishCardInput) int
-		PublishNpcAvatar               func(childComplexity int, input model.PublishNpcAvatarInput) int
-		PublishNpcDeck                 func(childComplexity int, input model.PublishNpcDeckInput) int
-		PublishNpcMindset              func(childComplexity int, input model.PublishNpcMindsetInput) int
-		PublishPresetDeck              func(childComplexity int, input model.PublishPresetDeckInput) int
-		PublishStarterSet              func(childComplexity int, input model.PublishStarterSetInput) int
+		PublishMasters                 func(childComplexity int, input model.PublishMastersInput) int
 		RegisterBoard                  func(childComplexity int, input model.RegisterBoardInput) int
 		RegisterCreature               func(childComplexity int, input model.RegisterCreatureInput) int
 		RegisterGameRule               func(childComplexity int, input model.RegisterGameRuleInput) int
@@ -595,13 +645,6 @@ type ComplexityRoot struct {
 		RenameNpcMindset               func(childComplexity int, input model.RenameNpcMindsetInput) int
 		RenamePresetDeck               func(childComplexity int, input model.RenamePresetDeckInput) int
 		RenameStarterSet               func(childComplexity int, input model.RenameStarterSetInput) int
-		RetireBoard                    func(childComplexity int, input model.RetireBoardInput) int
-		RetireCard                     func(childComplexity int, input model.RetireCardInput) int
-		RetireNpcAvatar                func(childComplexity int, input model.RetireNpcAvatarInput) int
-		RetireNpcDeck                  func(childComplexity int, input model.RetireNpcDeckInput) int
-		RetireNpcMindset               func(childComplexity int, input model.RetireNpcMindsetInput) int
-		RetirePresetDeck               func(childComplexity int, input model.RetirePresetDeckInput) int
-		RetireStarterSet               func(childComplexity int, input model.RetireStarterSetInput) int
 		SetNpcAvatarDecks              func(childComplexity int, input model.SetNpcAvatarDecksInput) int
 		SetNpcAvatarMindsets           func(childComplexity int, input model.SetNpcAvatarMindsetsInput) int
 		SetNpcDeckCardCounts           func(childComplexity int, input model.SetNpcDeckCardCountsInput) int
@@ -618,14 +661,19 @@ type ComplexityRoot struct {
 	}
 
 	NpcAvatar struct {
+		Availability func(childComplexity int) int
 		Decks        func(childComplexity int) int
 		ID           func(childComplexity int) int
 		Mindsets     func(childComplexity int) int
 		Name         func(childComplexity int) int
+		Publication  func(childComplexity int) int
 		RegisteredAt func(childComplexity int) int
 		Revision     func(childComplexity int) int
-		Status       func(childComplexity int) int
 		UpdatedAt    func(childComplexity int) int
+	}
+
+	NpcAvatarAlreadyPublishedError struct {
+		Message func(childComplexity int) int
 	}
 
 	NpcAvatarConnection struct {
@@ -646,23 +694,24 @@ type ComplexityRoot struct {
 		Message func(childComplexity int) int
 	}
 
-	NpcAvatarNotDraftError struct {
-		Message func(childComplexity int) int
-	}
-
 	NpcAvatarNotFoundError struct {
 		Message func(childComplexity int) int
 	}
 
 	NpcDeck struct {
+		Availability func(childComplexity int) int
 		Cards        func(childComplexity int) int
 		ID           func(childComplexity int) int
 		Name         func(childComplexity int) int
+		Publication  func(childComplexity int) int
 		RegisteredAt func(childComplexity int) int
 		Revision     func(childComplexity int) int
-		Status       func(childComplexity int) int
 		TotalCount   func(childComplexity int) int
 		UpdatedAt    func(childComplexity int) int
+	}
+
+	NpcDeckAlreadyPublishedError struct {
+		Message func(childComplexity int) int
 	}
 
 	NpcDeckConnection struct {
@@ -683,28 +732,29 @@ type ComplexityRoot struct {
 		Message func(childComplexity int) int
 	}
 
-	NpcDeckNotDraftError struct {
-		Message func(childComplexity int) int
-	}
-
 	NpcDeckNotFoundError struct {
 		Message func(childComplexity int) int
 	}
 
 	NpcMindset struct {
 		ActionWeights    func(childComplexity int) int
+		Availability     func(childComplexity int) int
 		CriterionWeights func(childComplexity int) int
 		ID               func(childComplexity int) int
 		Name             func(childComplexity int) int
+		Publication      func(childComplexity int) int
 		RegisteredAt     func(childComplexity int) int
 		Revision         func(childComplexity int) int
-		Status           func(childComplexity int) int
 		UpdatedAt        func(childComplexity int) int
 	}
 
 	NpcMindsetActionWeight struct {
 		Action func(childComplexity int) int
 		Weight func(childComplexity int) int
+	}
+
+	NpcMindsetAlreadyPublishedError struct {
+		Message func(childComplexity int) int
 	}
 
 	NpcMindsetConnection struct {
@@ -727,10 +777,6 @@ type ComplexityRoot struct {
 	}
 
 	NpcMindsetNameAlreadyInUseError struct {
-		Message func(childComplexity int) int
-	}
-
-	NpcMindsetNotDraftError struct {
 		Message func(childComplexity int) int
 	}
 
@@ -790,14 +836,19 @@ type ComplexityRoot struct {
 	}
 
 	PresetDeck struct {
+		Availability func(childComplexity int) int
 		Cards        func(childComplexity int) int
 		ID           func(childComplexity int) int
 		Name         func(childComplexity int) int
+		Publication  func(childComplexity int) int
 		RegisteredAt func(childComplexity int) int
 		Revision     func(childComplexity int) int
-		Status       func(childComplexity int) int
 		TotalCount   func(childComplexity int) int
 		UpdatedAt    func(childComplexity int) int
+	}
+
+	PresetDeckAlreadyPublishedError struct {
+		Message func(childComplexity int) int
 	}
 
 	PresetDeckConnection struct {
@@ -818,10 +869,6 @@ type ComplexityRoot struct {
 		Message func(childComplexity int) int
 	}
 
-	PresetDeckNotDraftError struct {
-		Message func(childComplexity int) int
-	}
-
 	PresetDeckNotFoundError struct {
 		Message func(childComplexity int) int
 	}
@@ -831,63 +878,62 @@ type ComplexityRoot struct {
 		Y func(childComplexity int) int
 	}
 
-	PublishBoardSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
+	PublishCandidate struct {
+		Availability func(childComplexity int) int
+		ID           func(childComplexity int) int
+		Kind         func(childComplexity int) int
+		Name         func(childComplexity int) int
+		Publication  func(childComplexity int) int
+		Revision     func(childComplexity int) int
 	}
 
-	PublishCardSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
+	PublishCandidates struct {
+		Candidates func(childComplexity int) int
 	}
 
-	PublishNpcAvatarSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
+	PublishMasterResult struct {
+		ID      func(childComplexity int) int
+		Kind    func(childComplexity int) int
+		Outcome func(childComplexity int) int
 	}
 
-	PublishNpcDeckSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	PublishNpcMindsetSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	PublishPresetDeckSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	PublishStarterSetSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
+	PublishMastersSuccess struct {
+		Results func(childComplexity int) int
 	}
 
 	Query struct {
-		Board            func(childComplexity int, id uuid.UUID) int
-		Boards           func(childComplexity int, filter *model.BoardFilter, first *int, after *string) int
-		Card             func(childComplexity int, id uuid.UUID) int
-		Cards            func(childComplexity int, filter *model.CardFilter, first *int, after *string) int
-		CheckBoardLayout func(childComplexity int, input model.CheckBoardLayoutInput) int
-		GameRule         func(childComplexity int, id uuid.UUID) int
-		GameRules        func(childComplexity int, first *int, after *string) int
-		Me               func(childComplexity int) int
-		NpcAvatar        func(childComplexity int, id uuid.UUID) int
-		NpcAvatars       func(childComplexity int, filter *model.NpcAvatarFilter, first *int, after *string) int
-		NpcDeck          func(childComplexity int, id uuid.UUID) int
-		NpcDecks         func(childComplexity int, filter *model.NpcDeckFilter, first *int, after *string) int
-		NpcMindset       func(childComplexity int, id uuid.UUID) int
-		NpcMindsets      func(childComplexity int, filter *model.NpcMindsetFilter, first *int, after *string) int
-		Operators        func(childComplexity int, first *int, after *string) int
-		PresetDeck       func(childComplexity int, id uuid.UUID) int
-		PresetDecks      func(childComplexity int, filter *model.PresetDeckFilter, first *int, after *string) int
-		StarterSet       func(childComplexity int, id uuid.UUID) int
-		StarterSets      func(childComplexity int, filter *model.StarterSetFilter, first *int, after *string) int
-		StudioRule       func(childComplexity int, id uuid.UUID) int
-		StudioRules      func(childComplexity int, first *int, after *string) int
+		Board             func(childComplexity int, id uuid.UUID) int
+		Boards            func(childComplexity int, filter *model.BoardFilter, first *int, after *string) int
+		Card              func(childComplexity int, id uuid.UUID) int
+		Cards             func(childComplexity int, filter *model.CardFilter, first *int, after *string) int
+		CheckBoardLayout  func(childComplexity int, input model.CheckBoardLayoutInput) int
+		GameRule          func(childComplexity int, id uuid.UUID) int
+		GameRules         func(childComplexity int, first *int, after *string) int
+		Me                func(childComplexity int) int
+		NpcAvatar         func(childComplexity int, id uuid.UUID) int
+		NpcAvatars        func(childComplexity int, filter *model.NpcAvatarFilter, first *int, after *string) int
+		NpcDeck           func(childComplexity int, id uuid.UUID) int
+		NpcDecks          func(childComplexity int, filter *model.NpcDeckFilter, first *int, after *string) int
+		NpcMindset        func(childComplexity int, id uuid.UUID) int
+		NpcMindsets       func(childComplexity int, filter *model.NpcMindsetFilter, first *int, after *string) int
+		Operators         func(childComplexity int, first *int, after *string) int
+		PresetDeck        func(childComplexity int, id uuid.UUID) int
+		PresetDecks       func(childComplexity int, filter *model.PresetDeckFilter, first *int, after *string) int
+		PublishCandidates func(childComplexity int, filter *model.PublishCandidateFilter) int
+		StarterSet        func(childComplexity int, id uuid.UUID) int
+		StarterSets       func(childComplexity int, filter *model.StarterSetFilter, first *int, after *string) int
+		StudioRule        func(childComplexity int, id uuid.UUID) int
+		StudioRules       func(childComplexity int, first *int, after *string) int
+	}
+
+	ReferencesUnavailableProblem struct {
+		Message    func(childComplexity int) int
+		References func(childComplexity int) int
+	}
+
+	ReferencesUnpublishedProblem struct {
+		Message    func(childComplexity int) int
+		References func(childComplexity int) int
 	}
 
 	RegisterBoardSuccess struct {
@@ -977,41 +1023,6 @@ type ComplexityRoot struct {
 		Revision func(childComplexity int) int
 	}
 
-	RetireBoardSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	RetireCardSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	RetireNpcAvatarSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	RetireNpcDeckSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	RetireNpcMindsetSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	RetirePresetDeckSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
-	RetireStarterSetSuccess struct {
-		ID       func(childComplexity int) int
-		Revision func(childComplexity int) int
-	}
-
 	ReturnToHandOnDestructionEffect struct {
 		Destructions func(childComplexity int) int
 		Kind         func(childComplexity int) int
@@ -1077,27 +1088,37 @@ type ComplexityRoot struct {
 	}
 
 	Spell struct {
+		Availability func(childComplexity int) int
 		Cost         func(childComplexity int) int
 		Effect       func(childComplexity int) int
 		ID           func(childComplexity int) int
 		Name         func(childComplexity int) int
+		Publication  func(childComplexity int) int
 		Rarity       func(childComplexity int) int
 		RegisteredAt func(childComplexity int) int
 		Revision     func(childComplexity int) int
-		Status       func(childComplexity int) int
 		UpdatedAt    func(childComplexity int) int
 	}
 
+	SpellEffectMissingProblem struct {
+		Message func(childComplexity int) int
+	}
+
 	StarterSet struct {
+		Availability      func(childComplexity int) int
 		ID                func(childComplexity int) int
 		Name              func(childComplexity int) int
+		Publication       func(childComplexity int) int
 		RegisteredAt      func(childComplexity int) int
 		Revision          func(childComplexity int) int
-		Status            func(childComplexity int) int
 		UnlockBoards      func(childComplexity int) int
 		UnlockNpcAvatars  func(childComplexity int) int
 		UnlockPresetDecks func(childComplexity int) int
 		UpdatedAt         func(childComplexity int) int
+	}
+
+	StarterSetAlreadyPublishedError struct {
+		Message func(childComplexity int) int
 	}
 
 	StarterSetConnection struct {
@@ -1114,16 +1135,7 @@ type ComplexityRoot struct {
 		Node   func(childComplexity int) int
 	}
 
-	StarterSetLimitReachedError struct {
-		Max     func(childComplexity int) int
-		Message func(childComplexity int) int
-	}
-
 	StarterSetNameAlreadyInUseError struct {
-		Message func(childComplexity int) int
-	}
-
-	StarterSetNotDraftError struct {
 		Message func(childComplexity int) int
 	}
 
@@ -1212,13 +1224,11 @@ type MutationResolver interface {
 	ChangeBoardLayout(ctx context.Context, input model.ChangeBoardLayoutInput) (model.ChangeBoardLayoutResult, error)
 	ChangeBoardDefaultRules(ctx context.Context, input model.ChangeBoardDefaultRulesInput) (model.ChangeBoardDefaultRulesResult, error)
 	DeleteBoard(ctx context.Context, input model.DeleteBoardInput) (model.DeleteBoardResult, error)
-	PublishBoard(ctx context.Context, input model.PublishBoardInput) (model.PublishBoardResult, error)
-	RetireBoard(ctx context.Context, input model.RetireBoardInput) (model.RetireBoardResult, error)
+	ChangeBoardAvailability(ctx context.Context, input model.ChangeBoardAvailabilityInput) (model.ChangeBoardAvailabilityResult, error)
 	ChangeCardCost(ctx context.Context, input model.ChangeCardCostInput) (model.ChangeCardCostResult, error)
 	RenameCard(ctx context.Context, input model.RenameCardInput) (model.RenameCardResult, error)
 	ChangeCardRarity(ctx context.Context, input model.ChangeCardRarityInput) (model.ChangeCardRarityResult, error)
-	PublishCard(ctx context.Context, input model.PublishCardInput) (model.PublishCardResult, error)
-	RetireCard(ctx context.Context, input model.RetireCardInput) (model.RetireCardResult, error)
+	ChangeCardAvailability(ctx context.Context, input model.ChangeCardAvailabilityInput) (model.ChangeCardAvailabilityResult, error)
 	ChangeCreatureElements(ctx context.Context, input model.ChangeCreatureElementsInput) (model.ChangeCreatureElementsResult, error)
 	ChangeCreatureStats(ctx context.Context, input model.ChangeCreatureStatsInput) (model.ChangeCreatureStatsResult, error)
 	ChangeCreatureEffects(ctx context.Context, input model.ChangeCreatureEffectsInput) (model.ChangeCreatureEffectsResult, error)
@@ -1235,27 +1245,24 @@ type MutationResolver interface {
 	SetNpcAvatarDecks(ctx context.Context, input model.SetNpcAvatarDecksInput) (model.SetNpcAvatarDecksResult, error)
 	SetNpcAvatarMindsets(ctx context.Context, input model.SetNpcAvatarMindsetsInput) (model.SetNpcAvatarMindsetsResult, error)
 	DeleteNpcAvatar(ctx context.Context, input model.DeleteNpcAvatarInput) (model.DeleteNpcAvatarResult, error)
-	PublishNpcAvatar(ctx context.Context, input model.PublishNpcAvatarInput) (model.PublishNpcAvatarResult, error)
-	RetireNpcAvatar(ctx context.Context, input model.RetireNpcAvatarInput) (model.RetireNpcAvatarResult, error)
+	ChangeNpcAvatarAvailability(ctx context.Context, input model.ChangeNpcAvatarAvailabilityInput) (model.ChangeNpcAvatarAvailabilityResult, error)
 	RegisterNpcDeck(ctx context.Context, input model.RegisterNpcDeckInput) (model.RegisterNpcDeckResult, error)
 	RenameNpcDeck(ctx context.Context, input model.RenameNpcDeckInput) (model.RenameNpcDeckResult, error)
 	SetNpcDeckCardCounts(ctx context.Context, input model.SetNpcDeckCardCountsInput) (model.SetNpcDeckCardCountsResult, error)
 	DeleteNpcDeck(ctx context.Context, input model.DeleteNpcDeckInput) (model.DeleteNpcDeckResult, error)
-	PublishNpcDeck(ctx context.Context, input model.PublishNpcDeckInput) (model.PublishNpcDeckResult, error)
-	RetireNpcDeck(ctx context.Context, input model.RetireNpcDeckInput) (model.RetireNpcDeckResult, error)
+	ChangeNpcDeckAvailability(ctx context.Context, input model.ChangeNpcDeckAvailabilityInput) (model.ChangeNpcDeckAvailabilityResult, error)
 	RegisterNpcMindset(ctx context.Context, input model.RegisterNpcMindsetInput) (model.RegisterNpcMindsetResult, error)
 	RenameNpcMindset(ctx context.Context, input model.RenameNpcMindsetInput) (model.RenameNpcMindsetResult, error)
 	SetNpcMindsetActionWeights(ctx context.Context, input model.SetNpcMindsetActionWeightsInput) (model.SetNpcMindsetActionWeightsResult, error)
 	SetNpcMindsetCriterionWeights(ctx context.Context, input model.SetNpcMindsetCriterionWeightsInput) (model.SetNpcMindsetCriterionWeightsResult, error)
 	DeleteNpcMindset(ctx context.Context, input model.DeleteNpcMindsetInput) (model.DeleteNpcMindsetResult, error)
-	PublishNpcMindset(ctx context.Context, input model.PublishNpcMindsetInput) (model.PublishNpcMindsetResult, error)
-	RetireNpcMindset(ctx context.Context, input model.RetireNpcMindsetInput) (model.RetireNpcMindsetResult, error)
+	ChangeNpcMindsetAvailability(ctx context.Context, input model.ChangeNpcMindsetAvailabilityInput) (model.ChangeNpcMindsetAvailabilityResult, error)
 	RegisterPresetDeck(ctx context.Context, input model.RegisterPresetDeckInput) (model.RegisterPresetDeckResult, error)
 	RenamePresetDeck(ctx context.Context, input model.RenamePresetDeckInput) (model.RenamePresetDeckResult, error)
 	SetPresetDeckCardCounts(ctx context.Context, input model.SetPresetDeckCardCountsInput) (model.SetPresetDeckCardCountsResult, error)
 	DeletePresetDeck(ctx context.Context, input model.DeletePresetDeckInput) (model.DeletePresetDeckResult, error)
-	PublishPresetDeck(ctx context.Context, input model.PublishPresetDeckInput) (model.PublishPresetDeckResult, error)
-	RetirePresetDeck(ctx context.Context, input model.RetirePresetDeckInput) (model.RetirePresetDeckResult, error)
+	ChangePresetDeckAvailability(ctx context.Context, input model.ChangePresetDeckAvailabilityInput) (model.ChangePresetDeckAvailabilityResult, error)
+	PublishMasters(ctx context.Context, input model.PublishMastersInput) (model.PublishMastersResult, error)
 	ChangeSpellEffect(ctx context.Context, input model.ChangeSpellEffectInput) (model.ChangeSpellEffectResult, error)
 	RegisterSpell(ctx context.Context, input model.RegisterSpellInput) (model.RegisterSpellResult, error)
 	RegisterStarterSet(ctx context.Context, input model.RegisterStarterSetInput) (model.RegisterStarterSetResult, error)
@@ -1264,8 +1271,7 @@ type MutationResolver interface {
 	SetStarterSetUnlockBoards(ctx context.Context, input model.SetStarterSetUnlockBoardsInput) (model.SetStarterSetUnlockBoardsResult, error)
 	SetStarterSetUnlockNpcAvatars(ctx context.Context, input model.SetStarterSetUnlockNpcAvatarsInput) (model.SetStarterSetUnlockNpcAvatarsResult, error)
 	DeleteStarterSet(ctx context.Context, input model.DeleteStarterSetInput) (model.DeleteStarterSetResult, error)
-	PublishStarterSet(ctx context.Context, input model.PublishStarterSetInput) (model.PublishStarterSetResult, error)
-	RetireStarterSet(ctx context.Context, input model.RetireStarterSetInput) (model.RetireStarterSetResult, error)
+	ChangeStarterSetAvailability(ctx context.Context, input model.ChangeStarterSetAvailabilityInput) (model.ChangeStarterSetAvailabilityResult, error)
 	RegisterStudioRule(ctx context.Context, input model.RegisterStudioRuleInput) (model.RegisterStudioRuleResult, error)
 	ChangeStudioRuleBoardSpec(ctx context.Context, input model.ChangeStudioRuleBoardSpecInput) (model.ChangeStudioRuleBoardSpecResult, error)
 }
@@ -1297,6 +1303,7 @@ type QueryResolver interface {
 	Operators(ctx context.Context, first *int, after *string) (model.OperatorsResult, error)
 	PresetDecks(ctx context.Context, filter *model.PresetDeckFilter, first *int, after *string) (model.PresetDecksResult, error)
 	PresetDeck(ctx context.Context, id uuid.UUID) (model.PresetDeckResult, error)
+	PublishCandidates(ctx context.Context, filter *model.PublishCandidateFilter) (model.PublishCandidatesResult, error)
 	StarterSets(ctx context.Context, filter *model.StarterSetFilter, first *int, after *string) (model.StarterSetsResult, error)
 	StarterSet(ctx context.Context, id uuid.UUID) (model.StarterSetResult, error)
 	StudioRules(ctx context.Context, first *int, after *string) (model.StudioRulesResult, error)
@@ -1325,6 +1332,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	ec := newExecutionContext(nil, e, nil)
 	_ = ec
 	switch typeName + "." + field {
+
+	case "AssignmentMissingProblem.kind":
+		if e.ComplexityRoot.AssignmentMissingProblem.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AssignmentMissingProblem.Kind(childComplexity), true
+	case "AssignmentMissingProblem.message":
+		if e.ComplexityRoot.AssignmentMissingProblem.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.AssignmentMissingProblem.Message(childComplexity), true
 
 	case "AttackModifierEffect.kind":
 		if e.ComplexityRoot.AttackModifierEffect.Kind == nil {
@@ -1403,6 +1423,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.BaseTile.Y(childComplexity), true
 
+	case "Board.availability":
+		if e.ComplexityRoot.Board.Availability == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Board.Availability(childComplexity), true
 	case "Board.connections":
 		if e.ComplexityRoot.Board.Connections == nil {
 			break
@@ -1439,6 +1465,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Board.Pairs(childComplexity), true
+	case "Board.publication":
+		if e.ComplexityRoot.Board.Publication == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Board.Publication(childComplexity), true
 	case "Board.publishProblems":
 		if e.ComplexityRoot.Board.PublishProblems == nil {
 			break
@@ -1463,12 +1495,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Board.SizeRange(childComplexity), true
-	case "Board.status":
-		if e.ComplexityRoot.Board.Status == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Board.Status(childComplexity), true
 	case "Board.tileCounts":
 		if e.ComplexityRoot.Board.TileCounts == nil {
 			break
@@ -1493,6 +1519,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Board.Width(childComplexity), true
+
+	case "BoardAlreadyPublishedError.message":
+		if e.ComplexityRoot.BoardAlreadyPublishedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BoardAlreadyPublishedError.Message(childComplexity), true
 
 	case "BoardConnection.a":
 		if e.ComplexityRoot.BoardConnection.A == nil {
@@ -1576,13 +1609,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.BoardNameAlreadyInUseError.Message(childComplexity), true
 
-	case "BoardNotDraftError.message":
-		if e.ComplexityRoot.BoardNotDraftError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.BoardNotDraftError.Message(childComplexity), true
-
 	case "BoardNotFoundError.message":
 		if e.ComplexityRoot.BoardNotFoundError.Message == nil {
 			break
@@ -1602,6 +1628,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.BoardPosition.Y(childComplexity), true
+
+	case "BoardSizeOutOfRangeProblem.message":
+		if e.ComplexityRoot.BoardSizeOutOfRangeProblem.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.BoardSizeOutOfRangeProblem.Message(childComplexity), true
 
 	case "BoardSizeRange.max":
 		if e.ComplexityRoot.BoardSizeRange.Max == nil {
@@ -1812,6 +1845,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.CardShopTile.Y(childComplexity), true
 
+	case "ChangeBoardAvailabilitySuccess.id":
+		if e.ComplexityRoot.ChangeBoardAvailabilitySuccess.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeBoardAvailabilitySuccess.ID(childComplexity), true
+	case "ChangeBoardAvailabilitySuccess.revision":
+		if e.ComplexityRoot.ChangeBoardAvailabilitySuccess.Revision == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeBoardAvailabilitySuccess.Revision(childComplexity), true
+
 	case "ChangeBoardDefaultRulesSuccess.id":
 		if e.ComplexityRoot.ChangeBoardDefaultRulesSuccess.ID == nil {
 			break
@@ -1837,6 +1883,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ChangeBoardLayoutSuccess.Revision(childComplexity), true
+
+	case "ChangeCardAvailabilitySuccess.id":
+		if e.ComplexityRoot.ChangeCardAvailabilitySuccess.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeCardAvailabilitySuccess.ID(childComplexity), true
+	case "ChangeCardAvailabilitySuccess.revision":
+		if e.ComplexityRoot.ChangeCardAvailabilitySuccess.Revision == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeCardAvailabilitySuccess.Revision(childComplexity), true
 
 	case "ChangeCardCostSuccess.id":
 		if e.ComplexityRoot.ChangeCardCostSuccess.ID == nil {
@@ -1968,6 +2027,58 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ChangeItemEffectsSuccess.Revision(childComplexity), true
 
+	case "ChangeNpcAvatarAvailabilitySuccess.id":
+		if e.ComplexityRoot.ChangeNpcAvatarAvailabilitySuccess.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeNpcAvatarAvailabilitySuccess.ID(childComplexity), true
+	case "ChangeNpcAvatarAvailabilitySuccess.revision":
+		if e.ComplexityRoot.ChangeNpcAvatarAvailabilitySuccess.Revision == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeNpcAvatarAvailabilitySuccess.Revision(childComplexity), true
+
+	case "ChangeNpcDeckAvailabilitySuccess.id":
+		if e.ComplexityRoot.ChangeNpcDeckAvailabilitySuccess.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeNpcDeckAvailabilitySuccess.ID(childComplexity), true
+	case "ChangeNpcDeckAvailabilitySuccess.revision":
+		if e.ComplexityRoot.ChangeNpcDeckAvailabilitySuccess.Revision == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeNpcDeckAvailabilitySuccess.Revision(childComplexity), true
+
+	case "ChangeNpcMindsetAvailabilitySuccess.id":
+		if e.ComplexityRoot.ChangeNpcMindsetAvailabilitySuccess.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeNpcMindsetAvailabilitySuccess.ID(childComplexity), true
+	case "ChangeNpcMindsetAvailabilitySuccess.revision":
+		if e.ComplexityRoot.ChangeNpcMindsetAvailabilitySuccess.Revision == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeNpcMindsetAvailabilitySuccess.Revision(childComplexity), true
+
+	case "ChangePresetDeckAvailabilitySuccess.id":
+		if e.ComplexityRoot.ChangePresetDeckAvailabilitySuccess.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangePresetDeckAvailabilitySuccess.ID(childComplexity), true
+	case "ChangePresetDeckAvailabilitySuccess.revision":
+		if e.ComplexityRoot.ChangePresetDeckAvailabilitySuccess.Revision == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangePresetDeckAvailabilitySuccess.Revision(childComplexity), true
+
 	case "ChangeSpellEffectSuccess.id":
 		if e.ComplexityRoot.ChangeSpellEffectSuccess.ID == nil {
 			break
@@ -1980,6 +2091,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ChangeSpellEffectSuccess.Revision(childComplexity), true
+
+	case "ChangeStarterSetAvailabilitySuccess.id":
+		if e.ComplexityRoot.ChangeStarterSetAvailabilitySuccess.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeStarterSetAvailabilitySuccess.ID(childComplexity), true
+	case "ChangeStarterSetAvailabilitySuccess.revision":
+		if e.ComplexityRoot.ChangeStarterSetAvailabilitySuccess.Revision == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ChangeStarterSetAvailabilitySuccess.Revision(childComplexity), true
 
 	case "ChangeStudioRuleBoardSpecSuccess.id":
 		if e.ComplexityRoot.ChangeStudioRuleBoardSpecSuccess.ID == nil {
@@ -2026,6 +2150,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Creature.Attack(childComplexity), true
+	case "Creature.availability":
+		if e.ComplexityRoot.Creature.Availability == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Creature.Availability(childComplexity), true
 	case "Creature.cost":
 		if e.ComplexityRoot.Creature.Cost == nil {
 			break
@@ -2074,6 +2204,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Creature.PlacementRestrictions(childComplexity), true
+	case "Creature.publication":
+		if e.ComplexityRoot.Creature.Publication == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Creature.Publication(childComplexity), true
 	case "Creature.rarity":
 		if e.ComplexityRoot.Creature.Rarity == nil {
 			break
@@ -2092,12 +2228,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Creature.Revision(childComplexity), true
-	case "Creature.status":
-		if e.ComplexityRoot.Creature.Status == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Creature.Status(childComplexity), true
 	case "Creature.updatedAt":
 		if e.ComplexityRoot.Creature.UpdatedAt == nil {
 			break
@@ -2124,6 +2254,44 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.DeckCard.Count(childComplexity), true
+
+	case "DeckCardDuplicatesExceededProblem.cards":
+		if e.ComplexityRoot.DeckCardDuplicatesExceededProblem.Cards == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DeckCardDuplicatesExceededProblem.Cards(childComplexity), true
+	case "DeckCardDuplicatesExceededProblem.maxCount":
+		if e.ComplexityRoot.DeckCardDuplicatesExceededProblem.MaxCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DeckCardDuplicatesExceededProblem.MaxCount(childComplexity), true
+	case "DeckCardDuplicatesExceededProblem.message":
+		if e.ComplexityRoot.DeckCardDuplicatesExceededProblem.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DeckCardDuplicatesExceededProblem.Message(childComplexity), true
+
+	case "DeckTotalCardCountMismatchedProblem.message":
+		if e.ComplexityRoot.DeckTotalCardCountMismatchedProblem.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DeckTotalCardCountMismatchedProblem.Message(childComplexity), true
+	case "DeckTotalCardCountMismatchedProblem.requiredCount":
+		if e.ComplexityRoot.DeckTotalCardCountMismatchedProblem.RequiredCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DeckTotalCardCountMismatchedProblem.RequiredCount(childComplexity), true
+	case "DeckTotalCardCountMismatchedProblem.totalCount":
+		if e.ComplexityRoot.DeckTotalCardCountMismatchedProblem.TotalCount == nil {
+			break
+		}
+
+		return e.ComplexityRoot.DeckTotalCardCountMismatchedProblem.TotalCount(childComplexity), true
 
 	case "DeleteBoardSuccess.id":
 		if e.ComplexityRoot.DeleteBoardSuccess.ID == nil {
@@ -2620,61 +2788,18 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.HitPointsOverrideEffect.Minimum(childComplexity), true
 
-	case "InvalidBoardStatusTransitionError.message":
-		if e.ComplexityRoot.InvalidBoardStatusTransitionError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.InvalidBoardStatusTransitionError.Message(childComplexity), true
-
-	case "InvalidCardStatusTransitionError.message":
-		if e.ComplexityRoot.InvalidCardStatusTransitionError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.InvalidCardStatusTransitionError.Message(childComplexity), true
-
-	case "InvalidNpcAvatarStatusTransitionError.message":
-		if e.ComplexityRoot.InvalidNpcAvatarStatusTransitionError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.InvalidNpcAvatarStatusTransitionError.Message(childComplexity), true
-
-	case "InvalidNpcDeckStatusTransitionError.message":
-		if e.ComplexityRoot.InvalidNpcDeckStatusTransitionError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.InvalidNpcDeckStatusTransitionError.Message(childComplexity), true
-
-	case "InvalidNpcMindsetStatusTransitionError.message":
-		if e.ComplexityRoot.InvalidNpcMindsetStatusTransitionError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.InvalidNpcMindsetStatusTransitionError.Message(childComplexity), true
-
-	case "InvalidPresetDeckStatusTransitionError.message":
-		if e.ComplexityRoot.InvalidPresetDeckStatusTransitionError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.InvalidPresetDeckStatusTransitionError.Message(childComplexity), true
-
-	case "InvalidStarterSetStatusTransitionError.message":
-		if e.ComplexityRoot.InvalidStarterSetStatusTransitionError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.InvalidStarterSetStatusTransitionError.Message(childComplexity), true
-
 	case "Item.allowedEffectKinds":
 		if e.ComplexityRoot.Item.AllowedEffectKinds == nil {
 			break
 		}
 
 		return e.ComplexityRoot.Item.AllowedEffectKinds(childComplexity), true
+	case "Item.availability":
+		if e.ComplexityRoot.Item.Availability == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Item.Availability(childComplexity), true
 	case "Item.category":
 		if e.ComplexityRoot.Item.Category == nil {
 			break
@@ -2705,6 +2830,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Item.Name(childComplexity), true
+	case "Item.publication":
+		if e.ComplexityRoot.Item.Publication == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Item.Publication(childComplexity), true
 	case "Item.rarity":
 		if e.ComplexityRoot.Item.Rarity == nil {
 			break
@@ -2723,12 +2854,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Item.Revision(childComplexity), true
-	case "Item.status":
-		if e.ComplexityRoot.Item.Status == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Item.Status(childComplexity), true
 	case "Item.updatedAt":
 		if e.ComplexityRoot.Item.UpdatedAt == nil {
 			break
@@ -2762,6 +2887,46 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.LandTile.Y(childComplexity), true
 
+	case "MasterNotFoundError.message":
+		if e.ComplexityRoot.MasterNotFoundError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MasterNotFoundError.Message(childComplexity), true
+
+	case "MasterPublishRefused.problems":
+		if e.ComplexityRoot.MasterPublishRefused.Problems == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MasterPublishRefused.Problems(childComplexity), true
+
+	case "MasterPublished.revision":
+		if e.ComplexityRoot.MasterPublished.Revision == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MasterPublished.Revision(childComplexity), true
+
+	case "MasterReference.id":
+		if e.ComplexityRoot.MasterReference.ID == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MasterReference.ID(childComplexity), true
+	case "MasterReference.kind":
+		if e.ComplexityRoot.MasterReference.Kind == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MasterReference.Kind(childComplexity), true
+	case "MasterReference.name":
+		if e.ComplexityRoot.MasterReference.Name == nil {
+			break
+		}
+
+		return e.ComplexityRoot.MasterReference.Name(childComplexity), true
+
 	case "MultipleDiceSpellEffect.count":
 		if e.ComplexityRoot.MultipleDiceSpellEffect.Count == nil {
 			break
@@ -2775,6 +2940,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.MultipleDiceSpellEffect.Turns(childComplexity), true
 
+	case "Mutation.changeBoardAvailability":
+		if e.ComplexityRoot.Mutation.ChangeBoardAvailability == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_changeBoardAvailability_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ChangeBoardAvailability(childComplexity, args["input"].(model.ChangeBoardAvailabilityInput)), true
 	case "Mutation.changeBoardDefaultRules":
 		if e.ComplexityRoot.Mutation.ChangeBoardDefaultRules == nil {
 			break
@@ -2797,6 +2973,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ChangeBoardLayout(childComplexity, args["input"].(model.ChangeBoardLayoutInput)), true
+	case "Mutation.changeCardAvailability":
+		if e.ComplexityRoot.Mutation.ChangeCardAvailability == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_changeCardAvailability_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ChangeCardAvailability(childComplexity, args["input"].(model.ChangeCardAvailabilityInput)), true
 	case "Mutation.changeCardCost":
 		if e.ComplexityRoot.Mutation.ChangeCardCost == nil {
 			break
@@ -2907,6 +3094,50 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ChangeItemEffects(childComplexity, args["input"].(model.ChangeItemEffectsInput)), true
+	case "Mutation.changeNpcAvatarAvailability":
+		if e.ComplexityRoot.Mutation.ChangeNpcAvatarAvailability == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_changeNpcAvatarAvailability_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ChangeNpcAvatarAvailability(childComplexity, args["input"].(model.ChangeNpcAvatarAvailabilityInput)), true
+	case "Mutation.changeNpcDeckAvailability":
+		if e.ComplexityRoot.Mutation.ChangeNpcDeckAvailability == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_changeNpcDeckAvailability_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ChangeNpcDeckAvailability(childComplexity, args["input"].(model.ChangeNpcDeckAvailabilityInput)), true
+	case "Mutation.changeNpcMindsetAvailability":
+		if e.ComplexityRoot.Mutation.ChangeNpcMindsetAvailability == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_changeNpcMindsetAvailability_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ChangeNpcMindsetAvailability(childComplexity, args["input"].(model.ChangeNpcMindsetAvailabilityInput)), true
+	case "Mutation.changePresetDeckAvailability":
+		if e.ComplexityRoot.Mutation.ChangePresetDeckAvailability == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_changePresetDeckAvailability_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ChangePresetDeckAvailability(childComplexity, args["input"].(model.ChangePresetDeckAvailabilityInput)), true
 	case "Mutation.changeSpellEffect":
 		if e.ComplexityRoot.Mutation.ChangeSpellEffect == nil {
 			break
@@ -2918,6 +3149,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.ChangeSpellEffect(childComplexity, args["input"].(model.ChangeSpellEffectInput)), true
+	case "Mutation.changeStarterSetAvailability":
+		if e.ComplexityRoot.Mutation.ChangeStarterSetAvailability == nil {
+			break
+		}
+
+		args, err := ec.field_Mutation_changeStarterSetAvailability_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Mutation.ChangeStarterSetAvailability(childComplexity, args["input"].(model.ChangeStarterSetAvailabilityInput)), true
 	case "Mutation.changeStudioRuleBoardSpec":
 		if e.ComplexityRoot.Mutation.ChangeStudioRuleBoardSpec == nil {
 			break
@@ -2995,83 +3237,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.DeleteStarterSet(childComplexity, args["input"].(model.DeleteStarterSetInput)), true
-	case "Mutation.publishBoard":
-		if e.ComplexityRoot.Mutation.PublishBoard == nil {
+	case "Mutation.publishMasters":
+		if e.ComplexityRoot.Mutation.PublishMasters == nil {
 			break
 		}
 
-		args, err := ec.field_Mutation_publishBoard_args(ctx, rawArgs)
+		args, err := ec.field_Mutation_publishMasters_args(ctx, rawArgs)
 		if err != nil {
 			return 0, false
 		}
 
-		return e.ComplexityRoot.Mutation.PublishBoard(childComplexity, args["input"].(model.PublishBoardInput)), true
-	case "Mutation.publishCard":
-		if e.ComplexityRoot.Mutation.PublishCard == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_publishCard_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.PublishCard(childComplexity, args["input"].(model.PublishCardInput)), true
-	case "Mutation.publishNpcAvatar":
-		if e.ComplexityRoot.Mutation.PublishNpcAvatar == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_publishNpcAvatar_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.PublishNpcAvatar(childComplexity, args["input"].(model.PublishNpcAvatarInput)), true
-	case "Mutation.publishNpcDeck":
-		if e.ComplexityRoot.Mutation.PublishNpcDeck == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_publishNpcDeck_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.PublishNpcDeck(childComplexity, args["input"].(model.PublishNpcDeckInput)), true
-	case "Mutation.publishNpcMindset":
-		if e.ComplexityRoot.Mutation.PublishNpcMindset == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_publishNpcMindset_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.PublishNpcMindset(childComplexity, args["input"].(model.PublishNpcMindsetInput)), true
-	case "Mutation.publishPresetDeck":
-		if e.ComplexityRoot.Mutation.PublishPresetDeck == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_publishPresetDeck_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.PublishPresetDeck(childComplexity, args["input"].(model.PublishPresetDeckInput)), true
-	case "Mutation.publishStarterSet":
-		if e.ComplexityRoot.Mutation.PublishStarterSet == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_publishStarterSet_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.PublishStarterSet(childComplexity, args["input"].(model.PublishStarterSetInput)), true
+		return e.ComplexityRoot.Mutation.PublishMasters(childComplexity, args["input"].(model.PublishMastersInput)), true
 	case "Mutation.registerBoard":
 		if e.ComplexityRoot.Mutation.RegisterBoard == nil {
 			break
@@ -3270,83 +3446,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Mutation.RenameStarterSet(childComplexity, args["input"].(model.RenameStarterSetInput)), true
-	case "Mutation.retireBoard":
-		if e.ComplexityRoot.Mutation.RetireBoard == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_retireBoard_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.RetireBoard(childComplexity, args["input"].(model.RetireBoardInput)), true
-	case "Mutation.retireCard":
-		if e.ComplexityRoot.Mutation.RetireCard == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_retireCard_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.RetireCard(childComplexity, args["input"].(model.RetireCardInput)), true
-	case "Mutation.retireNpcAvatar":
-		if e.ComplexityRoot.Mutation.RetireNpcAvatar == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_retireNpcAvatar_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.RetireNpcAvatar(childComplexity, args["input"].(model.RetireNpcAvatarInput)), true
-	case "Mutation.retireNpcDeck":
-		if e.ComplexityRoot.Mutation.RetireNpcDeck == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_retireNpcDeck_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.RetireNpcDeck(childComplexity, args["input"].(model.RetireNpcDeckInput)), true
-	case "Mutation.retireNpcMindset":
-		if e.ComplexityRoot.Mutation.RetireNpcMindset == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_retireNpcMindset_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.RetireNpcMindset(childComplexity, args["input"].(model.RetireNpcMindsetInput)), true
-	case "Mutation.retirePresetDeck":
-		if e.ComplexityRoot.Mutation.RetirePresetDeck == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_retirePresetDeck_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.RetirePresetDeck(childComplexity, args["input"].(model.RetirePresetDeckInput)), true
-	case "Mutation.retireStarterSet":
-		if e.ComplexityRoot.Mutation.RetireStarterSet == nil {
-			break
-		}
-
-		args, err := ec.field_Mutation_retireStarterSet_args(ctx, rawArgs)
-		if err != nil {
-			return 0, false
-		}
-
-		return e.ComplexityRoot.Mutation.RetireStarterSet(childComplexity, args["input"].(model.RetireStarterSetInput)), true
 	case "Mutation.setNpcAvatarDecks":
 		if e.ComplexityRoot.Mutation.SetNpcAvatarDecks == nil {
 			break
@@ -3454,6 +3553,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.NoCheckpointProblem.Message(childComplexity), true
 
+	case "NpcAvatar.availability":
+		if e.ComplexityRoot.NpcAvatar.Availability == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcAvatar.Availability(childComplexity), true
 	case "NpcAvatar.decks":
 		if e.ComplexityRoot.NpcAvatar.Decks == nil {
 			break
@@ -3478,6 +3583,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcAvatar.Name(childComplexity), true
+	case "NpcAvatar.publication":
+		if e.ComplexityRoot.NpcAvatar.Publication == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcAvatar.Publication(childComplexity), true
 	case "NpcAvatar.registeredAt":
 		if e.ComplexityRoot.NpcAvatar.RegisteredAt == nil {
 			break
@@ -3490,18 +3601,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcAvatar.Revision(childComplexity), true
-	case "NpcAvatar.status":
-		if e.ComplexityRoot.NpcAvatar.Status == nil {
-			break
-		}
-
-		return e.ComplexityRoot.NpcAvatar.Status(childComplexity), true
 	case "NpcAvatar.updatedAt":
 		if e.ComplexityRoot.NpcAvatar.UpdatedAt == nil {
 			break
 		}
 
 		return e.ComplexityRoot.NpcAvatar.UpdatedAt(childComplexity), true
+
+	case "NpcAvatarAlreadyPublishedError.message":
+		if e.ComplexityRoot.NpcAvatarAlreadyPublishedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcAvatarAlreadyPublishedError.Message(childComplexity), true
 
 	case "NpcAvatarConnection.edges":
 		if e.ComplexityRoot.NpcAvatarConnection.Edges == nil {
@@ -3543,13 +3655,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.NpcAvatarNameAlreadyInUseError.Message(childComplexity), true
 
-	case "NpcAvatarNotDraftError.message":
-		if e.ComplexityRoot.NpcAvatarNotDraftError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.NpcAvatarNotDraftError.Message(childComplexity), true
-
 	case "NpcAvatarNotFoundError.message":
 		if e.ComplexityRoot.NpcAvatarNotFoundError.Message == nil {
 			break
@@ -3557,6 +3662,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.NpcAvatarNotFoundError.Message(childComplexity), true
 
+	case "NpcDeck.availability":
+		if e.ComplexityRoot.NpcDeck.Availability == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcDeck.Availability(childComplexity), true
 	case "NpcDeck.cards":
 		if e.ComplexityRoot.NpcDeck.Cards == nil {
 			break
@@ -3575,6 +3686,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcDeck.Name(childComplexity), true
+	case "NpcDeck.publication":
+		if e.ComplexityRoot.NpcDeck.Publication == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcDeck.Publication(childComplexity), true
 	case "NpcDeck.registeredAt":
 		if e.ComplexityRoot.NpcDeck.RegisteredAt == nil {
 			break
@@ -3587,12 +3704,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcDeck.Revision(childComplexity), true
-	case "NpcDeck.status":
-		if e.ComplexityRoot.NpcDeck.Status == nil {
-			break
-		}
-
-		return e.ComplexityRoot.NpcDeck.Status(childComplexity), true
 	case "NpcDeck.totalCount":
 		if e.ComplexityRoot.NpcDeck.TotalCount == nil {
 			break
@@ -3605,6 +3716,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcDeck.UpdatedAt(childComplexity), true
+
+	case "NpcDeckAlreadyPublishedError.message":
+		if e.ComplexityRoot.NpcDeckAlreadyPublishedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcDeckAlreadyPublishedError.Message(childComplexity), true
 
 	case "NpcDeckConnection.edges":
 		if e.ComplexityRoot.NpcDeckConnection.Edges == nil {
@@ -3646,13 +3764,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.NpcDeckNameAlreadyInUseError.Message(childComplexity), true
 
-	case "NpcDeckNotDraftError.message":
-		if e.ComplexityRoot.NpcDeckNotDraftError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.NpcDeckNotDraftError.Message(childComplexity), true
-
 	case "NpcDeckNotFoundError.message":
 		if e.ComplexityRoot.NpcDeckNotFoundError.Message == nil {
 			break
@@ -3666,6 +3777,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcMindset.ActionWeights(childComplexity), true
+	case "NpcMindset.availability":
+		if e.ComplexityRoot.NpcMindset.Availability == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcMindset.Availability(childComplexity), true
 	case "NpcMindset.criterionWeights":
 		if e.ComplexityRoot.NpcMindset.CriterionWeights == nil {
 			break
@@ -3684,6 +3801,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcMindset.Name(childComplexity), true
+	case "NpcMindset.publication":
+		if e.ComplexityRoot.NpcMindset.Publication == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcMindset.Publication(childComplexity), true
 	case "NpcMindset.registeredAt":
 		if e.ComplexityRoot.NpcMindset.RegisteredAt == nil {
 			break
@@ -3696,12 +3819,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcMindset.Revision(childComplexity), true
-	case "NpcMindset.status":
-		if e.ComplexityRoot.NpcMindset.Status == nil {
-			break
-		}
-
-		return e.ComplexityRoot.NpcMindset.Status(childComplexity), true
 	case "NpcMindset.updatedAt":
 		if e.ComplexityRoot.NpcMindset.UpdatedAt == nil {
 			break
@@ -3721,6 +3838,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcMindsetActionWeight.Weight(childComplexity), true
+
+	case "NpcMindsetAlreadyPublishedError.message":
+		if e.ComplexityRoot.NpcMindsetAlreadyPublishedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.NpcMindsetAlreadyPublishedError.Message(childComplexity), true
 
 	case "NpcMindsetConnection.edges":
 		if e.ComplexityRoot.NpcMindsetConnection.Edges == nil {
@@ -3774,13 +3898,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.NpcMindsetNameAlreadyInUseError.Message(childComplexity), true
-
-	case "NpcMindsetNotDraftError.message":
-		if e.ComplexityRoot.NpcMindsetNotDraftError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.NpcMindsetNotDraftError.Message(childComplexity), true
 
 	case "NpcMindsetNotFoundError.message":
 		if e.ComplexityRoot.NpcMindsetNotFoundError.Message == nil {
@@ -3942,6 +4059,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.PageInfo.StartCursor(childComplexity), true
 
+	case "PresetDeck.availability":
+		if e.ComplexityRoot.PresetDeck.Availability == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PresetDeck.Availability(childComplexity), true
 	case "PresetDeck.cards":
 		if e.ComplexityRoot.PresetDeck.Cards == nil {
 			break
@@ -3960,6 +4083,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PresetDeck.Name(childComplexity), true
+	case "PresetDeck.publication":
+		if e.ComplexityRoot.PresetDeck.Publication == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PresetDeck.Publication(childComplexity), true
 	case "PresetDeck.registeredAt":
 		if e.ComplexityRoot.PresetDeck.RegisteredAt == nil {
 			break
@@ -3972,12 +4101,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PresetDeck.Revision(childComplexity), true
-	case "PresetDeck.status":
-		if e.ComplexityRoot.PresetDeck.Status == nil {
-			break
-		}
-
-		return e.ComplexityRoot.PresetDeck.Status(childComplexity), true
 	case "PresetDeck.totalCount":
 		if e.ComplexityRoot.PresetDeck.TotalCount == nil {
 			break
@@ -3990,6 +4113,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.PresetDeck.UpdatedAt(childComplexity), true
+
+	case "PresetDeckAlreadyPublishedError.message":
+		if e.ComplexityRoot.PresetDeckAlreadyPublishedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.PresetDeckAlreadyPublishedError.Message(childComplexity), true
 
 	case "PresetDeckConnection.edges":
 		if e.ComplexityRoot.PresetDeckConnection.Edges == nil {
@@ -4031,13 +4161,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.PresetDeckNameAlreadyInUseError.Message(childComplexity), true
 
-	case "PresetDeckNotDraftError.message":
-		if e.ComplexityRoot.PresetDeckNotDraftError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.PresetDeckNotDraftError.Message(childComplexity), true
-
 	case "PresetDeckNotFoundError.message":
 		if e.ComplexityRoot.PresetDeckNotFoundError.Message == nil {
 			break
@@ -4058,96 +4181,75 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ProphecyShopTile.Y(childComplexity), true
 
-	case "PublishBoardSuccess.id":
-		if e.ComplexityRoot.PublishBoardSuccess.ID == nil {
+	case "PublishCandidate.availability":
+		if e.ComplexityRoot.PublishCandidate.Availability == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishBoardSuccess.ID(childComplexity), true
-	case "PublishBoardSuccess.revision":
-		if e.ComplexityRoot.PublishBoardSuccess.Revision == nil {
+		return e.ComplexityRoot.PublishCandidate.Availability(childComplexity), true
+	case "PublishCandidate.id":
+		if e.ComplexityRoot.PublishCandidate.ID == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishBoardSuccess.Revision(childComplexity), true
-
-	case "PublishCardSuccess.id":
-		if e.ComplexityRoot.PublishCardSuccess.ID == nil {
+		return e.ComplexityRoot.PublishCandidate.ID(childComplexity), true
+	case "PublishCandidate.kind":
+		if e.ComplexityRoot.PublishCandidate.Kind == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishCardSuccess.ID(childComplexity), true
-	case "PublishCardSuccess.revision":
-		if e.ComplexityRoot.PublishCardSuccess.Revision == nil {
+		return e.ComplexityRoot.PublishCandidate.Kind(childComplexity), true
+	case "PublishCandidate.name":
+		if e.ComplexityRoot.PublishCandidate.Name == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishCardSuccess.Revision(childComplexity), true
-
-	case "PublishNpcAvatarSuccess.id":
-		if e.ComplexityRoot.PublishNpcAvatarSuccess.ID == nil {
+		return e.ComplexityRoot.PublishCandidate.Name(childComplexity), true
+	case "PublishCandidate.publication":
+		if e.ComplexityRoot.PublishCandidate.Publication == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishNpcAvatarSuccess.ID(childComplexity), true
-	case "PublishNpcAvatarSuccess.revision":
-		if e.ComplexityRoot.PublishNpcAvatarSuccess.Revision == nil {
+		return e.ComplexityRoot.PublishCandidate.Publication(childComplexity), true
+	case "PublishCandidate.revision":
+		if e.ComplexityRoot.PublishCandidate.Revision == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishNpcAvatarSuccess.Revision(childComplexity), true
+		return e.ComplexityRoot.PublishCandidate.Revision(childComplexity), true
 
-	case "PublishNpcDeckSuccess.id":
-		if e.ComplexityRoot.PublishNpcDeckSuccess.ID == nil {
+	case "PublishCandidates.candidates":
+		if e.ComplexityRoot.PublishCandidates.Candidates == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishNpcDeckSuccess.ID(childComplexity), true
-	case "PublishNpcDeckSuccess.revision":
-		if e.ComplexityRoot.PublishNpcDeckSuccess.Revision == nil {
+		return e.ComplexityRoot.PublishCandidates.Candidates(childComplexity), true
+
+	case "PublishMasterResult.id":
+		if e.ComplexityRoot.PublishMasterResult.ID == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishNpcDeckSuccess.Revision(childComplexity), true
-
-	case "PublishNpcMindsetSuccess.id":
-		if e.ComplexityRoot.PublishNpcMindsetSuccess.ID == nil {
+		return e.ComplexityRoot.PublishMasterResult.ID(childComplexity), true
+	case "PublishMasterResult.kind":
+		if e.ComplexityRoot.PublishMasterResult.Kind == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishNpcMindsetSuccess.ID(childComplexity), true
-	case "PublishNpcMindsetSuccess.revision":
-		if e.ComplexityRoot.PublishNpcMindsetSuccess.Revision == nil {
+		return e.ComplexityRoot.PublishMasterResult.Kind(childComplexity), true
+	case "PublishMasterResult.outcome":
+		if e.ComplexityRoot.PublishMasterResult.Outcome == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishNpcMindsetSuccess.Revision(childComplexity), true
+		return e.ComplexityRoot.PublishMasterResult.Outcome(childComplexity), true
 
-	case "PublishPresetDeckSuccess.id":
-		if e.ComplexityRoot.PublishPresetDeckSuccess.ID == nil {
+	case "PublishMastersSuccess.results":
+		if e.ComplexityRoot.PublishMastersSuccess.Results == nil {
 			break
 		}
 
-		return e.ComplexityRoot.PublishPresetDeckSuccess.ID(childComplexity), true
-	case "PublishPresetDeckSuccess.revision":
-		if e.ComplexityRoot.PublishPresetDeckSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.PublishPresetDeckSuccess.Revision(childComplexity), true
-
-	case "PublishStarterSetSuccess.id":
-		if e.ComplexityRoot.PublishStarterSetSuccess.ID == nil {
-			break
-		}
-
-		return e.ComplexityRoot.PublishStarterSetSuccess.ID(childComplexity), true
-	case "PublishStarterSetSuccess.revision":
-		if e.ComplexityRoot.PublishStarterSetSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.PublishStarterSetSuccess.Revision(childComplexity), true
+		return e.ComplexityRoot.PublishMastersSuccess.Results(childComplexity), true
 
 	case "Query.board":
 		if e.ComplexityRoot.Query.Board == nil {
@@ -4332,6 +4434,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.PresetDecks(childComplexity, args["filter"].(*model.PresetDeckFilter), args["first"].(*int), args["after"].(*string)), true
+	case "Query.publishCandidates":
+		if e.ComplexityRoot.Query.PublishCandidates == nil {
+			break
+		}
+
+		args, err := ec.field_Query_publishCandidates_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.PublishCandidates(childComplexity, args["filter"].(*model.PublishCandidateFilter)), true
 	case "Query.starterSet":
 		if e.ComplexityRoot.Query.StarterSet == nil {
 			break
@@ -4376,6 +4489,32 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.StudioRules(childComplexity, args["first"].(*int), args["after"].(*string)), true
+
+	case "ReferencesUnavailableProblem.message":
+		if e.ComplexityRoot.ReferencesUnavailableProblem.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReferencesUnavailableProblem.Message(childComplexity), true
+	case "ReferencesUnavailableProblem.references":
+		if e.ComplexityRoot.ReferencesUnavailableProblem.References == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReferencesUnavailableProblem.References(childComplexity), true
+
+	case "ReferencesUnpublishedProblem.message":
+		if e.ComplexityRoot.ReferencesUnpublishedProblem.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReferencesUnpublishedProblem.Message(childComplexity), true
+	case "ReferencesUnpublishedProblem.references":
+		if e.ComplexityRoot.ReferencesUnpublishedProblem.References == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ReferencesUnpublishedProblem.References(childComplexity), true
 
 	case "RegisterBoardSuccess.id":
 		if e.ComplexityRoot.RegisterBoardSuccess.ID == nil {
@@ -4593,97 +4732,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.RenameStarterSetSuccess.Revision(childComplexity), true
 
-	case "RetireBoardSuccess.id":
-		if e.ComplexityRoot.RetireBoardSuccess.ID == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireBoardSuccess.ID(childComplexity), true
-	case "RetireBoardSuccess.revision":
-		if e.ComplexityRoot.RetireBoardSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireBoardSuccess.Revision(childComplexity), true
-
-	case "RetireCardSuccess.id":
-		if e.ComplexityRoot.RetireCardSuccess.ID == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireCardSuccess.ID(childComplexity), true
-	case "RetireCardSuccess.revision":
-		if e.ComplexityRoot.RetireCardSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireCardSuccess.Revision(childComplexity), true
-
-	case "RetireNpcAvatarSuccess.id":
-		if e.ComplexityRoot.RetireNpcAvatarSuccess.ID == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireNpcAvatarSuccess.ID(childComplexity), true
-	case "RetireNpcAvatarSuccess.revision":
-		if e.ComplexityRoot.RetireNpcAvatarSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireNpcAvatarSuccess.Revision(childComplexity), true
-
-	case "RetireNpcDeckSuccess.id":
-		if e.ComplexityRoot.RetireNpcDeckSuccess.ID == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireNpcDeckSuccess.ID(childComplexity), true
-	case "RetireNpcDeckSuccess.revision":
-		if e.ComplexityRoot.RetireNpcDeckSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireNpcDeckSuccess.Revision(childComplexity), true
-
-	case "RetireNpcMindsetSuccess.id":
-		if e.ComplexityRoot.RetireNpcMindsetSuccess.ID == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireNpcMindsetSuccess.ID(childComplexity), true
-	case "RetireNpcMindsetSuccess.revision":
-		if e.ComplexityRoot.RetireNpcMindsetSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireNpcMindsetSuccess.Revision(childComplexity), true
-
-	case "RetirePresetDeckSuccess.id":
-		if e.ComplexityRoot.RetirePresetDeckSuccess.ID == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetirePresetDeckSuccess.ID(childComplexity), true
-	case "RetirePresetDeckSuccess.revision":
-		if e.ComplexityRoot.RetirePresetDeckSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetirePresetDeckSuccess.Revision(childComplexity), true
-
-	case "RetireStarterSetSuccess.id":
-		if e.ComplexityRoot.RetireStarterSetSuccess.ID == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireStarterSetSuccess.ID(childComplexity), true
-	case "RetireStarterSetSuccess.revision":
-		if e.ComplexityRoot.RetireStarterSetSuccess.Revision == nil {
-			break
-		}
-
-		return e.ComplexityRoot.RetireStarterSetSuccess.Revision(childComplexity), true
-
 	case "ReturnToHandOnDestructionEffect.destructions":
 		if e.ComplexityRoot.ReturnToHandOnDestructionEffect.Destructions == nil {
 			break
@@ -4847,6 +4895,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.ShrineTile.Y(childComplexity), true
 
+	case "Spell.availability":
+		if e.ComplexityRoot.Spell.Availability == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Spell.Availability(childComplexity), true
 	case "Spell.cost":
 		if e.ComplexityRoot.Spell.Cost == nil {
 			break
@@ -4871,6 +4925,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Spell.Name(childComplexity), true
+	case "Spell.publication":
+		if e.ComplexityRoot.Spell.Publication == nil {
+			break
+		}
+
+		return e.ComplexityRoot.Spell.Publication(childComplexity), true
 	case "Spell.rarity":
 		if e.ComplexityRoot.Spell.Rarity == nil {
 			break
@@ -4889,12 +4949,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Spell.Revision(childComplexity), true
-	case "Spell.status":
-		if e.ComplexityRoot.Spell.Status == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Spell.Status(childComplexity), true
 	case "Spell.updatedAt":
 		if e.ComplexityRoot.Spell.UpdatedAt == nil {
 			break
@@ -4902,6 +4956,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.Spell.UpdatedAt(childComplexity), true
 
+	case "SpellEffectMissingProblem.message":
+		if e.ComplexityRoot.SpellEffectMissingProblem.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.SpellEffectMissingProblem.Message(childComplexity), true
+
+	case "StarterSet.availability":
+		if e.ComplexityRoot.StarterSet.Availability == nil {
+			break
+		}
+
+		return e.ComplexityRoot.StarterSet.Availability(childComplexity), true
 	case "StarterSet.id":
 		if e.ComplexityRoot.StarterSet.ID == nil {
 			break
@@ -4914,6 +4981,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.StarterSet.Name(childComplexity), true
+	case "StarterSet.publication":
+		if e.ComplexityRoot.StarterSet.Publication == nil {
+			break
+		}
+
+		return e.ComplexityRoot.StarterSet.Publication(childComplexity), true
 	case "StarterSet.registeredAt":
 		if e.ComplexityRoot.StarterSet.RegisteredAt == nil {
 			break
@@ -4926,12 +4999,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.StarterSet.Revision(childComplexity), true
-	case "StarterSet.status":
-		if e.ComplexityRoot.StarterSet.Status == nil {
-			break
-		}
-
-		return e.ComplexityRoot.StarterSet.Status(childComplexity), true
 	case "StarterSet.unlockBoards":
 		if e.ComplexityRoot.StarterSet.UnlockBoards == nil {
 			break
@@ -4956,6 +5023,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.StarterSet.UpdatedAt(childComplexity), true
+
+	case "StarterSetAlreadyPublishedError.message":
+		if e.ComplexityRoot.StarterSetAlreadyPublishedError.Message == nil {
+			break
+		}
+
+		return e.ComplexityRoot.StarterSetAlreadyPublishedError.Message(childComplexity), true
 
 	case "StarterSetConnection.edges":
 		if e.ComplexityRoot.StarterSetConnection.Edges == nil {
@@ -4990,32 +5064,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.ComplexityRoot.StarterSetEdge.Node(childComplexity), true
 
-	case "StarterSetLimitReachedError.max":
-		if e.ComplexityRoot.StarterSetLimitReachedError.Max == nil {
-			break
-		}
-
-		return e.ComplexityRoot.StarterSetLimitReachedError.Max(childComplexity), true
-	case "StarterSetLimitReachedError.message":
-		if e.ComplexityRoot.StarterSetLimitReachedError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.StarterSetLimitReachedError.Message(childComplexity), true
-
 	case "StarterSetNameAlreadyInUseError.message":
 		if e.ComplexityRoot.StarterSetNameAlreadyInUseError.Message == nil {
 			break
 		}
 
 		return e.ComplexityRoot.StarterSetNameAlreadyInUseError.Message(childComplexity), true
-
-	case "StarterSetNotDraftError.message":
-		if e.ComplexityRoot.StarterSetNotDraftError.Message == nil {
-			break
-		}
-
-		return e.ComplexityRoot.StarterSetNotDraftError.Message(childComplexity), true
 
 	case "StarterSetNotFoundError.message":
 		if e.ComplexityRoot.StarterSetNotFoundError.Message == nil {
@@ -5203,8 +5257,10 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("BoardTileInput", ec.unmarshalInputBoardTileInput),
 			graphql.NewInputUnmarshaler("BoardTilePairInput", ec.unmarshalInputBoardTilePairInput),
 			graphql.NewInputUnmarshaler("CardFilter", ec.unmarshalInputCardFilter),
+			graphql.NewInputUnmarshaler("ChangeBoardAvailabilityInput", ec.unmarshalInputChangeBoardAvailabilityInput),
 			graphql.NewInputUnmarshaler("ChangeBoardDefaultRulesInput", ec.unmarshalInputChangeBoardDefaultRulesInput),
 			graphql.NewInputUnmarshaler("ChangeBoardLayoutInput", ec.unmarshalInputChangeBoardLayoutInput),
+			graphql.NewInputUnmarshaler("ChangeCardAvailabilityInput", ec.unmarshalInputChangeCardAvailabilityInput),
 			graphql.NewInputUnmarshaler("ChangeCardCostInput", ec.unmarshalInputChangeCardCostInput),
 			graphql.NewInputUnmarshaler("ChangeCardRarityInput", ec.unmarshalInputChangeCardRarityInput),
 			graphql.NewInputUnmarshaler("ChangeCreatureEffectsInput", ec.unmarshalInputChangeCreatureEffectsInput),
@@ -5215,7 +5271,12 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("ChangeGameRulePlayerSpecInput", ec.unmarshalInputChangeGameRulePlayerSpecInput),
 			graphql.NewInputUnmarshaler("ChangeItemCategoryInput", ec.unmarshalInputChangeItemCategoryInput),
 			graphql.NewInputUnmarshaler("ChangeItemEffectsInput", ec.unmarshalInputChangeItemEffectsInput),
+			graphql.NewInputUnmarshaler("ChangeNpcAvatarAvailabilityInput", ec.unmarshalInputChangeNpcAvatarAvailabilityInput),
+			graphql.NewInputUnmarshaler("ChangeNpcDeckAvailabilityInput", ec.unmarshalInputChangeNpcDeckAvailabilityInput),
+			graphql.NewInputUnmarshaler("ChangeNpcMindsetAvailabilityInput", ec.unmarshalInputChangeNpcMindsetAvailabilityInput),
+			graphql.NewInputUnmarshaler("ChangePresetDeckAvailabilityInput", ec.unmarshalInputChangePresetDeckAvailabilityInput),
 			graphql.NewInputUnmarshaler("ChangeSpellEffectInput", ec.unmarshalInputChangeSpellEffectInput),
+			graphql.NewInputUnmarshaler("ChangeStarterSetAvailabilityInput", ec.unmarshalInputChangeStarterSetAvailabilityInput),
 			graphql.NewInputUnmarshaler("ChangeStudioRuleBoardSpecInput", ec.unmarshalInputChangeStudioRuleBoardSpecInput),
 			graphql.NewInputUnmarshaler("CheckBoardLayoutInput", ec.unmarshalInputCheckBoardLayoutInput),
 			graphql.NewInputUnmarshaler("DamageSpellEffectInput", ec.unmarshalInputDamageSpellEffectInput),
@@ -5239,13 +5300,9 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("NpcMindsetCriterionWeightInput", ec.unmarshalInputNpcMindsetCriterionWeightInput),
 			graphql.NewInputUnmarshaler("NpcMindsetFilter", ec.unmarshalInputNpcMindsetFilter),
 			graphql.NewInputUnmarshaler("PresetDeckFilter", ec.unmarshalInputPresetDeckFilter),
-			graphql.NewInputUnmarshaler("PublishBoardInput", ec.unmarshalInputPublishBoardInput),
-			graphql.NewInputUnmarshaler("PublishCardInput", ec.unmarshalInputPublishCardInput),
-			graphql.NewInputUnmarshaler("PublishNpcAvatarInput", ec.unmarshalInputPublishNpcAvatarInput),
-			graphql.NewInputUnmarshaler("PublishNpcDeckInput", ec.unmarshalInputPublishNpcDeckInput),
-			graphql.NewInputUnmarshaler("PublishNpcMindsetInput", ec.unmarshalInputPublishNpcMindsetInput),
-			graphql.NewInputUnmarshaler("PublishPresetDeckInput", ec.unmarshalInputPublishPresetDeckInput),
-			graphql.NewInputUnmarshaler("PublishStarterSetInput", ec.unmarshalInputPublishStarterSetInput),
+			graphql.NewInputUnmarshaler("PublishCandidateFilter", ec.unmarshalInputPublishCandidateFilter),
+			graphql.NewInputUnmarshaler("PublishMasterInput", ec.unmarshalInputPublishMasterInput),
+			graphql.NewInputUnmarshaler("PublishMastersInput", ec.unmarshalInputPublishMastersInput),
 			graphql.NewInputUnmarshaler("RegisterBoardInput", ec.unmarshalInputRegisterBoardInput),
 			graphql.NewInputUnmarshaler("RegisterCreatureInput", ec.unmarshalInputRegisterCreatureInput),
 			graphql.NewInputUnmarshaler("RegisterGameRuleInput", ec.unmarshalInputRegisterGameRuleInput),
@@ -5264,13 +5321,6 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("RenameNpcMindsetInput", ec.unmarshalInputRenameNpcMindsetInput),
 			graphql.NewInputUnmarshaler("RenamePresetDeckInput", ec.unmarshalInputRenamePresetDeckInput),
 			graphql.NewInputUnmarshaler("RenameStarterSetInput", ec.unmarshalInputRenameStarterSetInput),
-			graphql.NewInputUnmarshaler("RetireBoardInput", ec.unmarshalInputRetireBoardInput),
-			graphql.NewInputUnmarshaler("RetireCardInput", ec.unmarshalInputRetireCardInput),
-			graphql.NewInputUnmarshaler("RetireNpcAvatarInput", ec.unmarshalInputRetireNpcAvatarInput),
-			graphql.NewInputUnmarshaler("RetireNpcDeckInput", ec.unmarshalInputRetireNpcDeckInput),
-			graphql.NewInputUnmarshaler("RetireNpcMindsetInput", ec.unmarshalInputRetireNpcMindsetInput),
-			graphql.NewInputUnmarshaler("RetirePresetDeckInput", ec.unmarshalInputRetirePresetDeckInput),
-			graphql.NewInputUnmarshaler("RetireStarterSetInput", ec.unmarshalInputRetireStarterSetInput),
 			graphql.NewInputUnmarshaler("SetNpcAvatarDecksInput", ec.unmarshalInputSetNpcAvatarDecksInput),
 			graphql.NewInputUnmarshaler("SetNpcAvatarMindsetsInput", ec.unmarshalInputSetNpcAvatarMindsetsInput),
 			graphql.NewInputUnmarshaler("SetNpcDeckCardCountsInput", ec.unmarshalInputSetNpcDeckCardCountsInput),
@@ -5358,7 +5408,7 @@ func newExecutionContext(
 	}
 }
 
-//go:embed "board.graphqls" "card.graphqls" "common.graphqls" "creature.graphqls" "effect.graphqls" "game_rule.graphqls" "item.graphqls" "npc_avatar.graphqls" "npc_deck.graphqls" "npc_mindset.graphqls" "operator.graphqls" "preset_deck.graphqls" "spell.graphqls" "starter_set.graphqls" "studio_rule.graphqls"
+//go:embed "board.graphqls" "card.graphqls" "common.graphqls" "creature.graphqls" "effect.graphqls" "game_rule.graphqls" "item.graphqls" "npc_avatar.graphqls" "npc_deck.graphqls" "npc_mindset.graphqls" "operator.graphqls" "preset_deck.graphqls" "publication.graphqls" "spell.graphqls" "starter_set.graphqls" "studio_rule.graphqls"
 var sourcesFS embed.FS
 
 func sourceData(filename string) string {
@@ -5382,6 +5432,7 @@ var sources = []*ast.Source{
 	{Name: "npc_mindset.graphqls", Input: sourceData("npc_mindset.graphqls"), BuiltIn: false},
 	{Name: "operator.graphqls", Input: sourceData("operator.graphqls"), BuiltIn: false},
 	{Name: "preset_deck.graphqls", Input: sourceData("preset_deck.graphqls"), BuiltIn: false},
+	{Name: "publication.graphqls", Input: sourceData("publication.graphqls"), BuiltIn: false},
 	{Name: "spell.graphqls", Input: sourceData("spell.graphqls"), BuiltIn: false},
 	{Name: "starter_set.graphqls", Input: sourceData("starter_set.graphqls"), BuiltIn: false},
 	{Name: "studio_rule.graphqls", Input: sourceData("studio_rule.graphqls"), BuiltIn: false},
@@ -5398,8 +5449,10 @@ func (ec *executionContext) childFields_Board(ctx context.Context, field graphql
 		return ec.fieldContext_Board_id(ctx, field)
 	case "name":
 		return ec.fieldContext_Board_name(ctx, field)
-	case "status":
-		return ec.fieldContext_Board_status(ctx, field)
+	case "availability":
+		return ec.fieldContext_Board_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_Board_publication(ctx, field)
 	case "width":
 		return ec.fieldContext_Board_width(ctx, field)
 	case "height":
@@ -5554,8 +5607,10 @@ func (ec *executionContext) childFields_Creature(ctx context.Context, field grap
 		return ec.fieldContext_Creature_id(ctx, field)
 	case "name":
 		return ec.fieldContext_Creature_name(ctx, field)
-	case "status":
-		return ec.fieldContext_Creature_status(ctx, field)
+	case "availability":
+		return ec.fieldContext_Creature_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_Creature_publication(ctx, field)
 	case "cost":
 		return ec.fieldContext_Creature_cost(ctx, field)
 	case "rarity":
@@ -5674,8 +5729,10 @@ func (ec *executionContext) childFields_Item(ctx context.Context, field graphql.
 		return ec.fieldContext_Item_id(ctx, field)
 	case "name":
 		return ec.fieldContext_Item_name(ctx, field)
-	case "status":
-		return ec.fieldContext_Item_status(ctx, field)
+	case "availability":
+		return ec.fieldContext_Item_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_Item_publication(ctx, field)
 	case "cost":
 		return ec.fieldContext_Item_cost(ctx, field)
 	case "rarity":
@@ -5696,14 +5753,28 @@ func (ec *executionContext) childFields_Item(ctx context.Context, field graphql.
 	return nil, fmt.Errorf("no field named %q was found under type Item", field.Name)
 }
 
+func (ec *executionContext) childFields_MasterReference(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kind":
+		return ec.fieldContext_MasterReference_kind(ctx, field)
+	case "id":
+		return ec.fieldContext_MasterReference_id(ctx, field)
+	case "name":
+		return ec.fieldContext_MasterReference_name(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type MasterReference", field.Name)
+}
+
 func (ec *executionContext) childFields_NpcAvatar(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
 		return ec.fieldContext_NpcAvatar_id(ctx, field)
 	case "name":
 		return ec.fieldContext_NpcAvatar_name(ctx, field)
-	case "status":
-		return ec.fieldContext_NpcAvatar_status(ctx, field)
+	case "availability":
+		return ec.fieldContext_NpcAvatar_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_NpcAvatar_publication(ctx, field)
 	case "decks":
 		return ec.fieldContext_NpcAvatar_decks(ctx, field)
 	case "mindsets":
@@ -5734,8 +5805,10 @@ func (ec *executionContext) childFields_NpcDeck(ctx context.Context, field graph
 		return ec.fieldContext_NpcDeck_id(ctx, field)
 	case "name":
 		return ec.fieldContext_NpcDeck_name(ctx, field)
-	case "status":
-		return ec.fieldContext_NpcDeck_status(ctx, field)
+	case "availability":
+		return ec.fieldContext_NpcDeck_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_NpcDeck_publication(ctx, field)
 	case "cards":
 		return ec.fieldContext_NpcDeck_cards(ctx, field)
 	case "totalCount":
@@ -5766,8 +5839,10 @@ func (ec *executionContext) childFields_NpcMindset(ctx context.Context, field gr
 		return ec.fieldContext_NpcMindset_id(ctx, field)
 	case "name":
 		return ec.fieldContext_NpcMindset_name(ctx, field)
-	case "status":
-		return ec.fieldContext_NpcMindset_status(ctx, field)
+	case "availability":
+		return ec.fieldContext_NpcMindset_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_NpcMindset_publication(ctx, field)
 	case "actionWeights":
 		return ec.fieldContext_NpcMindset_actionWeights(ctx, field)
 	case "criterionWeights":
@@ -5882,8 +5957,10 @@ func (ec *executionContext) childFields_PresetDeck(ctx context.Context, field gr
 		return ec.fieldContext_PresetDeck_id(ctx, field)
 	case "name":
 		return ec.fieldContext_PresetDeck_name(ctx, field)
-	case "status":
-		return ec.fieldContext_PresetDeck_status(ctx, field)
+	case "availability":
+		return ec.fieldContext_PresetDeck_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_PresetDeck_publication(ctx, field)
 	case "cards":
 		return ec.fieldContext_PresetDeck_cards(ctx, field)
 	case "totalCount":
@@ -5908,14 +5985,46 @@ func (ec *executionContext) childFields_PresetDeckEdge(ctx context.Context, fiel
 	return nil, fmt.Errorf("no field named %q was found under type PresetDeckEdge", field.Name)
 }
 
+func (ec *executionContext) childFields_PublishCandidate(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kind":
+		return ec.fieldContext_PublishCandidate_kind(ctx, field)
+	case "id":
+		return ec.fieldContext_PublishCandidate_id(ctx, field)
+	case "name":
+		return ec.fieldContext_PublishCandidate_name(ctx, field)
+	case "availability":
+		return ec.fieldContext_PublishCandidate_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_PublishCandidate_publication(ctx, field)
+	case "revision":
+		return ec.fieldContext_PublishCandidate_revision(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PublishCandidate", field.Name)
+}
+
+func (ec *executionContext) childFields_PublishMasterResult(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+	switch field.Name {
+	case "kind":
+		return ec.fieldContext_PublishMasterResult_kind(ctx, field)
+	case "id":
+		return ec.fieldContext_PublishMasterResult_id(ctx, field)
+	case "outcome":
+		return ec.fieldContext_PublishMasterResult_outcome(ctx, field)
+	}
+	return nil, fmt.Errorf("no field named %q was found under type PublishMasterResult", field.Name)
+}
+
 func (ec *executionContext) childFields_Spell(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 	switch field.Name {
 	case "id":
 		return ec.fieldContext_Spell_id(ctx, field)
 	case "name":
 		return ec.fieldContext_Spell_name(ctx, field)
-	case "status":
-		return ec.fieldContext_Spell_status(ctx, field)
+	case "availability":
+		return ec.fieldContext_Spell_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_Spell_publication(ctx, field)
 	case "cost":
 		return ec.fieldContext_Spell_cost(ctx, field)
 	case "rarity":
@@ -5938,8 +6047,10 @@ func (ec *executionContext) childFields_StarterSet(ctx context.Context, field gr
 		return ec.fieldContext_StarterSet_id(ctx, field)
 	case "name":
 		return ec.fieldContext_StarterSet_name(ctx, field)
-	case "status":
-		return ec.fieldContext_StarterSet_status(ctx, field)
+	case "availability":
+		return ec.fieldContext_StarterSet_availability(ctx, field)
+	case "publication":
+		return ec.fieldContext_StarterSet_publication(ctx, field)
 	case "unlockPresetDecks":
 		return ec.fieldContext_StarterSet_unlockPresetDecks(ctx, field)
 	case "unlockBoards":
@@ -6116,6 +6227,20 @@ func (ec *executionContext) childFields___Type(ctx context.Context, field graphq
 
 // region    ***************************** args.gotpl *****************************
 
+func (ec *executionContext) field_Mutation_changeBoardAvailability_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.ChangeBoardAvailabilityInput, error) {
+			return ec.unmarshalNChangeBoardAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeBoardAvailabilityInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_changeBoardDefaultRules_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -6136,6 +6261,20 @@ func (ec *executionContext) field_Mutation_changeBoardLayout_args(ctx context.Co
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.ChangeBoardLayoutInput, error) {
 			return ec.unmarshalNChangeBoardLayoutInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeBoardLayoutInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_changeCardAvailability_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.ChangeCardAvailabilityInput, error) {
+			return ec.unmarshalNChangeCardAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCardAvailabilityInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -6284,12 +6423,82 @@ func (ec *executionContext) field_Mutation_changeItemEffects_args(ctx context.Co
 	return args, nil
 }
 
+func (ec *executionContext) field_Mutation_changeNpcAvatarAvailability_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.ChangeNpcAvatarAvailabilityInput, error) {
+			return ec.unmarshalNChangeNpcAvatarAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcAvatarAvailabilityInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_changeNpcDeckAvailability_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.ChangeNpcDeckAvailabilityInput, error) {
+			return ec.unmarshalNChangeNpcDeckAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcDeckAvailabilityInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_changeNpcMindsetAvailability_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.ChangeNpcMindsetAvailabilityInput, error) {
+			return ec.unmarshalNChangeNpcMindsetAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcMindsetAvailabilityInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_changePresetDeckAvailability_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.ChangePresetDeckAvailabilityInput, error) {
+			return ec.unmarshalNChangePresetDeckAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangePresetDeckAvailabilityInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Mutation_changeSpellEffect_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.ChangeSpellEffectInput, error) {
 			return ec.unmarshalNChangeSpellEffectInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeSpellEffectInput(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["input"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Mutation_changeStarterSetAvailability_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
+		func(ctx context.Context, v any) (model.ChangeStarterSetAvailabilityInput, error) {
+			return ec.unmarshalNChangeStarterSetAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeStarterSetAvailabilityInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -6396,96 +6605,12 @@ func (ec *executionContext) field_Mutation_deleteStarterSet_args(ctx context.Con
 	return args, nil
 }
 
-func (ec *executionContext) field_Mutation_publishBoard_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+func (ec *executionContext) field_Mutation_publishMasters_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.PublishBoardInput, error) {
-			return ec.unmarshalNPublishBoardInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishBoardInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_publishCard_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.PublishCardInput, error) {
-			return ec.unmarshalNPublishCardInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCardInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_publishNpcAvatar_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.PublishNpcAvatarInput, error) {
-			return ec.unmarshalNPublishNpcAvatarInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcAvatarInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_publishNpcDeck_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.PublishNpcDeckInput, error) {
-			return ec.unmarshalNPublishNpcDeckInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcDeckInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_publishNpcMindset_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.PublishNpcMindsetInput, error) {
-			return ec.unmarshalNPublishNpcMindsetInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcMindsetInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_publishPresetDeck_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.PublishPresetDeckInput, error) {
-			return ec.unmarshalNPublishPresetDeckInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishPresetDeckInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_publishStarterSet_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.PublishStarterSetInput, error) {
-			return ec.unmarshalNPublishStarterSetInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishStarterSetInput(ctx, v)
+		func(ctx context.Context, v any) (model.PublishMastersInput, error) {
+			return ec.unmarshalNPublishMastersInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMastersInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -6738,104 +6863,6 @@ func (ec *executionContext) field_Mutation_renameStarterSet_args(ctx context.Con
 	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
 		func(ctx context.Context, v any) (model.RenameStarterSetInput, error) {
 			return ec.unmarshalNRenameStarterSetInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRenameStarterSetInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_retireBoard_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.RetireBoardInput, error) {
-			return ec.unmarshalNRetireBoardInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireBoardInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_retireCard_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.RetireCardInput, error) {
-			return ec.unmarshalNRetireCardInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireCardInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_retireNpcAvatar_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.RetireNpcAvatarInput, error) {
-			return ec.unmarshalNRetireNpcAvatarInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcAvatarInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_retireNpcDeck_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.RetireNpcDeckInput, error) {
-			return ec.unmarshalNRetireNpcDeckInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcDeckInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_retireNpcMindset_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.RetireNpcMindsetInput, error) {
-			return ec.unmarshalNRetireNpcMindsetInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcMindsetInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_retirePresetDeck_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.RetirePresetDeckInput, error) {
-			return ec.unmarshalNRetirePresetDeckInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetirePresetDeckInput(ctx, v)
-		})
-	if err != nil {
-		return nil, err
-	}
-	args["input"] = arg0
-	return args, nil
-}
-
-func (ec *executionContext) field_Mutation_retireStarterSet_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
-	var err error
-	args := map[string]any{}
-	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "input",
-		func(ctx context.Context, v any) (model.RetireStarterSetInput, error) {
-			return ec.unmarshalNRetireStarterSetInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireStarterSetInput(ctx, v)
 		})
 	if err != nil {
 		return nil, err
@@ -7320,6 +7347,20 @@ func (ec *executionContext) field_Query_presetDecks_args(ctx context.Context, ra
 	return args, nil
 }
 
+func (ec *executionContext) field_Query_publishCandidates_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*model.PublishCandidateFilter, error) {
+			return ec.unmarshalOPublishCandidateFilter2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidateFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg0
+	return args, nil
+}
+
 func (ec *executionContext) field_Query_starterSet_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -7473,6 +7514,52 @@ func (ec *executionContext) field___Type_inputFields_args(ctx context.Context, r
 // endregion ***************************** args.gotpl *****************************
 
 // region    **************************** field.gotpl *****************************
+
+func (ec *executionContext) _AssignmentMissingProblem_message(ctx context.Context, field graphql.CollectedField, obj *model.AssignmentMissingProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AssignmentMissingProblem_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AssignmentMissingProblem_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AssignmentMissingProblem", field, false, false, "String")
+}
+
+func (ec *executionContext) _AssignmentMissingProblem_kind(ctx context.Context, field graphql.CollectedField, obj *model.AssignmentMissingProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_AssignmentMissingProblem_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.MasterKind) graphql.Marshaler {
+			return ec.marshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_AssignmentMissingProblem_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("AssignmentMissingProblem", field, false, false, "MasterKind")
+}
 
 func (ec *executionContext) _AttackModifierEffect_kind(ctx context.Context, field graphql.CollectedField, obj *model.AttackModifierEffect) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
@@ -7814,27 +7901,50 @@ func (ec *executionContext) fieldContext_Board_name(_ context.Context, field gra
 	return graphql.NewScalarFieldContext("Board", field, false, false, "String")
 }
 
-func (ec *executionContext) _Board_status(ctx context.Context, field graphql.CollectedField, obj *model.Board) (ret graphql.Marshaler) {
+func (ec *executionContext) _Board_availability(ctx context.Context, field graphql.CollectedField, obj *model.Board) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Board_status(ctx, field)
+			return ec.fieldContext_Board_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.Availability, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.BoardStatus) graphql.Marshaler {
-			return ec.marshalNBoardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardStatus(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Board_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Board", field, false, false, "BoardStatus")
+func (ec *executionContext) fieldContext_Board_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Board", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _Board_publication(ctx context.Context, field graphql.CollectedField, obj *model.Board) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Board_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Board_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Board", field, false, false, "Publication")
 }
 
 func (ec *executionContext) _Board_width(ctx context.Context, field graphql.CollectedField, obj *model.Board) (ret graphql.Marshaler) {
@@ -8176,6 +8286,29 @@ func (ec *executionContext) fieldContext_Board_updatedAt(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("Board", field, false, false, "DateTime")
 }
 
+func (ec *executionContext) _BoardAlreadyPublishedError_message(ctx context.Context, field graphql.CollectedField, obj *model.BoardAlreadyPublishedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BoardAlreadyPublishedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BoardAlreadyPublishedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BoardAlreadyPublishedError", field, false, false, "String")
+}
+
 func (ec *executionContext) _BoardConnection_a(ctx context.Context, field graphql.CollectedField, obj *model.BoardConnection) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -8493,29 +8626,6 @@ func (ec *executionContext) fieldContext_BoardNameAlreadyInUseError_message(_ co
 	return graphql.NewScalarFieldContext("BoardNameAlreadyInUseError", field, false, false, "String")
 }
 
-func (ec *executionContext) _BoardNotDraftError_message(ctx context.Context, field graphql.CollectedField, obj *model.BoardNotDraftError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_BoardNotDraftError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_BoardNotDraftError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("BoardNotDraftError", field, false, false, "String")
-}
-
 func (ec *executionContext) _BoardNotFoundError_message(ctx context.Context, field graphql.CollectedField, obj *model.BoardNotFoundError) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -8583,6 +8693,29 @@ func (ec *executionContext) _BoardPosition_y(ctx context.Context, field graphql.
 }
 func (ec *executionContext) fieldContext_BoardPosition_y(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("BoardPosition", field, false, false, "Int")
+}
+
+func (ec *executionContext) _BoardSizeOutOfRangeProblem_message(ctx context.Context, field graphql.CollectedField, obj *model.BoardSizeOutOfRangeProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_BoardSizeOutOfRangeProblem_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_BoardSizeOutOfRangeProblem_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("BoardSizeOutOfRangeProblem", field, false, false, "String")
 }
 
 func (ec *executionContext) _BoardSizeRange_min(ctx context.Context, field graphql.CollectedField, obj *model.BoardSizeRange) (ret graphql.Marshaler) {
@@ -9416,6 +9549,52 @@ func (ec *executionContext) fieldContext_CardShopTile_y(_ context.Context, field
 	return graphql.NewScalarFieldContext("CardShopTile", field, false, false, "Int")
 }
 
+func (ec *executionContext) _ChangeBoardAvailabilitySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeBoardAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeBoardAvailabilitySuccess_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeBoardAvailabilitySuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeBoardAvailabilitySuccess", field, false, false, "UUID")
+}
+
+func (ec *executionContext) _ChangeBoardAvailabilitySuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangeBoardAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeBoardAvailabilitySuccess_revision(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Revision, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeBoardAvailabilitySuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeBoardAvailabilitySuccess", field, false, false, "BigInt")
+}
+
 func (ec *executionContext) _ChangeBoardDefaultRulesSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeBoardDefaultRulesSuccess) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -9506,6 +9685,52 @@ func (ec *executionContext) _ChangeBoardLayoutSuccess_revision(ctx context.Conte
 }
 func (ec *executionContext) fieldContext_ChangeBoardLayoutSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ChangeBoardLayoutSuccess", field, false, false, "BigInt")
+}
+
+func (ec *executionContext) _ChangeCardAvailabilitySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCardAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeCardAvailabilitySuccess_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeCardAvailabilitySuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeCardAvailabilitySuccess", field, false, false, "UUID")
+}
+
+func (ec *executionContext) _ChangeCardAvailabilitySuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCardAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeCardAvailabilitySuccess_revision(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Revision, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeCardAvailabilitySuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeCardAvailabilitySuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeCardCostSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeCardCostSuccess) (ret graphql.Marshaler) {
@@ -9968,6 +10193,190 @@ func (ec *executionContext) fieldContext_ChangeItemEffectsSuccess_revision(_ con
 	return graphql.NewScalarFieldContext("ChangeItemEffectsSuccess", field, false, false, "BigInt")
 }
 
+func (ec *executionContext) _ChangeNpcAvatarAvailabilitySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeNpcAvatarAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeNpcAvatarAvailabilitySuccess_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeNpcAvatarAvailabilitySuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeNpcAvatarAvailabilitySuccess", field, false, false, "UUID")
+}
+
+func (ec *executionContext) _ChangeNpcAvatarAvailabilitySuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangeNpcAvatarAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeNpcAvatarAvailabilitySuccess_revision(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Revision, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeNpcAvatarAvailabilitySuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeNpcAvatarAvailabilitySuccess", field, false, false, "BigInt")
+}
+
+func (ec *executionContext) _ChangeNpcDeckAvailabilitySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeNpcDeckAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeNpcDeckAvailabilitySuccess_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeNpcDeckAvailabilitySuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeNpcDeckAvailabilitySuccess", field, false, false, "UUID")
+}
+
+func (ec *executionContext) _ChangeNpcDeckAvailabilitySuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangeNpcDeckAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeNpcDeckAvailabilitySuccess_revision(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Revision, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeNpcDeckAvailabilitySuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeNpcDeckAvailabilitySuccess", field, false, false, "BigInt")
+}
+
+func (ec *executionContext) _ChangeNpcMindsetAvailabilitySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeNpcMindsetAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeNpcMindsetAvailabilitySuccess_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeNpcMindsetAvailabilitySuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeNpcMindsetAvailabilitySuccess", field, false, false, "UUID")
+}
+
+func (ec *executionContext) _ChangeNpcMindsetAvailabilitySuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangeNpcMindsetAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeNpcMindsetAvailabilitySuccess_revision(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Revision, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeNpcMindsetAvailabilitySuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeNpcMindsetAvailabilitySuccess", field, false, false, "BigInt")
+}
+
+func (ec *executionContext) _ChangePresetDeckAvailabilitySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangePresetDeckAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangePresetDeckAvailabilitySuccess_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangePresetDeckAvailabilitySuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangePresetDeckAvailabilitySuccess", field, false, false, "UUID")
+}
+
+func (ec *executionContext) _ChangePresetDeckAvailabilitySuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangePresetDeckAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangePresetDeckAvailabilitySuccess_revision(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Revision, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangePresetDeckAvailabilitySuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangePresetDeckAvailabilitySuccess", field, false, false, "BigInt")
+}
+
 func (ec *executionContext) _ChangeSpellEffectSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeSpellEffectSuccess) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -10012,6 +10421,52 @@ func (ec *executionContext) _ChangeSpellEffectSuccess_revision(ctx context.Conte
 }
 func (ec *executionContext) fieldContext_ChangeSpellEffectSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ChangeSpellEffectSuccess", field, false, false, "BigInt")
+}
+
+func (ec *executionContext) _ChangeStarterSetAvailabilitySuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeStarterSetAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeStarterSetAvailabilitySuccess_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeStarterSetAvailabilitySuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeStarterSetAvailabilitySuccess", field, false, false, "UUID")
+}
+
+func (ec *executionContext) _ChangeStarterSetAvailabilitySuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.ChangeStarterSetAvailabilitySuccess) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ChangeStarterSetAvailabilitySuccess_revision(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Revision, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ChangeStarterSetAvailabilitySuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ChangeStarterSetAvailabilitySuccess", field, false, false, "BigInt")
 }
 
 func (ec *executionContext) _ChangeStudioRuleBoardSpecSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.ChangeStudioRuleBoardSpecSuccess) (ret graphql.Marshaler) {
@@ -10184,27 +10639,50 @@ func (ec *executionContext) fieldContext_Creature_name(_ context.Context, field 
 	return graphql.NewScalarFieldContext("Creature", field, false, false, "String")
 }
 
-func (ec *executionContext) _Creature_status(ctx context.Context, field graphql.CollectedField, obj *model.Creature) (ret graphql.Marshaler) {
+func (ec *executionContext) _Creature_availability(ctx context.Context, field graphql.CollectedField, obj *model.Creature) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Creature_status(ctx, field)
+			return ec.fieldContext_Creature_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.Availability, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.CardStatus) graphql.Marshaler {
-			return ec.marshalNCardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatus(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Creature_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Creature", field, false, false, "CardStatus")
+func (ec *executionContext) fieldContext_Creature_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Creature", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _Creature_publication(ctx context.Context, field graphql.CollectedField, obj *model.Creature) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Creature_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Creature_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Creature", field, false, false, "Publication")
 }
 
 func (ec *executionContext) _Creature_cost(ctx context.Context, field graphql.CollectedField, obj *model.Creature) (ret graphql.Marshaler) {
@@ -10568,6 +11046,153 @@ func (ec *executionContext) _DeckCard_count(ctx context.Context, field graphql.C
 }
 func (ec *executionContext) fieldContext_DeckCard_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("DeckCard", field, false, false, "Int")
+}
+
+func (ec *executionContext) _DeckCardDuplicatesExceededProblem_message(ctx context.Context, field graphql.CollectedField, obj *model.DeckCardDuplicatesExceededProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DeckCardDuplicatesExceededProblem_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DeckCardDuplicatesExceededProblem_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DeckCardDuplicatesExceededProblem", field, false, false, "String")
+}
+
+func (ec *executionContext) _DeckCardDuplicatesExceededProblem_cards(ctx context.Context, field graphql.CollectedField, obj *model.DeckCardDuplicatesExceededProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DeckCardDuplicatesExceededProblem_cards(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Cards, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MasterReference) graphql.Marshaler {
+			return ec.marshalNMasterReference2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterReferenceᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DeckCardDuplicatesExceededProblem_cards(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "DeckCardDuplicatesExceededProblem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MasterReference(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _DeckCardDuplicatesExceededProblem_maxCount(ctx context.Context, field graphql.CollectedField, obj *model.DeckCardDuplicatesExceededProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DeckCardDuplicatesExceededProblem_maxCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.MaxCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DeckCardDuplicatesExceededProblem_maxCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DeckCardDuplicatesExceededProblem", field, false, false, "Int")
+}
+
+func (ec *executionContext) _DeckTotalCardCountMismatchedProblem_message(ctx context.Context, field graphql.CollectedField, obj *model.DeckTotalCardCountMismatchedProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DeckTotalCardCountMismatchedProblem_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DeckTotalCardCountMismatchedProblem_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DeckTotalCardCountMismatchedProblem", field, false, false, "String")
+}
+
+func (ec *executionContext) _DeckTotalCardCountMismatchedProblem_totalCount(ctx context.Context, field graphql.CollectedField, obj *model.DeckTotalCardCountMismatchedProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DeckTotalCardCountMismatchedProblem_totalCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.TotalCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DeckTotalCardCountMismatchedProblem_totalCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DeckTotalCardCountMismatchedProblem", field, false, false, "Int")
+}
+
+func (ec *executionContext) _DeckTotalCardCountMismatchedProblem_requiredCount(ctx context.Context, field graphql.CollectedField, obj *model.DeckTotalCardCountMismatchedProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_DeckTotalCardCountMismatchedProblem_requiredCount(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.RequiredCount, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
+			return ec.marshalNInt2int(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_DeckTotalCardCountMismatchedProblem_requiredCount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("DeckTotalCardCountMismatchedProblem", field, false, false, "Int")
 }
 
 func (ec *executionContext) _DeleteBoardSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.DeleteBoardSuccess) (ret graphql.Marshaler) {
@@ -12363,167 +12988,6 @@ func (ec *executionContext) fieldContext_HitPointsOverrideEffect_maximum(_ conte
 	return graphql.NewScalarFieldContext("HitPointsOverrideEffect", field, false, false, "Int")
 }
 
-func (ec *executionContext) _InvalidBoardStatusTransitionError_message(ctx context.Context, field graphql.CollectedField, obj *model.InvalidBoardStatusTransitionError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_InvalidBoardStatusTransitionError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_InvalidBoardStatusTransitionError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("InvalidBoardStatusTransitionError", field, false, false, "String")
-}
-
-func (ec *executionContext) _InvalidCardStatusTransitionError_message(ctx context.Context, field graphql.CollectedField, obj *model.InvalidCardStatusTransitionError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_InvalidCardStatusTransitionError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_InvalidCardStatusTransitionError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("InvalidCardStatusTransitionError", field, false, false, "String")
-}
-
-func (ec *executionContext) _InvalidNpcAvatarStatusTransitionError_message(ctx context.Context, field graphql.CollectedField, obj *model.InvalidNpcAvatarStatusTransitionError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_InvalidNpcAvatarStatusTransitionError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_InvalidNpcAvatarStatusTransitionError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("InvalidNpcAvatarStatusTransitionError", field, false, false, "String")
-}
-
-func (ec *executionContext) _InvalidNpcDeckStatusTransitionError_message(ctx context.Context, field graphql.CollectedField, obj *model.InvalidNpcDeckStatusTransitionError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_InvalidNpcDeckStatusTransitionError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_InvalidNpcDeckStatusTransitionError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("InvalidNpcDeckStatusTransitionError", field, false, false, "String")
-}
-
-func (ec *executionContext) _InvalidNpcMindsetStatusTransitionError_message(ctx context.Context, field graphql.CollectedField, obj *model.InvalidNpcMindsetStatusTransitionError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_InvalidNpcMindsetStatusTransitionError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_InvalidNpcMindsetStatusTransitionError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("InvalidNpcMindsetStatusTransitionError", field, false, false, "String")
-}
-
-func (ec *executionContext) _InvalidPresetDeckStatusTransitionError_message(ctx context.Context, field graphql.CollectedField, obj *model.InvalidPresetDeckStatusTransitionError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_InvalidPresetDeckStatusTransitionError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_InvalidPresetDeckStatusTransitionError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("InvalidPresetDeckStatusTransitionError", field, false, false, "String")
-}
-
-func (ec *executionContext) _InvalidStarterSetStatusTransitionError_message(ctx context.Context, field graphql.CollectedField, obj *model.InvalidStarterSetStatusTransitionError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_InvalidStarterSetStatusTransitionError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_InvalidStarterSetStatusTransitionError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("InvalidStarterSetStatusTransitionError", field, false, false, "String")
-}
-
 func (ec *executionContext) _Item_id(ctx context.Context, field graphql.CollectedField, obj *model.Item) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -12570,27 +13034,50 @@ func (ec *executionContext) fieldContext_Item_name(_ context.Context, field grap
 	return graphql.NewScalarFieldContext("Item", field, false, false, "String")
 }
 
-func (ec *executionContext) _Item_status(ctx context.Context, field graphql.CollectedField, obj *model.Item) (ret graphql.Marshaler) {
+func (ec *executionContext) _Item_availability(ctx context.Context, field graphql.CollectedField, obj *model.Item) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Item_status(ctx, field)
+			return ec.fieldContext_Item_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.Availability, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.CardStatus) graphql.Marshaler {
-			return ec.marshalNCardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatus(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Item_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Item", field, false, false, "CardStatus")
+func (ec *executionContext) fieldContext_Item_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Item", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _Item_publication(ctx context.Context, field graphql.CollectedField, obj *model.Item) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Item_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Item_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Item", field, false, false, "Publication")
 }
 
 func (ec *executionContext) _Item_cost(ctx context.Context, field graphql.CollectedField, obj *model.Item) (ret graphql.Marshaler) {
@@ -12878,6 +13365,153 @@ func (ec *executionContext) fieldContext_LandTile_element(_ context.Context, fie
 	return graphql.NewScalarFieldContext("LandTile", field, false, false, "BoardTileElement")
 }
 
+func (ec *executionContext) _MasterNotFoundError_message(ctx context.Context, field graphql.CollectedField, obj *model.MasterNotFoundError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MasterNotFoundError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MasterNotFoundError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MasterNotFoundError", field, false, false, "String")
+}
+
+func (ec *executionContext) _MasterPublishRefused_problems(ctx context.Context, field graphql.CollectedField, obj *model.MasterPublishRefused) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MasterPublishRefused_problems(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Problems, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []model.PublishProblem) graphql.Marshaler {
+			return ec.marshalNPublishProblem2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishProblemᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MasterPublishRefused_problems(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MasterPublishRefused",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("FieldContext.Child cannot be called on type INTERFACE")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MasterPublished_revision(ctx context.Context, field graphql.CollectedField, obj *model.MasterPublished) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MasterPublished_revision(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Revision, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
+			return ec.marshalNBigInt2int64(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MasterPublished_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MasterPublished", field, false, false, "BigInt")
+}
+
+func (ec *executionContext) _MasterReference_kind(ctx context.Context, field graphql.CollectedField, obj *model.MasterReference) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MasterReference_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.MasterKind) graphql.Marshaler {
+			return ec.marshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MasterReference_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MasterReference", field, false, false, "MasterKind")
+}
+
+func (ec *executionContext) _MasterReference_id(ctx context.Context, field graphql.CollectedField, obj *model.MasterReference) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MasterReference_id(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ID, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
+			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MasterReference_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MasterReference", field, false, false, "UUID")
+}
+
+func (ec *executionContext) _MasterReference_name(ctx context.Context, field graphql.CollectedField, obj *model.MasterReference) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_MasterReference_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_MasterReference_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("MasterReference", field, false, false, "String")
+}
+
 func (ec *executionContext) _MultipleDiceSpellEffect_count(ctx context.Context, field graphql.CollectedField, obj *model.MultipleDiceSpellEffect) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -13144,34 +13778,34 @@ func (ec *executionContext) fieldContext_Mutation_deleteBoard(ctx context.Contex
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_publishBoard(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_changeBoardAvailability(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_publishBoard(ctx, field)
+			return ec.fieldContext_Mutation_changeBoardAvailability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().PublishBoard(ctx, fc.Args["input"].(model.PublishBoardInput))
+			return ec.Resolvers.Mutation().ChangeBoardAvailability(ctx, fc.Args["input"].(model.ChangeBoardAvailabilityInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.PublishBoardResult) graphql.Marshaler {
-			return ec.marshalNPublishBoardResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishBoardResult(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.ChangeBoardAvailabilityResult) graphql.Marshaler {
+			return ec.marshalNChangeBoardAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeBoardAvailabilityResult(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_publishBoard(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_changeBoardAvailability(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type PublishBoardResult does not have child fields")
+			return nil, errors.New("field of type ChangeBoardAvailabilityResult does not have child fields")
 		},
 	}
 	defer func() {
@@ -13181,51 +13815,7 @@ func (ec *executionContext) fieldContext_Mutation_publishBoard(ctx context.Conte
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_publishBoard_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Mutation_retireBoard(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_retireBoard(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().RetireBoard(ctx, fc.Args["input"].(model.RetireBoardInput))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.RetireBoardResult) graphql.Marshaler {
-			return ec.marshalNRetireBoardResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireBoardResult(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Mutation_retireBoard(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type RetireBoardResult does not have child fields")
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_retireBoard_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_changeBoardAvailability_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -13364,34 +13954,34 @@ func (ec *executionContext) fieldContext_Mutation_changeCardRarity(ctx context.C
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_publishCard(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_changeCardAvailability(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_publishCard(ctx, field)
+			return ec.fieldContext_Mutation_changeCardAvailability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().PublishCard(ctx, fc.Args["input"].(model.PublishCardInput))
+			return ec.Resolvers.Mutation().ChangeCardAvailability(ctx, fc.Args["input"].(model.ChangeCardAvailabilityInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.PublishCardResult) graphql.Marshaler {
-			return ec.marshalNPublishCardResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCardResult(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.ChangeCardAvailabilityResult) graphql.Marshaler {
+			return ec.marshalNChangeCardAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCardAvailabilityResult(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_publishCard(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_changeCardAvailability(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type PublishCardResult does not have child fields")
+			return nil, errors.New("field of type ChangeCardAvailabilityResult does not have child fields")
 		},
 	}
 	defer func() {
@@ -13401,51 +13991,7 @@ func (ec *executionContext) fieldContext_Mutation_publishCard(ctx context.Contex
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_publishCard_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Mutation_retireCard(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_retireCard(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().RetireCard(ctx, fc.Args["input"].(model.RetireCardInput))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.RetireCardResult) graphql.Marshaler {
-			return ec.marshalNRetireCardResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireCardResult(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Mutation_retireCard(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type RetireCardResult does not have child fields")
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_retireCard_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_changeCardAvailability_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -14156,34 +14702,34 @@ func (ec *executionContext) fieldContext_Mutation_deleteNpcAvatar(ctx context.Co
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_publishNpcAvatar(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_changeNpcAvatarAvailability(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_publishNpcAvatar(ctx, field)
+			return ec.fieldContext_Mutation_changeNpcAvatarAvailability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().PublishNpcAvatar(ctx, fc.Args["input"].(model.PublishNpcAvatarInput))
+			return ec.Resolvers.Mutation().ChangeNpcAvatarAvailability(ctx, fc.Args["input"].(model.ChangeNpcAvatarAvailabilityInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.PublishNpcAvatarResult) graphql.Marshaler {
-			return ec.marshalNPublishNpcAvatarResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcAvatarResult(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.ChangeNpcAvatarAvailabilityResult) graphql.Marshaler {
+			return ec.marshalNChangeNpcAvatarAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcAvatarAvailabilityResult(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_publishNpcAvatar(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_changeNpcAvatarAvailability(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type PublishNpcAvatarResult does not have child fields")
+			return nil, errors.New("field of type ChangeNpcAvatarAvailabilityResult does not have child fields")
 		},
 	}
 	defer func() {
@@ -14193,51 +14739,7 @@ func (ec *executionContext) fieldContext_Mutation_publishNpcAvatar(ctx context.C
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_publishNpcAvatar_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Mutation_retireNpcAvatar(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_retireNpcAvatar(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().RetireNpcAvatar(ctx, fc.Args["input"].(model.RetireNpcAvatarInput))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.RetireNpcAvatarResult) graphql.Marshaler {
-			return ec.marshalNRetireNpcAvatarResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcAvatarResult(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Mutation_retireNpcAvatar(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type RetireNpcAvatarResult does not have child fields")
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_retireNpcAvatar_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_changeNpcAvatarAvailability_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -14420,34 +14922,34 @@ func (ec *executionContext) fieldContext_Mutation_deleteNpcDeck(ctx context.Cont
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_publishNpcDeck(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_changeNpcDeckAvailability(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_publishNpcDeck(ctx, field)
+			return ec.fieldContext_Mutation_changeNpcDeckAvailability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().PublishNpcDeck(ctx, fc.Args["input"].(model.PublishNpcDeckInput))
+			return ec.Resolvers.Mutation().ChangeNpcDeckAvailability(ctx, fc.Args["input"].(model.ChangeNpcDeckAvailabilityInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.PublishNpcDeckResult) graphql.Marshaler {
-			return ec.marshalNPublishNpcDeckResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcDeckResult(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.ChangeNpcDeckAvailabilityResult) graphql.Marshaler {
+			return ec.marshalNChangeNpcDeckAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcDeckAvailabilityResult(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_publishNpcDeck(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_changeNpcDeckAvailability(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type PublishNpcDeckResult does not have child fields")
+			return nil, errors.New("field of type ChangeNpcDeckAvailabilityResult does not have child fields")
 		},
 	}
 	defer func() {
@@ -14457,51 +14959,7 @@ func (ec *executionContext) fieldContext_Mutation_publishNpcDeck(ctx context.Con
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_publishNpcDeck_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Mutation_retireNpcDeck(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_retireNpcDeck(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().RetireNpcDeck(ctx, fc.Args["input"].(model.RetireNpcDeckInput))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.RetireNpcDeckResult) graphql.Marshaler {
-			return ec.marshalNRetireNpcDeckResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcDeckResult(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Mutation_retireNpcDeck(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type RetireNpcDeckResult does not have child fields")
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_retireNpcDeck_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_changeNpcDeckAvailability_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -14728,34 +15186,34 @@ func (ec *executionContext) fieldContext_Mutation_deleteNpcMindset(ctx context.C
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_publishNpcMindset(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_changeNpcMindsetAvailability(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_publishNpcMindset(ctx, field)
+			return ec.fieldContext_Mutation_changeNpcMindsetAvailability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().PublishNpcMindset(ctx, fc.Args["input"].(model.PublishNpcMindsetInput))
+			return ec.Resolvers.Mutation().ChangeNpcMindsetAvailability(ctx, fc.Args["input"].(model.ChangeNpcMindsetAvailabilityInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.PublishNpcMindsetResult) graphql.Marshaler {
-			return ec.marshalNPublishNpcMindsetResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcMindsetResult(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.ChangeNpcMindsetAvailabilityResult) graphql.Marshaler {
+			return ec.marshalNChangeNpcMindsetAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcMindsetAvailabilityResult(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_publishNpcMindset(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_changeNpcMindsetAvailability(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type PublishNpcMindsetResult does not have child fields")
+			return nil, errors.New("field of type ChangeNpcMindsetAvailabilityResult does not have child fields")
 		},
 	}
 	defer func() {
@@ -14765,51 +15223,7 @@ func (ec *executionContext) fieldContext_Mutation_publishNpcMindset(ctx context.
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_publishNpcMindset_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Mutation_retireNpcMindset(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_retireNpcMindset(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().RetireNpcMindset(ctx, fc.Args["input"].(model.RetireNpcMindsetInput))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.RetireNpcMindsetResult) graphql.Marshaler {
-			return ec.marshalNRetireNpcMindsetResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcMindsetResult(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Mutation_retireNpcMindset(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type RetireNpcMindsetResult does not have child fields")
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_retireNpcMindset_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_changeNpcMindsetAvailability_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -14992,34 +15406,34 @@ func (ec *executionContext) fieldContext_Mutation_deletePresetDeck(ctx context.C
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_publishPresetDeck(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_changePresetDeckAvailability(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_publishPresetDeck(ctx, field)
+			return ec.fieldContext_Mutation_changePresetDeckAvailability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().PublishPresetDeck(ctx, fc.Args["input"].(model.PublishPresetDeckInput))
+			return ec.Resolvers.Mutation().ChangePresetDeckAvailability(ctx, fc.Args["input"].(model.ChangePresetDeckAvailabilityInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.PublishPresetDeckResult) graphql.Marshaler {
-			return ec.marshalNPublishPresetDeckResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishPresetDeckResult(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.ChangePresetDeckAvailabilityResult) graphql.Marshaler {
+			return ec.marshalNChangePresetDeckAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangePresetDeckAvailabilityResult(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_publishPresetDeck(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_changePresetDeckAvailability(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type PublishPresetDeckResult does not have child fields")
+			return nil, errors.New("field of type ChangePresetDeckAvailabilityResult does not have child fields")
 		},
 	}
 	defer func() {
@@ -15029,41 +15443,41 @@ func (ec *executionContext) fieldContext_Mutation_publishPresetDeck(ctx context.
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_publishPresetDeck_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_changePresetDeckAvailability_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_retirePresetDeck(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_publishMasters(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_retirePresetDeck(ctx, field)
+			return ec.fieldContext_Mutation_publishMasters(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().RetirePresetDeck(ctx, fc.Args["input"].(model.RetirePresetDeckInput))
+			return ec.Resolvers.Mutation().PublishMasters(ctx, fc.Args["input"].(model.PublishMastersInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.RetirePresetDeckResult) graphql.Marshaler {
-			return ec.marshalNRetirePresetDeckResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetirePresetDeckResult(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.PublishMastersResult) graphql.Marshaler {
+			return ec.marshalNPublishMastersResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMastersResult(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_retirePresetDeck(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_publishMasters(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type RetirePresetDeckResult does not have child fields")
+			return nil, errors.New("field of type PublishMastersResult does not have child fields")
 		},
 	}
 	defer func() {
@@ -15073,7 +15487,7 @@ func (ec *executionContext) fieldContext_Mutation_retirePresetDeck(ctx context.C
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_retirePresetDeck_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_publishMasters_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -15432,34 +15846,34 @@ func (ec *executionContext) fieldContext_Mutation_deleteStarterSet(ctx context.C
 	return fc, nil
 }
 
-func (ec *executionContext) _Mutation_publishStarterSet(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+func (ec *executionContext) _Mutation_changeStarterSetAvailability(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_publishStarterSet(ctx, field)
+			return ec.fieldContext_Mutation_changeStarterSetAvailability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().PublishStarterSet(ctx, fc.Args["input"].(model.PublishStarterSetInput))
+			return ec.Resolvers.Mutation().ChangeStarterSetAvailability(ctx, fc.Args["input"].(model.ChangeStarterSetAvailabilityInput))
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.PublishStarterSetResult) graphql.Marshaler {
-			return ec.marshalNPublishStarterSetResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishStarterSetResult(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.ChangeStarterSetAvailabilityResult) graphql.Marshaler {
+			return ec.marshalNChangeStarterSetAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeStarterSetAvailabilityResult(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Mutation_publishStarterSet(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_Mutation_changeStarterSetAvailability(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Mutation",
 		Field:      field,
 		IsMethod:   true,
 		IsResolver: true,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type PublishStarterSetResult does not have child fields")
+			return nil, errors.New("field of type ChangeStarterSetAvailabilityResult does not have child fields")
 		},
 	}
 	defer func() {
@@ -15469,51 +15883,7 @@ func (ec *executionContext) fieldContext_Mutation_publishStarterSet(ctx context.
 		}
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_publishStarterSet_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
-		ec.Error(ctx, err)
-		return fc, err
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Mutation_retireStarterSet(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Mutation_retireStarterSet(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			fc := graphql.GetFieldContext(ctx)
-			return ec.Resolvers.Mutation().RetireStarterSet(ctx, fc.Args["input"].(model.RetireStarterSetInput))
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.RetireStarterSetResult) graphql.Marshaler {
-			return ec.marshalNRetireStarterSetResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireStarterSetResult(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Mutation_retireStarterSet(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Mutation",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return nil, errors.New("field of type RetireStarterSetResult does not have child fields")
-		},
-	}
-	defer func() {
-		if r := recover(); r != nil {
-			err = ec.Recover(ctx, r)
-			ec.Error(ctx, err)
-		}
-	}()
-	ctx = graphql.WithFieldContext(ctx, fc)
-	if fc.Args, err = ec.field_Mutation_retireStarterSet_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+	if fc.Args, err = ec.field_Mutation_changeStarterSetAvailability_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -15677,27 +16047,50 @@ func (ec *executionContext) fieldContext_NpcAvatar_name(_ context.Context, field
 	return graphql.NewScalarFieldContext("NpcAvatar", field, false, false, "String")
 }
 
-func (ec *executionContext) _NpcAvatar_status(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatar) (ret graphql.Marshaler) {
+func (ec *executionContext) _NpcAvatar_availability(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatar) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_NpcAvatar_status(ctx, field)
+			return ec.fieldContext_NpcAvatar_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.Availability, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.NpcAvatarStatus) graphql.Marshaler {
-			return ec.marshalNNpcAvatarStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcAvatarStatus(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_NpcAvatar_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("NpcAvatar", field, false, false, "NpcAvatarStatus")
+func (ec *executionContext) fieldContext_NpcAvatar_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcAvatar", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _NpcAvatar_publication(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatar) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NpcAvatar_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NpcAvatar_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcAvatar", field, false, false, "Publication")
 }
 
 func (ec *executionContext) _NpcAvatar_decks(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatar) (ret graphql.Marshaler) {
@@ -15831,6 +16224,29 @@ func (ec *executionContext) _NpcAvatar_updatedAt(ctx context.Context, field grap
 }
 func (ec *executionContext) fieldContext_NpcAvatar_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("NpcAvatar", field, false, false, "DateTime")
+}
+
+func (ec *executionContext) _NpcAvatarAlreadyPublishedError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatarAlreadyPublishedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NpcAvatarAlreadyPublishedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NpcAvatarAlreadyPublishedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcAvatarAlreadyPublishedError", field, false, false, "String")
 }
 
 func (ec *executionContext) _NpcAvatarConnection_edges(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatarConnection) (ret graphql.Marshaler) {
@@ -15998,29 +16414,6 @@ func (ec *executionContext) fieldContext_NpcAvatarNameAlreadyInUseError_message(
 	return graphql.NewScalarFieldContext("NpcAvatarNameAlreadyInUseError", field, false, false, "String")
 }
 
-func (ec *executionContext) _NpcAvatarNotDraftError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatarNotDraftError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_NpcAvatarNotDraftError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_NpcAvatarNotDraftError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("NpcAvatarNotDraftError", field, false, false, "String")
-}
-
 func (ec *executionContext) _NpcAvatarNotFoundError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcAvatarNotFoundError) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -16090,27 +16483,50 @@ func (ec *executionContext) fieldContext_NpcDeck_name(_ context.Context, field g
 	return graphql.NewScalarFieldContext("NpcDeck", field, false, false, "String")
 }
 
-func (ec *executionContext) _NpcDeck_status(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeck) (ret graphql.Marshaler) {
+func (ec *executionContext) _NpcDeck_availability(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeck) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_NpcDeck_status(ctx, field)
+			return ec.fieldContext_NpcDeck_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.Availability, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.NpcDeckStatus) graphql.Marshaler {
-			return ec.marshalNNpcDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDeckStatus(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_NpcDeck_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("NpcDeck", field, false, false, "NpcDeckStatus")
+func (ec *executionContext) fieldContext_NpcDeck_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcDeck", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _NpcDeck_publication(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NpcDeck_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NpcDeck_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcDeck", field, false, false, "Publication")
 }
 
 func (ec *executionContext) _NpcDeck_cards(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeck) (ret graphql.Marshaler) {
@@ -16235,6 +16651,29 @@ func (ec *executionContext) _NpcDeck_updatedAt(ctx context.Context, field graphq
 }
 func (ec *executionContext) fieldContext_NpcDeck_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("NpcDeck", field, false, false, "DateTime")
+}
+
+func (ec *executionContext) _NpcDeckAlreadyPublishedError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeckAlreadyPublishedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NpcDeckAlreadyPublishedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NpcDeckAlreadyPublishedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcDeckAlreadyPublishedError", field, false, false, "String")
 }
 
 func (ec *executionContext) _NpcDeckConnection_edges(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeckConnection) (ret graphql.Marshaler) {
@@ -16402,29 +16841,6 @@ func (ec *executionContext) fieldContext_NpcDeckNameAlreadyInUseError_message(_ 
 	return graphql.NewScalarFieldContext("NpcDeckNameAlreadyInUseError", field, false, false, "String")
 }
 
-func (ec *executionContext) _NpcDeckNotDraftError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeckNotDraftError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_NpcDeckNotDraftError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_NpcDeckNotDraftError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("NpcDeckNotDraftError", field, false, false, "String")
-}
-
 func (ec *executionContext) _NpcDeckNotFoundError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcDeckNotFoundError) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -16494,27 +16910,50 @@ func (ec *executionContext) fieldContext_NpcMindset_name(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("NpcMindset", field, false, false, "String")
 }
 
-func (ec *executionContext) _NpcMindset_status(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindset) (ret graphql.Marshaler) {
+func (ec *executionContext) _NpcMindset_availability(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindset) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_NpcMindset_status(ctx, field)
+			return ec.fieldContext_NpcMindset_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.Availability, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.NpcMindsetStatus) graphql.Marshaler {
-			return ec.marshalNNpcMindsetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetStatus(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_NpcMindset_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("NpcMindset", field, false, false, "NpcMindsetStatus")
+func (ec *executionContext) fieldContext_NpcMindset_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcMindset", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _NpcMindset_publication(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindset) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NpcMindset_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NpcMindset_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcMindset", field, false, false, "Publication")
 }
 
 func (ec *executionContext) _NpcMindset_actionWeights(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindset) (ret graphql.Marshaler) {
@@ -16694,6 +17133,29 @@ func (ec *executionContext) _NpcMindsetActionWeight_weight(ctx context.Context, 
 }
 func (ec *executionContext) fieldContext_NpcMindsetActionWeight_weight(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("NpcMindsetActionWeight", field, false, false, "Int")
+}
+
+func (ec *executionContext) _NpcMindsetAlreadyPublishedError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindsetAlreadyPublishedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_NpcMindsetAlreadyPublishedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_NpcMindsetAlreadyPublishedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("NpcMindsetAlreadyPublishedError", field, false, false, "String")
 }
 
 func (ec *executionContext) _NpcMindsetConnection_edges(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindsetConnection) (ret graphql.Marshaler) {
@@ -16905,29 +17367,6 @@ func (ec *executionContext) _NpcMindsetNameAlreadyInUseError_message(ctx context
 }
 func (ec *executionContext) fieldContext_NpcMindsetNameAlreadyInUseError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("NpcMindsetNameAlreadyInUseError", field, false, false, "String")
-}
-
-func (ec *executionContext) _NpcMindsetNotDraftError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindsetNotDraftError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_NpcMindsetNotDraftError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_NpcMindsetNotDraftError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("NpcMindsetNotDraftError", field, false, false, "String")
 }
 
 func (ec *executionContext) _NpcMindsetNotFoundError_message(ctx context.Context, field graphql.CollectedField, obj *model.NpcMindsetNotFoundError) (ret graphql.Marshaler) {
@@ -17605,27 +18044,50 @@ func (ec *executionContext) fieldContext_PresetDeck_name(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("PresetDeck", field, false, false, "String")
 }
 
-func (ec *executionContext) _PresetDeck_status(ctx context.Context, field graphql.CollectedField, obj *model.PresetDeck) (ret graphql.Marshaler) {
+func (ec *executionContext) _PresetDeck_availability(ctx context.Context, field graphql.CollectedField, obj *model.PresetDeck) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PresetDeck_status(ctx, field)
+			return ec.fieldContext_PresetDeck_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.Availability, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.PresetDeckStatus) graphql.Marshaler {
-			return ec.marshalNPresetDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDeckStatus(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_PresetDeck_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PresetDeck", field, false, false, "PresetDeckStatus")
+func (ec *executionContext) fieldContext_PresetDeck_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PresetDeck", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _PresetDeck_publication(ctx context.Context, field graphql.CollectedField, obj *model.PresetDeck) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PresetDeck_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PresetDeck_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PresetDeck", field, false, false, "Publication")
 }
 
 func (ec *executionContext) _PresetDeck_cards(ctx context.Context, field graphql.CollectedField, obj *model.PresetDeck) (ret graphql.Marshaler) {
@@ -17750,6 +18212,29 @@ func (ec *executionContext) _PresetDeck_updatedAt(ctx context.Context, field gra
 }
 func (ec *executionContext) fieldContext_PresetDeck_updatedAt(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("PresetDeck", field, false, false, "DateTime")
+}
+
+func (ec *executionContext) _PresetDeckAlreadyPublishedError_message(ctx context.Context, field graphql.CollectedField, obj *model.PresetDeckAlreadyPublishedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PresetDeckAlreadyPublishedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PresetDeckAlreadyPublishedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PresetDeckAlreadyPublishedError", field, false, false, "String")
 }
 
 func (ec *executionContext) _PresetDeckConnection_edges(ctx context.Context, field graphql.CollectedField, obj *model.PresetDeckConnection) (ret graphql.Marshaler) {
@@ -17917,29 +18402,6 @@ func (ec *executionContext) fieldContext_PresetDeckNameAlreadyInUseError_message
 	return graphql.NewScalarFieldContext("PresetDeckNameAlreadyInUseError", field, false, false, "String")
 }
 
-func (ec *executionContext) _PresetDeckNotDraftError_message(ctx context.Context, field graphql.CollectedField, obj *model.PresetDeckNotDraftError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PresetDeckNotDraftError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PresetDeckNotDraftError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PresetDeckNotDraftError", field, false, false, "String")
-}
-
 func (ec *executionContext) _PresetDeckNotFoundError_message(ctx context.Context, field graphql.CollectedField, obj *model.PresetDeckNotFoundError) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -18009,13 +18471,36 @@ func (ec *executionContext) fieldContext_ProphecyShopTile_y(_ context.Context, f
 	return graphql.NewScalarFieldContext("ProphecyShopTile", field, false, false, "Int")
 }
 
-func (ec *executionContext) _PublishBoardSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishBoardSuccess) (ret graphql.Marshaler) {
+func (ec *executionContext) _PublishCandidate_kind(ctx context.Context, field graphql.CollectedField, obj *model.PublishCandidate) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishBoardSuccess_id(ctx, field)
+			return ec.fieldContext_PublishCandidate_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.MasterKind) graphql.Marshaler {
+			return ec.marshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PublishCandidate_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PublishCandidate", field, false, false, "MasterKind")
+}
+
+func (ec *executionContext) _PublishCandidate_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishCandidate) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PublishCandidate_id(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.ID, nil
@@ -18028,17 +18513,86 @@ func (ec *executionContext) _PublishBoardSuccess_id(ctx context.Context, field g
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_PublishBoardSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishBoardSuccess", field, false, false, "UUID")
+func (ec *executionContext) fieldContext_PublishCandidate_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PublishCandidate", field, false, false, "UUID")
 }
 
-func (ec *executionContext) _PublishBoardSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.PublishBoardSuccess) (ret graphql.Marshaler) {
+func (ec *executionContext) _PublishCandidate_name(ctx context.Context, field graphql.CollectedField, obj *model.PublishCandidate) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishBoardSuccess_revision(ctx, field)
+			return ec.fieldContext_PublishCandidate_name(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PublishCandidate_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PublishCandidate", field, false, false, "String")
+}
+
+func (ec *executionContext) _PublishCandidate_availability(ctx context.Context, field graphql.CollectedField, obj *model.PublishCandidate) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PublishCandidate_availability(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Availability, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PublishCandidate_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PublishCandidate", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _PublishCandidate_publication(ctx context.Context, field graphql.CollectedField, obj *model.PublishCandidate) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PublishCandidate_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PublishCandidate_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PublishCandidate", field, false, false, "Publication")
+}
+
+func (ec *executionContext) _PublishCandidate_revision(ctx context.Context, field graphql.CollectedField, obj *model.PublishCandidate) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PublishCandidate_revision(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.Revision, nil
@@ -18051,17 +18605,72 @@ func (ec *executionContext) _PublishBoardSuccess_revision(ctx context.Context, f
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_PublishBoardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishBoardSuccess", field, false, false, "BigInt")
+func (ec *executionContext) fieldContext_PublishCandidate_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PublishCandidate", field, false, false, "BigInt")
 }
 
-func (ec *executionContext) _PublishCardSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishCardSuccess) (ret graphql.Marshaler) {
+func (ec *executionContext) _PublishCandidates_candidates(ctx context.Context, field graphql.CollectedField, obj *model.PublishCandidates) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishCardSuccess_id(ctx, field)
+			return ec.fieldContext_PublishCandidates_candidates(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Candidates, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.PublishCandidate) graphql.Marshaler {
+			return ec.marshalNPublishCandidate2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidateᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PublishCandidates_candidates(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PublishCandidates",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PublishCandidate(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _PublishMasterResult_kind(ctx context.Context, field graphql.CollectedField, obj *model.PublishMasterResult) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PublishMasterResult_kind(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Kind, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.MasterKind) graphql.Marshaler {
+			return ec.marshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_PublishMasterResult_kind(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PublishMasterResult", field, false, false, "MasterKind")
+}
+
+func (ec *executionContext) _PublishMasterResult_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishMasterResult) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_PublishMasterResult_id(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
 			return obj.ID, nil
@@ -18074,261 +18683,63 @@ func (ec *executionContext) _PublishCardSuccess_id(ctx context.Context, field gr
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_PublishCardSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishCardSuccess", field, false, false, "UUID")
+func (ec *executionContext) fieldContext_PublishMasterResult_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PublishMasterResult", field, false, false, "UUID")
 }
 
-func (ec *executionContext) _PublishCardSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.PublishCardSuccess) (ret graphql.Marshaler) {
+func (ec *executionContext) _PublishMasterResult_outcome(ctx context.Context, field graphql.CollectedField, obj *model.PublishMasterResult) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishCardSuccess_revision(ctx, field)
+			return ec.fieldContext_PublishMasterResult_outcome(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
+			return obj.Outcome, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.PublishMasterOutcome) graphql.Marshaler {
+			return ec.marshalNPublishMasterOutcome2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterOutcome(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_PublishCardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishCardSuccess", field, false, false, "BigInt")
+func (ec *executionContext) fieldContext_PublishMasterResult_outcome(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("PublishMasterResult", field, false, false, "PublishMasterOutcome")
 }
 
-func (ec *executionContext) _PublishNpcAvatarSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishNpcAvatarSuccess) (ret graphql.Marshaler) {
+func (ec *executionContext) _PublishMastersSuccess_results(ctx context.Context, field graphql.CollectedField, obj *model.PublishMastersSuccess) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishNpcAvatarSuccess_id(ctx, field)
+			return ec.fieldContext_PublishMastersSuccess_results(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
+			return obj.Results, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.PublishMasterResult) graphql.Marshaler {
+			return ec.marshalNPublishMasterResult2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterResultᚄ(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_PublishNpcAvatarSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishNpcAvatarSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _PublishNpcAvatarSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.PublishNpcAvatarSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishNpcAvatarSuccess_revision(ctx, field)
+func (ec *executionContext) fieldContext_PublishMastersSuccess_results(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "PublishMastersSuccess",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_PublishMasterResult(ctx, field)
 		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PublishNpcAvatarSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishNpcAvatarSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _PublishNpcDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishNpcDeckSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishNpcDeckSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PublishNpcDeckSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishNpcDeckSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _PublishNpcDeckSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.PublishNpcDeckSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishNpcDeckSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PublishNpcDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishNpcDeckSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _PublishNpcMindsetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishNpcMindsetSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishNpcMindsetSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PublishNpcMindsetSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishNpcMindsetSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _PublishNpcMindsetSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.PublishNpcMindsetSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishNpcMindsetSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PublishNpcMindsetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishNpcMindsetSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _PublishPresetDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishPresetDeckSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishPresetDeckSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PublishPresetDeckSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishPresetDeckSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _PublishPresetDeckSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.PublishPresetDeckSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishPresetDeckSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PublishPresetDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishPresetDeckSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _PublishStarterSetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.PublishStarterSetSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishStarterSetSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PublishStarterSetSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishStarterSetSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _PublishStarterSetSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.PublishStarterSetSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_PublishStarterSetSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_PublishStarterSetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("PublishStarterSetSuccess", field, false, false, "BigInt")
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Query_boards(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -19058,6 +19469,50 @@ func (ec *executionContext) fieldContext_Query_presetDeck(ctx context.Context, f
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_publishCandidates(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Query_publishCandidates(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().PublishCandidates(ctx, fc.Args["filter"].(*model.PublishCandidateFilter))
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.PublishCandidatesResult) graphql.Marshaler {
+			return ec.marshalNPublishCandidatesResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidatesResult(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Query_publishCandidates(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type PublishCandidatesResult does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_publishCandidates_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_starterSets(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -19305,6 +19760,116 @@ func (ec *executionContext) fieldContext_Query___schema(_ context.Context, field
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return ec.childFields___Schema(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ReferencesUnavailableProblem_message(ctx context.Context, field graphql.CollectedField, obj *model.ReferencesUnavailableProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReferencesUnavailableProblem_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReferencesUnavailableProblem_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReferencesUnavailableProblem", field, false, false, "String")
+}
+
+func (ec *executionContext) _ReferencesUnavailableProblem_references(ctx context.Context, field graphql.CollectedField, obj *model.ReferencesUnavailableProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReferencesUnavailableProblem_references(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.References, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MasterReference) graphql.Marshaler {
+			return ec.marshalNMasterReference2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterReferenceᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReferencesUnavailableProblem_references(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ReferencesUnavailableProblem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MasterReference(ctx, field)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ReferencesUnpublishedProblem_message(ctx context.Context, field graphql.CollectedField, obj *model.ReferencesUnpublishedProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReferencesUnpublishedProblem_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReferencesUnpublishedProblem_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ReferencesUnpublishedProblem", field, false, false, "String")
+}
+
+func (ec *executionContext) _ReferencesUnpublishedProblem_references(ctx context.Context, field graphql.CollectedField, obj *model.ReferencesUnpublishedProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ReferencesUnpublishedProblem_references(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.References, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v []*model.MasterReference) graphql.Marshaler {
+			return ec.marshalNMasterReference2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterReferenceᚄ(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_ReferencesUnpublishedProblem_references(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ReferencesUnpublishedProblem",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.childFields_MasterReference(ctx, field)
 		},
 	}
 	return fc, nil
@@ -20096,328 +20661,6 @@ func (ec *executionContext) fieldContext_RenameStarterSetSuccess_revision(_ cont
 	return graphql.NewScalarFieldContext("RenameStarterSetSuccess", field, false, false, "BigInt")
 }
 
-func (ec *executionContext) _RetireBoardSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireBoardSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireBoardSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireBoardSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireBoardSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _RetireBoardSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.RetireBoardSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireBoardSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireBoardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireBoardSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _RetireCardSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireCardSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireCardSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireCardSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireCardSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _RetireCardSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.RetireCardSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireCardSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireCardSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireCardSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _RetireNpcAvatarSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireNpcAvatarSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireNpcAvatarSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireNpcAvatarSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireNpcAvatarSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _RetireNpcAvatarSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.RetireNpcAvatarSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireNpcAvatarSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireNpcAvatarSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireNpcAvatarSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _RetireNpcDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireNpcDeckSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireNpcDeckSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireNpcDeckSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireNpcDeckSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _RetireNpcDeckSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.RetireNpcDeckSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireNpcDeckSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireNpcDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireNpcDeckSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _RetireNpcMindsetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireNpcMindsetSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireNpcMindsetSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireNpcMindsetSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireNpcMindsetSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _RetireNpcMindsetSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.RetireNpcMindsetSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireNpcMindsetSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireNpcMindsetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireNpcMindsetSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _RetirePresetDeckSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetirePresetDeckSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetirePresetDeckSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetirePresetDeckSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetirePresetDeckSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _RetirePresetDeckSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.RetirePresetDeckSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetirePresetDeckSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetirePresetDeckSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetirePresetDeckSuccess", field, false, false, "BigInt")
-}
-
-func (ec *executionContext) _RetireStarterSetSuccess_id(ctx context.Context, field graphql.CollectedField, obj *model.RetireStarterSetSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireStarterSetSuccess_id(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.ID, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v uuid.UUID) graphql.Marshaler {
-			return ec.marshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireStarterSetSuccess_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireStarterSetSuccess", field, false, false, "UUID")
-}
-
-func (ec *executionContext) _RetireStarterSetSuccess_revision(ctx context.Context, field graphql.CollectedField, obj *model.RetireStarterSetSuccess) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_RetireStarterSetSuccess_revision(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Revision, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int64) graphql.Marshaler {
-			return ec.marshalNBigInt2int64(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_RetireStarterSetSuccess_revision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("RetireStarterSetSuccess", field, false, false, "BigInt")
-}
-
 func (ec *executionContext) _ReturnToHandOnDestructionEffect_kind(ctx context.Context, field graphql.CollectedField, obj *model.ReturnToHandOnDestructionEffect) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -21039,27 +21282,50 @@ func (ec *executionContext) fieldContext_Spell_name(_ context.Context, field gra
 	return graphql.NewScalarFieldContext("Spell", field, false, false, "String")
 }
 
-func (ec *executionContext) _Spell_status(ctx context.Context, field graphql.CollectedField, obj *model.Spell) (ret graphql.Marshaler) {
+func (ec *executionContext) _Spell_availability(ctx context.Context, field graphql.CollectedField, obj *model.Spell) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Spell_status(ctx, field)
+			return ec.fieldContext_Spell_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.Availability, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.CardStatus) graphql.Marshaler {
-			return ec.marshalNCardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatus(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Spell_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Spell", field, false, false, "CardStatus")
+func (ec *executionContext) fieldContext_Spell_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Spell", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _Spell_publication(ctx context.Context, field graphql.CollectedField, obj *model.Spell) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_Spell_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_Spell_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("Spell", field, false, false, "Publication")
 }
 
 func (ec *executionContext) _Spell_cost(ctx context.Context, field graphql.CollectedField, obj *model.Spell) (ret graphql.Marshaler) {
@@ -21200,6 +21466,29 @@ func (ec *executionContext) fieldContext_Spell_updatedAt(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("Spell", field, false, false, "DateTime")
 }
 
+func (ec *executionContext) _SpellEffectMissingProblem_message(ctx context.Context, field graphql.CollectedField, obj *model.SpellEffectMissingProblem) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_SpellEffectMissingProblem_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_SpellEffectMissingProblem_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("SpellEffectMissingProblem", field, false, false, "String")
+}
+
 func (ec *executionContext) _StarterSet_id(ctx context.Context, field graphql.CollectedField, obj *model.StarterSet) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -21246,27 +21535,50 @@ func (ec *executionContext) fieldContext_StarterSet_name(_ context.Context, fiel
 	return graphql.NewScalarFieldContext("StarterSet", field, false, false, "String")
 }
 
-func (ec *executionContext) _StarterSet_status(ctx context.Context, field graphql.CollectedField, obj *model.StarterSet) (ret graphql.Marshaler) {
+func (ec *executionContext) _StarterSet_availability(ctx context.Context, field graphql.CollectedField, obj *model.StarterSet) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
 		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_StarterSet_status(ctx, field)
+			return ec.fieldContext_StarterSet_availability(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return obj.Status, nil
+			return obj.Availability, nil
 		},
 		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v model.StarterSetStatus) graphql.Marshaler {
-			return ec.marshalNStarterSetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐStarterSetStatus(ctx, selections, v)
+		func(ctx context.Context, selections ast.SelectionSet, v model.Availability) graphql.Marshaler {
+			return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_StarterSet_status(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("StarterSet", field, false, false, "StarterSetStatus")
+func (ec *executionContext) fieldContext_StarterSet_availability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("StarterSet", field, false, false, "Availability")
+}
+
+func (ec *executionContext) _StarterSet_publication(ctx context.Context, field graphql.CollectedField, obj *model.StarterSet) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_StarterSet_publication(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Publication, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v model.Publication) graphql.Marshaler {
+			return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_StarterSet_publication(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("StarterSet", field, false, false, "Publication")
 }
 
 func (ec *executionContext) _StarterSet_unlockPresetDecks(ctx context.Context, field graphql.CollectedField, obj *model.StarterSet) (ret graphql.Marshaler) {
@@ -21434,6 +21746,29 @@ func (ec *executionContext) fieldContext_StarterSet_updatedAt(_ context.Context,
 	return graphql.NewScalarFieldContext("StarterSet", field, false, false, "DateTime")
 }
 
+func (ec *executionContext) _StarterSetAlreadyPublishedError_message(ctx context.Context, field graphql.CollectedField, obj *model.StarterSetAlreadyPublishedError) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_StarterSetAlreadyPublishedError_message(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.Message, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
+			return ec.marshalNString2string(ctx, selections, v)
+		},
+		true,
+		true,
+	)
+}
+func (ec *executionContext) fieldContext_StarterSetAlreadyPublishedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("StarterSetAlreadyPublishedError", field, false, false, "String")
+}
+
 func (ec *executionContext) _StarterSetConnection_edges(ctx context.Context, field graphql.CollectedField, obj *model.StarterSetConnection) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -21576,52 +21911,6 @@ func (ec *executionContext) fieldContext_StarterSetEdge_node(_ context.Context, 
 	return fc, nil
 }
 
-func (ec *executionContext) _StarterSetLimitReachedError_message(ctx context.Context, field graphql.CollectedField, obj *model.StarterSetLimitReachedError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_StarterSetLimitReachedError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_StarterSetLimitReachedError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("StarterSetLimitReachedError", field, false, false, "String")
-}
-
-func (ec *executionContext) _StarterSetLimitReachedError_max(ctx context.Context, field graphql.CollectedField, obj *model.StarterSetLimitReachedError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_StarterSetLimitReachedError_max(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Max, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v int) graphql.Marshaler {
-			return ec.marshalNInt2int(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_StarterSetLimitReachedError_max(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("StarterSetLimitReachedError", field, false, false, "Int")
-}
-
 func (ec *executionContext) _StarterSetNameAlreadyInUseError_message(ctx context.Context, field graphql.CollectedField, obj *model.StarterSetNameAlreadyInUseError) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -21643,29 +21932,6 @@ func (ec *executionContext) _StarterSetNameAlreadyInUseError_message(ctx context
 }
 func (ec *executionContext) fieldContext_StarterSetNameAlreadyInUseError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("StarterSetNameAlreadyInUseError", field, false, false, "String")
-}
-
-func (ec *executionContext) _StarterSetNotDraftError_message(ctx context.Context, field graphql.CollectedField, obj *model.StarterSetNotDraftError) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_StarterSetNotDraftError_message(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return obj.Message, nil
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_StarterSetNotDraftError_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("StarterSetNotDraftError", field, false, false, "String")
 }
 
 func (ec *executionContext) _StarterSetNotFoundError_message(ctx context.Context, field graphql.CollectedField, obj *model.StarterSetNotFoundError) (ret graphql.Marshaler) {
@@ -23462,7 +23728,7 @@ func (ec *executionContext) unmarshalInputBoardFilter(ctx context.Context, obj a
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"nameContains", "statuses"}
+	fieldsInOrder := [...]string{"nameContains", "availabilities", "publications"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -23476,13 +23742,20 @@ func (ec *executionContext) unmarshalInputBoardFilter(ctx context.Context, obj a
 				return it, err
 			}
 			it.NameContains = data
-		case "statuses":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("statuses"))
-			data, err := ec.unmarshalOBoardStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardStatusᚄ(ctx, v)
+		case "availabilities":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availabilities"))
+			data, err := ec.unmarshalOAvailability2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailabilityᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Statuses = data
+			it.Availabilities = data
+		case "publications":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publications"))
+			data, err := ec.unmarshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Publications = data
 		}
 	}
 	return it, nil
@@ -23707,7 +23980,7 @@ func (ec *executionContext) unmarshalInputCardFilter(ctx context.Context, obj an
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"nameContains", "types", "statuses"}
+	fieldsInOrder := [...]string{"nameContains", "types", "availabilities", "publications"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -23728,13 +24001,20 @@ func (ec *executionContext) unmarshalInputCardFilter(ctx context.Context, obj an
 				return it, err
 			}
 			it.Types = data
-		case "statuses":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("statuses"))
-			data, err := ec.unmarshalOCardStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatusᚄ(ctx, v)
+		case "availabilities":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availabilities"))
+			data, err := ec.unmarshalOAvailability2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailabilityᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Statuses = data
+			it.Availabilities = data
+		case "publications":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publications"))
+			data, err := ec.unmarshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Publications = data
 		}
 	}
 	return it, nil
@@ -23749,6 +24029,62 @@ func (ec *executionContext) unmarshalInputCardFilter(ctx context.Context, obj an
 func UnmarshalCardFilter(ctx context.Context, raw any) (model.CardFilter, error) {
 	var out model.CardFilter
 	err := graphql.UnmarshalNamedInputFromContext(ctx, "CardFilter", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputChangeBoardAvailabilityInput(ctx context.Context, obj any) (model.ChangeBoardAvailabilityInput, error) {
+	var it model.ChangeBoardAvailabilityInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"id", "revision", "availability"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "revision":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Revision = data
+		case "availability":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availability"))
+			data, err := ec.unmarshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Availability = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalChangeBoardAvailabilityInput unmarshals raw into the ChangeBoardAvailabilityInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalChangeBoardAvailabilityInput(ctx context.Context, raw any) (model.ChangeBoardAvailabilityInput, error) {
+	var out model.ChangeBoardAvailabilityInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeBoardAvailabilityInput", raw, &out)
 	return out, err
 }
 
@@ -23945,6 +24281,62 @@ func (ec *executionContext) unmarshalInputChangeBoardLayoutInput(ctx context.Con
 func UnmarshalChangeBoardLayoutInput(ctx context.Context, raw any) (model.ChangeBoardLayoutInput, error) {
 	var out model.ChangeBoardLayoutInput
 	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeBoardLayoutInput", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputChangeCardAvailabilityInput(ctx context.Context, obj any) (model.ChangeCardAvailabilityInput, error) {
+	var it model.ChangeCardAvailabilityInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"id", "revision", "availability"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "revision":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Revision = data
+		case "availability":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availability"))
+			data, err := ec.unmarshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Availability = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalChangeCardAvailabilityInput unmarshals raw into the ChangeCardAvailabilityInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalChangeCardAvailabilityInput(ctx context.Context, raw any) (model.ChangeCardAvailabilityInput, error) {
+	var out model.ChangeCardAvailabilityInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeCardAvailabilityInput", raw, &out)
 	return out, err
 }
 
@@ -24634,6 +25026,230 @@ func UnmarshalChangeItemEffectsInput(ctx context.Context, raw any) (model.Change
 	return out, err
 }
 
+func (ec *executionContext) unmarshalInputChangeNpcAvatarAvailabilityInput(ctx context.Context, obj any) (model.ChangeNpcAvatarAvailabilityInput, error) {
+	var it model.ChangeNpcAvatarAvailabilityInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"id", "revision", "availability"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "revision":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Revision = data
+		case "availability":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availability"))
+			data, err := ec.unmarshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Availability = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalChangeNpcAvatarAvailabilityInput unmarshals raw into the ChangeNpcAvatarAvailabilityInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalChangeNpcAvatarAvailabilityInput(ctx context.Context, raw any) (model.ChangeNpcAvatarAvailabilityInput, error) {
+	var out model.ChangeNpcAvatarAvailabilityInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeNpcAvatarAvailabilityInput", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputChangeNpcDeckAvailabilityInput(ctx context.Context, obj any) (model.ChangeNpcDeckAvailabilityInput, error) {
+	var it model.ChangeNpcDeckAvailabilityInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"id", "revision", "availability"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "revision":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Revision = data
+		case "availability":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availability"))
+			data, err := ec.unmarshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Availability = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalChangeNpcDeckAvailabilityInput unmarshals raw into the ChangeNpcDeckAvailabilityInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalChangeNpcDeckAvailabilityInput(ctx context.Context, raw any) (model.ChangeNpcDeckAvailabilityInput, error) {
+	var out model.ChangeNpcDeckAvailabilityInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeNpcDeckAvailabilityInput", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputChangeNpcMindsetAvailabilityInput(ctx context.Context, obj any) (model.ChangeNpcMindsetAvailabilityInput, error) {
+	var it model.ChangeNpcMindsetAvailabilityInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"id", "revision", "availability"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "revision":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Revision = data
+		case "availability":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availability"))
+			data, err := ec.unmarshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Availability = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalChangeNpcMindsetAvailabilityInput unmarshals raw into the ChangeNpcMindsetAvailabilityInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalChangeNpcMindsetAvailabilityInput(ctx context.Context, raw any) (model.ChangeNpcMindsetAvailabilityInput, error) {
+	var out model.ChangeNpcMindsetAvailabilityInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeNpcMindsetAvailabilityInput", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputChangePresetDeckAvailabilityInput(ctx context.Context, obj any) (model.ChangePresetDeckAvailabilityInput, error) {
+	var it model.ChangePresetDeckAvailabilityInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"id", "revision", "availability"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "revision":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Revision = data
+		case "availability":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availability"))
+			data, err := ec.unmarshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Availability = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalChangePresetDeckAvailabilityInput unmarshals raw into the ChangePresetDeckAvailabilityInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalChangePresetDeckAvailabilityInput(ctx context.Context, raw any) (model.ChangePresetDeckAvailabilityInput, error) {
+	var out model.ChangePresetDeckAvailabilityInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangePresetDeckAvailabilityInput", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputChangeSpellEffectInput(ctx context.Context, obj any) (model.ChangeSpellEffectInput, error) {
 	var it model.ChangeSpellEffectInput
 	if obj == nil {
@@ -24687,6 +25303,62 @@ func (ec *executionContext) unmarshalInputChangeSpellEffectInput(ctx context.Con
 func UnmarshalChangeSpellEffectInput(ctx context.Context, raw any) (model.ChangeSpellEffectInput, error) {
 	var out model.ChangeSpellEffectInput
 	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeSpellEffectInput", raw, &out)
+	return out, err
+}
+
+func (ec *executionContext) unmarshalInputChangeStarterSetAvailabilityInput(ctx context.Context, obj any) (model.ChangeStarterSetAvailabilityInput, error) {
+	var it model.ChangeStarterSetAvailabilityInput
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"id", "revision", "availability"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "id":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
+			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.ID = data
+		case "revision":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
+			data, err := ec.unmarshalNBigInt2int64(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Revision = data
+		case "availability":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availability"))
+			data, err := ec.unmarshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Availability = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalChangeStarterSetAvailabilityInput unmarshals raw into the ChangeStarterSetAvailabilityInput input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalChangeStarterSetAvailabilityInput(ctx context.Context, raw any) (model.ChangeStarterSetAvailabilityInput, error) {
+	var out model.ChangeStarterSetAvailabilityInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "ChangeStarterSetAvailabilityInput", raw, &out)
 	return out, err
 }
 
@@ -25604,7 +26276,7 @@ func (ec *executionContext) unmarshalInputNpcAvatarFilter(ctx context.Context, o
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"nameContains", "statuses"}
+	fieldsInOrder := [...]string{"nameContains", "availabilities", "publications"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -25618,13 +26290,20 @@ func (ec *executionContext) unmarshalInputNpcAvatarFilter(ctx context.Context, o
 				return it, err
 			}
 			it.NameContains = data
-		case "statuses":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("statuses"))
-			data, err := ec.unmarshalONpcAvatarStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcAvatarStatusᚄ(ctx, v)
+		case "availabilities":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availabilities"))
+			data, err := ec.unmarshalOAvailability2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailabilityᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Statuses = data
+			it.Availabilities = data
+		case "publications":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publications"))
+			data, err := ec.unmarshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Publications = data
 		}
 	}
 	return it, nil
@@ -25653,7 +26332,7 @@ func (ec *executionContext) unmarshalInputNpcDeckFilter(ctx context.Context, obj
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"nameContains", "statuses"}
+	fieldsInOrder := [...]string{"nameContains", "availabilities", "publications"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -25667,13 +26346,20 @@ func (ec *executionContext) unmarshalInputNpcDeckFilter(ctx context.Context, obj
 				return it, err
 			}
 			it.NameContains = data
-		case "statuses":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("statuses"))
-			data, err := ec.unmarshalONpcDeckStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDeckStatusᚄ(ctx, v)
+		case "availabilities":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availabilities"))
+			data, err := ec.unmarshalOAvailability2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailabilityᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Statuses = data
+			it.Availabilities = data
+		case "publications":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publications"))
+			data, err := ec.unmarshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Publications = data
 		}
 	}
 	return it, nil
@@ -25800,7 +26486,7 @@ func (ec *executionContext) unmarshalInputNpcMindsetFilter(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"nameContains", "statuses"}
+	fieldsInOrder := [...]string{"nameContains", "availabilities", "publications"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -25814,13 +26500,20 @@ func (ec *executionContext) unmarshalInputNpcMindsetFilter(ctx context.Context, 
 				return it, err
 			}
 			it.NameContains = data
-		case "statuses":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("statuses"))
-			data, err := ec.unmarshalONpcMindsetStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetStatusᚄ(ctx, v)
+		case "availabilities":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availabilities"))
+			data, err := ec.unmarshalOAvailability2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailabilityᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Statuses = data
+			it.Availabilities = data
+		case "publications":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publications"))
+			data, err := ec.unmarshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Publications = data
 		}
 	}
 	return it, nil
@@ -25849,7 +26542,7 @@ func (ec *executionContext) unmarshalInputPresetDeckFilter(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"nameContains", "statuses"}
+	fieldsInOrder := [...]string{"nameContains", "availabilities", "publications"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -25863,13 +26556,20 @@ func (ec *executionContext) unmarshalInputPresetDeckFilter(ctx context.Context, 
 				return it, err
 			}
 			it.NameContains = data
-		case "statuses":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("statuses"))
-			data, err := ec.unmarshalOPresetDeckStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDeckStatusᚄ(ctx, v)
+		case "availabilities":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availabilities"))
+			data, err := ec.unmarshalOAvailability2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailabilityᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Statuses = data
+			it.Availabilities = data
+		case "publications":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publications"))
+			data, err := ec.unmarshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Publications = data
 		}
 	}
 	return it, nil
@@ -25887,8 +26587,8 @@ func UnmarshalPresetDeckFilter(ctx context.Context, raw any) (model.PresetDeckFi
 	return out, err
 }
 
-func (ec *executionContext) unmarshalInputPublishBoardInput(ctx context.Context, obj any) (model.PublishBoardInput, error) {
-	var it model.PublishBoardInput
+func (ec *executionContext) unmarshalInputPublishCandidateFilter(ctx context.Context, obj any) (model.PublishCandidateFilter, error) {
+	var it model.PublishCandidateFilter
 	if obj == nil {
 		return it, nil
 	}
@@ -25898,46 +26598,46 @@ func (ec *executionContext) unmarshalInputPublishBoardInput(ctx context.Context,
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"id", "revision"}
+	fieldsInOrder := [...]string{"nameContains", "kinds"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		case "nameContains":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("nameContains"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
+			it.NameContains = data
+		case "kinds":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("kinds"))
+			data, err := ec.unmarshalOMasterKind2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKindᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Revision = data
+			it.Kinds = data
 		}
 	}
 	return it, nil
 }
 
-// UnmarshalPublishBoardInput unmarshals raw into the PublishBoardInput input type, using the
+// UnmarshalPublishCandidateFilter unmarshals raw into the PublishCandidateFilter input type, using the
 // unmarshaler bound to ctx's request. Call it from a resolver to decode an input
 // object that was not passed as a field argument.
 //
 // ctx must come from a gqlgen request; outside one there is no unmarshaler to use
 // and the returned error says so.
-func UnmarshalPublishBoardInput(ctx context.Context, raw any) (model.PublishBoardInput, error) {
-	var out model.PublishBoardInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishBoardInput", raw, &out)
+func UnmarshalPublishCandidateFilter(ctx context.Context, raw any) (model.PublishCandidateFilter, error) {
+	var out model.PublishCandidateFilter
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishCandidateFilter", raw, &out)
 	return out, err
 }
 
-func (ec *executionContext) unmarshalInputPublishCardInput(ctx context.Context, obj any) (model.PublishCardInput, error) {
-	var it model.PublishCardInput
+func (ec *executionContext) unmarshalInputPublishMasterInput(ctx context.Context, obj any) (model.PublishMasterInput, error) {
+	var it model.PublishMasterInput
 	if obj == nil {
 		return it, nil
 	}
@@ -25947,13 +26647,20 @@ func (ec *executionContext) unmarshalInputPublishCardInput(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"id", "revision"}
+	fieldsInOrder := [...]string{"kind", "id", "revision"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
+		case "kind":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("kind"))
+			data, err := ec.unmarshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Kind = data
 		case "id":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
 			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
@@ -25973,20 +26680,20 @@ func (ec *executionContext) unmarshalInputPublishCardInput(ctx context.Context, 
 	return it, nil
 }
 
-// UnmarshalPublishCardInput unmarshals raw into the PublishCardInput input type, using the
+// UnmarshalPublishMasterInput unmarshals raw into the PublishMasterInput input type, using the
 // unmarshaler bound to ctx's request. Call it from a resolver to decode an input
 // object that was not passed as a field argument.
 //
 // ctx must come from a gqlgen request; outside one there is no unmarshaler to use
 // and the returned error says so.
-func UnmarshalPublishCardInput(ctx context.Context, raw any) (model.PublishCardInput, error) {
-	var out model.PublishCardInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishCardInput", raw, &out)
+func UnmarshalPublishMasterInput(ctx context.Context, raw any) (model.PublishMasterInput, error) {
+	var out model.PublishMasterInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishMasterInput", raw, &out)
 	return out, err
 }
 
-func (ec *executionContext) unmarshalInputPublishNpcAvatarInput(ctx context.Context, obj any) (model.PublishNpcAvatarInput, error) {
-	var it model.PublishNpcAvatarInput
+func (ec *executionContext) unmarshalInputPublishMastersInput(ctx context.Context, obj any) (model.PublishMastersInput, error) {
+	var it model.PublishMastersInput
 	if obj == nil {
 		return it, nil
 	}
@@ -25996,237 +26703,34 @@ func (ec *executionContext) unmarshalInputPublishNpcAvatarInput(ctx context.Cont
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"id", "revision"}
+	fieldsInOrder := [...]string{"masters"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
 			continue
 		}
 		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
+		case "masters":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("masters"))
+			data, err := ec.unmarshalNPublishMasterInput2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterInputᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
+			it.Masters = data
 		}
 	}
 	return it, nil
 }
 
-// UnmarshalPublishNpcAvatarInput unmarshals raw into the PublishNpcAvatarInput input type, using the
+// UnmarshalPublishMastersInput unmarshals raw into the PublishMastersInput input type, using the
 // unmarshaler bound to ctx's request. Call it from a resolver to decode an input
 // object that was not passed as a field argument.
 //
 // ctx must come from a gqlgen request; outside one there is no unmarshaler to use
 // and the returned error says so.
-func UnmarshalPublishNpcAvatarInput(ctx context.Context, raw any) (model.PublishNpcAvatarInput, error) {
-	var out model.PublishNpcAvatarInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishNpcAvatarInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputPublishNpcDeckInput(ctx context.Context, obj any) (model.PublishNpcDeckInput, error) {
-	var it model.PublishNpcDeckInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalPublishNpcDeckInput unmarshals raw into the PublishNpcDeckInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalPublishNpcDeckInput(ctx context.Context, raw any) (model.PublishNpcDeckInput, error) {
-	var out model.PublishNpcDeckInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishNpcDeckInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputPublishNpcMindsetInput(ctx context.Context, obj any) (model.PublishNpcMindsetInput, error) {
-	var it model.PublishNpcMindsetInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalPublishNpcMindsetInput unmarshals raw into the PublishNpcMindsetInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalPublishNpcMindsetInput(ctx context.Context, raw any) (model.PublishNpcMindsetInput, error) {
-	var out model.PublishNpcMindsetInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishNpcMindsetInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputPublishPresetDeckInput(ctx context.Context, obj any) (model.PublishPresetDeckInput, error) {
-	var it model.PublishPresetDeckInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalPublishPresetDeckInput unmarshals raw into the PublishPresetDeckInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalPublishPresetDeckInput(ctx context.Context, raw any) (model.PublishPresetDeckInput, error) {
-	var out model.PublishPresetDeckInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishPresetDeckInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputPublishStarterSetInput(ctx context.Context, obj any) (model.PublishStarterSetInput, error) {
-	var it model.PublishStarterSetInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalPublishStarterSetInput unmarshals raw into the PublishStarterSetInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalPublishStarterSetInput(ctx context.Context, raw any) (model.PublishStarterSetInput, error) {
-	var out model.PublishStarterSetInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishStarterSetInput", raw, &out)
+func UnmarshalPublishMastersInput(ctx context.Context, raw any) (model.PublishMastersInput, error) {
+	var out model.PublishMastersInput
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishMastersInput", raw, &out)
 	return out, err
 }
 
@@ -27084,349 +27588,6 @@ func UnmarshalRenameStarterSetInput(ctx context.Context, raw any) (model.RenameS
 	return out, err
 }
 
-func (ec *executionContext) unmarshalInputRetireBoardInput(ctx context.Context, obj any) (model.RetireBoardInput, error) {
-	var it model.RetireBoardInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalRetireBoardInput unmarshals raw into the RetireBoardInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalRetireBoardInput(ctx context.Context, raw any) (model.RetireBoardInput, error) {
-	var out model.RetireBoardInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "RetireBoardInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputRetireCardInput(ctx context.Context, obj any) (model.RetireCardInput, error) {
-	var it model.RetireCardInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalRetireCardInput unmarshals raw into the RetireCardInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalRetireCardInput(ctx context.Context, raw any) (model.RetireCardInput, error) {
-	var out model.RetireCardInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "RetireCardInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputRetireNpcAvatarInput(ctx context.Context, obj any) (model.RetireNpcAvatarInput, error) {
-	var it model.RetireNpcAvatarInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalRetireNpcAvatarInput unmarshals raw into the RetireNpcAvatarInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalRetireNpcAvatarInput(ctx context.Context, raw any) (model.RetireNpcAvatarInput, error) {
-	var out model.RetireNpcAvatarInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "RetireNpcAvatarInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputRetireNpcDeckInput(ctx context.Context, obj any) (model.RetireNpcDeckInput, error) {
-	var it model.RetireNpcDeckInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalRetireNpcDeckInput unmarshals raw into the RetireNpcDeckInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalRetireNpcDeckInput(ctx context.Context, raw any) (model.RetireNpcDeckInput, error) {
-	var out model.RetireNpcDeckInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "RetireNpcDeckInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputRetireNpcMindsetInput(ctx context.Context, obj any) (model.RetireNpcMindsetInput, error) {
-	var it model.RetireNpcMindsetInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalRetireNpcMindsetInput unmarshals raw into the RetireNpcMindsetInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalRetireNpcMindsetInput(ctx context.Context, raw any) (model.RetireNpcMindsetInput, error) {
-	var out model.RetireNpcMindsetInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "RetireNpcMindsetInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputRetirePresetDeckInput(ctx context.Context, obj any) (model.RetirePresetDeckInput, error) {
-	var it model.RetirePresetDeckInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalRetirePresetDeckInput unmarshals raw into the RetirePresetDeckInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalRetirePresetDeckInput(ctx context.Context, raw any) (model.RetirePresetDeckInput, error) {
-	var out model.RetirePresetDeckInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "RetirePresetDeckInput", raw, &out)
-	return out, err
-}
-
-func (ec *executionContext) unmarshalInputRetireStarterSetInput(ctx context.Context, obj any) (model.RetireStarterSetInput, error) {
-	var it model.RetireStarterSetInput
-	if obj == nil {
-		return it, nil
-	}
-
-	asMap := map[string]any{}
-	for k, v := range obj.(map[string]any) {
-		asMap[k] = v
-	}
-
-	fieldsInOrder := [...]string{"id", "revision"}
-	for _, k := range fieldsInOrder {
-		v, ok := asMap[k]
-		if !ok {
-			continue
-		}
-		switch k {
-		case "id":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("id"))
-			data, err := ec.unmarshalNUUID2githubᚗcomᚋgoogleᚋuuidᚐUUID(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.ID = data
-		case "revision":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("revision"))
-			data, err := ec.unmarshalNBigInt2int64(ctx, v)
-			if err != nil {
-				return it, err
-			}
-			it.Revision = data
-		}
-	}
-	return it, nil
-}
-
-// UnmarshalRetireStarterSetInput unmarshals raw into the RetireStarterSetInput input type, using the
-// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
-// object that was not passed as a field argument.
-//
-// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
-// and the returned error says so.
-func UnmarshalRetireStarterSetInput(ctx context.Context, raw any) (model.RetireStarterSetInput, error) {
-	var out model.RetireStarterSetInput
-	err := graphql.UnmarshalNamedInputFromContext(ctx, "RetireStarterSetInput", raw, &out)
-	return out, err
-}
-
 func (ec *executionContext) unmarshalInputSetNpcAvatarDecksInput(ctx context.Context, obj any) (model.SetNpcAvatarDecksInput, error) {
 	var it model.SetNpcAvatarDecksInput
 	if obj == nil {
@@ -28012,7 +28173,7 @@ func (ec *executionContext) unmarshalInputStarterSetFilter(ctx context.Context, 
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"nameContains", "statuses"}
+	fieldsInOrder := [...]string{"nameContains", "availabilities", "publications"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -28026,13 +28187,20 @@ func (ec *executionContext) unmarshalInputStarterSetFilter(ctx context.Context, 
 				return it, err
 			}
 			it.NameContains = data
-		case "statuses":
-			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("statuses"))
-			data, err := ec.unmarshalOStarterSetStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐStarterSetStatusᚄ(ctx, v)
+		case "availabilities":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("availabilities"))
+			data, err := ec.unmarshalOAvailability2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailabilityᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
-			it.Statuses = data
+			it.Availabilities = data
+		case "publications":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("publications"))
+			data, err := ec.unmarshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Publications = data
 		}
 	}
 	return it, nil
@@ -28128,6 +28296,13 @@ func (ec *executionContext) _BoardPublishProblem(ctx context.Context, sel ast.Se
 			return graphql.Null
 		}
 		return ec._NoCheckpointProblem(ctx, sel, obj)
+	case model.BoardSizeOutOfRangeProblem:
+		return ec._BoardSizeOutOfRangeProblem(ctx, sel, &obj)
+	case *model.BoardSizeOutOfRangeProblem:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardSizeOutOfRangeProblem(ctx, sel, obj)
 	case model.BaseCountProblem:
 		return ec._BaseCountProblem(ctx, sel, &obj)
 	case *model.BaseCountProblem:
@@ -28404,6 +28579,54 @@ func (ec *executionContext) _CardsResult(ctx context.Context, sel ast.SelectionS
 	}
 }
 
+func (ec *executionContext) _ChangeBoardAvailabilityResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeBoardAvailabilityResult) graphql.Marshaler {
+	switch obj := (obj).(type) {
+	case nil:
+		return graphql.Null
+	case model.RevisionConflictError:
+		return ec._RevisionConflictError(ctx, sel, &obj)
+	case *model.RevisionConflictError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._RevisionConflictError(ctx, sel, obj)
+	case model.ForbiddenError:
+		return ec._ForbiddenError(ctx, sel, &obj)
+	case *model.ForbiddenError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ForbiddenError(ctx, sel, obj)
+	case model.ChangeBoardAvailabilitySuccess:
+		return ec._ChangeBoardAvailabilitySuccess(ctx, sel, &obj)
+	case *model.ChangeBoardAvailabilitySuccess:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ChangeBoardAvailabilitySuccess(ctx, sel, obj)
+	case model.BoardNotFoundError:
+		return ec._BoardNotFoundError(ctx, sel, &obj)
+	case *model.BoardNotFoundError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardNotFoundError(ctx, sel, obj)
+	case model.BoardDeletedError:
+		return ec._BoardDeletedError(ctx, sel, &obj)
+	case *model.BoardDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardDeletedError(ctx, sel, obj)
+	default:
+		if typedObj, ok := obj.(graphql.Marshaler); ok {
+			return typedObj
+		} else {
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeBoardAvailabilityResult must implement graphql.Marshaler", obj))
+		}
+	}
+}
+
 func (ec *executionContext) _ChangeBoardDefaultRulesResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeBoardDefaultRulesResult) graphql.Marshaler {
 	switch obj := (obj).(type) {
 	case nil:
@@ -28510,6 +28733,47 @@ func (ec *executionContext) _ChangeBoardLayoutResult(ctx context.Context, sel as
 			return typedObj
 		} else {
 			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeBoardLayoutResult must implement graphql.Marshaler", obj))
+		}
+	}
+}
+
+func (ec *executionContext) _ChangeCardAvailabilityResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeCardAvailabilityResult) graphql.Marshaler {
+	switch obj := (obj).(type) {
+	case nil:
+		return graphql.Null
+	case model.RevisionConflictError:
+		return ec._RevisionConflictError(ctx, sel, &obj)
+	case *model.RevisionConflictError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._RevisionConflictError(ctx, sel, obj)
+	case model.ForbiddenError:
+		return ec._ForbiddenError(ctx, sel, &obj)
+	case *model.ForbiddenError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ForbiddenError(ctx, sel, obj)
+	case model.ChangeCardAvailabilitySuccess:
+		return ec._ChangeCardAvailabilitySuccess(ctx, sel, &obj)
+	case *model.ChangeCardAvailabilitySuccess:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ChangeCardAvailabilitySuccess(ctx, sel, obj)
+	case model.CardNotFoundError:
+		return ec._CardNotFoundError(ctx, sel, &obj)
+	case *model.CardNotFoundError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._CardNotFoundError(ctx, sel, obj)
+	default:
+		if typedObj, ok := obj.(graphql.Marshaler); ok {
+			return typedObj
+		} else {
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeCardAvailabilityResult must implement graphql.Marshaler", obj))
 		}
 	}
 }
@@ -29001,6 +29265,198 @@ func (ec *executionContext) _ChangeItemEffectsResult(ctx context.Context, sel as
 	}
 }
 
+func (ec *executionContext) _ChangeNpcAvatarAvailabilityResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeNpcAvatarAvailabilityResult) graphql.Marshaler {
+	switch obj := (obj).(type) {
+	case nil:
+		return graphql.Null
+	case model.RevisionConflictError:
+		return ec._RevisionConflictError(ctx, sel, &obj)
+	case *model.RevisionConflictError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._RevisionConflictError(ctx, sel, obj)
+	case model.NpcAvatarNotFoundError:
+		return ec._NpcAvatarNotFoundError(ctx, sel, &obj)
+	case *model.NpcAvatarNotFoundError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
+	case model.NpcAvatarDeletedError:
+		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
+	case *model.NpcAvatarDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcAvatarDeletedError(ctx, sel, obj)
+	case model.ForbiddenError:
+		return ec._ForbiddenError(ctx, sel, &obj)
+	case *model.ForbiddenError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ForbiddenError(ctx, sel, obj)
+	case model.ChangeNpcAvatarAvailabilitySuccess:
+		return ec._ChangeNpcAvatarAvailabilitySuccess(ctx, sel, &obj)
+	case *model.ChangeNpcAvatarAvailabilitySuccess:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ChangeNpcAvatarAvailabilitySuccess(ctx, sel, obj)
+	default:
+		if typedObj, ok := obj.(graphql.Marshaler); ok {
+			return typedObj
+		} else {
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeNpcAvatarAvailabilityResult must implement graphql.Marshaler", obj))
+		}
+	}
+}
+
+func (ec *executionContext) _ChangeNpcDeckAvailabilityResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeNpcDeckAvailabilityResult) graphql.Marshaler {
+	switch obj := (obj).(type) {
+	case nil:
+		return graphql.Null
+	case model.RevisionConflictError:
+		return ec._RevisionConflictError(ctx, sel, &obj)
+	case *model.RevisionConflictError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._RevisionConflictError(ctx, sel, obj)
+	case model.NpcDeckNotFoundError:
+		return ec._NpcDeckNotFoundError(ctx, sel, &obj)
+	case *model.NpcDeckNotFoundError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcDeckNotFoundError(ctx, sel, obj)
+	case model.NpcDeckDeletedError:
+		return ec._NpcDeckDeletedError(ctx, sel, &obj)
+	case *model.NpcDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcDeckDeletedError(ctx, sel, obj)
+	case model.ForbiddenError:
+		return ec._ForbiddenError(ctx, sel, &obj)
+	case *model.ForbiddenError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ForbiddenError(ctx, sel, obj)
+	case model.ChangeNpcDeckAvailabilitySuccess:
+		return ec._ChangeNpcDeckAvailabilitySuccess(ctx, sel, &obj)
+	case *model.ChangeNpcDeckAvailabilitySuccess:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ChangeNpcDeckAvailabilitySuccess(ctx, sel, obj)
+	default:
+		if typedObj, ok := obj.(graphql.Marshaler); ok {
+			return typedObj
+		} else {
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeNpcDeckAvailabilityResult must implement graphql.Marshaler", obj))
+		}
+	}
+}
+
+func (ec *executionContext) _ChangeNpcMindsetAvailabilityResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeNpcMindsetAvailabilityResult) graphql.Marshaler {
+	switch obj := (obj).(type) {
+	case nil:
+		return graphql.Null
+	case model.RevisionConflictError:
+		return ec._RevisionConflictError(ctx, sel, &obj)
+	case *model.RevisionConflictError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._RevisionConflictError(ctx, sel, obj)
+	case model.NpcMindsetNotFoundError:
+		return ec._NpcMindsetNotFoundError(ctx, sel, &obj)
+	case *model.NpcMindsetNotFoundError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
+	case model.NpcMindsetDeletedError:
+		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
+	case *model.NpcMindsetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcMindsetDeletedError(ctx, sel, obj)
+	case model.ForbiddenError:
+		return ec._ForbiddenError(ctx, sel, &obj)
+	case *model.ForbiddenError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ForbiddenError(ctx, sel, obj)
+	case model.ChangeNpcMindsetAvailabilitySuccess:
+		return ec._ChangeNpcMindsetAvailabilitySuccess(ctx, sel, &obj)
+	case *model.ChangeNpcMindsetAvailabilitySuccess:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ChangeNpcMindsetAvailabilitySuccess(ctx, sel, obj)
+	default:
+		if typedObj, ok := obj.(graphql.Marshaler); ok {
+			return typedObj
+		} else {
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeNpcMindsetAvailabilityResult must implement graphql.Marshaler", obj))
+		}
+	}
+}
+
+func (ec *executionContext) _ChangePresetDeckAvailabilityResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangePresetDeckAvailabilityResult) graphql.Marshaler {
+	switch obj := (obj).(type) {
+	case nil:
+		return graphql.Null
+	case model.RevisionConflictError:
+		return ec._RevisionConflictError(ctx, sel, &obj)
+	case *model.RevisionConflictError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._RevisionConflictError(ctx, sel, obj)
+	case model.PresetDeckNotFoundError:
+		return ec._PresetDeckNotFoundError(ctx, sel, &obj)
+	case *model.PresetDeckNotFoundError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._PresetDeckNotFoundError(ctx, sel, obj)
+	case model.PresetDeckDeletedError:
+		return ec._PresetDeckDeletedError(ctx, sel, &obj)
+	case *model.PresetDeckDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._PresetDeckDeletedError(ctx, sel, obj)
+	case model.ForbiddenError:
+		return ec._ForbiddenError(ctx, sel, &obj)
+	case *model.ForbiddenError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ForbiddenError(ctx, sel, obj)
+	case model.ChangePresetDeckAvailabilitySuccess:
+		return ec._ChangePresetDeckAvailabilitySuccess(ctx, sel, &obj)
+	case *model.ChangePresetDeckAvailabilitySuccess:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ChangePresetDeckAvailabilitySuccess(ctx, sel, obj)
+	default:
+		if typedObj, ok := obj.(graphql.Marshaler); ok {
+			return typedObj
+		} else {
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangePresetDeckAvailabilityResult must implement graphql.Marshaler", obj))
+		}
+	}
+}
+
 func (ec *executionContext) _ChangeSpellEffectResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeSpellEffectResult) graphql.Marshaler {
 	switch obj := (obj).(type) {
 	case nil:
@@ -29045,6 +29501,54 @@ func (ec *executionContext) _ChangeSpellEffectResult(ctx context.Context, sel as
 			return typedObj
 		} else {
 			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeSpellEffectResult must implement graphql.Marshaler", obj))
+		}
+	}
+}
+
+func (ec *executionContext) _ChangeStarterSetAvailabilityResult(ctx context.Context, sel ast.SelectionSet, obj model.ChangeStarterSetAvailabilityResult) graphql.Marshaler {
+	switch obj := (obj).(type) {
+	case nil:
+		return graphql.Null
+	case model.StarterSetNotFoundError:
+		return ec._StarterSetNotFoundError(ctx, sel, &obj)
+	case *model.StarterSetNotFoundError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetNotFoundError(ctx, sel, obj)
+	case model.StarterSetDeletedError:
+		return ec._StarterSetDeletedError(ctx, sel, &obj)
+	case *model.StarterSetDeletedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetDeletedError(ctx, sel, obj)
+	case model.RevisionConflictError:
+		return ec._RevisionConflictError(ctx, sel, &obj)
+	case *model.RevisionConflictError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._RevisionConflictError(ctx, sel, obj)
+	case model.ForbiddenError:
+		return ec._ForbiddenError(ctx, sel, &obj)
+	case *model.ForbiddenError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ForbiddenError(ctx, sel, obj)
+	case model.ChangeStarterSetAvailabilitySuccess:
+		return ec._ChangeStarterSetAvailabilitySuccess(ctx, sel, &obj)
+	case *model.ChangeStarterSetAvailabilitySuccess:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ChangeStarterSetAvailabilitySuccess(ctx, sel, obj)
+	default:
+		if typedObj, ok := obj.(graphql.Marshaler); ok {
+			return typedObj
+		} else {
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of ChangeStarterSetAvailabilityResult must implement graphql.Marshaler", obj))
 		}
 	}
 }
@@ -29163,13 +29667,6 @@ func (ec *executionContext) _DeleteBoardResult(ctx context.Context, sel ast.Sele
 			return graphql.Null
 		}
 		return ec._BoardNotFoundError(ctx, sel, obj)
-	case model.BoardNotDraftError:
-		return ec._BoardNotDraftError(ctx, sel, &obj)
-	case *model.BoardNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._BoardNotDraftError(ctx, sel, obj)
 	case model.BoardDeletedError:
 		return ec._BoardDeletedError(ctx, sel, &obj)
 	case *model.BoardDeletedError:
@@ -29177,6 +29674,13 @@ func (ec *executionContext) _DeleteBoardResult(ctx context.Context, sel ast.Sele
 			return graphql.Null
 		}
 		return ec._BoardDeletedError(ctx, sel, obj)
+	case model.BoardAlreadyPublishedError:
+		return ec._BoardAlreadyPublishedError(ctx, sel, &obj)
+	case *model.BoardAlreadyPublishedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardAlreadyPublishedError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
@@ -29204,13 +29708,6 @@ func (ec *executionContext) _DeleteNpcAvatarResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
-	case model.NpcAvatarNotDraftError:
-		return ec._NpcAvatarNotDraftError(ctx, sel, &obj)
-	case *model.NpcAvatarNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarNotDraftError(ctx, sel, obj)
 	case model.NpcAvatarDeletedError:
 		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
 	case *model.NpcAvatarDeletedError:
@@ -29218,6 +29715,13 @@ func (ec *executionContext) _DeleteNpcAvatarResult(ctx context.Context, sel ast.
 			return graphql.Null
 		}
 		return ec._NpcAvatarDeletedError(ctx, sel, obj)
+	case model.NpcAvatarAlreadyPublishedError:
+		return ec._NpcAvatarAlreadyPublishedError(ctx, sel, &obj)
+	case *model.NpcAvatarAlreadyPublishedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcAvatarAlreadyPublishedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -29259,13 +29763,6 @@ func (ec *executionContext) _DeleteNpcDeckResult(ctx context.Context, sel ast.Se
 			return graphql.Null
 		}
 		return ec._NpcDeckNotFoundError(ctx, sel, obj)
-	case model.NpcDeckNotDraftError:
-		return ec._NpcDeckNotDraftError(ctx, sel, &obj)
-	case *model.NpcDeckNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcDeckNotDraftError(ctx, sel, obj)
 	case model.NpcDeckDeletedError:
 		return ec._NpcDeckDeletedError(ctx, sel, &obj)
 	case *model.NpcDeckDeletedError:
@@ -29273,6 +29770,13 @@ func (ec *executionContext) _DeleteNpcDeckResult(ctx context.Context, sel ast.Se
 			return graphql.Null
 		}
 		return ec._NpcDeckDeletedError(ctx, sel, obj)
+	case model.NpcDeckAlreadyPublishedError:
+		return ec._NpcDeckAlreadyPublishedError(ctx, sel, &obj)
+	case *model.NpcDeckAlreadyPublishedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcDeckAlreadyPublishedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -29314,13 +29818,6 @@ func (ec *executionContext) _DeleteNpcMindsetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
-	case model.NpcMindsetNotDraftError:
-		return ec._NpcMindsetNotDraftError(ctx, sel, &obj)
-	case *model.NpcMindsetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetNotDraftError(ctx, sel, obj)
 	case model.NpcMindsetDeletedError:
 		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
 	case *model.NpcMindsetDeletedError:
@@ -29328,6 +29825,13 @@ func (ec *executionContext) _DeleteNpcMindsetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._NpcMindsetDeletedError(ctx, sel, obj)
+	case model.NpcMindsetAlreadyPublishedError:
+		return ec._NpcMindsetAlreadyPublishedError(ctx, sel, &obj)
+	case *model.NpcMindsetAlreadyPublishedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._NpcMindsetAlreadyPublishedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -29369,13 +29873,6 @@ func (ec *executionContext) _DeletePresetDeckResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._PresetDeckNotFoundError(ctx, sel, obj)
-	case model.PresetDeckNotDraftError:
-		return ec._PresetDeckNotDraftError(ctx, sel, &obj)
-	case *model.PresetDeckNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._PresetDeckNotDraftError(ctx, sel, obj)
 	case model.PresetDeckDeletedError:
 		return ec._PresetDeckDeletedError(ctx, sel, &obj)
 	case *model.PresetDeckDeletedError:
@@ -29383,6 +29880,13 @@ func (ec *executionContext) _DeletePresetDeckResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._PresetDeckDeletedError(ctx, sel, obj)
+	case model.PresetDeckAlreadyPublishedError:
+		return ec._PresetDeckAlreadyPublishedError(ctx, sel, &obj)
+	case *model.PresetDeckAlreadyPublishedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._PresetDeckAlreadyPublishedError(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -29417,13 +29921,6 @@ func (ec *executionContext) _DeleteStarterSetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._StarterSetNotFoundError(ctx, sel, obj)
-	case model.StarterSetNotDraftError:
-		return ec._StarterSetNotDraftError(ctx, sel, &obj)
-	case *model.StarterSetNotDraftError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetNotDraftError(ctx, sel, obj)
 	case model.StarterSetDeletedError:
 		return ec._StarterSetDeletedError(ctx, sel, &obj)
 	case *model.StarterSetDeletedError:
@@ -29431,6 +29928,13 @@ func (ec *executionContext) _DeleteStarterSetResult(ctx context.Context, sel ast
 			return graphql.Null
 		}
 		return ec._StarterSetDeletedError(ctx, sel, obj)
+	case model.StarterSetAlreadyPublishedError:
+		return ec._StarterSetAlreadyPublishedError(ctx, sel, &obj)
+	case *model.StarterSetAlreadyPublishedError:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._StarterSetAlreadyPublishedError(ctx, sel, obj)
 	case model.RevisionConflictError:
 		return ec._RevisionConflictError(ctx, sel, &obj)
 	case *model.RevisionConflictError:
@@ -30132,24 +30636,24 @@ func (ec *executionContext) _PresetDecksResult(ctx context.Context, sel ast.Sele
 	}
 }
 
-func (ec *executionContext) _PublishBoardResult(ctx context.Context, sel ast.SelectionSet, obj model.PublishBoardResult) graphql.Marshaler {
+func (ec *executionContext) _PublishCandidatesResult(ctx context.Context, sel ast.SelectionSet, obj model.PublishCandidatesResult) graphql.Marshaler {
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
+	case model.ValidationErrors:
+		return ec._ValidationErrors(ctx, sel, &obj)
+	case *model.ValidationErrors:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.PublishBoardSuccess:
-		return ec._PublishBoardSuccess(ctx, sel, &obj)
-	case *model.PublishBoardSuccess:
+		return ec._ValidationErrors(ctx, sel, obj)
+	case model.PublishCandidates:
+		return ec._PublishCandidates(ctx, sel, &obj)
+	case *model.PublishCandidates:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._PublishBoardSuccess(ctx, sel, obj)
+		return ec._PublishCandidates(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -30157,30 +30661,16 @@ func (ec *executionContext) _PublishBoardResult(ctx context.Context, sel ast.Sel
 			return graphql.Null
 		}
 		return ec._ForbiddenError(ctx, sel, obj)
-	case model.BoardNotFoundError:
-		return ec._BoardNotFoundError(ctx, sel, &obj)
-	case *model.BoardNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._BoardNotFoundError(ctx, sel, obj)
-	case model.BoardDeletedError:
-		return ec._BoardDeletedError(ctx, sel, &obj)
-	case *model.BoardDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._BoardDeletedError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
 		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishBoardResult must implement graphql.Marshaler", obj))
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishCandidatesResult must implement graphql.Marshaler", obj))
 		}
 	}
 }
 
-func (ec *executionContext) _PublishCardResult(ctx context.Context, sel ast.SelectionSet, obj model.PublishCardResult) graphql.Marshaler {
+func (ec *executionContext) _PublishMasterOutcome(ctx context.Context, sel ast.SelectionSet, obj model.PublishMasterOutcome) graphql.Marshaler {
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
@@ -30191,75 +30681,54 @@ func (ec *executionContext) _PublishCardResult(ctx context.Context, sel ast.Sele
 			return graphql.Null
 		}
 		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.PublishCardSuccess:
-		return ec._PublishCardSuccess(ctx, sel, &obj)
-	case *model.PublishCardSuccess:
+	case model.MasterPublished:
+		return ec._MasterPublished(ctx, sel, &obj)
+	case *model.MasterPublished:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._PublishCardSuccess(ctx, sel, obj)
-	case model.InvalidCardStatusTransitionError:
-		return ec._InvalidCardStatusTransitionError(ctx, sel, &obj)
-	case *model.InvalidCardStatusTransitionError:
+		return ec._MasterPublished(ctx, sel, obj)
+	case model.MasterPublishRefused:
+		return ec._MasterPublishRefused(ctx, sel, &obj)
+	case *model.MasterPublishRefused:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._InvalidCardStatusTransitionError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
+		return ec._MasterPublishRefused(ctx, sel, obj)
+	case model.MasterNotFoundError:
+		return ec._MasterNotFoundError(ctx, sel, &obj)
+	case *model.MasterNotFoundError:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	case model.CardNotFoundError:
-		return ec._CardNotFoundError(ctx, sel, &obj)
-	case *model.CardNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._CardNotFoundError(ctx, sel, obj)
+		return ec._MasterNotFoundError(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
 		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishCardResult must implement graphql.Marshaler", obj))
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishMasterOutcome must implement graphql.Marshaler", obj))
 		}
 	}
 }
 
-func (ec *executionContext) _PublishNpcAvatarResult(ctx context.Context, sel ast.SelectionSet, obj model.PublishNpcAvatarResult) graphql.Marshaler {
+func (ec *executionContext) _PublishMastersResult(ctx context.Context, sel ast.SelectionSet, obj model.PublishMastersResult) graphql.Marshaler {
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
+	case model.ValidationErrors:
+		return ec._ValidationErrors(ctx, sel, &obj)
+	case *model.ValidationErrors:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.PublishNpcAvatarSuccess:
-		return ec._PublishNpcAvatarSuccess(ctx, sel, &obj)
-	case *model.PublishNpcAvatarSuccess:
+		return ec._ValidationErrors(ctx, sel, obj)
+	case model.PublishMastersSuccess:
+		return ec._PublishMastersSuccess(ctx, sel, &obj)
+	case *model.PublishMastersSuccess:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._PublishNpcAvatarSuccess(ctx, sel, obj)
-	case model.NpcAvatarNotFoundError:
-		return ec._NpcAvatarNotFoundError(ctx, sel, &obj)
-	case *model.NpcAvatarNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
-	case model.NpcAvatarDeletedError:
-		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
-	case *model.NpcAvatarDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarDeletedError(ctx, sel, obj)
+		return ec._PublishMastersSuccess(ctx, sel, obj)
 	case model.ForbiddenError:
 		return ec._ForbiddenError(ctx, sel, &obj)
 	case *model.ForbiddenError:
@@ -30271,206 +30740,102 @@ func (ec *executionContext) _PublishNpcAvatarResult(ctx context.Context, sel ast
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
 		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishNpcAvatarResult must implement graphql.Marshaler", obj))
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishMastersResult must implement graphql.Marshaler", obj))
 		}
 	}
 }
 
-func (ec *executionContext) _PublishNpcDeckResult(ctx context.Context, sel ast.SelectionSet, obj model.PublishNpcDeckResult) graphql.Marshaler {
+func (ec *executionContext) _PublishProblem(ctx context.Context, sel ast.SelectionSet, obj model.PublishProblem) graphql.Marshaler {
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
+	case model.UnreachableTilesProblem:
+		return ec._UnreachableTilesProblem(ctx, sel, &obj)
+	case *model.UnreachableTilesProblem:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.PublishNpcDeckSuccess:
-		return ec._PublishNpcDeckSuccess(ctx, sel, &obj)
-	case *model.PublishNpcDeckSuccess:
+		return ec._UnreachableTilesProblem(ctx, sel, obj)
+	case model.UnpairedTilesProblem:
+		return ec._UnpairedTilesProblem(ctx, sel, &obj)
+	case *model.UnpairedTilesProblem:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._PublishNpcDeckSuccess(ctx, sel, obj)
-	case model.NpcDeckNotFoundError:
-		return ec._NpcDeckNotFoundError(ctx, sel, &obj)
-	case *model.NpcDeckNotFoundError:
+		return ec._UnpairedTilesProblem(ctx, sel, obj)
+	case model.NoCheckpointProblem:
+		return ec._NoCheckpointProblem(ctx, sel, &obj)
+	case *model.NoCheckpointProblem:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._NpcDeckNotFoundError(ctx, sel, obj)
-	case model.NpcDeckDeletedError:
-		return ec._NpcDeckDeletedError(ctx, sel, &obj)
-	case *model.NpcDeckDeletedError:
+		return ec._NoCheckpointProblem(ctx, sel, obj)
+	case model.BoardSizeOutOfRangeProblem:
+		return ec._BoardSizeOutOfRangeProblem(ctx, sel, &obj)
+	case *model.BoardSizeOutOfRangeProblem:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._NpcDeckDeletedError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
+		return ec._BoardSizeOutOfRangeProblem(ctx, sel, obj)
+	case model.BaseCountProblem:
+		return ec._BaseCountProblem(ctx, sel, &obj)
+	case *model.BaseCountProblem:
 		if obj == nil {
 			return graphql.Null
 		}
-		return ec._ForbiddenError(ctx, sel, obj)
+		return ec._BaseCountProblem(ctx, sel, obj)
+	case model.SpellEffectMissingProblem:
+		return ec._SpellEffectMissingProblem(ctx, sel, &obj)
+	case *model.SpellEffectMissingProblem:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._SpellEffectMissingProblem(ctx, sel, obj)
+	case model.ReferencesUnpublishedProblem:
+		return ec._ReferencesUnpublishedProblem(ctx, sel, &obj)
+	case *model.ReferencesUnpublishedProblem:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ReferencesUnpublishedProblem(ctx, sel, obj)
+	case model.ReferencesUnavailableProblem:
+		return ec._ReferencesUnavailableProblem(ctx, sel, &obj)
+	case *model.ReferencesUnavailableProblem:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ReferencesUnavailableProblem(ctx, sel, obj)
+	case model.DeckTotalCardCountMismatchedProblem:
+		return ec._DeckTotalCardCountMismatchedProblem(ctx, sel, &obj)
+	case *model.DeckTotalCardCountMismatchedProblem:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._DeckTotalCardCountMismatchedProblem(ctx, sel, obj)
+	case model.DeckCardDuplicatesExceededProblem:
+		return ec._DeckCardDuplicatesExceededProblem(ctx, sel, &obj)
+	case *model.DeckCardDuplicatesExceededProblem:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._DeckCardDuplicatesExceededProblem(ctx, sel, obj)
+	case model.BoardPublishProblem:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._BoardPublishProblem(ctx, sel, obj)
+	case model.AssignmentMissingProblem:
+		return ec._AssignmentMissingProblem(ctx, sel, &obj)
+	case *model.AssignmentMissingProblem:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._AssignmentMissingProblem(ctx, sel, obj)
 	default:
 		if typedObj, ok := obj.(graphql.Marshaler); ok {
 			return typedObj
 		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishNpcDeckResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _PublishNpcMindsetResult(ctx context.Context, sel ast.SelectionSet, obj model.PublishNpcMindsetResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.PublishNpcMindsetSuccess:
-		return ec._PublishNpcMindsetSuccess(ctx, sel, &obj)
-	case *model.PublishNpcMindsetSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._PublishNpcMindsetSuccess(ctx, sel, obj)
-	case model.NpcMindsetNotFoundError:
-		return ec._NpcMindsetNotFoundError(ctx, sel, &obj)
-	case *model.NpcMindsetNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
-	case model.NpcMindsetDeletedError:
-		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
-	case *model.NpcMindsetDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetDeletedError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishNpcMindsetResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _PublishPresetDeckResult(ctx context.Context, sel ast.SelectionSet, obj model.PublishPresetDeckResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.PublishPresetDeckSuccess:
-		return ec._PublishPresetDeckSuccess(ctx, sel, &obj)
-	case *model.PublishPresetDeckSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._PublishPresetDeckSuccess(ctx, sel, obj)
-	case model.PresetDeckNotFoundError:
-		return ec._PresetDeckNotFoundError(ctx, sel, &obj)
-	case *model.PresetDeckNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._PresetDeckNotFoundError(ctx, sel, obj)
-	case model.PresetDeckDeletedError:
-		return ec._PresetDeckDeletedError(ctx, sel, &obj)
-	case *model.PresetDeckDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._PresetDeckDeletedError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishPresetDeckResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _PublishStarterSetResult(ctx context.Context, sel ast.SelectionSet, obj model.PublishStarterSetResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.StarterSetNotFoundError:
-		return ec._StarterSetNotFoundError(ctx, sel, &obj)
-	case *model.StarterSetNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetNotFoundError(ctx, sel, obj)
-	case model.StarterSetLimitReachedError:
-		return ec._StarterSetLimitReachedError(ctx, sel, &obj)
-	case *model.StarterSetLimitReachedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetLimitReachedError(ctx, sel, obj)
-	case model.StarterSetDeletedError:
-		return ec._StarterSetDeletedError(ctx, sel, &obj)
-	case *model.StarterSetDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetDeletedError(ctx, sel, obj)
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.PublishStarterSetSuccess:
-		return ec._PublishStarterSetSuccess(ctx, sel, &obj)
-	case *model.PublishStarterSetSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._PublishStarterSetSuccess(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishStarterSetResult must implement graphql.Marshaler", obj))
+			panic(fmt.Errorf("unexpected type %T; non-generated variants of PublishProblem must implement graphql.Marshaler", obj))
 		}
 	}
 }
@@ -31353,384 +31718,6 @@ func (ec *executionContext) _RenameStarterSetResult(ctx context.Context, sel ast
 	}
 }
 
-func (ec *executionContext) _RetireBoardResult(ctx context.Context, sel ast.SelectionSet, obj model.RetireBoardResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.RetireBoardSuccess:
-		return ec._RetireBoardSuccess(ctx, sel, &obj)
-	case *model.RetireBoardSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RetireBoardSuccess(ctx, sel, obj)
-	case model.InvalidBoardStatusTransitionError:
-		return ec._InvalidBoardStatusTransitionError(ctx, sel, &obj)
-	case *model.InvalidBoardStatusTransitionError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._InvalidBoardStatusTransitionError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	case model.BoardNotFoundError:
-		return ec._BoardNotFoundError(ctx, sel, &obj)
-	case *model.BoardNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._BoardNotFoundError(ctx, sel, obj)
-	case model.BoardDeletedError:
-		return ec._BoardDeletedError(ctx, sel, &obj)
-	case *model.BoardDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._BoardDeletedError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of RetireBoardResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _RetireCardResult(ctx context.Context, sel ast.SelectionSet, obj model.RetireCardResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.RetireCardSuccess:
-		return ec._RetireCardSuccess(ctx, sel, &obj)
-	case *model.RetireCardSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RetireCardSuccess(ctx, sel, obj)
-	case model.InvalidCardStatusTransitionError:
-		return ec._InvalidCardStatusTransitionError(ctx, sel, &obj)
-	case *model.InvalidCardStatusTransitionError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._InvalidCardStatusTransitionError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	case model.CardNotFoundError:
-		return ec._CardNotFoundError(ctx, sel, &obj)
-	case *model.CardNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._CardNotFoundError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of RetireCardResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _RetireNpcAvatarResult(ctx context.Context, sel ast.SelectionSet, obj model.RetireNpcAvatarResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.RetireNpcAvatarSuccess:
-		return ec._RetireNpcAvatarSuccess(ctx, sel, &obj)
-	case *model.RetireNpcAvatarSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RetireNpcAvatarSuccess(ctx, sel, obj)
-	case model.NpcAvatarNotFoundError:
-		return ec._NpcAvatarNotFoundError(ctx, sel, &obj)
-	case *model.NpcAvatarNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarNotFoundError(ctx, sel, obj)
-	case model.NpcAvatarDeletedError:
-		return ec._NpcAvatarDeletedError(ctx, sel, &obj)
-	case *model.NpcAvatarDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcAvatarDeletedError(ctx, sel, obj)
-	case model.InvalidNpcAvatarStatusTransitionError:
-		return ec._InvalidNpcAvatarStatusTransitionError(ctx, sel, &obj)
-	case *model.InvalidNpcAvatarStatusTransitionError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._InvalidNpcAvatarStatusTransitionError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of RetireNpcAvatarResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _RetireNpcDeckResult(ctx context.Context, sel ast.SelectionSet, obj model.RetireNpcDeckResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.RetireNpcDeckSuccess:
-		return ec._RetireNpcDeckSuccess(ctx, sel, &obj)
-	case *model.RetireNpcDeckSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RetireNpcDeckSuccess(ctx, sel, obj)
-	case model.NpcDeckNotFoundError:
-		return ec._NpcDeckNotFoundError(ctx, sel, &obj)
-	case *model.NpcDeckNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcDeckNotFoundError(ctx, sel, obj)
-	case model.NpcDeckDeletedError:
-		return ec._NpcDeckDeletedError(ctx, sel, &obj)
-	case *model.NpcDeckDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcDeckDeletedError(ctx, sel, obj)
-	case model.InvalidNpcDeckStatusTransitionError:
-		return ec._InvalidNpcDeckStatusTransitionError(ctx, sel, &obj)
-	case *model.InvalidNpcDeckStatusTransitionError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._InvalidNpcDeckStatusTransitionError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of RetireNpcDeckResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _RetireNpcMindsetResult(ctx context.Context, sel ast.SelectionSet, obj model.RetireNpcMindsetResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.RetireNpcMindsetSuccess:
-		return ec._RetireNpcMindsetSuccess(ctx, sel, &obj)
-	case *model.RetireNpcMindsetSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RetireNpcMindsetSuccess(ctx, sel, obj)
-	case model.NpcMindsetNotFoundError:
-		return ec._NpcMindsetNotFoundError(ctx, sel, &obj)
-	case *model.NpcMindsetNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetNotFoundError(ctx, sel, obj)
-	case model.NpcMindsetDeletedError:
-		return ec._NpcMindsetDeletedError(ctx, sel, &obj)
-	case *model.NpcMindsetDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._NpcMindsetDeletedError(ctx, sel, obj)
-	case model.InvalidNpcMindsetStatusTransitionError:
-		return ec._InvalidNpcMindsetStatusTransitionError(ctx, sel, &obj)
-	case *model.InvalidNpcMindsetStatusTransitionError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._InvalidNpcMindsetStatusTransitionError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of RetireNpcMindsetResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _RetirePresetDeckResult(ctx context.Context, sel ast.SelectionSet, obj model.RetirePresetDeckResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.RetirePresetDeckSuccess:
-		return ec._RetirePresetDeckSuccess(ctx, sel, &obj)
-	case *model.RetirePresetDeckSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RetirePresetDeckSuccess(ctx, sel, obj)
-	case model.PresetDeckNotFoundError:
-		return ec._PresetDeckNotFoundError(ctx, sel, &obj)
-	case *model.PresetDeckNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._PresetDeckNotFoundError(ctx, sel, obj)
-	case model.PresetDeckDeletedError:
-		return ec._PresetDeckDeletedError(ctx, sel, &obj)
-	case *model.PresetDeckDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._PresetDeckDeletedError(ctx, sel, obj)
-	case model.InvalidPresetDeckStatusTransitionError:
-		return ec._InvalidPresetDeckStatusTransitionError(ctx, sel, &obj)
-	case *model.InvalidPresetDeckStatusTransitionError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._InvalidPresetDeckStatusTransitionError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of RetirePresetDeckResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
-func (ec *executionContext) _RetireStarterSetResult(ctx context.Context, sel ast.SelectionSet, obj model.RetireStarterSetResult) graphql.Marshaler {
-	switch obj := (obj).(type) {
-	case nil:
-		return graphql.Null
-	case model.StarterSetNotFoundError:
-		return ec._StarterSetNotFoundError(ctx, sel, &obj)
-	case *model.StarterSetNotFoundError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetNotFoundError(ctx, sel, obj)
-	case model.StarterSetDeletedError:
-		return ec._StarterSetDeletedError(ctx, sel, &obj)
-	case *model.StarterSetDeletedError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._StarterSetDeletedError(ctx, sel, obj)
-	case model.RevisionConflictError:
-		return ec._RevisionConflictError(ctx, sel, &obj)
-	case *model.RevisionConflictError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RevisionConflictError(ctx, sel, obj)
-	case model.RetireStarterSetSuccess:
-		return ec._RetireStarterSetSuccess(ctx, sel, &obj)
-	case *model.RetireStarterSetSuccess:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._RetireStarterSetSuccess(ctx, sel, obj)
-	case model.InvalidStarterSetStatusTransitionError:
-		return ec._InvalidStarterSetStatusTransitionError(ctx, sel, &obj)
-	case *model.InvalidStarterSetStatusTransitionError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._InvalidStarterSetStatusTransitionError(ctx, sel, obj)
-	case model.ForbiddenError:
-		return ec._ForbiddenError(ctx, sel, &obj)
-	case *model.ForbiddenError:
-		if obj == nil {
-			return graphql.Null
-		}
-		return ec._ForbiddenError(ctx, sel, obj)
-	default:
-		if typedObj, ok := obj.(graphql.Marshaler); ok {
-			return typedObj
-		} else {
-			panic(fmt.Errorf("unexpected type %T; non-generated variants of RetireStarterSetResult must implement graphql.Marshaler", obj))
-		}
-	}
-}
-
 func (ec *executionContext) _SetNpcAvatarDecksResult(ctx context.Context, sel ast.SelectionSet, obj model.SetNpcAvatarDecksResult) graphql.Marshaler {
 	switch obj := (obj).(type) {
 	case nil:
@@ -32414,6 +32401,44 @@ func (ec *executionContext) _StudioRulesResult(ctx context.Context, sel ast.Sele
 
 // region    **************************** object.gotpl ****************************
 
+var assignmentMissingProblemImplementors = []string{"AssignmentMissingProblem", "PublishProblem"}
+
+func (ec *executionContext) _AssignmentMissingProblem(ctx context.Context, sel ast.SelectionSet, obj *model.AssignmentMissingProblem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, assignmentMissingProblemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AssignmentMissingProblem")
+		case "message":
+			out.Values[i] = ec._AssignmentMissingProblem_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "kind":
+			out.Values[i] = ec._AssignmentMissingProblem_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var attackModifierEffectImplementors = []string{"AttackModifierEffect", "Effect"}
 
 func (ec *executionContext) _AttackModifierEffect(ctx context.Context, sel ast.SelectionSet, obj *model.AttackModifierEffect) graphql.Marshaler {
@@ -32538,7 +32563,7 @@ func (ec *executionContext) _AttackOverrideEffect(ctx context.Context, sel ast.S
 	return out
 }
 
-var baseCountProblemImplementors = []string{"BaseCountProblem", "BoardPublishProblem"}
+var baseCountProblemImplementors = []string{"BaseCountProblem", "BoardPublishProblem", "PublishProblem"}
 
 func (ec *executionContext) _BaseCountProblem(ctx context.Context, sel ast.SelectionSet, obj *model.BaseCountProblem) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, baseCountProblemImplementors)
@@ -32635,8 +32660,13 @@ func (ec *executionContext) _Board(ctx context.Context, sel ast.SelectionSet, ob
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
-		case "status":
-			out.Values[i] = ec._Board_status(ctx, field, obj)
+		case "availability":
+			out.Values[i] = ec._Board_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "publication":
+			out.Values[i] = ec._Board_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
@@ -32700,6 +32730,39 @@ func (ec *executionContext) _Board(ctx context.Context, sel ast.SelectionSet, ob
 			out.Values[i] = ec._Board_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var boardAlreadyPublishedErrorImplementors = []string{"BoardAlreadyPublishedError", "DeleteBoardResult"}
+
+func (ec *executionContext) _BoardAlreadyPublishedError(ctx context.Context, sel ast.SelectionSet, obj *model.BoardAlreadyPublishedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, boardAlreadyPublishedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BoardAlreadyPublishedError")
+		case "message":
+			out.Values[i] = ec._BoardAlreadyPublishedError_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -32829,7 +32892,7 @@ func (ec *executionContext) _BoardDefaultRules(ctx context.Context, sel ast.Sele
 	return out
 }
 
-var boardDeletedErrorImplementors = []string{"BoardDeletedError", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "PublishBoardResult", "RetireBoardResult"}
+var boardDeletedErrorImplementors = []string{"BoardDeletedError", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "ChangeBoardAvailabilityResult"}
 
 func (ec *executionContext) _BoardDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.BoardDeletedError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, boardDeletedErrorImplementors)
@@ -32895,40 +32958,7 @@ func (ec *executionContext) _BoardNameAlreadyInUseError(ctx context.Context, sel
 	return out
 }
 
-var boardNotDraftErrorImplementors = []string{"BoardNotDraftError", "DeleteBoardResult"}
-
-func (ec *executionContext) _BoardNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.BoardNotDraftError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, boardNotDraftErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("BoardNotDraftError")
-		case "message":
-			out.Values[i] = ec._BoardNotDraftError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var boardNotFoundErrorImplementors = []string{"BoardNotFoundError", "BoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "PublishBoardResult", "RetireBoardResult"}
+var boardNotFoundErrorImplementors = []string{"BoardNotFoundError", "BoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "ChangeBoardAvailabilityResult"}
 
 func (ec *executionContext) _BoardNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.BoardNotFoundError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, boardNotFoundErrorImplementors)
@@ -32979,6 +33009,39 @@ func (ec *executionContext) _BoardPosition(ctx context.Context, sel ast.Selectio
 			}
 		case "y":
 			out.Values[i] = ec._BoardPosition_y(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var boardSizeOutOfRangeProblemImplementors = []string{"BoardSizeOutOfRangeProblem", "BoardPublishProblem", "PublishProblem"}
+
+func (ec *executionContext) _BoardSizeOutOfRangeProblem(ctx context.Context, sel ast.SelectionSet, obj *model.BoardSizeOutOfRangeProblem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, boardSizeOutOfRangeProblemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BoardSizeOutOfRangeProblem")
+		case "message":
+			out.Values[i] = ec._BoardSizeOutOfRangeProblem_message(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -33401,7 +33464,7 @@ func (ec *executionContext) _CardNameAlreadyInUseError(ctx context.Context, sel 
 	return out
 }
 
-var cardNotFoundErrorImplementors = []string{"CardNotFoundError", "CardResult", "PublishCardResult", "RetireCardResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "ChangeSpellEffectResult"}
+var cardNotFoundErrorImplementors = []string{"CardNotFoundError", "CardResult", "ChangeCardAvailabilityResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "ChangeSpellEffectResult"}
 
 func (ec *executionContext) _CardNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.CardNotFoundError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, cardNotFoundErrorImplementors)
@@ -33452,6 +33515,44 @@ func (ec *executionContext) _CardShopTile(ctx context.Context, sel ast.Selection
 			}
 		case "y":
 			out.Values[i] = ec._CardShopTile_y(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var changeBoardAvailabilitySuccessImplementors = []string{"ChangeBoardAvailabilitySuccess", "ChangeBoardAvailabilityResult"}
+
+func (ec *executionContext) _ChangeBoardAvailabilitySuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeBoardAvailabilitySuccess) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, changeBoardAvailabilitySuccessImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChangeBoardAvailabilitySuccess")
+		case "id":
+			out.Values[i] = ec._ChangeBoardAvailabilitySuccess_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revision":
+			out.Values[i] = ec._ChangeBoardAvailabilitySuccess_revision(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -33528,6 +33629,44 @@ func (ec *executionContext) _ChangeBoardLayoutSuccess(ctx context.Context, sel a
 			}
 		case "revision":
 			out.Values[i] = ec._ChangeBoardLayoutSuccess_revision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var changeCardAvailabilitySuccessImplementors = []string{"ChangeCardAvailabilitySuccess", "ChangeCardAvailabilityResult"}
+
+func (ec *executionContext) _ChangeCardAvailabilitySuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeCardAvailabilitySuccess) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, changeCardAvailabilitySuccessImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChangeCardAvailabilitySuccess")
+		case "id":
+			out.Values[i] = ec._ChangeCardAvailabilitySuccess_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revision":
+			out.Values[i] = ec._ChangeCardAvailabilitySuccess_revision(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -33928,6 +34067,158 @@ func (ec *executionContext) _ChangeItemEffectsSuccess(ctx context.Context, sel a
 	return out
 }
 
+var changeNpcAvatarAvailabilitySuccessImplementors = []string{"ChangeNpcAvatarAvailabilitySuccess", "ChangeNpcAvatarAvailabilityResult"}
+
+func (ec *executionContext) _ChangeNpcAvatarAvailabilitySuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeNpcAvatarAvailabilitySuccess) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, changeNpcAvatarAvailabilitySuccessImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChangeNpcAvatarAvailabilitySuccess")
+		case "id":
+			out.Values[i] = ec._ChangeNpcAvatarAvailabilitySuccess_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revision":
+			out.Values[i] = ec._ChangeNpcAvatarAvailabilitySuccess_revision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var changeNpcDeckAvailabilitySuccessImplementors = []string{"ChangeNpcDeckAvailabilitySuccess", "ChangeNpcDeckAvailabilityResult"}
+
+func (ec *executionContext) _ChangeNpcDeckAvailabilitySuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeNpcDeckAvailabilitySuccess) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, changeNpcDeckAvailabilitySuccessImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChangeNpcDeckAvailabilitySuccess")
+		case "id":
+			out.Values[i] = ec._ChangeNpcDeckAvailabilitySuccess_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revision":
+			out.Values[i] = ec._ChangeNpcDeckAvailabilitySuccess_revision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var changeNpcMindsetAvailabilitySuccessImplementors = []string{"ChangeNpcMindsetAvailabilitySuccess", "ChangeNpcMindsetAvailabilityResult"}
+
+func (ec *executionContext) _ChangeNpcMindsetAvailabilitySuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeNpcMindsetAvailabilitySuccess) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, changeNpcMindsetAvailabilitySuccessImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChangeNpcMindsetAvailabilitySuccess")
+		case "id":
+			out.Values[i] = ec._ChangeNpcMindsetAvailabilitySuccess_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revision":
+			out.Values[i] = ec._ChangeNpcMindsetAvailabilitySuccess_revision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var changePresetDeckAvailabilitySuccessImplementors = []string{"ChangePresetDeckAvailabilitySuccess", "ChangePresetDeckAvailabilityResult"}
+
+func (ec *executionContext) _ChangePresetDeckAvailabilitySuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangePresetDeckAvailabilitySuccess) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, changePresetDeckAvailabilitySuccessImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChangePresetDeckAvailabilitySuccess")
+		case "id":
+			out.Values[i] = ec._ChangePresetDeckAvailabilitySuccess_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revision":
+			out.Values[i] = ec._ChangePresetDeckAvailabilitySuccess_revision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var changeSpellEffectSuccessImplementors = []string{"ChangeSpellEffectSuccess", "ChangeSpellEffectResult"}
 
 func (ec *executionContext) _ChangeSpellEffectSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeSpellEffectSuccess) graphql.Marshaler {
@@ -33946,6 +34237,44 @@ func (ec *executionContext) _ChangeSpellEffectSuccess(ctx context.Context, sel a
 			}
 		case "revision":
 			out.Values[i] = ec._ChangeSpellEffectSuccess_revision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var changeStarterSetAvailabilitySuccessImplementors = []string{"ChangeStarterSetAvailabilitySuccess", "ChangeStarterSetAvailabilityResult"}
+
+func (ec *executionContext) _ChangeStarterSetAvailabilitySuccess(ctx context.Context, sel ast.SelectionSet, obj *model.ChangeStarterSetAvailabilitySuccess) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, changeStarterSetAvailabilitySuccessImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChangeStarterSetAvailabilitySuccess")
+		case "id":
+			out.Values[i] = ec._ChangeStarterSetAvailabilitySuccess_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revision":
+			out.Values[i] = ec._ChangeStarterSetAvailabilitySuccess_revision(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -34096,8 +34425,13 @@ func (ec *executionContext) _Creature(ctx context.Context, sel ast.SelectionSet,
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "status":
-			out.Values[i] = ec._Creature_status(ctx, field, obj)
+		case "availability":
+			out.Values[i] = ec._Creature_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "publication":
+			out.Values[i] = ec._Creature_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -34229,6 +34563,92 @@ func (ec *executionContext) _DeckCard(ctx context.Context, sel ast.SelectionSet,
 			}
 		case "count":
 			out.Values[i] = ec._DeckCard_count(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var deckCardDuplicatesExceededProblemImplementors = []string{"DeckCardDuplicatesExceededProblem", "PublishProblem"}
+
+func (ec *executionContext) _DeckCardDuplicatesExceededProblem(ctx context.Context, sel ast.SelectionSet, obj *model.DeckCardDuplicatesExceededProblem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, deckCardDuplicatesExceededProblemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DeckCardDuplicatesExceededProblem")
+		case "message":
+			out.Values[i] = ec._DeckCardDuplicatesExceededProblem_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "cards":
+			out.Values[i] = ec._DeckCardDuplicatesExceededProblem_cards(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "maxCount":
+			out.Values[i] = ec._DeckCardDuplicatesExceededProblem_maxCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var deckTotalCardCountMismatchedProblemImplementors = []string{"DeckTotalCardCountMismatchedProblem", "PublishProblem"}
+
+func (ec *executionContext) _DeckTotalCardCountMismatchedProblem(ctx context.Context, sel ast.SelectionSet, obj *model.DeckTotalCardCountMismatchedProblem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, deckTotalCardCountMismatchedProblemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("DeckTotalCardCountMismatchedProblem")
+		case "message":
+			out.Values[i] = ec._DeckTotalCardCountMismatchedProblem_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totalCount":
+			out.Values[i] = ec._DeckTotalCardCountMismatchedProblem_totalCount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "requiredCount":
+			out.Values[i] = ec._DeckTotalCardCountMismatchedProblem_requiredCount(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -35190,7 +35610,7 @@ func (ec *executionContext) _ForbidMovementEffect(ctx context.Context, sel ast.S
 	return out
 }
 
-var forbiddenErrorImplementors = []string{"ForbiddenError", "BoardsResult", "BoardResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "PublishBoardResult", "RetireBoardResult", "CardsResult", "CardResult", "PublishCardResult", "RetireCardResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "GameRulesResult", "GameRuleResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "NpcAvatarResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "PublishNpcAvatarResult", "RetireNpcAvatarResult", "NpcDecksResult", "NpcDeckResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "PublishNpcDeckResult", "RetireNpcDeckResult", "NpcMindsetsResult", "NpcMindsetResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "PublishNpcMindsetResult", "RetireNpcMindsetResult", "MeResult", "OperatorsResult", "PresetDecksResult", "PresetDeckResult", "RegisterPresetDeckResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "DeletePresetDeckResult", "PublishPresetDeckResult", "RetirePresetDeckResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "StarterSetResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "PublishStarterSetResult", "RetireStarterSetResult", "StudioRulesResult", "StudioRuleResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
+var forbiddenErrorImplementors = []string{"ForbiddenError", "BoardsResult", "BoardResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "ChangeBoardAvailabilityResult", "CardsResult", "CardResult", "ChangeCardAvailabilityResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "GameRulesResult", "GameRuleResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "NpcAvatarResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "ChangeNpcAvatarAvailabilityResult", "NpcDecksResult", "NpcDeckResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "ChangeNpcDeckAvailabilityResult", "NpcMindsetsResult", "NpcMindsetResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "ChangeNpcMindsetAvailabilityResult", "MeResult", "OperatorsResult", "PresetDecksResult", "PresetDeckResult", "RegisterPresetDeckResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "DeletePresetDeckResult", "ChangePresetDeckAvailabilityResult", "PublishCandidatesResult", "PublishMastersResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "StarterSetResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "ChangeStarterSetAvailabilityResult", "StudioRulesResult", "StudioRuleResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _ForbiddenError(ctx context.Context, sel ast.SelectionSet, obj *model.ForbiddenError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, forbiddenErrorImplementors)
@@ -35721,237 +36141,6 @@ func (ec *executionContext) _HitPointsOverrideEffect(ctx context.Context, sel as
 	return out
 }
 
-var invalidBoardStatusTransitionErrorImplementors = []string{"InvalidBoardStatusTransitionError", "RetireBoardResult"}
-
-func (ec *executionContext) _InvalidBoardStatusTransitionError(ctx context.Context, sel ast.SelectionSet, obj *model.InvalidBoardStatusTransitionError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, invalidBoardStatusTransitionErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("InvalidBoardStatusTransitionError")
-		case "message":
-			out.Values[i] = ec._InvalidBoardStatusTransitionError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var invalidCardStatusTransitionErrorImplementors = []string{"InvalidCardStatusTransitionError", "PublishCardResult", "RetireCardResult"}
-
-func (ec *executionContext) _InvalidCardStatusTransitionError(ctx context.Context, sel ast.SelectionSet, obj *model.InvalidCardStatusTransitionError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, invalidCardStatusTransitionErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("InvalidCardStatusTransitionError")
-		case "message":
-			out.Values[i] = ec._InvalidCardStatusTransitionError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var invalidNpcAvatarStatusTransitionErrorImplementors = []string{"InvalidNpcAvatarStatusTransitionError", "RetireNpcAvatarResult"}
-
-func (ec *executionContext) _InvalidNpcAvatarStatusTransitionError(ctx context.Context, sel ast.SelectionSet, obj *model.InvalidNpcAvatarStatusTransitionError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, invalidNpcAvatarStatusTransitionErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("InvalidNpcAvatarStatusTransitionError")
-		case "message":
-			out.Values[i] = ec._InvalidNpcAvatarStatusTransitionError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var invalidNpcDeckStatusTransitionErrorImplementors = []string{"InvalidNpcDeckStatusTransitionError", "RetireNpcDeckResult"}
-
-func (ec *executionContext) _InvalidNpcDeckStatusTransitionError(ctx context.Context, sel ast.SelectionSet, obj *model.InvalidNpcDeckStatusTransitionError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, invalidNpcDeckStatusTransitionErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("InvalidNpcDeckStatusTransitionError")
-		case "message":
-			out.Values[i] = ec._InvalidNpcDeckStatusTransitionError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var invalidNpcMindsetStatusTransitionErrorImplementors = []string{"InvalidNpcMindsetStatusTransitionError", "RetireNpcMindsetResult"}
-
-func (ec *executionContext) _InvalidNpcMindsetStatusTransitionError(ctx context.Context, sel ast.SelectionSet, obj *model.InvalidNpcMindsetStatusTransitionError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, invalidNpcMindsetStatusTransitionErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("InvalidNpcMindsetStatusTransitionError")
-		case "message":
-			out.Values[i] = ec._InvalidNpcMindsetStatusTransitionError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var invalidPresetDeckStatusTransitionErrorImplementors = []string{"InvalidPresetDeckStatusTransitionError", "RetirePresetDeckResult"}
-
-func (ec *executionContext) _InvalidPresetDeckStatusTransitionError(ctx context.Context, sel ast.SelectionSet, obj *model.InvalidPresetDeckStatusTransitionError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, invalidPresetDeckStatusTransitionErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("InvalidPresetDeckStatusTransitionError")
-		case "message":
-			out.Values[i] = ec._InvalidPresetDeckStatusTransitionError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var invalidStarterSetStatusTransitionErrorImplementors = []string{"InvalidStarterSetStatusTransitionError", "RetireStarterSetResult"}
-
-func (ec *executionContext) _InvalidStarterSetStatusTransitionError(ctx context.Context, sel ast.SelectionSet, obj *model.InvalidStarterSetStatusTransitionError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, invalidStarterSetStatusTransitionErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("InvalidStarterSetStatusTransitionError")
-		case "message":
-			out.Values[i] = ec._InvalidStarterSetStatusTransitionError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
 var itemImplementors = []string{"Item", "CardResult", "Card"}
 
 func (ec *executionContext) _Item(ctx context.Context, sel ast.SelectionSet, obj *model.Item) graphql.Marshaler {
@@ -35973,8 +36162,13 @@ func (ec *executionContext) _Item(ctx context.Context, sel ast.SelectionSet, obj
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "status":
-			out.Values[i] = ec._Item_status(ctx, field, obj)
+		case "availability":
+			out.Values[i] = ec._Item_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "publication":
+			out.Values[i] = ec._Item_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -36111,6 +36305,148 @@ func (ec *executionContext) _LandTile(ctx context.Context, sel ast.SelectionSet,
 	return out
 }
 
+var masterNotFoundErrorImplementors = []string{"MasterNotFoundError", "PublishMasterOutcome"}
+
+func (ec *executionContext) _MasterNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.MasterNotFoundError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, masterNotFoundErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MasterNotFoundError")
+		case "message":
+			out.Values[i] = ec._MasterNotFoundError_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var masterPublishRefusedImplementors = []string{"MasterPublishRefused", "PublishMasterOutcome"}
+
+func (ec *executionContext) _MasterPublishRefused(ctx context.Context, sel ast.SelectionSet, obj *model.MasterPublishRefused) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, masterPublishRefusedImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MasterPublishRefused")
+		case "problems":
+			out.Values[i] = ec._MasterPublishRefused_problems(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var masterPublishedImplementors = []string{"MasterPublished", "PublishMasterOutcome"}
+
+func (ec *executionContext) _MasterPublished(ctx context.Context, sel ast.SelectionSet, obj *model.MasterPublished) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, masterPublishedImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MasterPublished")
+		case "revision":
+			out.Values[i] = ec._MasterPublished_revision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var masterReferenceImplementors = []string{"MasterReference"}
+
+func (ec *executionContext) _MasterReference(ctx context.Context, sel ast.SelectionSet, obj *model.MasterReference) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, masterReferenceImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MasterReference")
+		case "kind":
+			out.Values[i] = ec._MasterReference_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "id":
+			out.Values[i] = ec._MasterReference_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._MasterReference_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var multipleDiceSpellEffectImplementors = []string{"MultipleDiceSpellEffect", "SpellEffect"}
 
 func (ec *executionContext) _MultipleDiceSpellEffect(ctx context.Context, sel ast.SelectionSet, obj *model.MultipleDiceSpellEffect) graphql.Marshaler {
@@ -36203,16 +36539,9 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "publishBoard":
+		case "changeBoardAvailability":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_publishBoard(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "retireBoard":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_retireBoard(ctx, field)
+				return ec._Mutation_changeBoardAvailability(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -36238,16 +36567,9 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "publishCard":
+		case "changeCardAvailability":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_publishCard(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "retireCard":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_retireCard(ctx, field)
+				return ec._Mutation_changeCardAvailability(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -36364,16 +36686,9 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "publishNpcAvatar":
+		case "changeNpcAvatarAvailability":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_publishNpcAvatar(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "retireNpcAvatar":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_retireNpcAvatar(ctx, field)
+				return ec._Mutation_changeNpcAvatarAvailability(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -36406,16 +36721,9 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "publishNpcDeck":
+		case "changeNpcDeckAvailability":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_publishNpcDeck(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "retireNpcDeck":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_retireNpcDeck(ctx, field)
+				return ec._Mutation_changeNpcDeckAvailability(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -36455,16 +36763,9 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "publishNpcMindset":
+		case "changeNpcMindsetAvailability":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_publishNpcMindset(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "retireNpcMindset":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_retireNpcMindset(ctx, field)
+				return ec._Mutation_changeNpcMindsetAvailability(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -36497,16 +36798,16 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "publishPresetDeck":
+		case "changePresetDeckAvailability":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_publishPresetDeck(ctx, field)
+				return ec._Mutation_changePresetDeckAvailability(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "retirePresetDeck":
+		case "publishMasters":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_retirePresetDeck(ctx, field)
+				return ec._Mutation_publishMasters(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -36567,16 +36868,9 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "publishStarterSet":
+		case "changeStarterSetAvailability":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_publishStarterSet(ctx, field)
-			})
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "retireStarterSet":
-			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
-				return ec._Mutation_retireStarterSet(ctx, field)
+				return ec._Mutation_changeStarterSetAvailability(ctx, field)
 			})
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
@@ -36612,7 +36906,7 @@ func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet)
 	return out
 }
 
-var noCheckpointProblemImplementors = []string{"NoCheckpointProblem", "BoardPublishProblem"}
+var noCheckpointProblemImplementors = []string{"NoCheckpointProblem", "BoardPublishProblem", "PublishProblem"}
 
 func (ec *executionContext) _NoCheckpointProblem(ctx context.Context, sel ast.SelectionSet, obj *model.NoCheckpointProblem) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, noCheckpointProblemImplementors)
@@ -36666,8 +36960,13 @@ func (ec *executionContext) _NpcAvatar(ctx context.Context, sel ast.SelectionSet
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
-		case "status":
-			out.Values[i] = ec._NpcAvatar_status(ctx, field, obj)
+		case "availability":
+			out.Values[i] = ec._NpcAvatar_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "publication":
+			out.Values[i] = ec._NpcAvatar_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
@@ -36697,6 +36996,39 @@ func (ec *executionContext) _NpcAvatar(ctx context.Context, sel ast.SelectionSet
 			out.Values[i] = ec._NpcAvatar_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var npcAvatarAlreadyPublishedErrorImplementors = []string{"NpcAvatarAlreadyPublishedError", "DeleteNpcAvatarResult"}
+
+func (ec *executionContext) _NpcAvatarAlreadyPublishedError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcAvatarAlreadyPublishedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, npcAvatarAlreadyPublishedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NpcAvatarAlreadyPublishedError")
+		case "message":
+			out.Values[i] = ec._NpcAvatarAlreadyPublishedError_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -36753,7 +37085,7 @@ func (ec *executionContext) _NpcAvatarConnection(ctx context.Context, sel ast.Se
 	return out
 }
 
-var npcAvatarDeletedErrorImplementors = []string{"NpcAvatarDeletedError", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "PublishNpcAvatarResult", "RetireNpcAvatarResult"}
+var npcAvatarDeletedErrorImplementors = []string{"NpcAvatarDeletedError", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "ChangeNpcAvatarAvailabilityResult"}
 
 func (ec *executionContext) _NpcAvatarDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcAvatarDeletedError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcAvatarDeletedErrorImplementors)
@@ -36857,40 +37189,7 @@ func (ec *executionContext) _NpcAvatarNameAlreadyInUseError(ctx context.Context,
 	return out
 }
 
-var npcAvatarNotDraftErrorImplementors = []string{"NpcAvatarNotDraftError", "DeleteNpcAvatarResult"}
-
-func (ec *executionContext) _NpcAvatarNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcAvatarNotDraftError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, npcAvatarNotDraftErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("NpcAvatarNotDraftError")
-		case "message":
-			out.Values[i] = ec._NpcAvatarNotDraftError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var npcAvatarNotFoundErrorImplementors = []string{"NpcAvatarNotFoundError", "NpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "PublishNpcAvatarResult", "RetireNpcAvatarResult"}
+var npcAvatarNotFoundErrorImplementors = []string{"NpcAvatarNotFoundError", "NpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "ChangeNpcAvatarAvailabilityResult"}
 
 func (ec *executionContext) _NpcAvatarNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcAvatarNotFoundError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcAvatarNotFoundErrorImplementors)
@@ -36944,8 +37243,13 @@ func (ec *executionContext) _NpcDeck(ctx context.Context, sel ast.SelectionSet, 
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
-		case "status":
-			out.Values[i] = ec._NpcDeck_status(ctx, field, obj)
+		case "availability":
+			out.Values[i] = ec._NpcDeck_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "publication":
+			out.Values[i] = ec._NpcDeck_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
@@ -36974,6 +37278,39 @@ func (ec *executionContext) _NpcDeck(ctx context.Context, sel ast.SelectionSet, 
 			out.Values[i] = ec._NpcDeck_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var npcDeckAlreadyPublishedErrorImplementors = []string{"NpcDeckAlreadyPublishedError", "DeleteNpcDeckResult"}
+
+func (ec *executionContext) _NpcDeckAlreadyPublishedError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcDeckAlreadyPublishedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, npcDeckAlreadyPublishedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NpcDeckAlreadyPublishedError")
+		case "message":
+			out.Values[i] = ec._NpcDeckAlreadyPublishedError_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -37030,7 +37367,7 @@ func (ec *executionContext) _NpcDeckConnection(ctx context.Context, sel ast.Sele
 	return out
 }
 
-var npcDeckDeletedErrorImplementors = []string{"NpcDeckDeletedError", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "PublishNpcDeckResult", "RetireNpcDeckResult"}
+var npcDeckDeletedErrorImplementors = []string{"NpcDeckDeletedError", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "ChangeNpcDeckAvailabilityResult"}
 
 func (ec *executionContext) _NpcDeckDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcDeckDeletedError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcDeckDeletedErrorImplementors)
@@ -37134,40 +37471,7 @@ func (ec *executionContext) _NpcDeckNameAlreadyInUseError(ctx context.Context, s
 	return out
 }
 
-var npcDeckNotDraftErrorImplementors = []string{"NpcDeckNotDraftError", "DeleteNpcDeckResult"}
-
-func (ec *executionContext) _NpcDeckNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcDeckNotDraftError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, npcDeckNotDraftErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("NpcDeckNotDraftError")
-		case "message":
-			out.Values[i] = ec._NpcDeckNotDraftError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var npcDeckNotFoundErrorImplementors = []string{"NpcDeckNotFoundError", "NpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "PublishNpcDeckResult", "RetireNpcDeckResult"}
+var npcDeckNotFoundErrorImplementors = []string{"NpcDeckNotFoundError", "NpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "ChangeNpcDeckAvailabilityResult"}
 
 func (ec *executionContext) _NpcDeckNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcDeckNotFoundError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcDeckNotFoundErrorImplementors)
@@ -37221,8 +37525,13 @@ func (ec *executionContext) _NpcMindset(ctx context.Context, sel ast.SelectionSe
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "status":
-			out.Values[i] = ec._NpcMindset_status(ctx, field, obj)
+		case "availability":
+			out.Values[i] = ec._NpcMindset_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "publication":
+			out.Values[i] = ec._NpcMindset_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -37286,6 +37595,39 @@ func (ec *executionContext) _NpcMindsetActionWeight(ctx context.Context, sel ast
 			}
 		case "weight":
 			out.Values[i] = ec._NpcMindsetActionWeight_weight(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var npcMindsetAlreadyPublishedErrorImplementors = []string{"NpcMindsetAlreadyPublishedError", "DeleteNpcMindsetResult"}
+
+func (ec *executionContext) _NpcMindsetAlreadyPublishedError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcMindsetAlreadyPublishedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, npcMindsetAlreadyPublishedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("NpcMindsetAlreadyPublishedError")
+		case "message":
+			out.Values[i] = ec._NpcMindsetAlreadyPublishedError_message(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -37382,7 +37724,7 @@ func (ec *executionContext) _NpcMindsetCriterionWeight(ctx context.Context, sel 
 	return out
 }
 
-var npcMindsetDeletedErrorImplementors = []string{"NpcMindsetDeletedError", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "PublishNpcMindsetResult", "RetireNpcMindsetResult"}
+var npcMindsetDeletedErrorImplementors = []string{"NpcMindsetDeletedError", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "ChangeNpcMindsetAvailabilityResult"}
 
 func (ec *executionContext) _NpcMindsetDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcMindsetDeletedError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcMindsetDeletedErrorImplementors)
@@ -37486,40 +37828,7 @@ func (ec *executionContext) _NpcMindsetNameAlreadyInUseError(ctx context.Context
 	return out
 }
 
-var npcMindsetNotDraftErrorImplementors = []string{"NpcMindsetNotDraftError", "DeleteNpcMindsetResult"}
-
-func (ec *executionContext) _NpcMindsetNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcMindsetNotDraftError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, npcMindsetNotDraftErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("NpcMindsetNotDraftError")
-		case "message":
-			out.Values[i] = ec._NpcMindsetNotDraftError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var npcMindsetNotFoundErrorImplementors = []string{"NpcMindsetNotFoundError", "NpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "PublishNpcMindsetResult", "RetireNpcMindsetResult"}
+var npcMindsetNotFoundErrorImplementors = []string{"NpcMindsetNotFoundError", "NpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "ChangeNpcMindsetAvailabilityResult"}
 
 func (ec *executionContext) _NpcMindsetNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.NpcMindsetNotFoundError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, npcMindsetNotFoundErrorImplementors)
@@ -37945,8 +38254,13 @@ func (ec *executionContext) _PresetDeck(ctx context.Context, sel ast.SelectionSe
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
-		case "status":
-			out.Values[i] = ec._PresetDeck_status(ctx, field, obj)
+		case "availability":
+			out.Values[i] = ec._PresetDeck_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "publication":
+			out.Values[i] = ec._PresetDeck_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
@@ -37975,6 +38289,39 @@ func (ec *executionContext) _PresetDeck(ctx context.Context, sel ast.SelectionSe
 			out.Values[i] = ec._PresetDeck_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var presetDeckAlreadyPublishedErrorImplementors = []string{"PresetDeckAlreadyPublishedError", "DeletePresetDeckResult"}
+
+func (ec *executionContext) _PresetDeckAlreadyPublishedError(ctx context.Context, sel ast.SelectionSet, obj *model.PresetDeckAlreadyPublishedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, presetDeckAlreadyPublishedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("PresetDeckAlreadyPublishedError")
+		case "message":
+			out.Values[i] = ec._PresetDeckAlreadyPublishedError_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -38031,7 +38378,7 @@ func (ec *executionContext) _PresetDeckConnection(ctx context.Context, sel ast.S
 	return out
 }
 
-var presetDeckDeletedErrorImplementors = []string{"PresetDeckDeletedError", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "DeletePresetDeckResult", "PublishPresetDeckResult", "RetirePresetDeckResult"}
+var presetDeckDeletedErrorImplementors = []string{"PresetDeckDeletedError", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "DeletePresetDeckResult", "ChangePresetDeckAvailabilityResult"}
 
 func (ec *executionContext) _PresetDeckDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.PresetDeckDeletedError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, presetDeckDeletedErrorImplementors)
@@ -38135,40 +38482,7 @@ func (ec *executionContext) _PresetDeckNameAlreadyInUseError(ctx context.Context
 	return out
 }
 
-var presetDeckNotDraftErrorImplementors = []string{"PresetDeckNotDraftError", "DeletePresetDeckResult"}
-
-func (ec *executionContext) _PresetDeckNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.PresetDeckNotDraftError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, presetDeckNotDraftErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("PresetDeckNotDraftError")
-		case "message":
-			out.Values[i] = ec._PresetDeckNotDraftError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var presetDeckNotFoundErrorImplementors = []string{"PresetDeckNotFoundError", "PresetDeckResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "DeletePresetDeckResult", "PublishPresetDeckResult", "RetirePresetDeckResult"}
+var presetDeckNotFoundErrorImplementors = []string{"PresetDeckNotFoundError", "PresetDeckResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "DeletePresetDeckResult", "ChangePresetDeckAvailabilityResult"}
 
 func (ec *executionContext) _PresetDeckNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.PresetDeckNotFoundError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, presetDeckNotFoundErrorImplementors)
@@ -38239,24 +38553,44 @@ func (ec *executionContext) _ProphecyShopTile(ctx context.Context, sel ast.Selec
 	return out
 }
 
-var publishBoardSuccessImplementors = []string{"PublishBoardSuccess", "PublishBoardResult"}
+var publishCandidateImplementors = []string{"PublishCandidate"}
 
-func (ec *executionContext) _PublishBoardSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.PublishBoardSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, publishBoardSuccessImplementors)
+func (ec *executionContext) _PublishCandidate(ctx context.Context, sel ast.SelectionSet, obj *model.PublishCandidate) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, publishCandidateImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := graphql.NewDeferredGroup(ctx)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("PublishBoardSuccess")
+			out.Values[i] = graphql.MarshalString("PublishCandidate")
+		case "kind":
+			out.Values[i] = ec._PublishCandidate_kind(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		case "id":
-			out.Values[i] = ec._PublishBoardSuccess_id(ctx, field, obj)
+			out.Values[i] = ec._PublishCandidate_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._PublishCandidate_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "availability":
+			out.Values[i] = ec._PublishCandidate_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "publication":
+			out.Values[i] = ec._PublishCandidate_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
 		case "revision":
-			out.Values[i] = ec._PublishBoardSuccess_revision(ctx, field, obj)
+			out.Values[i] = ec._PublishCandidate_revision(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -38277,24 +38611,19 @@ func (ec *executionContext) _PublishBoardSuccess(ctx context.Context, sel ast.Se
 	return out
 }
 
-var publishCardSuccessImplementors = []string{"PublishCardSuccess", "PublishCardResult"}
+var publishCandidatesImplementors = []string{"PublishCandidates", "PublishCandidatesResult"}
 
-func (ec *executionContext) _PublishCardSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.PublishCardSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, publishCardSuccessImplementors)
+func (ec *executionContext) _PublishCandidates(ctx context.Context, sel ast.SelectionSet, obj *model.PublishCandidates) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, publishCandidatesImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := graphql.NewDeferredGroup(ctx)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("PublishCardSuccess")
-		case "id":
-			out.Values[i] = ec._PublishCardSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._PublishCardSuccess_revision(ctx, field, obj)
+			out.Values[i] = graphql.MarshalString("PublishCandidates")
+		case "candidates":
+			out.Values[i] = ec._PublishCandidates_candidates(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -38315,24 +38644,29 @@ func (ec *executionContext) _PublishCardSuccess(ctx context.Context, sel ast.Sel
 	return out
 }
 
-var publishNpcAvatarSuccessImplementors = []string{"PublishNpcAvatarSuccess", "PublishNpcAvatarResult"}
+var publishMasterResultImplementors = []string{"PublishMasterResult"}
 
-func (ec *executionContext) _PublishNpcAvatarSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.PublishNpcAvatarSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, publishNpcAvatarSuccessImplementors)
+func (ec *executionContext) _PublishMasterResult(ctx context.Context, sel ast.SelectionSet, obj *model.PublishMasterResult) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, publishMasterResultImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := graphql.NewDeferredGroup(ctx)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("PublishNpcAvatarSuccess")
-		case "id":
-			out.Values[i] = ec._PublishNpcAvatarSuccess_id(ctx, field, obj)
+			out.Values[i] = graphql.MarshalString("PublishMasterResult")
+		case "kind":
+			out.Values[i] = ec._PublishMasterResult_kind(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "revision":
-			out.Values[i] = ec._PublishNpcAvatarSuccess_revision(ctx, field, obj)
+		case "id":
+			out.Values[i] = ec._PublishMasterResult_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "outcome":
+			out.Values[i] = ec._PublishMasterResult_outcome(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -38353,138 +38687,19 @@ func (ec *executionContext) _PublishNpcAvatarSuccess(ctx context.Context, sel as
 	return out
 }
 
-var publishNpcDeckSuccessImplementors = []string{"PublishNpcDeckSuccess", "PublishNpcDeckResult"}
+var publishMastersSuccessImplementors = []string{"PublishMastersSuccess", "PublishMastersResult"}
 
-func (ec *executionContext) _PublishNpcDeckSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.PublishNpcDeckSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, publishNpcDeckSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("PublishNpcDeckSuccess")
-		case "id":
-			out.Values[i] = ec._PublishNpcDeckSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._PublishNpcDeckSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var publishNpcMindsetSuccessImplementors = []string{"PublishNpcMindsetSuccess", "PublishNpcMindsetResult"}
-
-func (ec *executionContext) _PublishNpcMindsetSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.PublishNpcMindsetSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, publishNpcMindsetSuccessImplementors)
+func (ec *executionContext) _PublishMastersSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.PublishMastersSuccess) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, publishMastersSuccessImplementors)
 
 	out := graphql.NewFieldSet(fields)
 	deferred := graphql.NewDeferredGroup(ctx)
 	for i, field := range fields {
 		switch field.Name {
 		case "__typename":
-			out.Values[i] = graphql.MarshalString("PublishNpcMindsetSuccess")
-		case "id":
-			out.Values[i] = ec._PublishNpcMindsetSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._PublishNpcMindsetSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var publishPresetDeckSuccessImplementors = []string{"PublishPresetDeckSuccess", "PublishPresetDeckResult"}
-
-func (ec *executionContext) _PublishPresetDeckSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.PublishPresetDeckSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, publishPresetDeckSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("PublishPresetDeckSuccess")
-		case "id":
-			out.Values[i] = ec._PublishPresetDeckSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._PublishPresetDeckSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var publishStarterSetSuccessImplementors = []string{"PublishStarterSetSuccess", "PublishStarterSetResult"}
-
-func (ec *executionContext) _PublishStarterSetSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.PublishStarterSetSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, publishStarterSetSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("PublishStarterSetSuccess")
-		case "id":
-			out.Values[i] = ec._PublishStarterSetSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._PublishStarterSetSuccess_revision(ctx, field, obj)
+			out.Values[i] = graphql.MarshalString("PublishMastersSuccess")
+		case "results":
+			out.Values[i] = ec._PublishMastersSuccess_results(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -38626,6 +38841,12 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_presetDeck(ctx, field)
 				})
+		case "publishCandidates":
+			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
+				true, true,
+				func(ctx context.Context) graphql.Marshaler {
+					return ec._Query_publishCandidates(ctx, field)
+				})
 		case "starterSets":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
 				true, true,
@@ -38663,6 +38884,82 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			})
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var referencesUnavailableProblemImplementors = []string{"ReferencesUnavailableProblem", "PublishProblem"}
+
+func (ec *executionContext) _ReferencesUnavailableProblem(ctx context.Context, sel ast.SelectionSet, obj *model.ReferencesUnavailableProblem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, referencesUnavailableProblemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ReferencesUnavailableProblem")
+		case "message":
+			out.Values[i] = ec._ReferencesUnavailableProblem_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "references":
+			out.Values[i] = ec._ReferencesUnavailableProblem_references(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var referencesUnpublishedProblemImplementors = []string{"ReferencesUnpublishedProblem", "PublishProblem"}
+
+func (ec *executionContext) _ReferencesUnpublishedProblem(ctx context.Context, sel ast.SelectionSet, obj *model.ReferencesUnpublishedProblem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, referencesUnpublishedProblemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ReferencesUnpublishedProblem")
+		case "message":
+			out.Values[i] = ec._ReferencesUnpublishedProblem_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "references":
+			out.Values[i] = ec._ReferencesUnpublishedProblem_references(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -39350,272 +39647,6 @@ func (ec *executionContext) _RenameStarterSetSuccess(ctx context.Context, sel as
 	return out
 }
 
-var retireBoardSuccessImplementors = []string{"RetireBoardSuccess", "RetireBoardResult"}
-
-func (ec *executionContext) _RetireBoardSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.RetireBoardSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, retireBoardSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("RetireBoardSuccess")
-		case "id":
-			out.Values[i] = ec._RetireBoardSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._RetireBoardSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var retireCardSuccessImplementors = []string{"RetireCardSuccess", "RetireCardResult"}
-
-func (ec *executionContext) _RetireCardSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.RetireCardSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, retireCardSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("RetireCardSuccess")
-		case "id":
-			out.Values[i] = ec._RetireCardSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._RetireCardSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var retireNpcAvatarSuccessImplementors = []string{"RetireNpcAvatarSuccess", "RetireNpcAvatarResult"}
-
-func (ec *executionContext) _RetireNpcAvatarSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.RetireNpcAvatarSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, retireNpcAvatarSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("RetireNpcAvatarSuccess")
-		case "id":
-			out.Values[i] = ec._RetireNpcAvatarSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._RetireNpcAvatarSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var retireNpcDeckSuccessImplementors = []string{"RetireNpcDeckSuccess", "RetireNpcDeckResult"}
-
-func (ec *executionContext) _RetireNpcDeckSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.RetireNpcDeckSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, retireNpcDeckSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("RetireNpcDeckSuccess")
-		case "id":
-			out.Values[i] = ec._RetireNpcDeckSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._RetireNpcDeckSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var retireNpcMindsetSuccessImplementors = []string{"RetireNpcMindsetSuccess", "RetireNpcMindsetResult"}
-
-func (ec *executionContext) _RetireNpcMindsetSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.RetireNpcMindsetSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, retireNpcMindsetSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("RetireNpcMindsetSuccess")
-		case "id":
-			out.Values[i] = ec._RetireNpcMindsetSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._RetireNpcMindsetSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var retirePresetDeckSuccessImplementors = []string{"RetirePresetDeckSuccess", "RetirePresetDeckResult"}
-
-func (ec *executionContext) _RetirePresetDeckSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.RetirePresetDeckSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, retirePresetDeckSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("RetirePresetDeckSuccess")
-		case "id":
-			out.Values[i] = ec._RetirePresetDeckSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._RetirePresetDeckSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var retireStarterSetSuccessImplementors = []string{"RetireStarterSetSuccess", "RetireStarterSetResult"}
-
-func (ec *executionContext) _RetireStarterSetSuccess(ctx context.Context, sel ast.SelectionSet, obj *model.RetireStarterSetSuccess) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, retireStarterSetSuccessImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("RetireStarterSetSuccess")
-		case "id":
-			out.Values[i] = ec._RetireStarterSetSuccess_id(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "revision":
-			out.Values[i] = ec._RetireStarterSetSuccess_revision(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
 var returnToHandOnDestructionEffectImplementors = []string{"ReturnToHandOnDestructionEffect", "Effect"}
 
 func (ec *executionContext) _ReturnToHandOnDestructionEffect(ctx context.Context, sel ast.SelectionSet, obj *model.ReturnToHandOnDestructionEffect) graphql.Marshaler {
@@ -39654,7 +39685,7 @@ func (ec *executionContext) _ReturnToHandOnDestructionEffect(ctx context.Context
 	return out
 }
 
-var revisionConflictErrorImplementors = []string{"RevisionConflictError", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "PublishBoardResult", "RetireBoardResult", "PublishCardResult", "RetireCardResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "PublishNpcAvatarResult", "RetireNpcAvatarResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "PublishNpcDeckResult", "RetireNpcDeckResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "PublishNpcMindsetResult", "RetireNpcMindsetResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "DeletePresetDeckResult", "PublishPresetDeckResult", "RetirePresetDeckResult", "ChangeSpellEffectResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "PublishStarterSetResult", "RetireStarterSetResult", "ChangeStudioRuleBoardSpecResult"}
+var revisionConflictErrorImplementors = []string{"RevisionConflictError", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "DeleteBoardResult", "ChangeBoardAvailabilityResult", "ChangeCardAvailabilityResult", "ChangeCardCostResult", "RenameCardResult", "ChangeCardRarityResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "DeleteNpcAvatarResult", "ChangeNpcAvatarAvailabilityResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "DeleteNpcDeckResult", "ChangeNpcDeckAvailabilityResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "DeleteNpcMindsetResult", "ChangeNpcMindsetAvailabilityResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "DeletePresetDeckResult", "ChangePresetDeckAvailabilityResult", "PublishMasterOutcome", "ChangeSpellEffectResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "ChangeStarterSetAvailabilityResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _RevisionConflictError(ctx context.Context, sel ast.SelectionSet, obj *model.RevisionConflictError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, revisionConflictErrorImplementors)
@@ -40126,8 +40157,13 @@ func (ec *executionContext) _Spell(ctx context.Context, sel ast.SelectionSet, ob
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "status":
-			out.Values[i] = ec._Spell_status(ctx, field, obj)
+		case "availability":
+			out.Values[i] = ec._Spell_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "publication":
+			out.Values[i] = ec._Spell_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -40178,6 +40214,39 @@ func (ec *executionContext) _Spell(ctx context.Context, sel ast.SelectionSet, ob
 	return out
 }
 
+var spellEffectMissingProblemImplementors = []string{"SpellEffectMissingProblem", "PublishProblem"}
+
+func (ec *executionContext) _SpellEffectMissingProblem(ctx context.Context, sel ast.SelectionSet, obj *model.SpellEffectMissingProblem) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, spellEffectMissingProblemImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SpellEffectMissingProblem")
+		case "message":
+			out.Values[i] = ec._SpellEffectMissingProblem_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
 var starterSetImplementors = []string{"StarterSet", "StarterSetResult"}
 
 func (ec *executionContext) _StarterSet(ctx context.Context, sel ast.SelectionSet, obj *model.StarterSet) graphql.Marshaler {
@@ -40199,8 +40268,13 @@ func (ec *executionContext) _StarterSet(ctx context.Context, sel ast.SelectionSe
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
-		case "status":
-			out.Values[i] = ec._StarterSet_status(ctx, field, obj)
+		case "availability":
+			out.Values[i] = ec._StarterSet_availability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				atomic.AddUint32(&out.Invalids, 1)
+			}
+		case "publication":
+			out.Values[i] = ec._StarterSet_publication(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
 			}
@@ -40236,6 +40310,39 @@ func (ec *executionContext) _StarterSet(ctx context.Context, sel ast.SelectionSe
 			out.Values[i] = ec._StarterSet_updatedAt(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				atomic.AddUint32(&out.Invalids, 1)
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	if n := len(deferred.Defers); n > 0 {
+		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
+		ec.ProcessDeferredGroup(deferred)
+	}
+
+	return out
+}
+
+var starterSetAlreadyPublishedErrorImplementors = []string{"StarterSetAlreadyPublishedError", "DeleteStarterSetResult"}
+
+func (ec *executionContext) _StarterSetAlreadyPublishedError(ctx context.Context, sel ast.SelectionSet, obj *model.StarterSetAlreadyPublishedError) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, starterSetAlreadyPublishedErrorImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := graphql.NewDeferredGroup(ctx)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("StarterSetAlreadyPublishedError")
+		case "message":
+			out.Values[i] = ec._StarterSetAlreadyPublishedError_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
 			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
@@ -40292,7 +40399,7 @@ func (ec *executionContext) _StarterSetConnection(ctx context.Context, sel ast.S
 	return out
 }
 
-var starterSetDeletedErrorImplementors = []string{"StarterSetDeletedError", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "PublishStarterSetResult", "RetireStarterSetResult"}
+var starterSetDeletedErrorImplementors = []string{"StarterSetDeletedError", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "ChangeStarterSetAvailabilityResult"}
 
 func (ec *executionContext) _StarterSetDeletedError(ctx context.Context, sel ast.SelectionSet, obj *model.StarterSetDeletedError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, starterSetDeletedErrorImplementors)
@@ -40363,44 +40470,6 @@ func (ec *executionContext) _StarterSetEdge(ctx context.Context, sel ast.Selecti
 	return out
 }
 
-var starterSetLimitReachedErrorImplementors = []string{"StarterSetLimitReachedError", "PublishStarterSetResult"}
-
-func (ec *executionContext) _StarterSetLimitReachedError(ctx context.Context, sel ast.SelectionSet, obj *model.StarterSetLimitReachedError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, starterSetLimitReachedErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("StarterSetLimitReachedError")
-		case "message":
-			out.Values[i] = ec._StarterSetLimitReachedError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		case "max":
-			out.Values[i] = ec._StarterSetLimitReachedError_max(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
 var starterSetNameAlreadyInUseErrorImplementors = []string{"StarterSetNameAlreadyInUseError", "RegisterStarterSetResult", "RenameStarterSetResult"}
 
 func (ec *executionContext) _StarterSetNameAlreadyInUseError(ctx context.Context, sel ast.SelectionSet, obj *model.StarterSetNameAlreadyInUseError) graphql.Marshaler {
@@ -40434,40 +40503,7 @@ func (ec *executionContext) _StarterSetNameAlreadyInUseError(ctx context.Context
 	return out
 }
 
-var starterSetNotDraftErrorImplementors = []string{"StarterSetNotDraftError", "DeleteStarterSetResult"}
-
-func (ec *executionContext) _StarterSetNotDraftError(ctx context.Context, sel ast.SelectionSet, obj *model.StarterSetNotDraftError) graphql.Marshaler {
-	fields := graphql.CollectFields(ec.OperationContext, sel, starterSetNotDraftErrorImplementors)
-
-	out := graphql.NewFieldSet(fields)
-	deferred := graphql.NewDeferredGroup(ctx)
-	for i, field := range fields {
-		switch field.Name {
-		case "__typename":
-			out.Values[i] = graphql.MarshalString("StarterSetNotDraftError")
-		case "message":
-			out.Values[i] = ec._StarterSetNotDraftError_message(ctx, field, obj)
-			if out.Values[i] == graphql.Null {
-				out.Invalids++
-			}
-		default:
-			panic("unknown field " + strconv.Quote(field.Name))
-		}
-	}
-	out.Dispatch(ctx)
-	if out.Invalids > 0 {
-		return graphql.Null
-	}
-
-	if n := len(deferred.Defers); n > 0 {
-		atomic.AddInt32(&ec.Deferred, int32(min(n, math.MaxInt32)))
-		ec.ProcessDeferredGroup(deferred)
-	}
-
-	return out
-}
-
-var starterSetNotFoundErrorImplementors = []string{"StarterSetNotFoundError", "StarterSetResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "PublishStarterSetResult", "RetireStarterSetResult"}
+var starterSetNotFoundErrorImplementors = []string{"StarterSetNotFoundError", "StarterSetResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "DeleteStarterSetResult", "ChangeStarterSetAvailabilityResult"}
 
 func (ec *executionContext) _StarterSetNotFoundError(ctx context.Context, sel ast.SelectionSet, obj *model.StarterSetNotFoundError) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, starterSetNotFoundErrorImplementors)
@@ -40832,7 +40868,7 @@ func (ec *executionContext) _TollMultiplierEffect(ctx context.Context, sel ast.S
 	return out
 }
 
-var unpairedTilesProblemImplementors = []string{"UnpairedTilesProblem", "BoardPublishProblem"}
+var unpairedTilesProblemImplementors = []string{"UnpairedTilesProblem", "BoardPublishProblem", "PublishProblem"}
 
 func (ec *executionContext) _UnpairedTilesProblem(ctx context.Context, sel ast.SelectionSet, obj *model.UnpairedTilesProblem) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, unpairedTilesProblemImplementors)
@@ -40870,7 +40906,7 @@ func (ec *executionContext) _UnpairedTilesProblem(ctx context.Context, sel ast.S
 	return out
 }
 
-var unreachableTilesProblemImplementors = []string{"UnreachableTilesProblem", "BoardPublishProblem"}
+var unreachableTilesProblemImplementors = []string{"UnreachableTilesProblem", "BoardPublishProblem", "PublishProblem"}
 
 func (ec *executionContext) _UnreachableTilesProblem(ctx context.Context, sel ast.SelectionSet, obj *model.UnreachableTilesProblem) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, unreachableTilesProblemImplementors)
@@ -40946,7 +40982,7 @@ func (ec *executionContext) _UseCreatureAsItemEffect(ctx context.Context, sel as
 	return out
 }
 
-var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "PresetDecksResult", "RegisterPresetDeckResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
+var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "PresetDecksResult", "RegisterPresetDeckResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "PublishCandidatesResult", "PublishMastersResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _ValidationErrors(ctx context.Context, sel ast.SelectionSet, obj *model.ValidationErrors) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, validationErrorsImplementors)
@@ -41379,6 +41415,16 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
+func (ec *executionContext) unmarshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx context.Context, v any) (model.Availability, error) {
+	var res model.Availability
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx context.Context, sel ast.SelectionSet, v model.Availability) graphql.Marshaler {
+	return v
+}
+
 func (ec *executionContext) unmarshalNBigInt2int64(ctx context.Context, v any) (int64, error) {
 	res, err := model.UnmarshalBigInt(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -41535,16 +41581,6 @@ func (ec *executionContext) marshalNBoardSizeRange2ᚖgitlabᚗcomᚋaimerzarash
 		return graphql.Null
 	}
 	return ec._BoardSizeRange(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNBoardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardStatus(ctx context.Context, v any) (model.BoardStatus, error) {
-	var res model.BoardStatus
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNBoardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardStatus(ctx context.Context, sel ast.SelectionSet, v model.BoardStatus) graphql.Marshaler {
-	return v
 }
 
 func (ec *executionContext) marshalNBoardTile2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardTile(ctx context.Context, sel ast.SelectionSet, v model.BoardTile) graphql.Marshaler {
@@ -41777,16 +41813,6 @@ func (ec *executionContext) marshalNCardResult2gitlabᚗcomᚋaimerzarashiᚋdie
 	return ec._CardResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNCardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatus(ctx context.Context, v any) (model.CardStatus, error) {
-	var res model.CardStatus
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNCardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatus(ctx context.Context, sel ast.SelectionSet, v model.CardStatus) graphql.Marshaler {
-	return v
-}
-
 func (ec *executionContext) unmarshalNCardType2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardType(ctx context.Context, v any) (model.CardType, error) {
 	var res model.CardType
 	err := res.UnmarshalGQL(v)
@@ -41803,6 +41829,19 @@ func (ec *executionContext) marshalNCardsResult2gitlabᚗcomᚋaimerzarashiᚋdi
 		return graphql.Null
 	}
 	return ec._CardsResult(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNChangeBoardAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeBoardAvailabilityInput(ctx context.Context, v any) (model.ChangeBoardAvailabilityInput, error) {
+	res, err := ec.unmarshalInputChangeBoardAvailabilityInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNChangeBoardAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeBoardAvailabilityResult(ctx context.Context, sel ast.SelectionSet, v model.ChangeBoardAvailabilityResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ChangeBoardAvailabilityResult!")
+		return graphql.Null
+	}
+	return ec._ChangeBoardAvailabilityResult(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNChangeBoardDefaultRulesInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeBoardDefaultRulesInput(ctx context.Context, v any) (model.ChangeBoardDefaultRulesInput, error) {
@@ -41829,6 +41868,19 @@ func (ec *executionContext) marshalNChangeBoardLayoutResult2gitlabᚗcomᚋaimer
 		return graphql.Null
 	}
 	return ec._ChangeBoardLayoutResult(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNChangeCardAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCardAvailabilityInput(ctx context.Context, v any) (model.ChangeCardAvailabilityInput, error) {
+	res, err := ec.unmarshalInputChangeCardAvailabilityInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNChangeCardAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCardAvailabilityResult(ctx context.Context, sel ast.SelectionSet, v model.ChangeCardAvailabilityResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ChangeCardAvailabilityResult!")
+		return graphql.Null
+	}
+	return ec._ChangeCardAvailabilityResult(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNChangeCardCostInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeCardCostInput(ctx context.Context, v any) (model.ChangeCardCostInput, error) {
@@ -41961,6 +42013,58 @@ func (ec *executionContext) marshalNChangeItemEffectsResult2gitlabᚗcomᚋaimer
 	return ec._ChangeItemEffectsResult(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalNChangeNpcAvatarAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcAvatarAvailabilityInput(ctx context.Context, v any) (model.ChangeNpcAvatarAvailabilityInput, error) {
+	res, err := ec.unmarshalInputChangeNpcAvatarAvailabilityInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNChangeNpcAvatarAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcAvatarAvailabilityResult(ctx context.Context, sel ast.SelectionSet, v model.ChangeNpcAvatarAvailabilityResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ChangeNpcAvatarAvailabilityResult!")
+		return graphql.Null
+	}
+	return ec._ChangeNpcAvatarAvailabilityResult(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNChangeNpcDeckAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcDeckAvailabilityInput(ctx context.Context, v any) (model.ChangeNpcDeckAvailabilityInput, error) {
+	res, err := ec.unmarshalInputChangeNpcDeckAvailabilityInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNChangeNpcDeckAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcDeckAvailabilityResult(ctx context.Context, sel ast.SelectionSet, v model.ChangeNpcDeckAvailabilityResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ChangeNpcDeckAvailabilityResult!")
+		return graphql.Null
+	}
+	return ec._ChangeNpcDeckAvailabilityResult(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNChangeNpcMindsetAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcMindsetAvailabilityInput(ctx context.Context, v any) (model.ChangeNpcMindsetAvailabilityInput, error) {
+	res, err := ec.unmarshalInputChangeNpcMindsetAvailabilityInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNChangeNpcMindsetAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeNpcMindsetAvailabilityResult(ctx context.Context, sel ast.SelectionSet, v model.ChangeNpcMindsetAvailabilityResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ChangeNpcMindsetAvailabilityResult!")
+		return graphql.Null
+	}
+	return ec._ChangeNpcMindsetAvailabilityResult(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNChangePresetDeckAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangePresetDeckAvailabilityInput(ctx context.Context, v any) (model.ChangePresetDeckAvailabilityInput, error) {
+	res, err := ec.unmarshalInputChangePresetDeckAvailabilityInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNChangePresetDeckAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangePresetDeckAvailabilityResult(ctx context.Context, sel ast.SelectionSet, v model.ChangePresetDeckAvailabilityResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ChangePresetDeckAvailabilityResult!")
+		return graphql.Null
+	}
+	return ec._ChangePresetDeckAvailabilityResult(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNChangeSpellEffectInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeSpellEffectInput(ctx context.Context, v any) (model.ChangeSpellEffectInput, error) {
 	res, err := ec.unmarshalInputChangeSpellEffectInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -41972,6 +42076,19 @@ func (ec *executionContext) marshalNChangeSpellEffectResult2gitlabᚗcomᚋaimer
 		return graphql.Null
 	}
 	return ec._ChangeSpellEffectResult(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNChangeStarterSetAvailabilityInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeStarterSetAvailabilityInput(ctx context.Context, v any) (model.ChangeStarterSetAvailabilityInput, error) {
+	res, err := ec.unmarshalInputChangeStarterSetAvailabilityInput(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNChangeStarterSetAvailabilityResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeStarterSetAvailabilityResult(ctx context.Context, sel ast.SelectionSet, v model.ChangeStarterSetAvailabilityResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "ChangeStarterSetAvailabilityResult!")
+		return graphql.Null
+	}
+	return ec._ChangeStarterSetAvailabilityResult(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNChangeStudioRuleBoardSpecInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐChangeStudioRuleBoardSpecInput(ctx context.Context, v any) (model.ChangeStudioRuleBoardSpecInput, error) {
@@ -42524,6 +42641,40 @@ func (ec *executionContext) marshalNItemCategory2ᚕgitlabᚗcomᚋaimerzarashi�
 	return ret
 }
 
+func (ec *executionContext) unmarshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx context.Context, v any) (model.MasterKind, error) {
+	var res model.MasterKind
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx context.Context, sel ast.SelectionSet, v model.MasterKind) graphql.Marshaler {
+	return v
+}
+
+func (ec *executionContext) marshalNMasterReference2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterReferenceᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.MasterReference) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMasterReference2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterReference(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNMasterReference2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterReference(ctx context.Context, sel ast.SelectionSet, v *model.MasterReference) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "MasterReference!")
+		return graphql.Null
+	}
+	return ec._MasterReference(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNMatchAction2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMatchAction(ctx context.Context, v any) (model.MatchAction, error) {
 	var res model.MatchAction
 	err := res.UnmarshalGQL(v)
@@ -42598,16 +42749,6 @@ func (ec *executionContext) marshalNNpcAvatarResult2gitlabᚗcomᚋaimerzarashi�
 	return ec._NpcAvatarResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNNpcAvatarStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcAvatarStatus(ctx context.Context, v any) (model.NpcAvatarStatus, error) {
-	var res model.NpcAvatarStatus
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNNpcAvatarStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcAvatarStatus(ctx context.Context, sel ast.SelectionSet, v model.NpcAvatarStatus) graphql.Marshaler {
-	return v
-}
-
 func (ec *executionContext) marshalNNpcAvatarsResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcAvatarsResult(ctx context.Context, sel ast.SelectionSet, v model.NpcAvatarsResult) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "NpcAvatarsResult!")
@@ -42670,16 +42811,6 @@ func (ec *executionContext) marshalNNpcDeckResult2gitlabᚗcomᚋaimerzarashiᚋ
 		return graphql.Null
 	}
 	return ec._NpcDeckResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNNpcDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDeckStatus(ctx context.Context, v any) (model.NpcDeckStatus, error) {
-	var res model.NpcDeckStatus
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNNpcDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDeckStatus(ctx context.Context, sel ast.SelectionSet, v model.NpcDeckStatus) graphql.Marshaler {
-	return v
 }
 
 func (ec *executionContext) marshalNNpcDecksResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDecksResult(ctx context.Context, sel ast.SelectionSet, v model.NpcDecksResult) graphql.Marshaler {
@@ -42842,16 +42973,6 @@ func (ec *executionContext) marshalNNpcMindsetResult2gitlabᚗcomᚋaimerzarashi
 	return ec._NpcMindsetResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNNpcMindsetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetStatus(ctx context.Context, v any) (model.NpcMindsetStatus, error) {
-	var res model.NpcMindsetStatus
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNNpcMindsetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetStatus(ctx context.Context, sel ast.SelectionSet, v model.NpcMindsetStatus) graphql.Marshaler {
-	return v
-}
-
 func (ec *executionContext) marshalNNpcMindsetsResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetsResult(ctx context.Context, sel ast.SelectionSet, v model.NpcMindsetsResult) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "NpcMindsetsResult!")
@@ -43012,16 +43133,6 @@ func (ec *executionContext) marshalNPresetDeckResult2gitlabᚗcomᚋaimerzarashi
 	return ec._PresetDeckResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNPresetDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDeckStatus(ctx context.Context, v any) (model.PresetDeckStatus, error) {
-	var res model.PresetDeckStatus
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNPresetDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDeckStatus(ctx context.Context, sel ast.SelectionSet, v model.PresetDeckStatus) graphql.Marshaler {
-	return v
-}
-
 func (ec *executionContext) marshalNPresetDecksResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDecksResult(ctx context.Context, sel ast.SelectionSet, v model.PresetDecksResult) graphql.Marshaler {
 	if v == nil {
 		graphql.AddInvalidNullError(ctx, "PresetDecksResult!")
@@ -43030,95 +43141,134 @@ func (ec *executionContext) marshalNPresetDecksResult2gitlabᚗcomᚋaimerzarash
 	return ec._PresetDecksResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNPublishBoardInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishBoardInput(ctx context.Context, v any) (model.PublishBoardInput, error) {
-	res, err := ec.unmarshalInputPublishBoardInput(ctx, v)
+func (ec *executionContext) unmarshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx context.Context, v any) (model.Publication, error) {
+	var res model.Publication
+	err := res.UnmarshalGQL(v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNPublishBoardResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishBoardResult(ctx context.Context, sel ast.SelectionSet, v model.PublishBoardResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "PublishBoardResult!")
-		return graphql.Null
-	}
-	return ec._PublishBoardResult(ctx, sel, v)
+func (ec *executionContext) marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx context.Context, sel ast.SelectionSet, v model.Publication) graphql.Marshaler {
+	return v
 }
 
-func (ec *executionContext) unmarshalNPublishCardInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCardInput(ctx context.Context, v any) (model.PublishCardInput, error) {
-	res, err := ec.unmarshalInputPublishCardInput(ctx, v)
+func (ec *executionContext) marshalNPublishCandidate2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidateᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.PublishCandidate) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNPublishCandidate2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidate(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNPublishCandidate2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidate(ctx context.Context, sel ast.SelectionSet, v *model.PublishCandidate) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "PublishCandidate!")
+		return graphql.Null
+	}
+	return ec._PublishCandidate(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNPublishCandidatesResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidatesResult(ctx context.Context, sel ast.SelectionSet, v model.PublishCandidatesResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "PublishCandidatesResult!")
+		return graphql.Null
+	}
+	return ec._PublishCandidatesResult(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNPublishMasterInput2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterInputᚄ(ctx context.Context, v any) ([]*model.PublishMasterInput, error) {
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]*model.PublishMasterInput, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNPublishMasterInput2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterInput(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) unmarshalNPublishMasterInput2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterInput(ctx context.Context, v any) (*model.PublishMasterInput, error) {
+	res, err := ec.unmarshalInputPublishMasterInput(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNPublishMasterOutcome2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterOutcome(ctx context.Context, sel ast.SelectionSet, v model.PublishMasterOutcome) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "PublishMasterOutcome!")
+		return graphql.Null
+	}
+	return ec._PublishMasterOutcome(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNPublishMasterResult2ᚕᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterResultᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.PublishMasterResult) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNPublishMasterResult2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterResult(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNPublishMasterResult2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMasterResult(ctx context.Context, sel ast.SelectionSet, v *model.PublishMasterResult) graphql.Marshaler {
+	if v == nil {
+		graphql.AddInvalidNullError(ctx, "PublishMasterResult!")
+		return graphql.Null
+	}
+	return ec._PublishMasterResult(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNPublishMastersInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMastersInput(ctx context.Context, v any) (model.PublishMastersInput, error) {
+	res, err := ec.unmarshalInputPublishMastersInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) marshalNPublishCardResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCardResult(ctx context.Context, sel ast.SelectionSet, v model.PublishCardResult) graphql.Marshaler {
+func (ec *executionContext) marshalNPublishMastersResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishMastersResult(ctx context.Context, sel ast.SelectionSet, v model.PublishMastersResult) graphql.Marshaler {
 	if v == nil {
-		graphql.AddInvalidNullError(ctx, "PublishCardResult!")
+		graphql.AddInvalidNullError(ctx, "PublishMastersResult!")
 		return graphql.Null
 	}
-	return ec._PublishCardResult(ctx, sel, v)
+	return ec._PublishMastersResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNPublishNpcAvatarInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcAvatarInput(ctx context.Context, v any) (model.PublishNpcAvatarInput, error) {
-	res, err := ec.unmarshalInputPublishNpcAvatarInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNPublishNpcAvatarResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcAvatarResult(ctx context.Context, sel ast.SelectionSet, v model.PublishNpcAvatarResult) graphql.Marshaler {
+func (ec *executionContext) marshalNPublishProblem2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishProblem(ctx context.Context, sel ast.SelectionSet, v model.PublishProblem) graphql.Marshaler {
 	if v == nil {
-		graphql.AddInvalidNullError(ctx, "PublishNpcAvatarResult!")
+		graphql.AddInvalidNullError(ctx, "PublishProblem!")
 		return graphql.Null
 	}
-	return ec._PublishNpcAvatarResult(ctx, sel, v)
+	return ec._PublishProblem(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNPublishNpcDeckInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcDeckInput(ctx context.Context, v any) (model.PublishNpcDeckInput, error) {
-	res, err := ec.unmarshalInputPublishNpcDeckInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
+func (ec *executionContext) marshalNPublishProblem2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishProblemᚄ(ctx context.Context, sel ast.SelectionSet, v []model.PublishProblem) graphql.Marshaler {
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNPublishProblem2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishProblem(ctx, sel, v[i])
+	})
 
-func (ec *executionContext) marshalNPublishNpcDeckResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcDeckResult(ctx context.Context, sel ast.SelectionSet, v model.PublishNpcDeckResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "PublishNpcDeckResult!")
-		return graphql.Null
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
 	}
-	return ec._PublishNpcDeckResult(ctx, sel, v)
-}
 
-func (ec *executionContext) unmarshalNPublishNpcMindsetInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcMindsetInput(ctx context.Context, v any) (model.PublishNpcMindsetInput, error) {
-	res, err := ec.unmarshalInputPublishNpcMindsetInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNPublishNpcMindsetResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishNpcMindsetResult(ctx context.Context, sel ast.SelectionSet, v model.PublishNpcMindsetResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "PublishNpcMindsetResult!")
-		return graphql.Null
-	}
-	return ec._PublishNpcMindsetResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNPublishPresetDeckInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishPresetDeckInput(ctx context.Context, v any) (model.PublishPresetDeckInput, error) {
-	res, err := ec.unmarshalInputPublishPresetDeckInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNPublishPresetDeckResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishPresetDeckResult(ctx context.Context, sel ast.SelectionSet, v model.PublishPresetDeckResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "PublishPresetDeckResult!")
-		return graphql.Null
-	}
-	return ec._PublishPresetDeckResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNPublishStarterSetInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishStarterSetInput(ctx context.Context, v any) (model.PublishStarterSetInput, error) {
-	res, err := ec.unmarshalInputPublishStarterSetInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNPublishStarterSetResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishStarterSetResult(ctx context.Context, sel ast.SelectionSet, v model.PublishStarterSetResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "PublishStarterSetResult!")
-		return graphql.Null
-	}
-	return ec._PublishStarterSetResult(ctx, sel, v)
+	return ret
 }
 
 func (ec *executionContext) unmarshalNRegisterBoardInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRegisterBoardInput(ctx context.Context, v any) (model.RegisterBoardInput, error) {
@@ -43355,97 +43505,6 @@ func (ec *executionContext) marshalNRenameStarterSetResult2gitlabᚗcomᚋaimerz
 	return ec._RenameStarterSetResult(ctx, sel, v)
 }
 
-func (ec *executionContext) unmarshalNRetireBoardInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireBoardInput(ctx context.Context, v any) (model.RetireBoardInput, error) {
-	res, err := ec.unmarshalInputRetireBoardInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNRetireBoardResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireBoardResult(ctx context.Context, sel ast.SelectionSet, v model.RetireBoardResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "RetireBoardResult!")
-		return graphql.Null
-	}
-	return ec._RetireBoardResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNRetireCardInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireCardInput(ctx context.Context, v any) (model.RetireCardInput, error) {
-	res, err := ec.unmarshalInputRetireCardInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNRetireCardResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireCardResult(ctx context.Context, sel ast.SelectionSet, v model.RetireCardResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "RetireCardResult!")
-		return graphql.Null
-	}
-	return ec._RetireCardResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNRetireNpcAvatarInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcAvatarInput(ctx context.Context, v any) (model.RetireNpcAvatarInput, error) {
-	res, err := ec.unmarshalInputRetireNpcAvatarInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNRetireNpcAvatarResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcAvatarResult(ctx context.Context, sel ast.SelectionSet, v model.RetireNpcAvatarResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "RetireNpcAvatarResult!")
-		return graphql.Null
-	}
-	return ec._RetireNpcAvatarResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNRetireNpcDeckInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcDeckInput(ctx context.Context, v any) (model.RetireNpcDeckInput, error) {
-	res, err := ec.unmarshalInputRetireNpcDeckInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNRetireNpcDeckResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcDeckResult(ctx context.Context, sel ast.SelectionSet, v model.RetireNpcDeckResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "RetireNpcDeckResult!")
-		return graphql.Null
-	}
-	return ec._RetireNpcDeckResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNRetireNpcMindsetInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcMindsetInput(ctx context.Context, v any) (model.RetireNpcMindsetInput, error) {
-	res, err := ec.unmarshalInputRetireNpcMindsetInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNRetireNpcMindsetResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireNpcMindsetResult(ctx context.Context, sel ast.SelectionSet, v model.RetireNpcMindsetResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "RetireNpcMindsetResult!")
-		return graphql.Null
-	}
-	return ec._RetireNpcMindsetResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNRetirePresetDeckInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetirePresetDeckInput(ctx context.Context, v any) (model.RetirePresetDeckInput, error) {
-	res, err := ec.unmarshalInputRetirePresetDeckInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNRetirePresetDeckResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetirePresetDeckResult(ctx context.Context, sel ast.SelectionSet, v model.RetirePresetDeckResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "RetirePresetDeckResult!")
-		return graphql.Null
-	}
-	return ec._RetirePresetDeckResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNRetireStarterSetInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireStarterSetInput(ctx context.Context, v any) (model.RetireStarterSetInput, error) {
-	res, err := ec.unmarshalInputRetireStarterSetInput(ctx, v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNRetireStarterSetResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐRetireStarterSetResult(ctx context.Context, sel ast.SelectionSet, v model.RetireStarterSetResult) graphql.Marshaler {
-	if v == nil {
-		graphql.AddInvalidNullError(ctx, "RetireStarterSetResult!")
-		return graphql.Null
-	}
-	return ec._RetireStarterSetResult(ctx, sel, v)
-}
-
 func (ec *executionContext) unmarshalNSetNpcAvatarDecksInput2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐSetNpcAvatarDecksInput(ctx context.Context, v any) (model.SetNpcAvatarDecksInput, error) {
 	res, err := ec.unmarshalInputSetNpcAvatarDecksInput(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -43609,16 +43668,6 @@ func (ec *executionContext) marshalNStarterSetResult2gitlabᚗcomᚋaimerzarashi
 		return graphql.Null
 	}
 	return ec._StarterSetResult(ctx, sel, v)
-}
-
-func (ec *executionContext) unmarshalNStarterSetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐStarterSetStatus(ctx context.Context, v any) (model.StarterSetStatus, error) {
-	var res model.StarterSetStatus
-	err := res.UnmarshalGQL(v)
-	return res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) marshalNStarterSetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐStarterSetStatus(ctx context.Context, sel ast.SelectionSet, v model.StarterSetStatus) graphql.Marshaler {
-	return v
 }
 
 func (ec *executionContext) marshalNStarterSetsResult2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐStarterSetsResult(ctx context.Context, sel ast.SelectionSet, v model.StarterSetsResult) graphql.Marshaler {
@@ -43884,24 +43933,16 @@ func (ec *executionContext) marshalN__TypeKind2string(ctx context.Context, sel a
 	return res
 }
 
-func (ec *executionContext) unmarshalOBoardFilter2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardFilter(ctx context.Context, v any) (*model.BoardFilter, error) {
-	if v == nil {
-		return nil, nil
-	}
-	res, err := ec.unmarshalInputBoardFilter(ctx, v)
-	return &res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) unmarshalOBoardStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardStatusᚄ(ctx context.Context, v any) ([]model.BoardStatus, error) {
+func (ec *executionContext) unmarshalOAvailability2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailabilityᚄ(ctx context.Context, v any) ([]model.Availability, error) {
 	if v == nil {
 		return nil, nil
 	}
 	vSlice := graphql.CoerceList(v)
 	var err error
-	res := make([]model.BoardStatus, len(vSlice))
+	res := make([]model.Availability, len(vSlice))
 	for i := range vSlice {
 		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNBoardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardStatus(ctx, vSlice[i])
+		res[i], err = ec.unmarshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, vSlice[i])
 		if err != nil {
 			return nil, err
 		}
@@ -43909,14 +43950,14 @@ func (ec *executionContext) unmarshalOBoardStatus2ᚕgitlabᚗcomᚋaimerzarashi
 	return res, nil
 }
 
-func (ec *executionContext) marshalOBoardStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardStatusᚄ(ctx context.Context, sel ast.SelectionSet, v []model.BoardStatus) graphql.Marshaler {
+func (ec *executionContext) marshalOAvailability2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailabilityᚄ(ctx context.Context, sel ast.SelectionSet, v []model.Availability) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNBoardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardStatus(ctx, sel, v[i])
+		return ec.marshalNAvailability2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐAvailability(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -43926,6 +43967,14 @@ func (ec *executionContext) marshalOBoardStatus2ᚕgitlabᚗcomᚋaimerzarashi�
 	}
 
 	return ret
+}
+
+func (ec *executionContext) unmarshalOBoardFilter2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐBoardFilter(ctx context.Context, v any) (*model.BoardFilter, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputBoardFilter(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) unmarshalOBoolean2bool(ctx context.Context, v any) (bool, error) {
@@ -43964,42 +44013,6 @@ func (ec *executionContext) unmarshalOCardFilter2ᚖgitlabᚗcomᚋaimerzarashi�
 	}
 	res, err := ec.unmarshalInputCardFilter(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) unmarshalOCardStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatusᚄ(ctx context.Context, v any) ([]model.CardStatus, error) {
-	if v == nil {
-		return nil, nil
-	}
-	vSlice := graphql.CoerceList(v)
-	var err error
-	res := make([]model.CardStatus, len(vSlice))
-	for i := range vSlice {
-		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNCardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatus(ctx, vSlice[i])
-		if err != nil {
-			return nil, err
-		}
-	}
-	return res, nil
-}
-
-func (ec *executionContext) marshalOCardStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatusᚄ(ctx context.Context, sel ast.SelectionSet, v []model.CardStatus) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
-		fc := graphql.GetFieldContext(ctx)
-		fc.Result = &v[i]
-		return ec.marshalNCardStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardStatus(ctx, sel, v[i])
-	})
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
 }
 
 func (ec *executionContext) unmarshalOCardType2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐCardTypeᚄ(ctx context.Context, v any) ([]model.CardType, error) {
@@ -44185,6 +44198,42 @@ func (ec *executionContext) unmarshalOLandTileInput2ᚖgitlabᚗcomᚋaimerzaras
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) unmarshalOMasterKind2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKindᚄ(ctx context.Context, v any) ([]model.MasterKind, error) {
+	if v == nil {
+		return nil, nil
+	}
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]model.MasterKind, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalOMasterKind2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKindᚄ(ctx context.Context, sel ast.SelectionSet, v []model.MasterKind) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
 func (ec *executionContext) unmarshalOMultipleDiceSpellEffectInput2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMultipleDiceSpellEffectInput(ctx context.Context, v any) (*model.MultipleDiceSpellEffectInput, error) {
 	if v == nil {
 		return nil, nil
@@ -44201,84 +44250,12 @@ func (ec *executionContext) unmarshalONpcAvatarFilter2ᚖgitlabᚗcomᚋaimerzar
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) unmarshalONpcAvatarStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcAvatarStatusᚄ(ctx context.Context, v any) ([]model.NpcAvatarStatus, error) {
-	if v == nil {
-		return nil, nil
-	}
-	vSlice := graphql.CoerceList(v)
-	var err error
-	res := make([]model.NpcAvatarStatus, len(vSlice))
-	for i := range vSlice {
-		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNNpcAvatarStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcAvatarStatus(ctx, vSlice[i])
-		if err != nil {
-			return nil, err
-		}
-	}
-	return res, nil
-}
-
-func (ec *executionContext) marshalONpcAvatarStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcAvatarStatusᚄ(ctx context.Context, sel ast.SelectionSet, v []model.NpcAvatarStatus) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
-		fc := graphql.GetFieldContext(ctx)
-		fc.Result = &v[i]
-		return ec.marshalNNpcAvatarStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcAvatarStatus(ctx, sel, v[i])
-	})
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
 func (ec *executionContext) unmarshalONpcDeckFilter2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDeckFilter(ctx context.Context, v any) (*model.NpcDeckFilter, error) {
 	if v == nil {
 		return nil, nil
 	}
 	res, err := ec.unmarshalInputNpcDeckFilter(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) unmarshalONpcDeckStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDeckStatusᚄ(ctx context.Context, v any) ([]model.NpcDeckStatus, error) {
-	if v == nil {
-		return nil, nil
-	}
-	vSlice := graphql.CoerceList(v)
-	var err error
-	res := make([]model.NpcDeckStatus, len(vSlice))
-	for i := range vSlice {
-		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNNpcDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDeckStatus(ctx, vSlice[i])
-		if err != nil {
-			return nil, err
-		}
-	}
-	return res, nil
-}
-
-func (ec *executionContext) marshalONpcDeckStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDeckStatusᚄ(ctx context.Context, sel ast.SelectionSet, v []model.NpcDeckStatus) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
-		fc := graphql.GetFieldContext(ctx)
-		fc.Result = &v[i]
-		return ec.marshalNNpcDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcDeckStatus(ctx, sel, v[i])
-	})
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
 }
 
 func (ec *executionContext) unmarshalONpcMindsetFilter2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetFilter(ctx context.Context, v any) (*model.NpcMindsetFilter, error) {
@@ -44289,42 +44266,6 @@ func (ec *executionContext) unmarshalONpcMindsetFilter2ᚖgitlabᚗcomᚋaimerza
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) unmarshalONpcMindsetStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetStatusᚄ(ctx context.Context, v any) ([]model.NpcMindsetStatus, error) {
-	if v == nil {
-		return nil, nil
-	}
-	vSlice := graphql.CoerceList(v)
-	var err error
-	res := make([]model.NpcMindsetStatus, len(vSlice))
-	for i := range vSlice {
-		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNNpcMindsetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetStatus(ctx, vSlice[i])
-		if err != nil {
-			return nil, err
-		}
-	}
-	return res, nil
-}
-
-func (ec *executionContext) marshalONpcMindsetStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetStatusᚄ(ctx context.Context, sel ast.SelectionSet, v []model.NpcMindsetStatus) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
-		fc := graphql.GetFieldContext(ctx)
-		fc.Result = &v[i]
-		return ec.marshalNNpcMindsetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐNpcMindsetStatus(ctx, sel, v[i])
-	})
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
-}
-
 func (ec *executionContext) unmarshalOPresetDeckFilter2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDeckFilter(ctx context.Context, v any) (*model.PresetDeckFilter, error) {
 	if v == nil {
 		return nil, nil
@@ -44333,16 +44274,16 @@ func (ec *executionContext) unmarshalOPresetDeckFilter2ᚖgitlabᚗcomᚋaimerza
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
-func (ec *executionContext) unmarshalOPresetDeckStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDeckStatusᚄ(ctx context.Context, v any) ([]model.PresetDeckStatus, error) {
+func (ec *executionContext) unmarshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx context.Context, v any) ([]model.Publication, error) {
 	if v == nil {
 		return nil, nil
 	}
 	vSlice := graphql.CoerceList(v)
 	var err error
-	res := make([]model.PresetDeckStatus, len(vSlice))
+	res := make([]model.Publication, len(vSlice))
 	for i := range vSlice {
 		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNPresetDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDeckStatus(ctx, vSlice[i])
+		res[i], err = ec.unmarshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, vSlice[i])
 		if err != nil {
 			return nil, err
 		}
@@ -44350,14 +44291,14 @@ func (ec *executionContext) unmarshalOPresetDeckStatus2ᚕgitlabᚗcomᚋaimerza
 	return res, nil
 }
 
-func (ec *executionContext) marshalOPresetDeckStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDeckStatusᚄ(ctx context.Context, sel ast.SelectionSet, v []model.PresetDeckStatus) graphql.Marshaler {
+func (ec *executionContext) marshalOPublication2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublicationᚄ(ctx context.Context, sel ast.SelectionSet, v []model.Publication) graphql.Marshaler {
 	if v == nil {
 		return graphql.Null
 	}
 	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
 		fc := graphql.GetFieldContext(ctx)
 		fc.Result = &v[i]
-		return ec.marshalNPresetDeckStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPresetDeckStatus(ctx, sel, v[i])
+		return ec.marshalNPublication2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublication(ctx, sel, v[i])
 	})
 
 	for _, e := range ret {
@@ -44367,6 +44308,14 @@ func (ec *executionContext) marshalOPresetDeckStatus2ᚕgitlabᚗcomᚋaimerzara
 	}
 
 	return ret
+}
+
+func (ec *executionContext) unmarshalOPublishCandidateFilter2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidateFilter(ctx context.Context, v any) (*model.PublishCandidateFilter, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputPublishCandidateFilter(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalOSpellEffect2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐSpellEffect(ctx context.Context, sel ast.SelectionSet, v model.SpellEffect) graphql.Marshaler {
@@ -44390,42 +44339,6 @@ func (ec *executionContext) unmarshalOStarterSetFilter2ᚖgitlabᚗcomᚋaimerza
 	}
 	res, err := ec.unmarshalInputStarterSetFilter(ctx, v)
 	return &res, graphql.ErrorOnPath(ctx, err)
-}
-
-func (ec *executionContext) unmarshalOStarterSetStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐStarterSetStatusᚄ(ctx context.Context, v any) ([]model.StarterSetStatus, error) {
-	if v == nil {
-		return nil, nil
-	}
-	vSlice := graphql.CoerceList(v)
-	var err error
-	res := make([]model.StarterSetStatus, len(vSlice))
-	for i := range vSlice {
-		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
-		res[i], err = ec.unmarshalNStarterSetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐStarterSetStatus(ctx, vSlice[i])
-		if err != nil {
-			return nil, err
-		}
-	}
-	return res, nil
-}
-
-func (ec *executionContext) marshalOStarterSetStatus2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐStarterSetStatusᚄ(ctx context.Context, sel ast.SelectionSet, v []model.StarterSetStatus) graphql.Marshaler {
-	if v == nil {
-		return graphql.Null
-	}
-	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
-		fc := graphql.GetFieldContext(ctx)
-		fc.Result = &v[i]
-		return ec.marshalNStarterSetStatus2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐStarterSetStatus(ctx, sel, v[i])
-	})
-
-	for _, e := range ret {
-		if e == graphql.Null {
-			return graphql.Null
-		}
-	}
-
-	return ret
 }
 
 func (ec *executionContext) unmarshalOString2ᚖstring(ctx context.Context, v any) (*string, error) {

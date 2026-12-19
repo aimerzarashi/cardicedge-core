@@ -26,7 +26,7 @@ func (r *mutationResolver) RegisterPresetDeck(ctx context.Context, input model.R
 	}
 	switch {
 	case errors.Is(err, command.ErrPresetDeckNameAlreadyInUse):
-		return &model.PresetDeckNameAlreadyInUseError{Message: "grant deck name already in use"}, nil
+		return &model.PresetDeckNameAlreadyInUseError{Message: "preset deck name already in use"}, nil
 	case err != nil:
 		return nil, err
 	}
@@ -44,11 +44,11 @@ func (r *mutationResolver) RenamePresetDeck(ctx context.Context, input model.Ren
 	}
 	switch {
 	case errors.Is(err, command.ErrPresetDeckNotFound):
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
+		return &model.PresetDeckNotFoundError{Message: "preset deck not found"}, nil
 	case errors.Is(err, command.ErrPresetDeckDeleted):
-		return &model.PresetDeckDeletedError{Message: "grant deck deleted"}, nil
+		return &model.PresetDeckDeletedError{Message: "preset deck deleted"}, nil
 	case errors.Is(err, command.ErrPresetDeckNameAlreadyInUse):
-		return &model.PresetDeckNameAlreadyInUseError{Message: "grant deck name already in use"}, nil
+		return &model.PresetDeckNameAlreadyInUseError{Message: "preset deck name already in use"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -68,9 +68,9 @@ func (r *mutationResolver) SetPresetDeckCardCounts(ctx context.Context, input mo
 	}
 	switch {
 	case errors.Is(err, command.ErrPresetDeckNotFound):
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
+		return &model.PresetDeckNotFoundError{Message: "preset deck not found"}, nil
 	case errors.Is(err, command.ErrPresetDeckDeleted):
-		return &model.PresetDeckDeletedError{Message: "grant deck deleted"}, nil
+		return &model.PresetDeckDeletedError{Message: "preset deck deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -87,11 +87,11 @@ func (r *mutationResolver) DeletePresetDeck(ctx context.Context, input model.Del
 	err := r.presetDecks.Delete(ctx, input.ID, input.Revision)
 	switch {
 	case errors.Is(err, command.ErrPresetDeckNotFound):
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
+		return &model.PresetDeckNotFoundError{Message: "preset deck not found"}, nil
 	case errors.Is(err, command.ErrPresetDeckDeleted):
-		return &model.PresetDeckDeletedError{Message: "grant deck deleted"}, nil
-	case errors.Is(err, command.ErrPresetDeckNotDraft):
-		return &model.PresetDeckNotDraftError{Message: "grant deck is not draft"}, nil
+		return &model.PresetDeckDeletedError{Message: "preset deck deleted"}, nil
+	case errors.Is(err, command.ErrPresetDeckAlreadyPublished):
+		return &model.PresetDeckAlreadyPublishedError{Message: "preset deck already published"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -100,44 +100,27 @@ func (r *mutationResolver) DeletePresetDeck(ctx context.Context, input model.Del
 	return &model.DeletePresetDeckSuccess{ID: input.ID}, nil
 }
 
-// PublishPresetDeck is the resolver for the publishPresetDeck field.
-func (r *mutationResolver) PublishPresetDeck(ctx context.Context, input model.PublishPresetDeckInput) (model.PublishPresetDeckResult, error) {
+// ChangePresetDeckAvailability is the resolver for the changePresetDeckAvailability field.
+func (r *mutationResolver) ChangePresetDeckAvailability(ctx context.Context, input model.ChangePresetDeckAvailabilityInput) (model.ChangePresetDeckAvailabilityResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
-	published, err := r.presetDecks.Publish(ctx, input.ID, input.Revision)
+	availability, err := toAvailability(input.Availability)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.presetDecks.ChangeAvailability(ctx, input.ID, input.Revision, string(availability))
 	switch {
 	case errors.Is(err, command.ErrPresetDeckNotFound):
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
+		return &model.PresetDeckNotFoundError{Message: "preset deck not found"}, nil
 	case errors.Is(err, command.ErrPresetDeckDeleted):
-		return &model.PresetDeckDeletedError{Message: "grant deck deleted"}, nil
+		return &model.PresetDeckDeletedError{Message: "preset deck deleted"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
 		return nil, err
 	}
-	return &model.PublishPresetDeckSuccess{ID: published.ID, Revision: published.Revision}, nil
-}
-
-// RetirePresetDeck is the resolver for the retirePresetDeck field.
-func (r *mutationResolver) RetirePresetDeck(ctx context.Context, input model.RetirePresetDeckInput) (model.RetirePresetDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	retired, err := r.presetDecks.Retire(ctx, input.ID, input.Revision)
-	switch {
-	case errors.Is(err, command.ErrPresetDeckNotFound):
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
-	case errors.Is(err, command.ErrPresetDeckDeleted):
-		return &model.PresetDeckDeletedError{Message: "grant deck deleted"}, nil
-	case errors.Is(err, command.ErrInvalidPresetDeckStatusTransition):
-		return &model.InvalidPresetDeckStatusTransitionError{Message: "invalid grant deck status transition"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RetirePresetDeckSuccess{ID: retired.ID, Revision: retired.Revision}, nil
+	return &model.ChangePresetDeckAvailabilitySuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // Cards is the resolver for the cards field.
@@ -171,7 +154,7 @@ func (r *queryResolver) PresetDeck(ctx context.Context, id uuid.UUID) (model.Pre
 	}
 	deck, err := r.presetDecksReader.Get(ctx, id)
 	if errors.Is(err, query.ErrPresetDeckNotFound) {
-		return &model.PresetDeckNotFoundError{Message: "grant deck not found"}, nil
+		return &model.PresetDeckNotFoundError{Message: "preset deck not found"}, nil
 	}
 	if err != nil {
 		return nil, err

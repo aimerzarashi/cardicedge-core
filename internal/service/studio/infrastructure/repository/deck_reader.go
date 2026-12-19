@@ -46,17 +46,16 @@ func (r *DeckReader) List(ctx context.Context, condition query.ListDecksConditio
 	if condition.After != nil {
 		where = append(where, fmt.Sprintf("(sort_name, %s) > (%s, %s)", r.table.idColumn, arg(condition.After.SortName), arg(condition.After.DeckID)))
 	}
-	if len(condition.Statuses) > 0 {
-		statuses := make([]string, len(condition.Statuses))
-		for i, status := range condition.Statuses {
-			statuses[i] = string(status)
-		}
-		where = append(where, fmt.Sprintf("status = ANY(%s)", arg(pq.Array(statuses))))
+	if len(condition.Availabilities) > 0 {
+		where = append(where, fmt.Sprintf("availability = ANY(%s)", arg(pq.Array(condition.Availabilities))))
+	}
+	if len(condition.Publications) > 0 {
+		where = append(where, fmt.Sprintf("publication = ANY(%s)", arg(pq.Array(condition.Publications))))
 	}
 	if condition.NameContains != "" {
 		where = append(where, fmt.Sprintf(`sort_name LIKE '%%' || %s || '%%' ESCAPE '\'`, arg(likeEscaper.Replace(condition.NameContains))))
 	}
-	statement := fmt.Sprintf("SELECT %s, sort_name, status, total_count, metadata FROM %s", r.table.idColumn, r.table.name)
+	statement := fmt.Sprintf("SELECT %s, sort_name, availability, publication, total_count, metadata FROM %s", r.table.idColumn, r.table.name)
 	if len(where) > 0 {
 		statement += " WHERE " + strings.Join(where, " AND ")
 	}
@@ -70,7 +69,7 @@ func (r *DeckReader) List(ctx context.Context, condition query.ListDecksConditio
 	var result []query.DeckListRow
 	for rows.Next() {
 		var row deckRow
-		if err := rows.Scan(&row.DeckID, &row.SortName, &row.Status, &row.TotalCount, &row.Metadata); err != nil {
+		if err := rows.Scan(&row.DeckID, &row.SortName, &row.Availability, &row.Publication, &row.TotalCount, &row.Metadata); err != nil {
 			return nil, err
 		}
 		deck, err := r.toDeck(row)
@@ -98,13 +97,17 @@ func (r *DeckReader) Get(ctx context.Context, id uuid.UUID) (query.Deck, error) 
 	return r.toDeck(row)
 }
 
-// 状態は列から読む（絞り込みに使う値と表示する値を同じにするため）
+// 使用可否と公開の状態は列から読む（絞り込みに使う値と表示する値を同じにするため）
 func (r *DeckReader) toDeck(row deckRow) (query.Deck, error) {
 	var metadata readmodel.DeckMetadata
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return query.Deck{}, fmt.Errorf("%s.metadata of %s: %w", r.table.name, row.DeckID, err)
 	}
-	status, err := readmodel.NewDeckStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return query.Deck{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return query.Deck{}, err
 	}
@@ -113,7 +116,7 @@ func (r *DeckReader) toDeck(row deckRow) (query.Deck, error) {
 		cards[i] = query.DeckCard{CardID: entry.CardID, Count: entry.Count}
 	}
 	return query.Deck{
-		ID: metadata.ID, Name: metadata.Name, Status: status, Cards: cards, TotalCount: row.TotalCount,
+		ID: metadata.ID, Name: metadata.Name, Availability: availability, Publication: publication, Cards: cards, TotalCount: row.TotalCount,
 		Revision: metadata.Revision, RegisteredAt: metadata.RegisteredAt, UpdatedAt: metadata.UpdatedAt,
 		RegisteredBy: metadata.RegisteredBy, UpdatedBy: metadata.UpdatedBy,
 	}, nil

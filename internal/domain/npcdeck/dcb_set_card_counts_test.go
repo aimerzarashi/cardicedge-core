@@ -58,27 +58,28 @@ func TestDecideSetCardCounts_RejectsInvalidChanges(t *testing.T) {
 	}
 }
 
-// 新しく入れるカードは公開中だけ。準備中・使用不可・まだ無いカードを、カードの ID の順にまとめて返す（2026-12-14 オーナー。core#228）
-func TestDecideSetCardCounts_RejectsNewCardsNotPublished(t *testing.T) {
+// 新しく入れるカードは使用可だけ。使用不可・まだ無いカードを、カードの ID の順にまとめて返す。公開したことが無いカードは入れられる
+// （公開のときに確かめる。2026-12-19 オーナー。core#231）
+func TestDecideSetCardCounts_RejectsNewCardsNotAvailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), registeredCards(t, 1))
-	history = then(history, publishedCards(t, 2, 4))
-	history = then(history, retiredCards(t, 2))
+	history = then(history, publishedCards(t, 2))
+	history = then(history, unavailableCards(t, 2))
 
-	err := decideError(t, f.setCountsCommand(t, map[int64]int{4: 1, 3: 1, 2: 1, 1: 1}), history...)
+	err := decideError(t, f.setCountsCommand(t, map[int64]int{3: 1, 2: 1, 1: 1}), history...)
 
 	unavailable, ok := errors.AsType[*npcdeck.CardsUnavailableError](err)
 	require.True(t, ok)
 	require.ErrorIs(t, err, npcdeck.ErrCardUnavailable)
-	require.Equal(t, []card.ID{cardtest.ID(t, 1), cardtest.ID(t, 2), cardtest.ID(t, 3)}, unavailable.CardIDs)
+	require.Equal(t, []card.ID{cardtest.ID(t, 2), cardtest.ID(t, 3)}, unavailable.CardIDs)
 }
 
 // 今入っているカードは、使用不可になっていても残せ、枚数も変えられる（外さずに、ほかのカードだけを変えられるように）
-func TestDecideSetCardCounts_KeepsCardsAlreadyInTheDeckAfterTheyAreRetired(t *testing.T) {
+func TestDecideSetCardCounts_KeepsCardsAlreadyInTheDeckAfterTheyBecomeUnavailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedCards(t, 1, 2))
 	history = then(history, f.setCounts(t, f.setCountsCommand(t, map[int64]int{1: 1}), history...))
-	history = then(history, retiredCards(t, 1))
+	history = then(history, unavailableCards(t, 1))
 
 	events := f.setCounts(t, f.setCountsCommand(t, map[int64]int{1: 2, 2: 1}), history...)
 
@@ -104,18 +105,19 @@ func TestDecideSetCardCounts_RejectsUnregisteredAndDeleted(t *testing.T) {
 	}
 }
 
-// 枚数を決めるカードのライフサイクルのタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書くのは性能のタグだけ。
-// 画面の revision と比べる位置は、NPC のデッキのライフサイクルと性能のイベントだけ（カードの公開・使用不可で、画面が見た NPC のデッキを古くしない）
-func TestSetCardCountsCommand_ReadsTheCardLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+// 枚数を決めるカードの使用可否のタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書くのは性能のタグだけ。
+// 画面の revision と比べる位置は、NPC のデッキのライフサイクルと性能のイベントだけ（カードの使用可否の変更で、画面が見たNPC のデッキを古くしない）
+func TestSetCardCountsCommand_ReadsTheCardAvailabilityWithoutWritingOrComparingIt(t *testing.T) {
 	f := newFixture(t)
-	history := then(f.draft(t), publishedCards(t, 1))
+	history := then(f.draft(t), unavailableCards(t, 1))
+	history = then(history, availableCards(t, 1))
 	command := f.setCountsCommand(t, map[int64]int{1: 1})
 	loaded := load(command, history...)
 	events := decide(t, command, history...)
 
 	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
-	require.Equal(t, domain.Versions{npcdeck.LifecycleTag(f.id): 1, card.LifecycleTag(cardtest.ID(t, 1)): 2}, condition.Read)
+	require.Equal(t, domain.Versions{npcdeck.LifecycleTag(f.id): 1, card.AvailabilityTag(cardtest.ID(t, 1)): 2}, condition.Read)
 	require.Equal(t, int64(1), condition.Write[npcdeck.SpecTag(f.id)])
 	require.Equal(t, int64(1), domain.LastPositionOf(command.RevisionTags(), loaded))
 }

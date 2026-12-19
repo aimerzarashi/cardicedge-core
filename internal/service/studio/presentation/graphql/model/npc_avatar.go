@@ -11,7 +11,8 @@ import (
 type NpcAvatar struct {
 	ID           uuid.UUID
 	Name         string
-	Status       NpcAvatarStatus
+	Availability Availability
+	Publication  Publication
 	Revision     int64
 	RegisteredAt time.Time
 	UpdatedAt    time.Time

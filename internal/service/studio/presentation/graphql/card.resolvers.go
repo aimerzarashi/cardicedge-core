@@ -74,42 +74,25 @@ func (r *mutationResolver) ChangeCardRarity(ctx context.Context, input model.Cha
 	return &model.ChangeCardRaritySuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
-// PublishCard is the resolver for the publishCard field.
-func (r *mutationResolver) PublishCard(ctx context.Context, input model.PublishCardInput) (model.PublishCardResult, error) {
+// ChangeCardAvailability is the resolver for the changeCardAvailability field.
+func (r *mutationResolver) ChangeCardAvailability(ctx context.Context, input model.ChangeCardAvailabilityInput) (model.ChangeCardAvailabilityResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
-	changed, err := r.cardCommands.Publish(ctx, input.ID, input.Revision)
+	availability, err := toAvailability(input.Availability)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.cardCommands.ChangeAvailability(ctx, input.ID, input.Revision, string(availability))
 	switch {
 	case errors.Is(err, command.ErrCardNotFound):
 		return &model.CardNotFoundError{Message: "card not found"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case errors.Is(err, command.ErrInvalidCardStatusTransition):
-		return &model.InvalidCardStatusTransitionError{Message: "invalid card status transition"}, nil
 	case err != nil:
 		return nil, err
 	}
-	return &model.PublishCardSuccess{ID: changed.ID, Revision: changed.Revision}, nil
-}
-
-// RetireCard is the resolver for the retireCard field.
-func (r *mutationResolver) RetireCard(ctx context.Context, input model.RetireCardInput) (model.RetireCardResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	changed, err := r.cardCommands.Retire(ctx, input.ID, input.Revision)
-	switch {
-	case errors.Is(err, command.ErrCardNotFound):
-		return &model.CardNotFoundError{Message: "card not found"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case errors.Is(err, command.ErrInvalidCardStatusTransition):
-		return &model.InvalidCardStatusTransitionError{Message: "invalid card status transition"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RetireCardSuccess{ID: changed.ID, Revision: changed.Revision}, nil
+	return &model.ChangeCardAvailabilitySuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // Card is the resolver for the card field.

@@ -1,11 +1,9 @@
 package studio_test
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
@@ -15,7 +13,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/tests/testhelper"
 )
 
-const starterSetFields = `id name status revision registeredAt updatedAt unlockPresetDecks { id name status } unlockBoards { id name status } unlockNpcAvatars { id name status }`
+const starterSetFields = `id name availability publication revision registeredAt updatedAt unlockPresetDecks { id name availability publication } unlockBoards { id name availability publication } unlockNpcAvatars { id name availability publication }`
 
 const starterSetQuery = `query ($id: UUID!) {
 	starterSet(id: $id) {
@@ -37,8 +35,8 @@ const starterSetsListQuery = `query ($filter: StarterSetFilter, $first: Int, $af
 
 const starterSetErrorFields = `... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } } }`
 
-// 結果の union に ValidationErrors を含まない操作（削除・公開・使用不可）は、含む操作と同じ断片を書けない
-func starterSetMutation(name, successFields string, withValidationErrors bool, extraFields string) string {
+// 結果の union に ValidationErrors を含まない操作（削除・使用可否の変更）は、含む操作と同じ断片を書けない
+func starterSetMutation(name, successFields string, withValidationErrors bool) string {
 	errorFields := ""
 	if withValidationErrors {
 		errorFields = starterSetErrorFields
@@ -48,20 +46,18 @@ func starterSetMutation(name, successFields string, withValidationErrors bool, e
 		__typename
 		... on ` + strings.ToUpper(name[:1]) + name[1:] + `Success { ` + successFields + ` }
 		` + errorFields + `
-		` + extraFields + `
 	}
 }`
 }
 
 var (
-	registerStarterSetMutation             = starterSetMutation("registerStarterSet", "id revision", true, "")
-	renameStarterSetMutation               = starterSetMutation("renameStarterSet", "id revision", true, "")
-	setStarterSetUnlockPresetDecksMutation = starterSetMutation("setStarterSetUnlockPresetDecks", "id revision", true, "")
-	setStarterSetUnlockBoardsMutation      = starterSetMutation("setStarterSetUnlockBoards", "id revision", true, "")
-	setStarterSetUnlockNpcAvatarsMutation  = starterSetMutation("setStarterSetUnlockNpcAvatars", "id revision", true, "")
-	deleteStarterSetMutation               = starterSetMutation("deleteStarterSet", "id", false, "")
-	publishStarterSetMutation              = starterSetMutation("publishStarterSet", "id revision", false, "... on StarterSetLimitReachedError { max }")
-	retireStarterSetMutation               = starterSetMutation("retireStarterSet", "id revision", false, "")
+	registerStarterSetMutation             = starterSetMutation("registerStarterSet", "id revision", true)
+	renameStarterSetMutation               = starterSetMutation("renameStarterSet", "id revision", true)
+	setStarterSetUnlockPresetDecksMutation = starterSetMutation("setStarterSetUnlockPresetDecks", "id revision", true)
+	setStarterSetUnlockBoardsMutation      = starterSetMutation("setStarterSetUnlockBoards", "id revision", true)
+	setStarterSetUnlockNpcAvatarsMutation  = starterSetMutation("setStarterSetUnlockNpcAvatars", "id revision", true)
+	deleteStarterSetMutation               = starterSetMutation("deleteStarterSet", "id", false)
+	changeStarterSetAvailabilityMutation   = starterSetMutation("changeStarterSetAvailability", "id revision", false)
 )
 
 // 名前が 20 文字までで、UUID（36 文字）をそのまま付けられないため、先頭の 8 文字を使う
@@ -114,14 +110,9 @@ func setStarterSetUnlockNpcAvatars(t *testing.T, token string, starterSet map[st
 		starterSetInput(starterSet, map[string]any{"unlockNpcAvatarIds": append([]any{}, npcAvatarIDs...)}))
 }
 
-func publishStarterSet(t *testing.T, token string, starterSet map[string]any) map[string]any {
+func changeStarterSetAvailability(t *testing.T, token string, starterSet map[string]any, availability string) map[string]any {
 	t.Helper()
-	return starterSetOperation(t, token, publishStarterSetMutation, "publishStarterSet", starterSetInput(starterSet, nil))
-}
-
-func retireStarterSet(t *testing.T, token string, starterSet map[string]any) map[string]any {
-	t.Helper()
-	return starterSetOperation(t, token, retireStarterSetMutation, "retireStarterSet", starterSetInput(starterSet, nil))
+	return starterSetOperation(t, token, changeStarterSetAvailabilityMutation, "changeStarterSetAvailability", starterSetInput(starterSet, map[string]any{"availability": availability}))
 }
 
 func deleteStarterSet(t *testing.T, token string, starterSet map[string]any) map[string]any {
@@ -144,67 +135,41 @@ func waitStarterSet(t *testing.T, token string, id, revision any) map[string]any
 	return starterSet
 }
 
-// 公開中のスターターセットはゲーム全体で 1 つだけなので、公開するテストは並列にしない（並列のテストは、並列でないテストが
-// すべて終わってから動く）。終わったら使用不可に戻し、次のテストが公開できるようにする
-func retireStarterSetOnCleanup(t *testing.T, token string, starterSet map[string]any) {
+// 登録しただけの空のプリセットデッキ（割り当ては使用可だけを見るため、公開も中身も要らない）。投影されるまで待つ
+func projectedPresetDeck(t *testing.T, token, name string) map[string]any {
 	t.Helper()
-	t.Cleanup(func() {
-		// Cleanup が動くときには t.Context() が取り消されているため、取り消しを引き継がない context を使う
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 10*time.Second)
-		defer cancel()
-		// 詳細の状態で決めると、投影が公開に追いつく前の準備中を見て使用不可にし損ねる。状態を見ずに送り、詳細が古くて
-		// 「先に変えられた」になる間は読み直して送り直す（準備中は状態の移り方の誤り、使用不可は変わらない操作で終わる）。
-		// 投影が登録に追いつく前は見つからないので、そのときも読み直す（見つからないまま終えると、公開中のまま残り、
-		// 後のテストの公開が上限に当たった）
-		for ctx.Err() == nil {
-			latest, err := client.TryData(ctx, token, starterSetQuery, map[string]any{"id": starterSet["id"]}, "starterSet")
-			if err != nil {
-				return
-			}
-			if latest["__typename"] == "StarterSetNotFoundError" {
-				time.Sleep(20 * time.Millisecond)
-				continue
-			}
-			if latest["__typename"] != "StarterSet" {
-				return
-			}
-			retired, err := client.TryData(ctx, token, retireStarterSetMutation, map[string]any{"input": ref(latest)}, "retireStarterSet")
-			if err != nil || retired["__typename"] != "RevisionConflictError" {
-				return
-			}
-			time.Sleep(20 * time.Millisecond)
-		}
-	})
+	registered := registerPresetDeck(t, token, name)
+	waitPresetDeck(t, token, registered["id"], registered["revision"])
+	return registered
 }
 
-// 公開した空のプリセットデッキ（割り当てはデッキの中身を見ないため、カードを入れない）。投影されるまで待つ
-func publishedEmptyPresetDeck(t *testing.T, token, name string) map[string]any {
+// 登録しただけの空のボード。投影されるまで待つ
+func projectedBoard(t *testing.T, token, name string) map[string]any {
 	t.Helper()
-	published := publishPresetDeck(t, token, registerPresetDeck(t, token, name))
-	require.Equal(t, "PublishPresetDeckSuccess", published["__typename"])
-	waitPresetDeck(t, token, published["id"], published["revision"])
-	return ref(published)
+	registered := registerBoard(t, token, name)
+	waitBoard(t, token, registered["id"], registered["revision"])
+	return registered
 }
 
-// 公開した空のボード（公開に条件は無く、割り当てはレイアウトを見ない）。投影されるまで待つ
-func publishedEmptyBoard(t *testing.T, token, name string) map[string]any {
+// 登録しただけの、割り当ての無い NPC のアバター。投影されるまで待つ
+func projectedNpcAvatar(t *testing.T, token, name string) map[string]any {
 	t.Helper()
-	published := publishBoard(t, token, registerBoard(t, token, name))
-	require.Equal(t, "PublishBoardSuccess", published["__typename"])
-	waitBoard(t, token, published["id"], published["revision"])
-	return ref(published)
+	registered := registerNpcAvatar(t, token, name)
+	waitNpcAvatar(t, token, registered["id"], registered["revision"])
+	return registered
 }
 
-// 公開した割り当ての無い NPC のアバター。投影されるまで待つ
-func publishedEmptyNpcAvatar(t *testing.T, token, name string) map[string]any {
+// 公開した、公開済みのプリセットデッキを 1 つ割り当てたスターターセット。投影されるまで待つ
+func publishedStarterSet(t *testing.T, token, name string) map[string]any {
 	t.Helper()
-	published := publishNpcAvatar(t, token, registerNpcAvatar(t, token, name))
-	require.Equal(t, "PublishNpcAvatarSuccess", published["__typename"])
-	waitNpcAvatar(t, token, published["id"], published["revision"])
-	return ref(published)
+	deck, _ := publishedPresetDeck(t, token, "配る-"+name)
+	decks := setStarterSetUnlockPresetDecks(t, token, registerStarterSet(t, token, name), deck["id"])
+	published := requirePublished(t, token, "STARTER_SET", decks)
+	waitStarterSet(t, token, published["id"], published["revision"])
+	return published
 }
 
-func TestRegisterStarterSet_ListsDraftStarterSetWithoutAssignments(t *testing.T) {
+func TestRegisterStarterSet_ListsUnpublishedStarterSetWithoutAssignments(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := starterSetUniqueID(t)
@@ -222,7 +187,8 @@ func TestRegisterStarterSet_ListsDraftStarterSetWithoutAssignments(t *testing.T)
 	node := edgeNodes(connection)[0]
 	require.Equal(t, registered["id"], node["id"])
 	require.Equal(t, "標準-"+id, node["name"])
-	require.Equal(t, "DRAFT", node["status"])
+	require.Equal(t, "AVAILABLE", node["availability"])
+	require.Equal(t, "UNPUBLISHED", node["publication"])
 	require.Equal(t, node["registeredAt"], node["updatedAt"])
 	require.Equal(t, []any{}, node["unlockPresetDecks"])
 	require.Equal(t, []any{}, node["unlockBoards"])
@@ -242,13 +208,25 @@ func TestRegisterStarterSet_ReturnsFieldErrorForTooLongName(t *testing.T) {
 	require.Equal(t, []any{map[string]any{"__typename": "FieldTooLong", "field": "name", "max": float64(20)}}, result["errors"])
 }
 
-func TestStarterSets_RejectsEmptyStatuses(t *testing.T) {
+func TestStarterSets_FiltersByPublicationAndAvailability(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
+	id := starterSetUniqueID(t)
+	registered := registerStarterSet(t, token, "名前-"+id)
+	waitStarterSet(t, token, registered["id"], registered["revision"])
 
-	empty := client.Data(t, token, starterSetsListQuery, map[string]any{"filter": map[string]any{"statuses": []string{}}}, "starterSets")
+	unpublished := client.Data(t, token, starterSetsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "publications": []any{"UNPUBLISHED"}, "availabilities": []any{"AVAILABLE"}}}, "starterSets")
+	published := client.Data(t, token, starterSetsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "publications": []any{"PUBLISHED", "CHANGED"}}}, "starterSets")
+	unavailable := client.Data(t, token, starterSetsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "availabilities": []any{"UNAVAILABLE"}}}, "starterSets")
+	empty := client.Data(t, token, starterSetsListQuery, map[string]any{"filter": map[string]any{"availabilities": []any{}, "publications": []any{}}}, "starterSets")
 
-	require.Equal(t, "ValidationErrors", empty["__typename"])
+	require.Len(t, unpublished["edges"], 1)
+	require.Empty(t, published["edges"])
+	require.Empty(t, unavailable["edges"])
+	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{
+		map[string]any{"__typename": "FieldRequired", "field": "filter.availabilities"},
+		map[string]any{"__typename": "FieldRequired", "field": "filter.publications"},
+	}}, empty)
 }
 
 func TestRenameStarterSet_ShowsNewNameAndFreesOldName(t *testing.T) {
@@ -265,7 +243,7 @@ func TestRenameStarterSet_ShowsNewNameAndFreesOldName(t *testing.T) {
 	registerStarterSet(t, token, "標準-"+id)
 }
 
-// 名前は状態によらず、すべてのスターターセットの中で一意
+// 名前は公開・使用可否によらず、すべてのスターターセットの中で一意
 func TestStarterSetName_IsUniqueAmongAllStarterSets(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
@@ -286,12 +264,12 @@ func TestSetStarterSetAssignments_ShowsGivenOrderAndReplacesThem(t *testing.T) {
 	token := operators.Token(t)
 	id := starterSetUniqueID(t)
 	starterSet := registerStarterSet(t, token, "標準-"+id)
-	firstDeck := publishedEmptyPresetDeck(t, token, "一つ目-"+id)
-	secondDeck := publishedEmptyPresetDeck(t, token, "二つ目-"+id)
-	firstBoard := publishedEmptyBoard(t, token, "ボード一-"+id)
-	secondBoard := publishedEmptyBoard(t, token, "ボード二-"+id)
-	firstAvatar := publishedEmptyNpcAvatar(t, token, "一-"+id)
-	secondAvatar := publishedEmptyNpcAvatar(t, token, "二-"+id)
+	firstDeck := projectedPresetDeck(t, token, "一つ目-"+id)
+	secondDeck := projectedPresetDeck(t, token, "二つ目-"+id)
+	firstBoard := projectedBoard(t, token, "ボード一-"+id)
+	secondBoard := projectedBoard(t, token, "ボード二-"+id)
+	firstAvatar := projectedNpcAvatar(t, token, "一-"+id)
+	secondAvatar := projectedNpcAvatar(t, token, "二-"+id)
 
 	decks := setStarterSetUnlockPresetDecks(t, token, starterSet, secondDeck["id"], firstDeck["id"])
 	sameDecks := setStarterSetUnlockPresetDecks(t, token, ref(decks), firstDeck["id"], secondDeck["id"])
@@ -308,16 +286,16 @@ func TestSetStarterSetAssignments_ShowsGivenOrderAndReplacesThem(t *testing.T) {
 	require.Equal(t, avatars, sameAvatars)
 	detail := waitStarterSet(t, token, starterSet["id"], avatars["revision"])
 	require.Equal(t, []any{
-		map[string]any{"id": secondDeck["id"], "name": "二つ目-" + id, "status": "PUBLISHED"},
-		map[string]any{"id": firstDeck["id"], "name": "一つ目-" + id, "status": "PUBLISHED"},
+		map[string]any{"id": secondDeck["id"], "name": "二つ目-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"},
+		map[string]any{"id": firstDeck["id"], "name": "一つ目-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"},
 	}, detail["unlockPresetDecks"])
 	require.Equal(t, []any{
-		map[string]any{"id": secondBoard["id"], "name": "ボード二-" + id, "status": "PUBLISHED"},
-		map[string]any{"id": firstBoard["id"], "name": "ボード一-" + id, "status": "PUBLISHED"},
+		map[string]any{"id": secondBoard["id"], "name": "ボード二-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"},
+		map[string]any{"id": firstBoard["id"], "name": "ボード一-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"},
 	}, detail["unlockBoards"])
 	require.Equal(t, []any{
-		map[string]any{"id": secondAvatar["id"], "name": "二-" + id, "status": "PUBLISHED"},
-		map[string]any{"id": firstAvatar["id"], "name": "一-" + id, "status": "PUBLISHED"},
+		map[string]any{"id": secondAvatar["id"], "name": "二-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"},
+		map[string]any{"id": firstAvatar["id"], "name": "一-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"},
 	}, detail["unlockNpcAvatars"])
 
 	replacedDecks := setStarterSetUnlockPresetDecks(t, token, ref(avatars), firstDeck["id"])
@@ -325,25 +303,26 @@ func TestSetStarterSetAssignments_ShowsGivenOrderAndReplacesThem(t *testing.T) {
 	replacedAvatars := setStarterSetUnlockNpcAvatars(t, token, ref(replacedBoards), firstAvatar["id"])
 
 	replaced := waitStarterSet(t, token, starterSet["id"], replacedAvatars["revision"])
-	require.Equal(t, []any{map[string]any{"id": firstDeck["id"], "name": "一つ目-" + id, "status": "PUBLISHED"}}, replaced["unlockPresetDecks"])
+	require.Equal(t, []any{map[string]any{"id": firstDeck["id"], "name": "一つ目-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"}}, replaced["unlockPresetDecks"])
 	require.Equal(t, []any{}, replaced["unlockBoards"])
-	require.Equal(t, []any{map[string]any{"id": firstAvatar["id"], "name": "一-" + id, "status": "PUBLISHED"}}, replaced["unlockNpcAvatars"])
+	require.Equal(t, []any{map[string]any{"id": firstAvatar["id"], "name": "一-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"}}, replaced["unlockNpcAvatars"])
 }
 
-// 新しく割り当てるものは公開中だけ。誤りは位置を含む項目名で返し、どれか 1 つでも誤りがあれば何も変えない
+// 新しく割り当てるものは使用可だけ（未公開でもよい）。誤りは位置を含む項目名で返し、どれか 1 つでも誤りがあれば何も変えない
 func TestSetStarterSetAssignments_ReturnsFieldErrorPerAssignment(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := starterSetUniqueID(t)
 	starterSet := registerStarterSet(t, token, "標準-"+id)
-	deck := publishedEmptyPresetDeck(t, token, "公開-"+id)
-	draftDeck := registerPresetDeck(t, token, "準備中-"+id)
-	retiredDeck := retirePresetDeck(t, token, publishedEmptyPresetDeck(t, token, "使用不可-"+id))
-	require.Equal(t, "RetirePresetDeckSuccess", retiredDeck["__typename"])
-	board := publishedEmptyBoard(t, token, "公開ボード-"+id)
-	draftBoard := registerBoard(t, token, "準備中ボード-"+id)
-	avatar := publishedEmptyNpcAvatar(t, token, "公開-"+id)
-	draftAvatar := registerNpcAvatar(t, token, "準備中-"+id)
+	deck := projectedPresetDeck(t, token, "使用可-"+id)
+	unavailableDeck := changePresetDeckAvailability(t, token, registerPresetDeck(t, token, "使用不可-"+id), "UNAVAILABLE")
+	require.Equal(t, "ChangePresetDeckAvailabilitySuccess", unavailableDeck["__typename"])
+	board := projectedBoard(t, token, "使用可ボード-"+id)
+	unavailableBoard := changeBoardAvailability(t, token, registerBoard(t, token, "使用不可ボード-"+id), "UNAVAILABLE")
+	require.Equal(t, "ChangeBoardAvailabilitySuccess", unavailableBoard["__typename"])
+	avatar := projectedNpcAvatar(t, token, "使用可-"+id)
+	unavailableAvatar := changeNpcAvatarAvailability(t, token, registerNpcAvatar(t, token, "使用不可-"+id), "UNAVAILABLE")
+	require.Equal(t, "ChangeNpcAvatarAvailabilitySuccess", unavailableAvatar["__typename"])
 	tests := []struct {
 		name string
 		set  func() map[string]any
@@ -357,18 +336,14 @@ func TestSetStarterSetAssignments_ReturnsFieldErrorPerAssignment(t *testing.T) {
 			want: []any{map[string]any{"__typename": "FieldNotFound", "field": "unlockPresetDeckIds.0"}}},
 		{name: "board_as_deck", set: func() map[string]any { return setStarterSetUnlockPresetDecks(t, token, starterSet, board["id"]) },
 			want: []any{map[string]any{"__typename": "FieldNotFound", "field": "unlockPresetDeckIds.0"}}},
-		{name: "draft_deck", set: func() map[string]any {
-			return setStarterSetUnlockPresetDecks(t, token, starterSet, draftDeck["id"], deck["id"])
-		},
-			want: []any{map[string]any{"__typename": "FieldUnavailable", "field": "unlockPresetDeckIds.0"}}},
-		{name: "retired_deck", set: func() map[string]any {
-			return setStarterSetUnlockPresetDecks(t, token, starterSet, deck["id"], retiredDeck["id"])
+		{name: "unavailable_deck", set: func() map[string]any {
+			return setStarterSetUnlockPresetDecks(t, token, starterSet, deck["id"], unavailableDeck["id"])
 		},
 			want: []any{map[string]any{"__typename": "FieldUnavailable", "field": "unlockPresetDeckIds.1"}}},
 		{name: "deck_as_board", set: func() map[string]any { return setStarterSetUnlockBoards(t, token, starterSet, deck["id"]) },
 			want: []any{map[string]any{"__typename": "FieldNotFound", "field": "unlockBoardIds.0"}}},
-		{name: "draft_board", set: func() map[string]any {
-			return setStarterSetUnlockBoards(t, token, starterSet, board["id"], draftBoard["id"])
+		{name: "unavailable_board", set: func() map[string]any {
+			return setStarterSetUnlockBoards(t, token, starterSet, board["id"], unavailableBoard["id"])
 		},
 			want: []any{map[string]any{"__typename": "FieldUnavailable", "field": "unlockBoardIds.1"}}},
 		{name: "duplicated_npc_avatar", set: func() map[string]any {
@@ -377,8 +352,8 @@ func TestSetStarterSetAssignments_ReturnsFieldErrorPerAssignment(t *testing.T) {
 			want: []any{map[string]any{"__typename": "FieldDuplicated", "field": "unlockNpcAvatarIds.1"}}},
 		{name: "unknown_npc_avatar", set: func() map[string]any { return setStarterSetUnlockNpcAvatars(t, token, starterSet, uuid.NewString()) },
 			want: []any{map[string]any{"__typename": "FieldNotFound", "field": "unlockNpcAvatarIds.0"}}},
-		{name: "draft_npc_avatar", set: func() map[string]any {
-			return setStarterSetUnlockNpcAvatars(t, token, starterSet, avatar["id"], draftAvatar["id"])
+		{name: "unavailable_npc_avatar", set: func() map[string]any {
+			return setStarterSetUnlockNpcAvatars(t, token, starterSet, avatar["id"], unavailableAvatar["id"])
 		},
 			want: []any{map[string]any{"__typename": "FieldUnavailable", "field": "unlockNpcAvatarIds.1"}}},
 	}
@@ -395,96 +370,110 @@ func TestSetStarterSetAssignments_ReturnsFieldErrorPerAssignment(t *testing.T) {
 	require.Equal(t, []any{}, detail["unlockNpcAvatars"])
 }
 
-// 公開中かを確かめるのは新しく割り当てるものだけで、割り当てた後に使用不可にしたものはそのまま残せる
-func TestSetStarterSetUnlockPresetDecks_KeepsAssignedDeckRetiredAfterAssignment(t *testing.T) {
+// 使用可かを確かめるのは新しく割り当てるものだけで、割り当てた後に使用不可にしたものはそのまま残せる
+func TestSetStarterSetUnlockPresetDecks_KeepsAssignedDeckMadeUnavailableAfterAssignment(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := starterSetUniqueID(t)
 	starterSet := registerStarterSet(t, token, "標準-"+id)
-	deck := publishedEmptyPresetDeck(t, token, "一つ目-"+id)
-	other := publishedEmptyPresetDeck(t, token, "二つ目-"+id)
+	deck := projectedPresetDeck(t, token, "一つ目-"+id)
+	other := projectedPresetDeck(t, token, "二つ目-"+id)
 	assigned := setStarterSetUnlockPresetDecks(t, token, starterSet, deck["id"])
 	require.Equal(t, "SetStarterSetUnlockPresetDecksSuccess", assigned["__typename"])
-	retired := retirePresetDeck(t, token, deck)
-	require.Equal(t, "RetirePresetDeckSuccess", retired["__typename"])
-	waitPresetDeck(t, token, retired["id"], retired["revision"])
+	unavailable := changePresetDeckAvailability(t, token, deck, "UNAVAILABLE")
+	require.Equal(t, "ChangePresetDeckAvailabilitySuccess", unavailable["__typename"])
+	waitPresetDeck(t, token, unavailable["id"], unavailable["revision"])
 
 	added := setStarterSetUnlockPresetDecks(t, token, ref(assigned), deck["id"], other["id"])
 
 	require.Equal(t, "SetStarterSetUnlockPresetDecksSuccess", added["__typename"])
 	require.Equal(t, []any{
-		map[string]any{"id": deck["id"], "name": "一つ目-" + id, "status": "RETIRED"},
-		map[string]any{"id": other["id"], "name": "二つ目-" + id, "status": "PUBLISHED"},
+		map[string]any{"id": deck["id"], "name": "一つ目-" + id, "availability": "UNAVAILABLE", "publication": "UNPUBLISHED"},
+		map[string]any{"id": other["id"], "name": "二つ目-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"},
 	}, waitStarterSet(t, token, starterSet["id"], added["revision"])["unlockPresetDecks"])
 }
 
-// 公開に中身の条件は無く、割り当てが無くても公開できる（core#227 の決定 H）。同じ状態への操作は変わらず、revision も進まない
-func TestPublishStarterSet_PublishesRetiresAndPublishesAgainWithoutAssignments(t *testing.T) {
+// 公開は中身が同じでも何度でもでき、使用可否の同じ値への変更は revision を進めない
+func TestPublishStarterSet_CanBeRepeatedAndShowsChangedUntilRepublished(t *testing.T) {
+	t.Parallel()
 	token := operators.Token(t)
-	starterSet := registerStarterSet(t, token, "標準-"+starterSetUniqueID(t))
-	retireStarterSetOnCleanup(t, token, starterSet)
-	draftRetire := retireStarterSet(t, token, starterSet)
-	require.Equal(t, "InvalidStarterSetStatusTransitionError", draftRetire["__typename"])
+	published := publishedStarterSet(t, token, "公開-"+starterSetUniqueID(t))
 
-	published := publishStarterSet(t, token, starterSet)
-	again := publishStarterSet(t, token, ref(published))
-	retired := retireStarterSet(t, token, ref(published))
-	sameRetired := retireStarterSet(t, token, ref(retired))
-	republished := publishStarterSet(t, token, ref(retired))
+	again := requirePublished(t, token, "STARTER_SET", published)
+	againDetail := waitStarterSet(t, token, published["id"], again["revision"])
+	unavailable := changeStarterSetAvailability(t, token, again, "UNAVAILABLE")
+	same := changeStarterSetAvailability(t, token, ref(unavailable), "UNAVAILABLE")
+	unavailableDetail := waitStarterSet(t, token, published["id"], unavailable["revision"])
+	republished := requirePublished(t, token, "STARTER_SET", unavailable)
+	republishedDetail := waitStarterSet(t, token, published["id"], republished["revision"])
 
-	require.Equal(t, "PublishStarterSetSuccess", published["__typename"])
-	require.Equal(t, published, again)
-	require.Equal(t, "RetireStarterSetSuccess", retired["__typename"])
-	require.NotEqual(t, published["revision"], retired["revision"])
-	require.Equal(t, retired, sameRetired)
-	require.Equal(t, "PublishStarterSetSuccess", republished["__typename"])
-	require.Equal(t, "PUBLISHED", waitStarterSet(t, token, starterSet["id"], republished["revision"])["status"])
+	require.NotEqual(t, published["revision"], again["revision"])
+	require.Equal(t, "PUBLISHED", againDetail["publication"])
+	require.Equal(t, "ChangeStarterSetAvailabilitySuccess", unavailable["__typename"])
+	require.Equal(t, unavailable, same)
+	require.Equal(t, "UNAVAILABLE", unavailableDetail["availability"])
+	require.Equal(t, "CHANGED", unavailableDetail["publication"])
+	require.Equal(t, "UNAVAILABLE", republishedDetail["availability"])
+	require.Equal(t, "PUBLISHED", republishedDetail["publication"])
 }
 
-// 公開中は同時に 1 つだけ。2 つ目の公開は上限のエラー（上限の値つき）で、今のセットを使用不可にすると公開できる（core#227 の決定 J）
-func TestPublishStarterSet_ReturnsLimitReachedWhileAnotherIsPublished(t *testing.T) {
+// 使用可なら、プリセットデッキが 1 つ以上あり、割り当てたものがどれも使用可・公開済みであることを確かめる。使用不可なら確かめない。
+// 理由は割り当ての種類ごとに分けて返す
+func TestPublishStarterSet_RefusesUnmetConditionsOnlyWhenAvailable(t *testing.T) {
+	t.Parallel()
 	token := operators.Token(t)
 	id := starterSetUniqueID(t)
-	first := registerStarterSet(t, token, "一-"+id)
-	second := registerStarterSet(t, token, "二-"+id)
-	retireStarterSetOnCleanup(t, token, first)
-	retireStarterSetOnCleanup(t, token, second)
+	board := projectedBoard(t, token, "ボード-"+id)
+	avatar := projectedNpcAvatar(t, token, "NPC-"+id)
+	boards := setStarterSetUnlockBoards(t, token, registerStarterSet(t, token, "標準-"+id), board["id"])
+	avatars := setStarterSetUnlockNpcAvatars(t, token, ref(boards), avatar["id"])
+	require.Equal(t, "ChangeBoardAvailabilitySuccess", changeBoardAvailability(t, token, board, "UNAVAILABLE")["__typename"])
 
-	firstPublished := publishStarterSet(t, token, first)
-	limitReached := publishStarterSet(t, token, second)
-	retired := retireStarterSet(t, token, ref(firstPublished))
-	secondPublished := publishStarterSet(t, token, second)
-	republishLimit := publishStarterSet(t, token, ref(retired))
+	refused := publishMaster(t, token, "STARTER_SET", avatars)
+	unavailable := changeStarterSetAvailability(t, token, ref(avatars), "UNAVAILABLE")
+	published := publishMaster(t, token, "STARTER_SET", unavailable)
 
-	require.Equal(t, "PublishStarterSetSuccess", firstPublished["__typename"])
-	require.Equal(t, map[string]any{"__typename": "StarterSetLimitReachedError", "max": float64(1)}, limitReached)
-	require.Equal(t, "RetireStarterSetSuccess", retired["__typename"])
-	require.Equal(t, "PublishStarterSetSuccess", secondPublished["__typename"])
-	require.Equal(t, map[string]any{"__typename": "StarterSetLimitReachedError", "max": float64(1)}, republishLimit)
-	require.Equal(t, "PUBLISHED", waitStarterSet(t, token, second["id"], secondPublished["revision"])["status"])
+	boardReference := map[string]any{"kind": "BOARD", "id": board["id"], "name": "ボード-" + id}
+	avatarReference := map[string]any{"kind": "NPC_AVATAR", "id": avatar["id"], "name": "NPC-" + id}
+	require.Equal(t, map[string]any{"__typename": "MasterPublishRefused", "problems": []any{
+		map[string]any{"__typename": "AssignmentMissingProblem", "kind": "PRESET_DECK"},
+		map[string]any{"__typename": "ReferencesUnavailableProblem", "references": []any{boardReference}},
+		map[string]any{"__typename": "ReferencesUnpublishedProblem", "references": []any{boardReference}},
+		map[string]any{"__typename": "ReferencesUnpublishedProblem", "references": []any{avatarReference}},
+	}}, refused)
+	require.Equal(t, "MasterPublished", published["__typename"])
 }
 
-// 名前と割り当ては状態によらず変えられる（core#227 の決定 D）。公開中のものと使用不可のものを 1 つずつ作るため並列にしない
-func TestStarterSetEditing_IsAllowedInAnyStatus(t *testing.T) {
+// 同時に公開できる数に上限は無い（どれを配るかは game が決める）
+func TestPublishStarterSet_AllowsManyAtOnce(t *testing.T) {
+	t.Parallel()
 	token := operators.Token(t)
 	id := starterSetUniqueID(t)
-	deck := publishedEmptyPresetDeck(t, token, "デッキ-"+id)
-	board := publishedEmptyBoard(t, token, "ボード-"+id)
-	avatar := publishedEmptyNpcAvatar(t, token, "NPC-"+id)
-	retiredSet := registerStarterSet(t, token, "使用不可-"+id)
-	retireStarterSetOnCleanup(t, token, retiredSet)
-	retired := ref(retireStarterSet(t, token, ref(publishStarterSet(t, token, retiredSet))))
-	require.NotNil(t, retired["revision"])
-	publishedSet := registerStarterSet(t, token, "公開-"+id)
-	retireStarterSetOnCleanup(t, token, publishedSet)
-	published := ref(publishStarterSet(t, token, publishedSet))
-	require.NotNil(t, published["revision"])
+
+	first := publishedStarterSet(t, token, "一-"+id)
+	second := publishedStarterSet(t, token, "二-"+id)
+
+	require.Equal(t, "PUBLISHED", waitStarterSet(t, token, first["id"], first["revision"])["publication"])
+	require.Equal(t, "PUBLISHED", waitStarterSet(t, token, second["id"], second["revision"])["publication"])
+}
+
+// 名前と割り当ては公開した後も使用不可でも変えられ、公開したものは変更ありになる
+func TestStarterSetEditing_IsAllowedWhenPublishedOrUnavailable(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	id := starterSetUniqueID(t)
+	deck := projectedPresetDeck(t, token, "デッキ-"+id)
+	board := projectedBoard(t, token, "ボード-"+id)
+	avatar := projectedNpcAvatar(t, token, "NPC-"+id)
+	published := publishedStarterSet(t, token, "公開-"+id)
+	unavailable := ref(changeStarterSetAvailability(t, token, registerStarterSet(t, token, "使用不可-"+id), "UNAVAILABLE"))
 	tests := []struct {
 		name       string
 		starterSet map[string]any
+		want       string
 	}{
-		{name: "published", starterSet: published},
-		{name: "retired", starterSet: retired},
+		{name: "published", starterSet: published, want: "CHANGED"},
+		{name: "unavailable", starterSet: unavailable, want: "UNPUBLISHED"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -500,48 +489,36 @@ func TestStarterSetEditing_IsAllowedInAnyStatus(t *testing.T) {
 			require.Equal(t, "SetStarterSetUnlockNpcAvatarsSuccess", avatars["__typename"])
 			detail := waitStarterSet(t, token, tt.starterSet["id"], avatars["revision"])
 			require.Equal(t, "別名-"+tt.name[:3]+"-"+id, detail["name"])
-			require.Equal(t, []any{map[string]any{"id": deck["id"], "name": "デッキ-" + id, "status": "PUBLISHED"}}, detail["unlockPresetDecks"])
-			require.Equal(t, []any{map[string]any{"id": board["id"], "name": "ボード-" + id, "status": "PUBLISHED"}}, detail["unlockBoards"])
-			require.Equal(t, []any{map[string]any{"id": avatar["id"], "name": "NPC-" + id, "status": "PUBLISHED"}}, detail["unlockNpcAvatars"])
+			require.Equal(t, tt.want, detail["publication"])
+			require.Equal(t, []any{map[string]any{"id": deck["id"], "name": "デッキ-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"}}, detail["unlockPresetDecks"])
+			require.Equal(t, []any{map[string]any{"id": board["id"], "name": "ボード-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"}}, detail["unlockBoards"])
+			require.Equal(t, []any{map[string]any{"id": avatar["id"], "name": "NPC-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED"}}, detail["unlockNpcAvatars"])
 		})
 	}
 }
 
-// 消せるのは準備中だけ。公開中のものを作るため並列にしない
-func TestDeleteStarterSet_IsRejectedUnlessDraft(t *testing.T) {
+// 公開したことがあるものは、使用不可にしても消せない（game から使われうるため）
+func TestDeleteStarterSet_IsRejectedOncePublished(t *testing.T) {
+	t.Parallel()
 	token := operators.Token(t)
-	id := starterSetUniqueID(t)
-	retiredSet := registerStarterSet(t, token, "使用不可-"+id)
-	retireStarterSetOnCleanup(t, token, retiredSet)
-	retired := ref(retireStarterSet(t, token, ref(publishStarterSet(t, token, retiredSet))))
-	publishedSet := registerStarterSet(t, token, "公開-"+id)
-	retireStarterSetOnCleanup(t, token, publishedSet)
-	published := ref(publishStarterSet(t, token, publishedSet))
-	tests := []struct {
-		name       string
-		starterSet map[string]any
-	}{
-		{name: "published", starterSet: published},
-		{name: "retired", starterSet: retired},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := deleteStarterSet(t, token, tt.starterSet)
+	published := publishedStarterSet(t, token, "公開-"+starterSetUniqueID(t))
 
-			require.Equal(t, "StarterSetNotDraftError", result["__typename"])
-		})
-	}
+	whenPublished := deleteStarterSet(t, token, published)
+	unavailable := changeStarterSetAvailability(t, token, published, "UNAVAILABLE")
+	whenUnavailable := deleteStarterSet(t, token, ref(unavailable))
+
+	require.Equal(t, "StarterSetAlreadyPublishedError", whenPublished["__typename"])
+	require.Equal(t, "StarterSetAlreadyPublishedError", whenUnavailable["__typename"])
 }
 
-// 比べるのは操作が読むタグだけ。名前・3 つの割り当ての変更は、同じタグの操作と削除の revision を古くし、
-// 状態の変更は、自分のライフサイクルのタグも読む公開・使用不可と割り当ての revision を古くする。
-// 状態を変えるため並列にしない
+// 比べるのは操作の revision のタグだけ。変更は、同じものを変える操作と、すべてを読む削除の revision を古くする
 func TestStarterSetMutations_ReturnRevisionConflictWhenStarterSetChangedAfterRevision(t *testing.T) {
+	t.Parallel()
 	token := operators.Token(t)
 	id := starterSetUniqueID(t)
-	deck := publishedEmptyPresetDeck(t, token, "デッキ-"+id)
-	board := publishedEmptyBoard(t, token, "ボード-"+id)
-	avatar := publishedEmptyNpcAvatar(t, token, "NPC-"+id)
+	deck := projectedPresetDeck(t, token, "デッキ-"+id)
+	board := projectedBoard(t, token, "ボード-"+id)
+	avatar := projectedNpcAvatar(t, token, "NPC-"+id)
 	nameChanged := registerStarterSet(t, token, "名前-"+id)
 	require.Equal(t, "RenameStarterSetSuccess", renameStarterSet(t, token, nameChanged, "名前2-"+id)["__typename"])
 	decksChanged := registerStarterSet(t, token, "デッキ-"+id)
@@ -550,9 +527,8 @@ func TestStarterSetMutations_ReturnRevisionConflictWhenStarterSetChangedAfterRev
 	require.Equal(t, "SetStarterSetUnlockBoardsSuccess", setStarterSetUnlockBoards(t, token, boardsChanged, board["id"])["__typename"])
 	avatarsChanged := registerStarterSet(t, token, "NPC-"+id)
 	require.Equal(t, "SetStarterSetUnlockNpcAvatarsSuccess", setStarterSetUnlockNpcAvatars(t, token, avatarsChanged, avatar["id"])["__typename"])
-	statusChanged := registerStarterSet(t, token, "状態-"+id)
-	retireStarterSetOnCleanup(t, token, statusChanged)
-	require.Equal(t, "PublishStarterSetSuccess", publishStarterSet(t, token, statusChanged)["__typename"])
+	availabilityChanged := registerStarterSet(t, token, "使用可否-"+id)
+	require.Equal(t, "ChangeStarterSetAvailabilitySuccess", changeStarterSetAvailability(t, token, availabilityChanged, "UNAVAILABLE")["__typename"])
 	tests := []struct {
 		name     string
 		stale    map[string]any
@@ -571,14 +547,8 @@ func TestStarterSetMutations_ReturnRevisionConflictWhenStarterSetChangedAfterRev
 		{name: "set_unlock_npc_avatars_after_unlock_npc_avatars", stale: avatarsChanged, mutation: setStarterSetUnlockNpcAvatarsMutation,
 			field: "setStarterSetUnlockNpcAvatars", extra: map[string]any{"unlockNpcAvatarIds": []any{}}},
 		{name: "delete_after_unlock_npc_avatars", stale: avatarsChanged, mutation: deleteStarterSetMutation, field: "deleteStarterSet"},
-		{name: "publish_after_status", stale: statusChanged, mutation: publishStarterSetMutation, field: "publishStarterSet"},
-		{name: "retire_after_status", stale: statusChanged, mutation: retireStarterSetMutation, field: "retireStarterSet"},
-		{name: "set_unlock_preset_decks_after_status", stale: statusChanged, mutation: setStarterSetUnlockPresetDecksMutation, field: "setStarterSetUnlockPresetDecks",
-			extra: map[string]any{"unlockPresetDeckIds": []any{}}},
-		{name: "set_unlock_boards_after_status", stale: statusChanged, mutation: setStarterSetUnlockBoardsMutation, field: "setStarterSetUnlockBoards",
-			extra: map[string]any{"unlockBoardIds": []any{}}},
-		{name: "set_unlock_npc_avatars_after_status", stale: statusChanged, mutation: setStarterSetUnlockNpcAvatarsMutation,
-			field: "setStarterSetUnlockNpcAvatars", extra: map[string]any{"unlockNpcAvatarIds": []any{}}},
+		{name: "change_availability_after_availability", stale: availabilityChanged, mutation: changeStarterSetAvailabilityMutation, field: "changeStarterSetAvailability", extra: map[string]any{"availability": "AVAILABLE"}},
+		{name: "delete_after_availability", stale: availabilityChanged, mutation: deleteStarterSetMutation, field: "deleteStarterSet"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -589,36 +559,35 @@ func TestStarterSetMutations_ReturnRevisionConflictWhenStarterSetChangedAfterRev
 	}
 }
 
-// 名前・3 つの割り当て・状態は別の境界なので、互いの変更で revision を古くしない（core#227 の決定 C）。公開するため並列にしない
+// 名前・3 つの割り当て・使用可否は別の境界なので、互いの変更で revision を古くしない
 func TestStarterSetMutations_DifferentBoundariesDoNotConflict(t *testing.T) {
+	t.Parallel()
 	token := operators.Token(t)
 	id := starterSetUniqueID(t)
-	deck := publishedEmptyPresetDeck(t, token, "デッキ-"+id)
-	board := publishedEmptyBoard(t, token, "ボード-"+id)
-	avatar := publishedEmptyNpcAvatar(t, token, "NPC-"+id)
+	deck := projectedPresetDeck(t, token, "デッキ-"+id)
+	board := projectedBoard(t, token, "ボード-"+id)
+	avatar := projectedNpcAvatar(t, token, "NPC-"+id)
 	starterSet := registerStarterSet(t, token, "標準-"+id)
-	retireStarterSetOnCleanup(t, token, starterSet)
 
 	renamed := renameStarterSet(t, token, starterSet, "新標準-"+id)
 	decks := setStarterSetUnlockPresetDecks(t, token, starterSet, deck["id"])
 	boards := setStarterSetUnlockBoards(t, token, starterSet, board["id"])
 	avatars := setStarterSetUnlockNpcAvatars(t, token, starterSet, avatar["id"])
-	published := publishStarterSet(t, token, starterSet)
+	availability := changeStarterSetAvailability(t, token, starterSet, "UNAVAILABLE")
 
 	require.Equal(t, "RenameStarterSetSuccess", renamed["__typename"])
 	require.Equal(t, "SetStarterSetUnlockPresetDecksSuccess", decks["__typename"])
 	require.Equal(t, "SetStarterSetUnlockBoardsSuccess", boards["__typename"])
 	require.Equal(t, "SetStarterSetUnlockNpcAvatarsSuccess", avatars["__typename"])
-	require.Equal(t, "PublishStarterSetSuccess", published["__typename"])
-	waitStarterSet(t, token, starterSet["id"], published["revision"])
+	require.Equal(t, "ChangeStarterSetAvailabilitySuccess", availability["__typename"])
 }
 
-func TestDeleteStarterSet_RemovesDraftStarterSetAndFreesName(t *testing.T) {
+func TestDeleteStarterSet_RemovesUnpublishedStarterSetAndFreesName(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := starterSetUniqueID(t)
 	name := "標準-" + id
-	deck := publishedEmptyPresetDeck(t, token, "デッキ-"+id)
+	deck := projectedPresetDeck(t, token, "デッキ-"+id)
 	starterSet := ref(setStarterSetUnlockPresetDecks(t, token, registerStarterSet(t, token, name), deck["id"]))
 	waitStarterSet(t, token, starterSet["id"], starterSet["revision"])
 
@@ -661,10 +630,8 @@ func TestStarterSetOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testi
 			variables: map[string]any{"input": starterSetInput(unknown, npcAvatars)}, want: "StarterSetNotFoundError"},
 		{name: "delete_unknown", token: operators.Token(t), operation: deleteStarterSetMutation, field: "deleteStarterSet",
 			variables: map[string]any{"input": unknown}, want: "StarterSetNotFoundError"},
-		{name: "publish_unknown", token: operators.Token(t), operation: publishStarterSetMutation, field: "publishStarterSet",
-			variables: map[string]any{"input": unknown}, want: "StarterSetNotFoundError"},
-		{name: "retire_unknown", token: operators.Token(t), operation: retireStarterSetMutation, field: "retireStarterSet",
-			variables: map[string]any{"input": unknown}, want: "StarterSetNotFoundError"},
+		{name: "change_availability_unknown", token: operators.Token(t), operation: changeStarterSetAvailabilityMutation, field: "changeStarterSetAvailability",
+			variables: map[string]any{"input": starterSetInput(unknown, map[string]any{"availability": "AVAILABLE"})}, want: "StarterSetNotFoundError"},
 		{name: "list_by_not_operator", token: notOperator, operation: starterSetsListQuery, field: "starterSets",
 			variables: map[string]any{}, want: "ForbiddenError"},
 		{name: "detail_by_not_operator", token: notOperator, operation: starterSetQuery, field: "starterSet",
@@ -681,10 +648,8 @@ func TestStarterSetOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testi
 			variables: map[string]any{"input": starterSetInput(unknown, npcAvatars)}, want: "ForbiddenError"},
 		{name: "delete_by_not_operator", token: notOperator, operation: deleteStarterSetMutation, field: "deleteStarterSet",
 			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
-		{name: "publish_by_not_operator", token: notOperator, operation: publishStarterSetMutation, field: "publishStarterSet",
-			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
-		{name: "retire_by_not_operator", token: notOperator, operation: retireStarterSetMutation, field: "retireStarterSet",
-			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
+		{name: "change_availability_by_not_operator", token: notOperator, operation: changeStarterSetAvailabilityMutation, field: "changeStarterSetAvailability",
+			variables: map[string]any{"input": starterSetInput(unknown, map[string]any{"availability": "AVAILABLE"})}, want: "ForbiddenError"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -697,8 +662,7 @@ func TestStarterSetOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testi
 	}
 }
 
-// 削除したスターターセットへの操作は、削除の前に見た revision でも、登録していない ID と分けて削除済みを返す。
-// 公開の枠を使わないよう、公開の代わりに削除し直す
+// 削除したスターターセットへの操作は、削除の前に見た revision でも、登録していない ID と分けて削除済みを返す
 func TestStarterSetMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)

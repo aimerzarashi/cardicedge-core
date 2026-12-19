@@ -12,6 +12,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -115,12 +116,13 @@ func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	return decide(t, card.PublishCommand{CardID: f.id, PublishedByOperatorID: f.operatorID}, history...)
 }
 
-func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
+func (f fixture) changeAvailability(t *testing.T, availability master.Availability, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, card.RetireCommand{CardID: f.id, RetiredByOperatorID: f.operatorID}, history...)
+	command := card.ChangeAvailabilityCommand{CardID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID}
+	return decide(t, command, history...)
 }
 
-// 準備中・公開中・使用不可のクリーチャーの記録
+// 公開したことが無い・公開したことがあるクリーチャーの記録
 func (f fixture) draft(t *testing.T) []domain.Event {
 	t.Helper()
 	return f.registerCreature(t, "ドラゴン")
@@ -130,19 +132,6 @@ func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
 	history := f.draft(t)
 	return append(history, f.publish(t, history...)...)
-}
-
-func (f fixture) retired(t *testing.T) []domain.Event {
-	t.Helper()
-	history := f.published(t)
-	return append(history, f.retire(t, history...)...)
-}
-
-func (f fixture) status(t *testing.T, history ...domain.Event) card.Status {
-	t.Helper()
-	registered, ok := evolve(t, card.PublishCommand{CardID: f.id}, history...).Lifecycle.(card.Registered)
-	require.True(t, ok)
-	return registered.Status
 }
 
 func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []domain.Event {

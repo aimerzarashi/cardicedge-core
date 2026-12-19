@@ -17,10 +17,15 @@ type RegisterCommand struct {
 	RegisteredByOperatorID operator.ID
 }
 
-// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書く性能・ライフサイクル・名前の持ち主）を
+// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書く性能・ライフサイクル・使用可否・名前の持ち主）を
 // revision のタグにそろえる
 func (c RegisterCommand) RevisionTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(c.NPCDeckID), SpecTag(c.NPCDeckID), NameOwnerTag(c.NPCDeckID)}
+	return []domain.Tag{
+		LifecycleTag(c.NPCDeckID),
+		AvailabilityTag(c.NPCDeckID),
+		SpecTag(c.NPCDeckID),
+		NameOwnerTag(c.NPCDeckID),
+	}
 }
 
 // 名前のタグには、ほかの NPC のデッキのイベントも載るので、revision と比べない

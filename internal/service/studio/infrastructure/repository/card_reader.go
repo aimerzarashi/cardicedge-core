@@ -51,12 +51,11 @@ func (r *CardReader) List(ctx context.Context, condition query.ListCardsConditio
 		}
 		where = append(where, fmt.Sprintf("card_type = ANY(%s)", arg(pq.Array(types))))
 	}
-	if len(condition.Statuses) > 0 {
-		statuses := make([]string, len(condition.Statuses))
-		for i, status := range condition.Statuses {
-			statuses[i] = string(status)
-		}
-		where = append(where, fmt.Sprintf("status = ANY(%s)", arg(pq.Array(statuses))))
+	if len(condition.Availabilities) > 0 {
+		where = append(where, fmt.Sprintf("availability = ANY(%s)", arg(pq.Array(condition.Availabilities))))
+	}
+	if len(condition.Publications) > 0 {
+		where = append(where, fmt.Sprintf("publication = ANY(%s)", arg(pq.Array(condition.Publications))))
 	}
 	if condition.NameContains != "" {
 		where = append(where, fmt.Sprintf(`sort_name LIKE '%%' || %s || '%%' ESCAPE '\'`, arg(likeEscaper.Replace(condition.NameContains))))
@@ -134,7 +133,8 @@ func toCard(cardType readmodel.CardType, metadata readmodel.CardMetadata) query.
 		ID:           metadata.ID,
 		Type:         cardType,
 		Name:         metadata.Name,
-		Status:       metadata.Status,
+		Availability: metadata.Availability,
+		Publication:  metadata.Publication,
 		Cost:         metadata.Cost,
 		Rarity:       metadata.Rarity,
 		Creature:     metadata.Creature,

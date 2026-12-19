@@ -54,21 +54,21 @@ func newNPCAvatarFixture(t *testing.T) npcAvatarFixture {
 	}
 }
 
-// 公開 ID だけの準備中の行（内部 ID で読み直さないもの）。割り当ては空
+// 公開 ID だけの使用可・未公開の行（内部 ID で読み直さないもの）。割り当ては空
 func (f npcAvatarFixture) npcAvatar(sortName, name string) readmodel.NPCAvatar {
 	id := uuid.New()
 	at := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	metadata := readmodel.NPCAvatarMetadata{ID: id, Name: name, Status: readmodel.NPCAvatarStatusDraft, Revision: 3, RegisteredAt: at, UpdatedAt: at}
+	metadata := readmodel.NPCAvatarMetadata{ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Revision: 3, RegisteredAt: at, UpdatedAt: at}
 	return readmodel.NPCAvatar{
-		NPCAvatarID: id, SortName: sortName, Status: readmodel.NPCAvatarStatusDraft, Metadata: metadata,
+		NPCAvatarID: id, SortName: sortName, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Metadata: metadata,
 		RegisteredBy: f.registeredBy, UpdatedBy: f.registeredBy,
 	}
 }
 
-func (f npcAvatarFixture) put(t *testing.T, sortName, name string, status readmodel.NPCAvatarStatus) readmodel.NPCAvatar {
+func (f npcAvatarFixture) put(t *testing.T, sortName, name string, publication readmodel.Publication) readmodel.NPCAvatar {
 	t.Helper()
 	state := f.npcAvatar(sortName, name)
-	state.Status, state.Metadata.Status = status, status
+	state.Publication, state.Metadata.Publication = publication, publication
 	require.NoError(t, f.writer.Upsert(f.ctx, state))
 	return state
 }
@@ -134,7 +134,7 @@ func TestNPCAvatarReader_GetReturnsAssignmentsInOrder(t *testing.T) {
 	firstDeck, firstDeckPublicID := f.issueNPCDeck(t)
 	secondDeck, secondDeckPublicID := f.issueNPCDeck(t)
 	state := f.npcAvatar("gorigan", "Ｇorigan")
-	state.Status, state.Metadata.Status = readmodel.NPCAvatarStatusPublished, readmodel.NPCAvatarStatusPublished
+	state.Publication, state.Metadata.Publication = readmodel.PublicationPublished, readmodel.PublicationPublished
 	state.NPCDeckIDs = []npcdeck.ID{secondDeck, firstDeck}
 	require.NoError(t, f.writer.Upsert(f.ctx, state))
 
@@ -142,7 +142,7 @@ func TestNPCAvatarReader_GetReturnsAssignmentsInOrder(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, query.NPCAvatar{
-		ID: state.NPCAvatarID, Name: "Ｇorigan", Status: readmodel.NPCAvatarStatusPublished,
+		ID: state.NPCAvatarID, Name: "Ｇorigan", Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationPublished,
 		Decks: []uuid.UUID{secondDeckPublicID, firstDeckPublicID}, Mindsets: []uuid.UUID{},
 		Revision: 3, RegisteredAt: state.Metadata.RegisteredAt, UpdatedAt: state.Metadata.UpdatedAt,
 		RegisteredBy: f.registeredByPublicID, UpdatedBy: f.registeredByPublicID,
@@ -153,11 +153,11 @@ func TestNPCAvatarReader_GetReturnsAssignmentsInOrder(t *testing.T) {
 func TestNPCAvatarReader_GetRejectsMissingAssignments(t *testing.T) {
 	f := newNPCAvatarFixture(t)
 	state := f.npcAvatar("gorigan", "Gorigan")
-	raw, err := json.Marshal(map[string]any{"id": state.NPCAvatarID, "name": "Gorigan", "status": "draft", "revision": 3})
+	raw, err := json.Marshal(map[string]any{"id": state.NPCAvatarID, "name": "Gorigan", "availability": "available", "publication": "unpublished", "revision": 3})
 	require.NoError(t, err)
 	exec, err := rdb.GetExecutor(f.ctx)
 	require.NoError(t, err)
-	row := &models.NPCAvatar{NPCAvatarID: state.NPCAvatarID.String(), SortName: "gorigan", Status: "draft", Metadata: raw}
+	row := &models.NPCAvatar{NPCAvatarID: state.NPCAvatarID.String(), SortName: "gorigan", Availability: "available", Publication: "unpublished", Metadata: raw}
 	require.NoError(t, row.Insert(f.ctx, exec, boil.Infer()))
 
 	_, getErr := f.reader.Get(f.ctx, state.NPCAvatarID)
@@ -168,7 +168,7 @@ func TestNPCAvatarReader_GetRejectsMissingAssignments(t *testing.T) {
 // 消した行は読めない。もう一度消してもエラーにしない
 func TestNPCAvatarWriter_DeleteRemovesRow(t *testing.T) {
 	f := newNPCAvatarFixture(t)
-	state := f.put(t, "gorigan", "Gorigan", readmodel.NPCAvatarStatusDraft)
+	state := f.put(t, "gorigan", "Gorigan", readmodel.PublicationUnpublished)
 
 	require.NoError(t, f.writer.Delete(f.ctx, state))
 	require.NoError(t, f.writer.Delete(f.ctx, state))
@@ -179,9 +179,9 @@ func TestNPCAvatarWriter_DeleteRemovesRow(t *testing.T) {
 
 func TestNPCAvatarReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing.T) {
 	f := newNPCAvatarFixture(t)
-	f.put(t, "c", "C", readmodel.NPCAvatarStatusDraft)
-	second := f.put(t, "b", "B", readmodel.NPCAvatarStatusDraft)
-	f.put(t, "a", "A", readmodel.NPCAvatarStatusDraft)
+	f.put(t, "c", "C", readmodel.PublicationUnpublished)
+	second := f.put(t, "b", "B", readmodel.PublicationUnpublished)
+	f.put(t, "a", "A", readmodel.PublicationUnpublished)
 	after := query.NPCAvatarListCursor{SortName: second.SortName, NPCAvatarID: second.NPCAvatarID}
 
 	require.Equal(t, []string{"A", "B", "C"}, f.list(t, query.ListNPCAvatarsCondition{Limit: 10}))
@@ -189,14 +189,20 @@ func TestNPCAvatarReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing.
 	require.Equal(t, []string{"C"}, f.list(t, query.ListNPCAvatarsCondition{After: &after, Limit: 10}))
 }
 
-func TestNPCAvatarReader_FiltersByStatusesAndNameContainsLiterally(t *testing.T) {
+func TestNPCAvatarReader_FiltersByPublicationsAndAvailabilitiesAndNameContainsLiterally(t *testing.T) {
 	f := newNPCAvatarFixture(t)
-	f.put(t, "50%off", "50%off", readmodel.NPCAvatarStatusDraft)
-	f.put(t, "50xoff", "50xoff", readmodel.NPCAvatarStatusPublished)
-	f.put(t, "a_b", "a_b", readmodel.NPCAvatarStatusRetired)
+	f.put(t, "50%off", "50%off", readmodel.PublicationUnpublished)
+	f.put(t, "50xoff", "50xoff", readmodel.PublicationPublished)
+	f.put(t, "a_b", "a_b", readmodel.PublicationChanged)
 
 	require.Equal(t, []string{"50xoff", "a_b"}, f.list(t, query.ListNPCAvatarsCondition{
-		Statuses: []readmodel.NPCAvatarStatus{readmodel.NPCAvatarStatusPublished, readmodel.NPCAvatarStatusRetired}, Limit: 10,
+		Publications: []readmodel.Publication{readmodel.PublicationPublished, readmodel.PublicationChanged}, Limit: 10,
+	}))
+	unavailable := f.npcAvatar("unavailable", "unavailable")
+	unavailable.Availability, unavailable.Metadata.Availability = readmodel.AvailabilityUnavailable, readmodel.AvailabilityUnavailable
+	require.NoError(t, f.writer.Upsert(f.ctx, unavailable))
+	require.Equal(t, []string{"unavailable"}, f.list(t, query.ListNPCAvatarsCondition{
+		Availabilities: []readmodel.Availability{readmodel.AvailabilityUnavailable}, Limit: 10,
 	}))
 	require.Equal(t, []string{"50%off"}, f.list(t, query.ListNPCAvatarsCondition{NameContains: "50%", Limit: 10}))
 }

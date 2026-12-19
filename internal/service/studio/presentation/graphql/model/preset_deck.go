@@ -11,7 +11,8 @@ import (
 type PresetDeck struct {
 	ID           uuid.UUID
 	Name         string
-	Status       PresetDeckStatus
+	Availability Availability
+	Publication  Publication
 	TotalCount   int
 	Revision     int64
 	RegisteredAt time.Time

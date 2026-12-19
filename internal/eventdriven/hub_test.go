@@ -194,7 +194,8 @@ func TestHub_ShortPollingDoesNotRequeueRowsAlreadyRead(t *testing.T) {
 	options := testOptions()
 	options.FullPollInterval = time.Hour
 	hub := f.newHub(t, options)
-	require.NoError(t, hub.RegisterProjection(recordingProjection(1, "operators", operatorSubscriptions(), isRegistered)))
+	// 紐づけは別の取引で後から入るので、購読すると同じ単位が新しい行で積み直され、失敗が 2 回になりうる
+	require.NoError(t, hub.RegisterProjection(recordingProjection(1, "operators", registeredOnly(), isRegistered)))
 	f.start(t, hub)
 
 	f.registerOperator(t)

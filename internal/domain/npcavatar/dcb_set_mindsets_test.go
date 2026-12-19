@@ -52,11 +52,12 @@ func TestDecideSetMindsets_EmitsNothingWhenNothingChanges(t *testing.T) {
 	require.Empty(t, events)
 }
 
-func TestDecideSetMindsets_RejectsNewMindsetsNotPublished(t *testing.T) {
+// 新しく割り当てるものは使用可だけで、公開したことが無くても入れられる（使うデッキと同じ）
+func TestDecideSetMindsets_RejectsNewMindsetsNotAvailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), registeredMindsets(t, 1))
 	history = then(history, publishedMindsets(t, 2, 4))
-	history = then(history, retiredMindsets(t, 2))
+	history = then(history, unavailableMindsets(t, 2))
 	history = then(history, registeredMindsets(t, 5))
 	history = then(history, deletedMindsets(t, 5))
 
@@ -66,14 +67,25 @@ func TestDecideSetMindsets_RejectsNewMindsetsNotPublished(t *testing.T) {
 	require.True(t, ok)
 	require.ErrorIs(t, err, npcavatar.ErrAssignmentUnavailable)
 	require.Equal(t, mindsetIDs(t, 3, 5), unavailable.NotFoundIDs)
-	require.Equal(t, mindsetIDs(t, 2, 1), unavailable.UnavailableIDs)
+	require.Equal(t, mindsetIDs(t, 2), unavailable.UnavailableIDs)
 }
 
-func TestDecideSetMindsets_KeepsMindsetsAlreadyAssignedAfterTheyAreRetired(t *testing.T) {
+func TestDecideSetMindsets_AcceptsNewMindsetsNeverPublished(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), registeredMindsets(t, 1))
+
+	events := f.setMindsets(t, f.setMindsetsCommand(t, 1), history...)
+
+	require.Equal(t, []domain.Event{&npcavatar.MindsetsAssignedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCMindsetIDs: mindsetIDs(t, 1), AssignedByOperatorID: f.operatorID,
+	}}, events)
+}
+
+func TestDecideSetMindsets_KeepsMindsetsAlreadyAssignedAfterTheyBecomeUnavailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedMindsets(t, 1, 2))
 	history = then(history, f.setMindsets(t, f.setMindsetsCommand(t, 1), history...))
-	history = then(history, retiredMindsets(t, 1))
+	history = then(history, unavailableMindsets(t, 1))
 
 	events := f.setMindsets(t, f.setMindsetsCommand(t, 1, 2), history...)
 
@@ -101,18 +113,24 @@ func TestDecideSetMindsets_RejectsUnregisteredAndDeleted(t *testing.T) {
 	}
 }
 
-// 割り当てる思考パターンのライフサイクルのタグは、使うデッキと同じく読むだけ。使うデッキのタグは読まず、互いの revision を古くしない
-func TestSetMindsetsCommand_ReadsTheMindsetLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+// 割り当てる思考パターンのライフサイクルと使用可否のタグは、使うデッキと同じく読むだけ。使うデッキのタグは読まず、互いの revision を古くしない
+func TestSetMindsetsCommand_ReadsTheMindsetLifecycleAndAvailabilityWithoutWritingOrComparingThem(t *testing.T) {
 	f := newFixture(t)
-	history := then(f.draft(t), publishedMindsets(t, 1))
+	history := then(f.draft(t), registeredMindsets(t, 1))
+	history = then(history, unavailableMindsets(t, 1))
+	history = then(history, availableMindsets(t, 1))
 	command := f.setMindsetsCommand(t, 1)
 	loaded := load(command, history...)
 	events := decide(t, command, history...)
 
 	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
-	mindsetLifecycleTag := npcmindset.LifecycleTag(npcmindsettest.ID(t, 1))
-	require.Equal(t, domain.Versions{npcavatar.LifecycleTag(f.id): 1, mindsetLifecycleTag: 2}, condition.Read)
+	mindsetID := npcmindsettest.ID(t, 1)
+	require.Equal(t, domain.Versions{
+		npcavatar.LifecycleTag(f.id):          1,
+		npcmindset.LifecycleTag(mindsetID):    1,
+		npcmindset.AvailabilityTag(mindsetID): 3,
+	}, condition.Read)
 	require.Equal(t, int64(1), condition.Write[npcavatar.MindsetsSpecTag(f.id)])
 	require.Equal(t, int64(1), domain.LastPositionOf(command.RevisionTags(), loaded))
 	require.NotContains(t, command.RevisionTags(), npcavatar.DecksSpecTag(f.id))

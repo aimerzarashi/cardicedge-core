@@ -28,8 +28,10 @@ type PresetDeck struct {
 	PresetDeckID string `boil:"preset_deck_id" json:"preset_deck_id" toml:"preset_deck_id" yaml:"preset_deck_id"`
 	// 比べ方をそろえた名前。並べ替えと名前の部分一致に使う。名前の登録を当てる前は空
 	SortName string `boil:"sort_name" json:"sort_name" toml:"sort_name" yaml:"sort_name"`
-	// プリセットデッキの状態。draft は準備中、published は公開中、retired は使用不可
-	Status string `boil:"status" json:"status" toml:"status" yaml:"status"`
+	// プリセットデッキの使用可否。available は使用可、unavailable は使用不可
+	Availability string `boil:"availability" json:"availability" toml:"availability" yaml:"availability"`
+	// プリセットデッキの公開の状態。unpublished は未公開、published は公開済み、changed は最後の公開より後に変更あり
+	Publication string `boil:"publication" json:"publication" toml:"publication" yaml:"publication"`
 	// カードの枚数の合計
 	TotalCount int `boil:"total_count" json:"total_count" toml:"total_count" yaml:"total_count"`
 	// 表示に使う値。項目と形は studio の readmodel.DeckMetadata の json のタグが決める
@@ -42,13 +44,15 @@ type PresetDeck struct {
 var PresetDeckColumns = struct {
 	PresetDeckID string
 	SortName     string
-	Status       string
+	Availability string
+	Publication  string
 	TotalCount   string
 	Metadata     string
 }{
 	PresetDeckID: "preset_deck_id",
 	SortName:     "sort_name",
-	Status:       "status",
+	Availability: "availability",
+	Publication:  "publication",
 	TotalCount:   "total_count",
 	Metadata:     "metadata",
 }
@@ -56,13 +60,15 @@ var PresetDeckColumns = struct {
 var PresetDeckTableColumns = struct {
 	PresetDeckID string
 	SortName     string
-	Status       string
+	Availability string
+	Publication  string
 	TotalCount   string
 	Metadata     string
 }{
 	PresetDeckID: "preset_decks.preset_deck_id",
 	SortName:     "preset_decks.sort_name",
-	Status:       "preset_decks.status",
+	Availability: "preset_decks.availability",
+	Publication:  "preset_decks.publication",
 	TotalCount:   "preset_decks.total_count",
 	Metadata:     "preset_decks.metadata",
 }
@@ -72,13 +78,15 @@ var PresetDeckTableColumns = struct {
 var PresetDeckWhere = struct {
 	PresetDeckID whereHelperstring
 	SortName     whereHelperstring
-	Status       whereHelperstring
+	Availability whereHelperstring
+	Publication  whereHelperstring
 	TotalCount   whereHelperint
 	Metadata     whereHelpertypes_JSON
 }{
 	PresetDeckID: whereHelperstring{field: "\"preset_decks\".\"preset_deck_id\""},
 	SortName:     whereHelperstring{field: "\"preset_decks\".\"sort_name\""},
-	Status:       whereHelperstring{field: "\"preset_decks\".\"status\""},
+	Availability: whereHelperstring{field: "\"preset_decks\".\"availability\""},
+	Publication:  whereHelperstring{field: "\"preset_decks\".\"publication\""},
 	TotalCount:   whereHelperint{field: "\"preset_decks\".\"total_count\""},
 	Metadata:     whereHelpertypes_JSON{field: "\"preset_decks\".\"metadata\""},
 }
@@ -100,8 +108,8 @@ func (*presetDeckR) NewStruct() *presetDeckR {
 type presetDeckL struct{}
 
 var (
-	presetDeckAllColumns            = []string{"preset_deck_id", "sort_name", "status", "total_count", "metadata"}
-	presetDeckColumnsWithoutDefault = []string{"preset_deck_id", "sort_name", "status", "total_count", "metadata"}
+	presetDeckAllColumns            = []string{"preset_deck_id", "sort_name", "availability", "publication", "total_count", "metadata"}
+	presetDeckColumnsWithoutDefault = []string{"preset_deck_id", "sort_name", "availability", "publication", "total_count", "metadata"}
 	presetDeckColumnsWithDefault    = []string{}
 	presetDeckPrimaryKeyColumns     = []string{"preset_deck_id"}
 	presetDeckGeneratedColumns      = []string{}

@@ -1,15 +1,17 @@
 # ボード（四角形の格子のマスと、マスどうしのつながり。1 ボード 1 集約。core#48）。大きさ（幅・高さ）、置いてあるマス、つながりの
-# 全体を「レイアウト」として変える。名前・レイアウト・既定のルールは状態によらず変えられる（ライフサイクルの状態をほかと依存させない。core#226）。
-# 公開の操作は公開の条件を確かめない（条件を確かめる場所は、ボードを使う側を作り直すときに決め直す）
+# 全体を「レイアウト」として変える。名前・レイアウト・既定のルールは、使用可否と公開の状態によらず変えられる（状態をほかと依存させない。core#226）。
+# 公開の条件は、保存するときには確かめず、公開するとき（publishMasters）に確かめる（core#231）
 
 "ボード"
 type Board {
   "公開用の ID"
   id: UUID!
-  "名前（登録・変更したときの表記。前後の空白は除く。状態によらず、すべてのボードの中で一意）"
+  "名前（登録・変更したときの表記。前後の空白は除く。すべてのボードの中で一意）"
   name: String!
-  "状態（準備中・公開中・使用不可）"
-  status: BoardStatus!
+  "使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）"
+  availability: Availability!
+  "公開の状態（未公開・公開済み・変更あり）"
+  publication: Publication!
   "幅（列の数。範囲は sizeRange。登録した直後は 8 を範囲に収めた値）"
   width: Int!
   "高さ（行の数。範囲は sizeRange。登録した直後は 8 を範囲に収めた値）"
@@ -21,7 +23,7 @@ type Board {
   defaultRules: BoardDefaultRules!
   "マスの数（種類ごと・土地の属性ごと。置いてあるマスから数えた値）"
   tileCounts: BoardTileCounts!
-  "公開の条件を満たさない理由（空なら満たす）。保存のたびに、置いてあるマスから投影が計算する。状態によらず計算した結果を返す（公開の操作は条件を確かめないので、公開中・使用不可のボードにも理由がありうる）"
+  "公開の条件を満たさない理由（空なら満たす）。保存のたびに、置いてあるマスから投影が計算する。使用可否と公開の状態によらず計算した結果を返す（公開した後に変えたボードや、条件を確かめずに公開できる使用不可のボードにも理由がありうる）"
   publishProblems: [BoardPublishProblem!]!
   "置いてあるマス（置いていない座標は含まない。行 → 列の順: y の小さい順、同じ y では x の小さい順）"
   tiles: [BoardTile!]!
@@ -106,21 +108,6 @@ type BoardDefaultRules {
   baseLandValue: Int!
   "周回のボーナスに足す、自分の領地 1 つあたりの魔力（0 以上。拠点に戻ったときの自分の領地の数だけ足す。登録した直後は 20）"
   lapBonusPerTerritory: Int!
-}
-
-# 準備中から使用不可へ直接は移れず、公開中から準備中へも戻れない。公開中にもう一度公開する・使用不可にもう一度使用不可にするのは、
-# 変わらない操作として成功する（プリセットデッキと同じ）
-"""
-ボードの状態。公開するかしないかだけを表し、名前・レイアウト・既定のルールはどの状態でも変えられる。削除できるのは準備中だけ。
-使用不可は新しい対戦に使わない
-"""
-enum BoardStatus {
-  "準備中（登録したときの状態）"
-  DRAFT
-  "公開中"
-  PUBLISHED
-  "使用不可"
-  RETIRED
 }
 
 """
@@ -257,7 +244,7 @@ type BoardTilePair {
   b: BoardPosition!
 }
 
-"名前が、ほかのボードですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
+"名前が、ほかのボードですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
 type BoardNameAlreadyInUseError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
@@ -275,14 +262,8 @@ type BoardDeletedError {
   message: String!
 }
 
-"準備中のボードを使用不可にしようとした（準備中から移れるのは公開中だけ）"
-type InvalidBoardStatusTransitionError {
-  "開発者向けの説明（画面にそのまま出す文言ではない）"
-  message: String!
-}
-
-"準備中でないボードを削除しようとした（準備中のものだけ消せる）"
-type BoardNotDraftError {
+"公開したことのあるボードを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）"
+type BoardAlreadyPublishedError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
 }
@@ -293,13 +274,13 @@ type BoardNotDraftError {
 公開の条件を満たさない理由（BaseCountProblem・NoCheckpointProblem・UnreachableTilesProblem・UnpairedTilesProblem）。理由は __typename で見分け、
 座標を持つ理由は断片（... on BaseCountProblem 等）で取る
 """
-interface BoardPublishProblem {
+interface BoardPublishProblem implements PublishProblem {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
 }
 
 "拠点がちょうど 1 つでない（公開するボードの拠点はちょうど 1 つ）"
-type BaseCountProblem implements BoardPublishProblem {
+type BaseCountProblem implements BoardPublishProblem & PublishProblem {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
   "置いてある拠点の座標（行 → 列の順。拠点が無ければ空）"
@@ -307,14 +288,14 @@ type BaseCountProblem implements BoardPublishProblem {
 }
 
 "チェックポイントが 1 つも無い（公開するボードのチェックポイントは 1 つ以上）"
-type NoCheckpointProblem implements BoardPublishProblem {
+type NoCheckpointProblem implements BoardPublishProblem & PublishProblem {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
 }
 
 # 拠点が 0 個・2 個以上のときは、どこから行けるかが決まらないので、この理由は出さない
 "拠点からつながりと対をたどって行けないマスがある（拠点がちょうど 1 つのときだけ判定する。対の 2 マスは隣どうしと同じに道として数える）"
-type UnreachableTilesProblem implements BoardPublishProblem {
+type UnreachableTilesProblem implements BoardPublishProblem & PublishProblem {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
   "行けないマスの座標（行 → 列の順）"
@@ -322,19 +303,28 @@ type UnreachableTilesProblem implements BoardPublishProblem {
 }
 
 "対の相手のいない転送円・橋がある（公開するボードのすべての転送円・橋に、対の相手がいる）。拠点の数によらず判定する"
-type UnpairedTilesProblem implements BoardPublishProblem {
+type UnpairedTilesProblem implements BoardPublishProblem & PublishProblem {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
   "相手のいない転送円・橋の座標（行 → 列の順）"
   positions: [BoardPosition!]!
 }
 
+# 範囲はルール（studio_rule）で変わり、ボードを変えなくても当たることがあるので、Board.publishProblems には入れず、公開を断ったときだけ返す
+"幅・高さが、選べる範囲（Board.sizeRange）の外"
+type BoardSizeOutOfRangeProblem implements BoardPublishProblem & PublishProblem {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
 "ボードの一覧の絞り込み"
 input BoardFilter {
   "名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）"
   nameContains: String
-  "状態（指定が無ければすべて。空のリストは入力の誤り）"
-  statuses: [BoardStatus!]
+  "使用可否（指定が無ければすべて。空のリストは入力の誤り）"
+  availabilities: [Availability!]
+  "公開の状態（指定が無ければすべて。空のリストは入力の誤り）"
+  publications: [Publication!]
 }
 
 # Relay の決まりの名前は BoardConnection だが、マスどうしのつながり（BoardConnection）と重なるため、一覧のほうを複数形にする
@@ -413,7 +403,7 @@ input RegisterBoardInput {
 }
 
 # 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
-"ボードを登録した（準備中。四角形の 8×8（範囲の外なら範囲に収めた値）で、マスもつながりも無い）"
+"ボードを登録した（使用可・未公開。四角形の 8×8（範囲の外なら範囲に収めた値）で、マスもつながりも無い）"
 type RegisterBoardSuccess {
   "登録したボードの公開用の ID"
   id: UUID!
@@ -442,7 +432,7 @@ type RenameBoardSuccess {
   revision: BigInt!
 }
 
-"ボードの名前の変更の結果（状態によらず変えられる）"
+"ボードの名前の変更の結果"
 union RenameBoardResult =
     RenameBoardSuccess
   | ValidationErrors
@@ -551,7 +541,7 @@ type ChangeBoardLayoutSuccess {
 # connections.N（隣どうしでないは FieldNotAdjacent、同じつながりは FieldDuplicated）、
 # pairs.N.a・pairs.N.b（端にマスが無いは FieldNotFound、転送円でも橋でもないは FieldNotPairable、すでに別の対に入っているは FieldDuplicated）、
 # pairs.N（転送円と橋を組むは FieldPairKindMismatch、自分自身と組むは FieldPairedWithSelf、同じ対は FieldDuplicated）。N は入力の何番目か（0 始まり）
-"ボードのレイアウトの変更の結果（状態によらず変えられる。どれか 1 つでも誤りがあれば、何も変えない）"
+"ボードのレイアウトの変更の結果（どれか 1 つでも誤りがあれば、何も変えない）"
 union ChangeBoardLayoutResult =
     ChangeBoardLayoutSuccess
   | ValidationErrors
@@ -597,7 +587,7 @@ type ChangeBoardDefaultRulesSuccess {
 # 入力の誤りの項目: targetMagic（FieldTooSmall。開始時の魔力以下なら FieldNotGreaterThan で相手は startingMagic）、
 # startingMagic・lapBonus・checkpointBonus・roundLimit・diceMin・baseLandValue・lapBonusPerTerritory（FieldTooSmall）、diceMax（最小以下なら FieldNotGreaterThan で相手は diceMin。
 # 最大と最小が同じだと毎回同じ数だけ進み、サイコロを振る意味が無くなるため、等しいのも誤り）。上限は持たない
-"ボードの既定のルールの変更の結果（状態によらず変えられる。どれか 1 つでも誤りがあれば、何も変えない）"
+"ボードの既定のルールの変更の結果（どれか 1 つでも誤りがあれば、何も変えない）"
 union ChangeBoardDefaultRulesResult =
     ChangeBoardDefaultRulesSuccess
   | ValidationErrors
@@ -620,98 +610,70 @@ type DeleteBoardSuccess {
   id: UUID!
 }
 
-"ボードの削除の結果（準備中のものだけ消せる）"
+"ボードの削除の結果（未公開のものだけ消せる）"
 union DeleteBoardResult =
     DeleteBoardSuccess
   | BoardNotFoundError
   | BoardDeletedError
-  | BoardNotDraftError
+  | BoardAlreadyPublishedError
   | RevisionConflictError
   | ForbiddenError
 
-"ボードを公開する入力"
-input PublishBoardInput {
+"ボードの使用可否を変える入力"
+input ChangeBoardAvailabilityInput {
   "ボードの公開用の ID"
   id: UUID!
   "画面が見ていたボードの revision"
   revision: BigInt!
+  "変えた後の使用可否"
+  availability: Availability!
 }
 
-"ボードを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
-type PublishBoardSuccess {
-  "公開したボードの公開用の ID"
+"ボードの使用可否を変えた（同じ値なら何も変えず、revision も進まない）"
+type ChangeBoardAvailabilitySuccess {
+  "変えたボードの公開用の ID"
   id: UUID!
-  "公開したボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  "変えたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
   revision: BigInt!
 }
 
-"ボードの公開の結果（準備中・使用不可から公開中にできる。レイアウトが公開の条件を満たすかは確かめない）"
-union PublishBoardResult =
-    PublishBoardSuccess
+"ボードの使用可否の変更の結果（どのマスタから参照されていても変えられる）"
+union ChangeBoardAvailabilityResult =
+    ChangeBoardAvailabilitySuccess
   | BoardNotFoundError
   | BoardDeletedError
-  | RevisionConflictError
-  | ForbiddenError
-
-"ボードを使用不可にする入力"
-input RetireBoardInput {
-  "ボードの公開用の ID"
-  id: UUID!
-  "画面が見ていたボードの revision"
-  revision: BigInt!
-}
-
-"ボードを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）"
-type RetireBoardSuccess {
-  "使用不可にしたボードの公開用の ID"
-  id: UUID!
-  "使用不可にしたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: BigInt!
-}
-
-"ボードの使用不可の結果"
-union RetireBoardResult =
-    RetireBoardSuccess
-  | BoardNotFoundError
-  | BoardDeletedError
-  | InvalidBoardStatusTransitionError
   | RevisionConflictError
   | ForbiddenError
 
 extend type Mutation {
-  "ボードを登録する（準備中。紐づいたオペレーターだけ）"
+  "ボードを登録する（使用可・未公開。紐づいたオペレーターだけ）"
   registerBoard(
     "登録するボード"
     input: RegisterBoardInput!
   ): RegisterBoardResult!
-  "ボードの名前を変える（状態によらず。紐づいたオペレーターだけ）"
+  "ボードの名前を変える（紐づいたオペレーターだけ）"
   renameBoard(
     "変える内容"
     input: RenameBoardInput!
   ): RenameBoardResult!
-  "ボードのレイアウト（大きさ・マス・つながり・対）を変える（状態によらず。紐づいたオペレーターだけ）"
+  "ボードのレイアウト（大きさ・マス・つながり・対）を変える（紐づいたオペレーターだけ）"
   changeBoardLayout(
     "変える内容"
     input: ChangeBoardLayoutInput!
   ): ChangeBoardLayoutResult!
-  "ボードの既定のルールを変える（状態によらず。紐づいたオペレーターだけ）"
+  "ボードの既定のルールを変える（紐づいたオペレーターだけ）"
   changeBoardDefaultRules(
     "変える内容"
     input: ChangeBoardDefaultRulesInput!
   ): ChangeBoardDefaultRulesResult!
-  "ボードを削除する（準備中のものだけ。紐づいたオペレーターだけ）"
+  "ボードを削除する（未公開のものだけ。紐づいたオペレーターだけ）"
   deleteBoard(
     "削除するボード"
     input: DeleteBoardInput!
   ): DeleteBoardResult!
-  "ボードを公開中にする（紐づいたオペレーターだけ）"
-  publishBoard(
-    "公開するボード"
-    input: PublishBoardInput!
-  ): PublishBoardResult!
-  "ボードを使用不可にする（紐づいたオペレーターだけ）"
-  retireBoard(
-    "使用不可にするボード"
-    input: RetireBoardInput!
-  ): RetireBoardResult!
+  "ボードの使用可否を変える（紐づいたオペレーターだけ）"
+  changeBoardAvailability(
+    "変える内容"
+    input: ChangeBoardAvailabilityInput!
+  ): ChangeBoardAvailabilityResult!
 }

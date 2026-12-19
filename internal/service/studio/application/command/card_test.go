@@ -12,6 +12,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
@@ -92,8 +93,8 @@ func TestCardHandler_RejectsWithoutOperator(t *testing.T) {
 	require.ErrorIs(t, publishErr, command.ErrNotOperator)
 }
 
-// revision は保存した最後のイベントの位置で、書くたびに大きくなり、変わらない操作では進まない
-func TestCardHandler_PublishAndRetireAdvanceTheRevision(t *testing.T) {
+// revision は保存した最後のイベントの位置。公開は中身が同じでも Snapshot を出すので進み、同じ使用可否への変更では進まない
+func TestCardHandler_PublishAndAvailabilityAdvanceTheRevision(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	handler, store := newCardHandler(t, ctx)
 	registered, err := handler.RegisterCreature(ctx, uniqueCardName())
@@ -104,15 +105,17 @@ func TestCardHandler_PublishAndRetireAdvanceTheRevision(t *testing.T) {
 	publishedPosition := loadCardPosition(t, ctx, store, registered.ID)
 	again, err := handler.Publish(ctx, registered.ID, published.Revision)
 	require.NoError(t, err)
-	retired, err := handler.Retire(ctx, registered.ID, again.Revision)
+	unavailable, err := handler.ChangeAvailability(ctx, registered.ID, again.Revision, "unavailable")
+	require.NoError(t, err)
+	same, err := handler.ChangeAvailability(ctx, registered.ID, unavailable.Revision, "unavailable")
 	require.NoError(t, err)
 
 	require.Equal(t, command.ChangedCard{ID: registered.ID, Revision: publishedPosition}, published)
 	require.Greater(t, published.Revision, registered.Revision)
-	require.Equal(t, published, again)
-	require.Equal(t, loadCardPosition(t, ctx, store, registered.ID), retired.Revision)
-	require.Greater(t, retired.Revision, published.Revision)
-	require.Equal(t, card.StatusRetired, loadCardStatus(t, ctx, store, registered.ID))
+	require.Greater(t, again.Revision, published.Revision)
+	require.Greater(t, unavailable.Revision, again.Revision)
+	require.Equal(t, unavailable, same)
+	require.Equal(t, master.PublishReference{Published: true}, loadCardReference(t, ctx, store, registered.ID))
 }
 
 // 変わらない操作でも、画面が見ていた revision が古ければ知らせる
@@ -359,12 +362,12 @@ func TestCardHandler_RejectsUnknownCard(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	handler, _ := newCardHandler(t, ctx)
 
-	_, err := handler.Retire(ctx, uuid.New(), 1)
+	_, err := handler.ChangeAvailability(ctx, uuid.New(), 1, "unavailable")
 
 	require.ErrorIs(t, err, command.ErrCardNotFound)
 }
 
-// 種類だけの操作を違う種類のカードにすると、見つからない扱いにする（準備中でなくても、準備中でないことは伝えない）
+// 種類だけの操作を違う種類のカードにすると、見つからない扱いにする
 func TestCardHandler_RejectsOtherKindAsNotFound(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	handler, _ := newCardHandler(t, ctx)
@@ -386,40 +389,40 @@ func TestCardHandler_RejectsOtherKindAsNotFound(t *testing.T) {
 	require.ErrorIs(t, notSpell, command.ErrCardNotFound)
 }
 
-func TestCardHandler_RejectsRetiringDraft(t *testing.T) {
+func TestCardHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	handler, _ := newCardHandler(t, ctx)
-	draft, err := handler.RegisterCreature(ctx, uniqueCardName())
-	require.NoError(t, err)
 
-	_, retireDraft := handler.Retire(ctx, draft.ID, draft.Revision)
+	_, err := handler.ChangeAvailability(ctx, uuid.New(), 1, "retired")
 
-	require.ErrorIs(t, retireDraft, command.ErrInvalidCardStatusTransition)
+	require.Equal(t, input.Errors{&input.InvalidFormat{Field: "availability"}}, err)
 }
 
-// 効果の無いスペルも公開でき、公開した後に効果を外せる（効果が要るかは使うときに確かめる。2026-12-11 オーナー。core#223）
-func TestCardHandler_PublishesSpellWithoutEffectAndRemovesTheEffectAfterPublishing(t *testing.T) {
+// 効果は公開した後にも外せるが、使用可のまま効果の無いスペルは公開できない。使用不可なら確かめずに公開できる
+func TestCardHandler_PublishRequiresTheEffectOfAnAvailableSpell(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	handler, store := newCardHandler(t, ctx)
 	spell, err := handler.RegisterSpell(ctx, uniqueCardName())
 	require.NoError(t, err)
 	effective, err := handler.ChangeSpellEffect(ctx, spell.ID, spell.Revision, command.SpellEffect{DrawCards: &command.SpellDrawCards{Count: 1}})
 	require.NoError(t, err)
-	other, err := handler.RegisterSpell(ctx, uniqueCardName())
+	published, err := handler.Publish(ctx, spell.ID, effective.Revision)
 	require.NoError(t, err)
 
-	_, publishWithoutEffect := handler.Publish(ctx, other.ID, other.Revision)
-	published, publishErr := handler.Publish(ctx, effective.ID, effective.Revision)
-	require.NoError(t, publishErr)
-	_, removeErr := handler.ChangeSpellEffect(ctx, spell.ID, published.Revision, command.SpellEffect{})
+	removed, err := handler.ChangeSpellEffect(ctx, spell.ID, published.Revision, command.SpellEffect{})
+	require.NoError(t, err)
+	_, refused := handler.Publish(ctx, spell.ID, removed.Revision)
+	unavailable, err := handler.ChangeAvailability(ctx, spell.ID, removed.Revision, "unavailable")
+	require.NoError(t, err)
+	_, publishErr := handler.Publish(ctx, spell.ID, unavailable.Revision)
 
-	require.NoError(t, publishWithoutEffect)
-	require.NoError(t, removeErr)
-	require.Equal(t, card.StatusPublished, loadCardStatus(t, ctx, store, other.ID))
+	requireNotPublishable(t, refused, command.SpellEffectMissing{})
+	require.NoError(t, publishErr)
+	require.Equal(t, master.PublishReference{Published: true}, loadCardReference(t, ctx, store, spell.ID))
 }
 
-// 公開・使用不可は性能のタグを読まないので、性能の変更で画面の revision を古くしない
-func TestCardHandler_SpecChangeDoesNotStaleLifecycleOperations(t *testing.T) {
+// 公開は今の姿をまるごと出すので、画面が見た後に性能が変わっていれば断る。使用可否の変更は性能を見ないので通る
+func TestCardHandler_SpecChangeStalesPublishButNotAvailability(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	handler, _ := newCardHandler(t, ctx)
 	registered, err := handler.RegisterItem(ctx, uniqueCardName())
@@ -427,26 +430,30 @@ func TestCardHandler_SpecChangeDoesNotStaleLifecycleOperations(t *testing.T) {
 
 	_, changeErr := handler.ChangeCost(ctx, registered.ID, registered.Revision, 30)
 	_, publishErr := handler.Publish(ctx, registered.ID, registered.Revision)
+	_, availabilityErr := handler.ChangeAvailability(ctx, registered.ID, registered.Revision, "unavailable")
 
 	require.NoError(t, changeErr)
-	require.NoError(t, publishErr)
+	require.ErrorIs(t, publishErr, command.ErrRevisionConflict)
+	require.NoError(t, availabilityErr)
 }
 
-// 性能の変更は自分のライフサイクルのタグも revision と比べるので、公開の後の古い revision では断る
-func TestCardHandler_LifecycleChangeStalesSpecChanges(t *testing.T) {
+// 公開・使用可否は性能を変えないので、その前に見た revision のままでも性能を変えられる
+func TestCardHandler_PublishAndAvailabilityDoNotStaleSpecChanges(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	handler, _ := newCardHandler(t, ctx)
 	registered, err := handler.RegisterItem(ctx, uniqueCardName())
 	require.NoError(t, err)
 
 	_, publishErr := handler.Publish(ctx, registered.ID, registered.Revision)
+	_, availabilityErr := handler.ChangeAvailability(ctx, registered.ID, registered.Revision, "unavailable")
 	_, changeErr := handler.ChangeCost(ctx, registered.ID, registered.Revision, 30)
 
 	require.NoError(t, publishErr)
-	require.ErrorIs(t, changeErr, command.ErrRevisionConflict)
+	require.NoError(t, availabilityErr)
+	require.NoError(t, changeErr)
 }
 
-// 性能はどの状態でも変えられる（公開した後に直せるようにする。core#223）
+// 性能は公開・使用可否によらず変えられる（公開した後に直せるようにする。core#223）
 func TestCardHandler_ChangesSpecOfPublishedCard(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	handler, _ := newCardHandler(t, ctx)
@@ -660,19 +667,17 @@ func loadCardState[S any](t *testing.T, ctx context.Context, store domain.EventS
 	return state
 }
 
-func loadCardStatus(t *testing.T, ctx context.Context, store domain.EventStore, publicID uuid.UUID) card.Status {
+func loadCardReference(t *testing.T, ctx context.Context, store domain.EventStore, publicID uuid.UUID) master.PublishReference {
 	t.Helper()
-	state := loadCardState(t, ctx, store, card.PublishCommand{CardID: resolveCardID(t, ctx, publicID)})
-	registered, ok := state.Lifecycle.(card.Registered)
-	require.True(t, ok)
-	return registered.Status
+	cardID := resolveCardID(t, ctx, publicID)
+	return loadPublishReference(t, ctx, store, cardID, card.PublishReferenceTags, card.EvolvePublishReference)
 }
 
-// 画面の revision になる、性能・ライフサイクルの状態のタグの最後のイベントの位置
+// 画面の revision になる、このカードのどれかのタグの最後のイベントの位置
 func loadCardPosition(t *testing.T, ctx context.Context, store domain.EventStore, publicID uuid.UUID) int64 {
 	t.Helper()
 	cardID := resolveCardID(t, ctx, publicID)
-	loaded, err := store.Load(ctx, card.SpecTag(cardID), card.LifecycleTag(cardID))
+	loaded, err := store.Load(ctx, append(card.PublishReferenceTags(cardID), card.SpecTag(cardID), card.NameOwnerTag(cardID))...)
 	require.NoError(t, err)
 	require.NotEmpty(t, loaded)
 	return loaded[len(loaded)-1].Position

@@ -28,8 +28,10 @@ type StarterSet struct {
 	StarterSetID string `boil:"starter_set_id" json:"starter_set_id" toml:"starter_set_id" yaml:"starter_set_id"`
 	// 比べ方をそろえた名前。並べ替えと名前の部分一致に使う。名前の登録を当てる前は空
 	SortName string `boil:"sort_name" json:"sort_name" toml:"sort_name" yaml:"sort_name"`
-	// スターターセットの状態。draft は準備中、published は公開中、retired は使用不可
-	Status string `boil:"status" json:"status" toml:"status" yaml:"status"`
+	// スターターセットの使用可否。available は使用可、unavailable は使用不可
+	Availability string `boil:"availability" json:"availability" toml:"availability" yaml:"availability"`
+	// スターターセットの公開の状態。unpublished は未公開、published は公開済み、changed は最後の公開より後に変更あり
+	Publication string `boil:"publication" json:"publication" toml:"publication" yaml:"publication"`
 	// 表示に使う値。項目と形は studio の readmodel.StarterSetMetadata の json のタグが決める
 	Metadata types.JSON `boil:"metadata" json:"metadata" toml:"metadata" yaml:"metadata"`
 
@@ -40,24 +42,28 @@ type StarterSet struct {
 var StarterSetColumns = struct {
 	StarterSetID string
 	SortName     string
-	Status       string
+	Availability string
+	Publication  string
 	Metadata     string
 }{
 	StarterSetID: "starter_set_id",
 	SortName:     "sort_name",
-	Status:       "status",
+	Availability: "availability",
+	Publication:  "publication",
 	Metadata:     "metadata",
 }
 
 var StarterSetTableColumns = struct {
 	StarterSetID string
 	SortName     string
-	Status       string
+	Availability string
+	Publication  string
 	Metadata     string
 }{
 	StarterSetID: "starter_sets.starter_set_id",
 	SortName:     "starter_sets.sort_name",
-	Status:       "starter_sets.status",
+	Availability: "starter_sets.availability",
+	Publication:  "starter_sets.publication",
 	Metadata:     "starter_sets.metadata",
 }
 
@@ -66,12 +72,14 @@ var StarterSetTableColumns = struct {
 var StarterSetWhere = struct {
 	StarterSetID whereHelperstring
 	SortName     whereHelperstring
-	Status       whereHelperstring
+	Availability whereHelperstring
+	Publication  whereHelperstring
 	Metadata     whereHelpertypes_JSON
 }{
 	StarterSetID: whereHelperstring{field: "\"starter_sets\".\"starter_set_id\""},
 	SortName:     whereHelperstring{field: "\"starter_sets\".\"sort_name\""},
-	Status:       whereHelperstring{field: "\"starter_sets\".\"status\""},
+	Availability: whereHelperstring{field: "\"starter_sets\".\"availability\""},
+	Publication:  whereHelperstring{field: "\"starter_sets\".\"publication\""},
 	Metadata:     whereHelpertypes_JSON{field: "\"starter_sets\".\"metadata\""},
 }
 
@@ -92,8 +100,8 @@ func (*starterSetR) NewStruct() *starterSetR {
 type starterSetL struct{}
 
 var (
-	starterSetAllColumns            = []string{"starter_set_id", "sort_name", "status", "metadata"}
-	starterSetColumnsWithoutDefault = []string{"starter_set_id", "sort_name", "status", "metadata"}
+	starterSetAllColumns            = []string{"starter_set_id", "sort_name", "availability", "publication", "metadata"}
+	starterSetColumnsWithoutDefault = []string{"starter_set_id", "sort_name", "availability", "publication", "metadata"}
 	starterSetColumnsWithDefault    = []string{}
 	starterSetPrimaryKeyColumns     = []string{"starter_set_id"}
 	starterSetGeneratedColumns      = []string{}

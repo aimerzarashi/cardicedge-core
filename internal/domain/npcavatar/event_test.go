@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 )
 
@@ -14,7 +15,7 @@ import (
 func TestEvents_PayloadRoundTrips(t *testing.T) {
 	f := newFixture(t)
 	draft := f.draft(t)
-	published := f.published(t)
+	publishable := f.publishable(t)
 	withDecks := then(draft, publishedDecks(t, 1, 2))
 	withMindsets := then(draft, publishedMindsets(t, 1, 2))
 	assignedDecks := then(withDecks, f.setDecks(t, f.setDecksCommand(t, 1), withDecks...))
@@ -25,8 +26,8 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 		f.setDecks(t, f.setDecksCommand(t, 2), assignedDecks...),
 		f.setMindsets(t, f.setMindsetsCommand(t, 1), withMindsets...),
 		f.setMindsets(t, f.setMindsetsCommand(t, 2), assignedMindsets...),
-		f.publish(t, draft...),
-		f.retire(t, published...),
+		f.publish(t, publishable...),
+		f.changeAvailability(t, master.AvailabilityUnavailable, draft...),
 		f.rename(t, "森の番人", draft...),
 		f.delete(t, draft...),
 	)

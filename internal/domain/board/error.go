@@ -15,7 +15,6 @@ var (
 	ErrBoardDeleted    = errors.New("board: deleted")
 	ErrNameEmpty       = errors.New("board: name is empty")
 	ErrNameTooLong     = errors.New("board: name is too long")
-	ErrStatusUnknown   = errors.New("board: unknown status")
 	ErrTileKindUnknown = errors.New("board: unknown tile kind")
 	// 幅・高さが studio_rules の範囲の外
 	ErrSizeOutOfRange = errors.New("board: size is out of range")
@@ -35,12 +34,12 @@ var (
 	ErrDiceMaxNotGreaterThanDiceMin           = errors.New("board: dice max is not greater than dice min")
 	ErrBaseLandValueTooSmall                  = errors.New("board: base land value is too small")
 	ErrLapBonusPerTerritoryTooSmall           = errors.New("board: lap bonus per territory is too small")
-	// 準備中のボードを使用不可にしようとした
-	ErrInvalidStatusTransition = errors.New("board: invalid status transition")
-	// 準備中でないボードを削除しようとした
-	ErrNotDraft = errors.New("board: not draft")
+	// 公開したことがあるボードを削除しようとした
+	ErrAlreadyPublished = errors.New("board: already published")
 	// レイアウトの決まり（ValidateLayout）を守っていない。違反の一覧は *InvalidLayoutError
 	ErrInvalidLayout = errors.New("board: invalid layout")
+	// 使用可で公開するときの確かめを満たしていない。理由の一覧は *NotPublishableError
+	ErrNotPublishable = errors.New("board: not publishable")
 )
 
 type InvalidLayoutError struct {
@@ -53,4 +52,17 @@ func (e *InvalidLayoutError) Error() string {
 
 func (e *InvalidLayoutError) Is(target error) bool {
 	return target == ErrInvalidLayout
+}
+
+// 理由は 1 つ目で止めずにすべて持つ（画面で 1 つ直すたびに次の理由が出ないように）
+type NotPublishableError struct {
+	Problems []PublishProblem
+}
+
+func (e *NotPublishableError) Error() string {
+	return ErrNotPublishable.Error()
+}
+
+func (e *NotPublishableError) Unwrap() error {
+	return ErrNotPublishable
 }

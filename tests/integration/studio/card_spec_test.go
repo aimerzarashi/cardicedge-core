@@ -126,7 +126,7 @@ func TestChangeCardCost_ReturnsFieldTooSmallForNegative(t *testing.T) {
 const cardQuery = `query ($id: UUID!) {
 	card(id: $id) {
 		__typename
-		... on Card { id name status cost rarity revision }
+		... on Card { id name availability publication cost rarity revision }
 	}
 }`
 
@@ -142,7 +142,7 @@ func TestCard_ReturnsCardOfAnyKindAfterProjected(t *testing.T) {
 			got, err := client.TryData(t.Context(), token, cardQuery, map[string]any{"id": card["id"]}, "card")
 			if assert.NoError(c, err) {
 				assert.Equal(c, map[string]any{
-					"__typename": typenames[kind], "id": card["id"], "name": card["name"], "status": "DRAFT",
+					"__typename": typenames[kind], "id": card["id"], "name": card["name"], "availability": "AVAILABLE", "publication": "UNPUBLISHED",
 					"cost": float64(25), "rarity": "NORMAL", "revision": changed["revision"],
 				}, got)
 			}
@@ -390,7 +390,7 @@ func TestChangeCreatureElementsAndStats_ReturnResultTypePerReason(t *testing.T) 
 	id := testhelper.UniqueID(t)
 	card := registerCreature(t, token, "ドラゴン-"+id)["creature"].(map[string]any)
 	item := registerItem(t, token, "ポーション-"+id)["item"].(map[string]any)
-	// 性能の変更で古くする（公開はライフサイクルの状態の境界なので、性能の revision を古くしない）
+	// 性能の変更で古くする（公開は性能を変えないので、性能の revision を古くしない）
 	stale := registerCreature(t, token, "ウルフ-"+id)["creature"].(map[string]any)
 	require.Equal(t, "ChangeCardCostSuccess", changeCardCost(t, token, stale["id"], stale["revision"], 20)["__typename"])
 	notOperator := key.Sign(t, idptest.ValidClaims("not-operator"))
@@ -500,7 +500,7 @@ const itemEffectsQuery = `query ($id: UUID!) {
 }`
 
 // 変えた分類と効果が登録の結果の既定の値を置き換え、カードの詳細で読める
-func TestItem_CategoryAndEffectsCanBeChangedWhileDraft(t *testing.T) {
+func TestItem_CategoryAndEffectsCanBeChanged(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
@@ -563,20 +563,20 @@ func TestItem_CategoryAndEffectsAreRejectedForOtherThanAnItem(t *testing.T) {
 	require.Equal(t, "CardNotFoundError", notAnItem["__typename"])
 }
 
-// 性能はどの状態でも変えられる（公開した後に直せるようにする。core#223）
-func TestChangeCardSpec_AcceptsPublishedAndRetiredCards(t *testing.T) {
+// 性能は公開した後も使用不可でも変えられ、公開したものは変更ありになる
+func TestChangeCardSpec_AcceptsPublishedAndUnavailableCards(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
 	creature := registerPublishedCreature(t, token, "ドラゴン-"+id)
 	item := registerItem(t, token, "かぶと-"+id)["item"].(map[string]any)
-	retired := retireCard(t, token, item["id"], publishCard(t, token, item["id"], item["revision"])["revision"])
-	require.Equal(t, "RetireCardSuccess", retired["__typename"])
+	unavailable := changeCardAvailability(t, token, requirePublished(t, token, "CARD", item), "UNAVAILABLE")
+	require.Equal(t, "ChangeCardAvailabilitySuccess", unavailable["__typename"])
 
 	cost := changeCardCost(t, token, creature["id"], creature["revision"], 30)
 	elements := client.Data(t, token, changeCreatureElementsMutation, map[string]any{"input": map[string]any{"id": creature["id"], "revision": cost["revision"], "elements": []string{"FIRE"}}}, "changeCreatureElements")
 	stats := client.Data(t, token, changeCreatureStatsMutation, map[string]any{"input": map[string]any{"id": creature["id"], "revision": elements["revision"], "attack": 30, "hitPoints": 50}}, "changeCreatureStats")
-	category := client.Data(t, token, changeItemCategoryMutation, map[string]any{"input": map[string]any{"id": item["id"], "revision": retired["revision"], "category": "ARMOR"}}, "changeItemCategory")
+	category := client.Data(t, token, changeItemCategoryMutation, map[string]any{"input": map[string]any{"id": item["id"], "revision": unavailable["revision"], "category": "ARMOR"}}, "changeItemCategory")
 
 	require.Equal(t, "ChangeCardCostSuccess", cost["__typename"])
 	require.Equal(t, "ChangeCreatureElementsSuccess", elements["__typename"])
@@ -585,7 +585,7 @@ func TestChangeCardSpec_AcceptsPublishedAndRetiredCards(t *testing.T) {
 	testhelper.Eventually(t, func(c *assert.CollectT) {
 		got, err := client.TryData(t.Context(), token, cardQuery, map[string]any{"id": creature["id"]}, "card")
 		if assert.NoError(c, err) {
-			assert.Equal(c, "PUBLISHED", got["status"])
+			assert.Equal(c, "CHANGED", got["publication"])
 			assert.EqualValues(c, 30, got["cost"])
 			assert.Equal(c, stats["revision"], got["revision"])
 		}
@@ -638,15 +638,15 @@ func TestChangeSpellEffect_ReturnsResultTypePerReason(t *testing.T) {
 	require.Equal(t, "CardNotFoundError", notASpell["__typename"])
 }
 
-// 公開中のスペルも効果を外せる（効果が要るかは使うときに確かめる。2026-12-11 オーナー。core#223）
+// 公開したスペルも効果を外せる（効果が要るかは次に公開するときに確かめる）
 func TestChangeSpellEffect_RemovesTheEffectOfAPublishedSpell(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	spell := registerSpell(t, token, "フライ-"+testhelper.UniqueID(t))["spell"].(map[string]any)
 	effective := changeSpellEffect(t, token, spell["id"], spell["revision"], map[string]any{"multipleDice": map[string]any{"count": 2, "turns": 1}})
-	publishedRevision := publishCard(t, token, spell["id"], effective["revision"])["revision"]
+	published := requirePublished(t, token, "CARD", effective)
 
-	cleared := changeSpellEffect(t, token, spell["id"], publishedRevision, nil)
+	cleared := changeSpellEffect(t, token, spell["id"], published["revision"], nil)
 
 	require.Equal(t, "ChangeSpellEffectSuccess", cleared["__typename"])
 }
@@ -678,14 +678,4 @@ func TestChangeSpellEffect_ReturnsEachKindAfterProjected(t *testing.T) {
 			assert.Equal(c, map[string]any{"effect": map[string]any{"__typename": "FixedDiceSpellEffect", "value": float64(6), "turns": float64(1)}}, gotHolyWord)
 		}
 	})
-}
-
-func TestPublishCard_PublishesASpellWithoutEffect(t *testing.T) {
-	t.Parallel()
-	token := operators.Token(t)
-	spell := registerSpell(t, token, "マジックボルト-"+testhelper.UniqueID(t))["spell"].(map[string]any)
-
-	result := client.Data(t, token, `mutation ($input: PublishCardInput!) { publishCard(input: $input) { __typename } }`, map[string]any{"input": map[string]any{"id": spell["id"], "revision": spell["revision"]}}, "publishCard")
-
-	require.Equal(t, "PublishCardSuccess", result["__typename"])
 }

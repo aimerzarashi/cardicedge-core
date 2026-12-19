@@ -61,7 +61,7 @@ func evolveDefaultRules(boardID ID, events []domain.RecordedEvent) (DefaultRules
 
 // 状態を見ない理由は ChangeLayoutCommand と同じ。同じ値ならイベントを作らない（画面の revision を古くしないため）
 func (c ChangeDefaultRulesCommand) Decide(state ChangeDefaultRulesState, now time.Time) ([]domain.Event, error) {
-	if _, err := requireRegistered(state.Lifecycle); err != nil {
+	if err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
 	}
 	if state.DefaultRules == c.DefaultRules {

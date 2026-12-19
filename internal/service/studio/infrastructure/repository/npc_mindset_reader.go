@@ -41,17 +41,16 @@ func (r *NPCMindsetReader) List(ctx context.Context, condition query.ListNPCMind
 	if condition.After != nil {
 		where = append(where, fmt.Sprintf("(sort_name, npc_mindset_id) > (%s, %s)", arg(condition.After.SortName), arg(condition.After.NPCMindsetID)))
 	}
-	if len(condition.Statuses) > 0 {
-		statuses := make([]string, len(condition.Statuses))
-		for i, status := range condition.Statuses {
-			statuses[i] = string(status)
-		}
-		where = append(where, fmt.Sprintf("status = ANY(%s)", arg(pq.Array(statuses))))
+	if len(condition.Availabilities) > 0 {
+		where = append(where, fmt.Sprintf("availability = ANY(%s)", arg(pq.Array(condition.Availabilities))))
+	}
+	if len(condition.Publications) > 0 {
+		where = append(where, fmt.Sprintf("publication = ANY(%s)", arg(pq.Array(condition.Publications))))
 	}
 	if condition.NameContains != "" {
 		where = append(where, fmt.Sprintf(`sort_name LIKE '%%' || %s || '%%' ESCAPE '\'`, arg(likeEscaper.Replace(condition.NameContains))))
 	}
-	statement := "SELECT npc_mindset_id, sort_name, status, metadata FROM npc_mindsets"
+	statement := "SELECT npc_mindset_id, sort_name, availability, publication, metadata FROM npc_mindsets"
 	if len(where) > 0 {
 		statement += " WHERE " + strings.Join(where, " AND ")
 	}
@@ -65,7 +64,7 @@ func (r *NPCMindsetReader) List(ctx context.Context, condition query.ListNPCMind
 	var result []query.NPCMindsetListRow
 	for rows.Next() {
 		var row models.NPCMindset
-		if err := rows.Scan(&row.NPCMindsetID, &row.SortName, &row.Status, &row.Metadata); err != nil {
+		if err := rows.Scan(&row.NPCMindsetID, &row.SortName, &row.Availability, &row.Publication, &row.Metadata); err != nil {
 			return nil, err
 		}
 		npcMindset, err := toNPCMindset(&row)
@@ -94,13 +93,17 @@ func (r *NPCMindsetReader) Get(ctx context.Context, id uuid.UUID) (query.NPCMind
 	return toNPCMindset(row)
 }
 
-// 状態は列から読む（絞り込みに使う値と表示する値を同じにするため）
+// 使用可否と公開の状態は列から読む（絞り込みに使う値と表示する値を同じにするため）
 func toNPCMindset(row *models.NPCMindset) (query.NPCMindset, error) {
 	var metadata readmodel.NPCMindsetMetadata
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return query.NPCMindset{}, fmt.Errorf("npc_mindsets.metadata of %s: %w", row.NPCMindsetID, err)
 	}
-	status, err := readmodel.NewNPCMindsetStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return query.NPCMindset{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return query.NPCMindset{}, err
 	}
@@ -122,7 +125,7 @@ func toNPCMindset(row *models.NPCMindset) (query.NPCMindset, error) {
 		criterionWeights = append(criterionWeights, query.NPCMindsetCriterionWeight{Criterion: string(criterion), Weight: weight})
 	}
 	return query.NPCMindset{
-		ID: metadata.ID, Name: metadata.Name, Status: status, ActionWeights: actionWeights, CriterionWeights: criterionWeights,
+		ID: metadata.ID, Name: metadata.Name, Availability: availability, Publication: publication, ActionWeights: actionWeights, CriterionWeights: criterionWeights,
 		Revision: metadata.Revision, RegisteredAt: metadata.RegisteredAt, UpdatedAt: metadata.UpdatedAt,
 		RegisteredBy: metadata.RegisteredBy, UpdatedBy: metadata.UpdatedBy,
 	}, nil

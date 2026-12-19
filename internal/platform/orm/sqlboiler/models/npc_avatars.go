@@ -28,8 +28,10 @@ type NPCAvatar struct {
 	NPCAvatarID string `boil:"npc_avatar_id" json:"npc_avatar_id" toml:"npc_avatar_id" yaml:"npc_avatar_id"`
 	// 比べ方をそろえた名前。並べ替えと名前の部分一致に使う。名前の登録を当てる前は空
 	SortName string `boil:"sort_name" json:"sort_name" toml:"sort_name" yaml:"sort_name"`
-	// NPC のアバターの状態。draft は準備中、published は公開中、retired は使用不可
-	Status string `boil:"status" json:"status" toml:"status" yaml:"status"`
+	// NPC のアバターの使用可否。available は使用可、unavailable は使用不可
+	Availability string `boil:"availability" json:"availability" toml:"availability" yaml:"availability"`
+	// NPC のアバターの公開の状態。unpublished は未公開、published は公開済み、changed は最後の公開より後に変更あり
+	Publication string `boil:"publication" json:"publication" toml:"publication" yaml:"publication"`
 	// 表示に使う値。項目と形は studio の readmodel.NPCAvatarMetadata の json のタグが決める
 	Metadata types.JSON `boil:"metadata" json:"metadata" toml:"metadata" yaml:"metadata"`
 
@@ -38,41 +40,47 @@ type NPCAvatar struct {
 }
 
 var NPCAvatarColumns = struct {
-	NPCAvatarID string
-	SortName    string
-	Status      string
-	Metadata    string
+	NPCAvatarID  string
+	SortName     string
+	Availability string
+	Publication  string
+	Metadata     string
 }{
-	NPCAvatarID: "npc_avatar_id",
-	SortName:    "sort_name",
-	Status:      "status",
-	Metadata:    "metadata",
+	NPCAvatarID:  "npc_avatar_id",
+	SortName:     "sort_name",
+	Availability: "availability",
+	Publication:  "publication",
+	Metadata:     "metadata",
 }
 
 var NPCAvatarTableColumns = struct {
-	NPCAvatarID string
-	SortName    string
-	Status      string
-	Metadata    string
+	NPCAvatarID  string
+	SortName     string
+	Availability string
+	Publication  string
+	Metadata     string
 }{
-	NPCAvatarID: "npc_avatars.npc_avatar_id",
-	SortName:    "npc_avatars.sort_name",
-	Status:      "npc_avatars.status",
-	Metadata:    "npc_avatars.metadata",
+	NPCAvatarID:  "npc_avatars.npc_avatar_id",
+	SortName:     "npc_avatars.sort_name",
+	Availability: "npc_avatars.availability",
+	Publication:  "npc_avatars.publication",
+	Metadata:     "npc_avatars.metadata",
 }
 
 // Generated where
 
 var NPCAvatarWhere = struct {
-	NPCAvatarID whereHelperstring
-	SortName    whereHelperstring
-	Status      whereHelperstring
-	Metadata    whereHelpertypes_JSON
+	NPCAvatarID  whereHelperstring
+	SortName     whereHelperstring
+	Availability whereHelperstring
+	Publication  whereHelperstring
+	Metadata     whereHelpertypes_JSON
 }{
-	NPCAvatarID: whereHelperstring{field: "\"npc_avatars\".\"npc_avatar_id\""},
-	SortName:    whereHelperstring{field: "\"npc_avatars\".\"sort_name\""},
-	Status:      whereHelperstring{field: "\"npc_avatars\".\"status\""},
-	Metadata:    whereHelpertypes_JSON{field: "\"npc_avatars\".\"metadata\""},
+	NPCAvatarID:  whereHelperstring{field: "\"npc_avatars\".\"npc_avatar_id\""},
+	SortName:     whereHelperstring{field: "\"npc_avatars\".\"sort_name\""},
+	Availability: whereHelperstring{field: "\"npc_avatars\".\"availability\""},
+	Publication:  whereHelperstring{field: "\"npc_avatars\".\"publication\""},
+	Metadata:     whereHelpertypes_JSON{field: "\"npc_avatars\".\"metadata\""},
 }
 
 // NPCAvatarRels is where relationship names are stored.
@@ -92,8 +100,8 @@ func (*npcAvatarR) NewStruct() *npcAvatarR {
 type npcAvatarL struct{}
 
 var (
-	npcAvatarAllColumns            = []string{"npc_avatar_id", "sort_name", "status", "metadata"}
-	npcAvatarColumnsWithoutDefault = []string{"npc_avatar_id", "sort_name", "status", "metadata"}
+	npcAvatarAllColumns            = []string{"npc_avatar_id", "sort_name", "availability", "publication", "metadata"}
+	npcAvatarColumnsWithoutDefault = []string{"npc_avatar_id", "sort_name", "availability", "publication", "metadata"}
 	npcAvatarColumnsWithDefault    = []string{}
 	npcAvatarPrimaryKeyColumns     = []string{"npc_avatar_id"}
 	npcAvatarGeneratedColumns      = []string{}

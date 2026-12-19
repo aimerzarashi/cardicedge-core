@@ -4,19 +4,20 @@ import (
 	"github.com/google/uuid"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
 var (
-	registeredEventName        = domain.NewEventName("NPCDeckRegisteredEvent")
-	cardCountsChangedEventName = domain.NewEventName("NPCDeckCardCountsChangedEvent")
-	publishedEventName         = domain.NewEventName("NPCDeckPublishedEvent")
-	retiredEventName           = domain.NewEventName("NPCDeckRetiredEvent")
-	deletedEventName           = domain.NewEventName("NPCDeckDeletedEvent")
-	nameChangedEventName       = domain.NewEventName("NPCDeckNameChangedEvent")
+	registeredEventName          = domain.NewEventName("NPCDeckRegisteredEvent")
+	cardCountsChangedEventName   = domain.NewEventName("NPCDeckCardCountsChangedEvent")
+	publishedEventName           = domain.NewEventName("NPCDeckPublishedEvent")
+	availabilityChangedEventName = domain.NewEventName("NPCDeckAvailabilityChangedEvent")
+	deletedEventName             = domain.NewEventName("NPCDeckDeletedEvent")
+	nameChangedEventName         = domain.NewEventName("NPCDeckNameChangedEvent")
 )
 
-// NPC のデッキのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、枚数の変更は性能、公開・使用不可はライフサイクルの状態、
+// NPC のデッキのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、枚数の変更は性能、使用可否の変更は使用可否、公開は公開のタグ、
 // 削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）
 type Event interface {
 	domain.Event
@@ -40,6 +41,7 @@ func (e *RegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		SpecTag(e.NPCDeckID),
 		LifecycleTag(e.NPCDeckID),
+		AvailabilityTag(e.NPCDeckID),
 		NameTag(e.Name),
 		NameOwnerTag(e.NPCDeckID),
 	}
@@ -97,16 +99,21 @@ func decodeNPCDeckCardCountsChangedEvent(meta domain.EventMeta, _ int, payload [
 	return event, nil
 }
 
+// 公開した時点の姿をまるごと持つ（Snapshot）。公開するたびに出し、game に渡すものはこのイベントだけから作る（core#231）。
+// 参照先は ID だけを持ち、参照先の中身は参照先の公開のイベントから読む
 type PublishedEvent struct {
 	domain.EventMeta
 	NPCDeckID             ID
+	Name                  Name
+	Availability          master.Availability
+	Cards                 []DeckCard
 	PublishedByOperatorID operator.ID
 }
 
 func (*PublishedEvent) isNPCDeckEvent() {}
 
 func (e *PublishedEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.NPCDeckID)}
+	return []domain.Tag{PublicationTag(e.NPCDeckID)}
 }
 
 func (*PublishedEvent) EventType() domain.EventName {
@@ -125,28 +132,35 @@ func decodeNPCDeckPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (
 	return event, nil
 }
 
-type RetiredEvent struct {
+type DeckCard struct {
+	CardID   card.ID
+	Quantity card.DeckQuantity
+}
+
+// 変えた後の使用可否を持つ。使用不可と使用可でイベントを分けないのは、持つ項目が同じで、値を変えるほかのイベントとそろうため（core#231）
+type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	NPCDeckID           ID
-	RetiredByOperatorID operator.ID
+	Availability        master.Availability
+	ChangedByOperatorID operator.ID
 }
 
-func (*RetiredEvent) isNPCDeckEvent() {}
+func (*AvailabilityChangedEvent) isNPCDeckEvent() {}
 
-func (e *RetiredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.NPCDeckID)}
+func (e *AvailabilityChangedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{AvailabilityTag(e.NPCDeckID)}
 }
 
-func (*RetiredEvent) EventType() domain.EventName {
-	return retiredEventName
+func (*AvailabilityChangedEvent) EventType() domain.EventName {
+	return availabilityChangedEventName
 }
 
-func (*RetiredEvent) SchemaVersion() int {
+func (*AvailabilityChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeNPCDeckRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &RetiredEvent{EventMeta: meta}
+func decodeNPCDeckAvailabilityChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &AvailabilityChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

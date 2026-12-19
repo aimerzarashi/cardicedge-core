@@ -90,8 +90,8 @@ func (r *mutationResolver) DeleteNpcDeck(ctx context.Context, input model.Delete
 		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
 	case errors.Is(err, command.ErrNPCDeckDeleted):
 		return &model.NpcDeckDeletedError{Message: "npc deck deleted"}, nil
-	case errors.Is(err, command.ErrNPCDeckNotDraft):
-		return &model.NpcDeckNotDraftError{Message: "npc deck is not draft"}, nil
+	case errors.Is(err, command.ErrNPCDeckAlreadyPublished):
+		return &model.NpcDeckAlreadyPublishedError{Message: "npc deck already published"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -100,12 +100,16 @@ func (r *mutationResolver) DeleteNpcDeck(ctx context.Context, input model.Delete
 	return &model.DeleteNpcDeckSuccess{ID: input.ID}, nil
 }
 
-// PublishNpcDeck is the resolver for the publishNpcDeck field.
-func (r *mutationResolver) PublishNpcDeck(ctx context.Context, input model.PublishNpcDeckInput) (model.PublishNpcDeckResult, error) {
+// ChangeNpcDeckAvailability is the resolver for the changeNpcDeckAvailability field.
+func (r *mutationResolver) ChangeNpcDeckAvailability(ctx context.Context, input model.ChangeNpcDeckAvailabilityInput) (model.ChangeNpcDeckAvailabilityResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
-	published, err := r.npcDecks.Publish(ctx, input.ID, input.Revision)
+	availability, err := toAvailability(input.Availability)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.npcDecks.ChangeAvailability(ctx, input.ID, input.Revision, string(availability))
 	switch {
 	case errors.Is(err, command.ErrNPCDeckNotFound):
 		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
@@ -116,28 +120,7 @@ func (r *mutationResolver) PublishNpcDeck(ctx context.Context, input model.Publi
 	case err != nil:
 		return nil, err
 	}
-	return &model.PublishNpcDeckSuccess{ID: published.ID, Revision: published.Revision}, nil
-}
-
-// RetireNpcDeck is the resolver for the retireNpcDeck field.
-func (r *mutationResolver) RetireNpcDeck(ctx context.Context, input model.RetireNpcDeckInput) (model.RetireNpcDeckResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	retired, err := r.npcDecks.Retire(ctx, input.ID, input.Revision)
-	switch {
-	case errors.Is(err, command.ErrNPCDeckNotFound):
-		return &model.NpcDeckNotFoundError{Message: "npc deck not found"}, nil
-	case errors.Is(err, command.ErrNPCDeckDeleted):
-		return &model.NpcDeckDeletedError{Message: "npc deck deleted"}, nil
-	case errors.Is(err, command.ErrInvalidNPCDeckStatusTransition):
-		return &model.InvalidNpcDeckStatusTransitionError{Message: "invalid npc deck status transition"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RetireNpcDeckSuccess{ID: retired.ID, Revision: retired.Revision}, nil
+	return &model.ChangeNpcDeckAvailabilitySuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // Cards is the resolver for the cards field.

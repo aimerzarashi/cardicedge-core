@@ -36,48 +36,6 @@ func TestNewName_RejectsInvalidValue(t *testing.T) {
 	}
 }
 
-func TestStatus_Transitions(t *testing.T) {
-	tests := map[string]struct {
-		from        npcmindset.Status
-		retire      bool
-		want        npcmindset.Status
-		wantChanged bool
-		wantErr     error
-	}{
-		"publish_draft":     {from: npcmindset.StatusDraft, want: npcmindset.StatusPublished, wantChanged: true},
-		"publish_retired":   {from: npcmindset.StatusRetired, want: npcmindset.StatusPublished, wantChanged: true},
-		"publish_published": {from: npcmindset.StatusPublished, want: npcmindset.StatusPublished},
-		"retire_published": {
-			from: npcmindset.StatusPublished, retire: true, want: npcmindset.StatusRetired, wantChanged: true,
-		},
-		"retire_retired": {from: npcmindset.StatusRetired, retire: true, want: npcmindset.StatusRetired},
-		"retire_draft": {
-			from: npcmindset.StatusDraft, retire: true, want: npcmindset.StatusDraft,
-			wantErr: npcmindset.ErrInvalidStatusTransition,
-		},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			move := tt.from.Publish
-			if tt.retire {
-				move = tt.from.Retire
-			}
-
-			status, changed, err := move()
-
-			require.ErrorIs(t, err, tt.wantErr)
-			require.Equal(t, tt.want, status)
-			require.Equal(t, tt.wantChanged, changed)
-		})
-	}
-}
-
-func TestNewStatus_RejectsAnUnknownValue(t *testing.T) {
-	_, err := npcmindset.NewStatus("archived")
-
-	require.ErrorIs(t, err, npcmindset.ErrStatusUnknown)
-}
-
 func TestNewWeight_AcceptsZeroToOneHundredOnly(t *testing.T) {
 	tests := map[string]struct {
 		value int

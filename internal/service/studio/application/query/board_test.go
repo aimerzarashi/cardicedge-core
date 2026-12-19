@@ -34,25 +34,27 @@ func TestBoardHandler_PassesNormalizedConditionToReader(t *testing.T) {
 	after := query.BoardListCursor{SortName: "fire", BoardID: uuid.New()}
 	encoded, err := pagination.EncodeCursor(after)
 	require.NoError(t, err)
-	statuses := []readmodel.BoardStatus{readmodel.BoardStatusPublished}
+	availabilities := []readmodel.Availability{readmodel.AvailabilityAvailable}
+	publications := []readmodel.Publication{readmodel.PublicationChanged}
 
-	_, listErr := query.NewBoardHandler(reader.list, nil, nil).List(t.Context(), query.BoardFilter{NameContains: ptr("  Ｆi "), Statuses: statuses}, ptr(10), &encoded)
+	_, listErr := query.NewBoardHandler(reader.list, nil, nil).List(t.Context(), query.BoardFilter{NameContains: ptr("  Ｆi "), Availabilities: availabilities, Publications: publications}, ptr(10), &encoded)
 
 	require.NoError(t, listErr)
-	require.Equal(t, query.ListBoardsCondition{NameContains: "fi", Statuses: statuses, After: &after, Limit: 11}, reader.condition)
+	require.Equal(t, query.ListBoardsCondition{NameContains: "fi", Availabilities: availabilities, Publications: publications, After: &after, Limit: 11}, reader.condition)
 }
 
 // 誤りはまとめて返し、読み出しは呼ばない。名前の長さの上限はボードの名前のもの
 func TestBoardHandler_RejectsInvalidInput(t *testing.T) {
 	reader := &fakeBoardReader{}
-	filter := query.BoardFilter{NameContains: ptr(strings.Repeat("あ", 51)), Statuses: []readmodel.BoardStatus{}}
+	filter := query.BoardFilter{NameContains: ptr(strings.Repeat("あ", 51)), Availabilities: []readmodel.Availability{}, Publications: []readmodel.Publication{}}
 
 	_, err := query.NewBoardHandler(reader.list, nil, nil).List(t.Context(), filter, ptr(0), nil)
 
 	invalid, ok := input.AsErrors(err)
 	require.True(t, ok)
 	require.Equal(t, []input.Error{
-		&input.OutOfRange{Field: "first", Min: 1, Max: 100}, &input.TooLong{Field: "filter.nameContains", Max: 50}, &input.Required{Field: "filter.statuses"},
+		&input.OutOfRange{Field: "first", Min: 1, Max: 100}, &input.TooLong{Field: "filter.nameContains", Max: 50},
+		&input.Required{Field: "filter.availabilities"}, &input.Required{Field: "filter.publications"},
 	}, []input.Error(invalid))
 	require.False(t, reader.called)
 }
@@ -98,7 +100,7 @@ func TestBoardHandler_SizeRangeReturnsTheReadError(t *testing.T) {
 
 func boardRow(name string) query.BoardListRow {
 	id := uuid.New()
-	board := query.Board{ID: id, Name: name, Status: readmodel.BoardStatusDraft}
+	board := query.Board{ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished}
 	cursor := query.BoardListCursor{SortName: strings.ToLower(name), BoardID: id}
 	return query.BoardListRow{Board: board, Cursor: cursor}
 }

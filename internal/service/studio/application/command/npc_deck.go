@@ -3,12 +3,16 @@ package command
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
@@ -41,8 +45,8 @@ type ChangedNPCDeck struct {
 	Revision int64
 }
 
-// 空の NPC のデッキ（準備中）を作る。操作した人は context のオペレーター。入力の誤りは input.Errors、
-// 使われている名前（状態によらず、すべての NPC のデッキの中で）なら ErrNPCDeckNameAlreadyInUse。
+// 空の NPC のデッキ（使用可・未公開）を作る。操作した人は context のオペレーター。入力の誤りは input.Errors、
+// 使われている名前（公開・使用可否によらず、すべての NPC のデッキの中で）なら ErrNPCDeckNameAlreadyInUse。
 // revision は名前も持つ登録のイベントの位置
 func (c *NPCDeckHandler) Register(ctx context.Context, nameValue string) (ChangedNPCDeck, error) {
 	operatorID, ok := authentication.Operator(ctx)
@@ -109,13 +113,13 @@ func (c *NPCDeckHandler) Rename(
 	return ChangedNPCDeck{ID: id, Revision: next}, nil
 }
 
-// 入力の誤り（cards.N.cardId の重複・無いカード・新しく入れるカードで公開中でないもの、cards.N.count の範囲、一覧が長すぎる、
+// 入力の誤り（cards.N.cardId の重複・無いカード・新しく入れるカードで使用不可のもの、cards.N.count の範囲、一覧が長すぎる、
 // 変えた後の合計が決まりの枚数を超える）は input.Errors。ライフサイクルの状態によらず変えられる（core#223）。
-// 今入っているカードは使用不可になっていても残せる（2026-12-14 オーナー。core#228）
+// 今入っているカードは使用不可になっていても残せる（core#231）
 func (c *NPCDeckHandler) SetCardCounts(
 	ctx context.Context, id uuid.UUID, revision int64, cards []CardCountInput,
 ) (ChangedNPCDeck, error) {
-	rules, err := c.getRules(ctx)
+	_, rules, err := c.getRules(ctx)
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
@@ -147,28 +151,59 @@ func (c *NPCDeckHandler) SetCardCounts(
 	return ChangedNPCDeck{ID: id, Revision: next}, nil
 }
 
-// 公開中にする（使用不可からの公開し直しも）。カードの構成は見ない（合計・入っているカードが使えるかは、NPC のアバターに割り当てるとき等に
-// 確かめる。core#223）。公開中の数に上限は持たない。すでに公開中なら変えずに成功する
+// 公開する（今の姿の Snapshot を出す）。使用可なら、満たしていない条件のすべてを *NotPublishableError で返す。
+// 公開する中身が画面の見た時点より後に変わっていれば断る
 func (c *NPCDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedNPCDeck, error) {
 	operatorID, npcDeckID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	command := npcdeck.PublishCommand{NPCDeckID: npcDeckID, PublishedByOperatorID: operatorID}
+	gameRuleID, _, err := c.getRules(ctx)
+	if err != nil {
+		return ChangedNPCDeck{}, err
+	}
+	// 参照先のタグは読む前に要るので、入っているカードを先に読む。この後に変わっていれば、判断が先に変えられたとして断る
+	loaded, err := c.store.Load(ctx, npcdeck.SpecTag(npcDeckID))
+	if err != nil {
+		return ChangedNPCDeck{}, err
+	}
+	cards, err := npcdeck.EvolveCards(npcDeckID, loaded)
+	if err != nil {
+		return ChangedNPCDeck{}, err
+	}
+	command := npcdeck.PublishCommand{
+		NPCDeckID:             npcDeckID,
+		CardIDs:               slices.Sorted(maps.Keys(cards)),
+		GameRuleID:            gameRuleID,
+		PublishedByOperatorID: operatorID,
+	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
+	if refused, ok := errors.AsType[*npcdeck.NotPublishableError](err); ok {
+		return ChangedNPCDeck{}, c.notPublishable(ctx, refused.Problems)
+	}
 	if err != nil {
 		return ChangedNPCDeck{}, npcDeckError(err)
 	}
 	return ChangedNPCDeck{ID: id, Revision: next}, nil
 }
 
-// 使用不可にする。すでに使用不可なら変えずに成功する。準備中なら ErrInvalidNPCDeckStatusTransition
-func (c *NPCDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedNPCDeck, error) {
+// 使用可否を変える。同じ値なら変えずに成功する。参照しているマスタがあっても断らない（参照する側が、公開するときに確かめるため。core#231）
+func (c *NPCDeckHandler) ChangeAvailability(
+	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
+) (ChangedNPCDeck, error) {
+	availability, err := master.NewAvailability(availabilityValue)
+	if err != nil {
+		return ChangedNPCDeck{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
+	}
 	operatorID, npcDeckID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCDeck{}, err
 	}
-	command := npcdeck.RetireCommand{NPCDeckID: npcDeckID, RetiredByOperatorID: operatorID}
+	command := npcdeck.ChangeAvailabilityCommand{
+		NPCDeckID:           npcDeckID,
+		Availability:        availability,
+		ChangedByOperatorID: operatorID,
+	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedNPCDeck{}, npcDeckError(err)
@@ -176,7 +211,7 @@ func (c *NPCDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision int6
 	return ChangedNPCDeck{ID: id, Revision: next}, nil
 }
 
-// 準備中のものだけ消せる（公開したものは NPC のアバターから使われうるため）。準備中でなければ ErrNPCDeckNotDraft。
+// 公開したことが無いものだけ消せる（公開したものは NPC のアバターから使われうるため）。公開したことがあれば ErrNPCDeckAlreadyPublished。
 // 名前も手放す（後でほかの NPC のデッキが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）。
 // 性能・ライフサイクル・名前のどれかが画面の見た時点より後に変わっていれば断る（削除はすべての面を終えるため）
 func (c *NPCDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
@@ -219,10 +254,8 @@ func npcDeckError(err error) error {
 		return ErrNPCDeckDeleted
 	case errors.Is(err, npcdeck.ErrNameAlreadyRegistered):
 		return ErrNPCDeckNameAlreadyInUse
-	case errors.Is(err, npcdeck.ErrNotDraft):
-		return ErrNPCDeckNotDraft
-	case errors.Is(err, npcdeck.ErrInvalidStatusTransition):
-		return ErrInvalidNPCDeckStatusTransition
+	case errors.Is(err, npcdeck.ErrAlreadyPublished):
+		return ErrNPCDeckAlreadyPublished
 	default:
 		return err
 	}
@@ -240,4 +273,37 @@ func newNPCDeckName(field, value string) (npcdeck.Name, input.Error) {
 		return "", &input.InvalidFormat{Field: field}
 	}
 	return name, nil
+}
+
+func (c *NPCDeckHandler) notPublishable(ctx context.Context, refused []npcdeck.PublishProblem) error {
+	problems := make([]PublishProblem, 0, len(refused))
+	for _, problem := range refused {
+		switch found := problem.(type) {
+		case npcdeck.TotalCardCountMismatched:
+			problems = append(problems, DeckTotalCardCountMismatched{
+				TotalCount: found.TotalCount, RequiredCount: found.RequiredCount,
+			})
+		case npcdeck.CardDuplicatesExceeded:
+			cards, err := cardReferences(ctx, c.store, c.cards, found.CardIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, DeckCardDuplicatesExceeded{Cards: cards, MaxCount: found.MaxCount})
+		case npcdeck.CardsUnavailable:
+			cards, err := cardReferences(ctx, c.store, c.cards, found.CardIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnavailable{References: cards})
+		case npcdeck.CardsUnpublished:
+			cards, err := cardReferences(ctx, c.store, c.cards, found.CardIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnpublished{References: cards})
+		default:
+			return fmt.Errorf("command: unknown publish problem: %T", problem)
+		}
+	}
+	return &NotPublishableError{Problems: problems}
 }

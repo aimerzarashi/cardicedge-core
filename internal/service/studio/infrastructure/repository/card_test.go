@@ -51,9 +51,9 @@ func newCardFixture(t *testing.T) cardFixture {
 func (f cardFixture) card(cardType readmodel.CardType, sortName, name string) readmodel.Card {
 	id := uuid.New()
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
-	metadata := readmodel.CardMetadata{ID: id, Name: name, Status: readmodel.CardStatusDraft, Cost: 10, Rarity: "normal", Revision: 1, RegisteredAt: at, UpdatedAt: at}
+	metadata := readmodel.CardMetadata{ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Cost: 10, Rarity: "normal", Revision: 1, RegisteredAt: at, UpdatedAt: at}
 	return readmodel.Card{
-		CardID: id, CardType: cardType, Status: readmodel.CardStatusDraft, SortName: sortName, Metadata: metadata,
+		CardID: id, CardType: cardType, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, SortName: sortName, Metadata: metadata,
 		RegisteredBy: f.registeredBy, UpdatedBy: f.updatedBy,
 	}
 }
@@ -127,7 +127,7 @@ func TestCardReader_ListsUpsertedCardWithDisplayValuesAndCursor(t *testing.T) {
 	require.Equal(t, state.CardID, got.ID)
 	require.Equal(t, readmodel.CardTypeCreature, got.Type)
 	require.Equal(t, "Ｄragon", got.Name)
-	require.Equal(t, readmodel.CardStatusDraft, got.Status)
+	require.Equal(t, readmodel.PublicationUnpublished, got.Publication)
 	require.EqualValues(t, 1, got.Revision)
 	require.Equal(t, state.Metadata.RegisteredAt, got.RegisteredAt.UTC())
 	require.Equal(t, state.Metadata.UpdatedAt, got.UpdatedAt.UTC())
@@ -195,39 +195,57 @@ func TestCardReader_FiltersByCardTypes(t *testing.T) {
 	require.Equal(t, []string{"Creature A", "Spell A"}, cardNames(rows))
 }
 
-func TestCardReader_FiltersByStatuses(t *testing.T) {
+func TestCardReader_FiltersByPublications(t *testing.T) {
 	f := newCardFixture(t)
-	f.put(t, readmodel.CardTypeCreature, "a", "Draft")
+	f.put(t, readmodel.CardTypeCreature, "a", "Unpublished")
 	published := f.card(readmodel.CardTypeCreature, "b", "Published")
-	published.Status = readmodel.CardStatusPublished
-	published.Metadata.Status = readmodel.CardStatusPublished
+	published.Publication = readmodel.PublicationPublished
+	published.Metadata.Publication = readmodel.PublicationPublished
 	published.Metadata.Revision = 2
 	require.NoError(t, f.writer.Upsert(f.ctx, published))
-	retired := f.card(readmodel.CardTypeCreature, "c", "Retired")
-	retired.Status = readmodel.CardStatusRetired
-	retired.Metadata.Status = readmodel.CardStatusRetired
-	require.NoError(t, f.writer.Upsert(f.ctx, retired))
+	changed := f.card(readmodel.CardTypeCreature, "c", "Changed")
+	changed.Publication = readmodel.PublicationChanged
+	changed.Metadata.Publication = readmodel.PublicationChanged
+	require.NoError(t, f.writer.Upsert(f.ctx, changed))
 
 	rows, err := repository.NewCardReader().List(f.ctx, query.ListCardsCondition{
-		Statuses: []readmodel.CardStatus{readmodel.CardStatusPublished, readmodel.CardStatusRetired}, Limit: 10,
+		Publications: []readmodel.Publication{readmodel.PublicationPublished, readmodel.PublicationChanged}, Limit: 10,
 	})
 
 	require.NoError(t, err)
-	require.Equal(t, []string{"Published", "Retired"}, cardNames(rows))
-	require.Equal(t, readmodel.CardStatusPublished, rows[0].Card.Status)
+	require.Equal(t, []string{"Published", "Changed"}, cardNames(rows))
+	require.Equal(t, readmodel.PublicationPublished, rows[0].Card.Publication)
 	require.EqualValues(t, 2, rows[0].Card.Revision)
 }
 
+func TestCardReader_FiltersByAvailabilities(t *testing.T) {
+	f := newCardFixture(t)
+	f.put(t, readmodel.CardTypeCreature, "a", "Available")
+	unavailable := f.card(readmodel.CardTypeCreature, "b", "Unavailable")
+	unavailable.Availability, unavailable.Metadata.Availability = readmodel.AvailabilityUnavailable, readmodel.AvailabilityUnavailable
+	require.NoError(t, f.writer.Upsert(f.ctx, unavailable))
+
+	rows, err := repository.NewCardReader().List(f.ctx, query.ListCardsCondition{
+		Availabilities: []readmodel.Availability{readmodel.AvailabilityUnavailable}, Limit: 10,
+	})
+
+	require.NoError(t, err)
+	require.Equal(t, []string{"Unavailable"}, cardNames(rows))
+	require.Equal(t, readmodel.AvailabilityUnavailable, rows[0].Card.Availability)
+}
+
 // 状態の列は CHECK で守る（make publish-master が写すカードの選びの根拠なので、read model でも列だけは守る）
-func TestCards_RejectsUnknownStatus(t *testing.T) {
+func TestCards_RejectsUnknownAvailabilityAndPublication(t *testing.T) {
 	f := newCardFixture(t)
 	f.put(t, readmodel.CardTypeCreature, "a", "Card")
 	exec, err := rdb.GetExecutor(f.ctx)
 	require.NoError(t, err)
 
-	_, updateErr := exec.ExecContext(f.ctx, `UPDATE cards SET status = 'archived'`)
+	_, availabilityErr := exec.ExecContext(f.ctx, `UPDATE cards SET availability = 'archived'`)
+	_, publicationErr := exec.ExecContext(f.ctx, `UPDATE cards SET publication = 'archived'`)
 
-	require.Error(t, updateErr)
+	require.Error(t, availabilityErr)
+	require.Error(t, publicationErr)
 }
 
 // LIKE の記号（% _）は文字どおりに比べる

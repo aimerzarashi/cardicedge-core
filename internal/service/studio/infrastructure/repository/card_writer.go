@@ -88,15 +88,16 @@ func (w *CardWriter) Upsert(ctx context.Context, state readmodel.Card) error {
 		return err
 	}
 	row := &models.Card{
-		CardID:   state.CardID.String(),
-		CardType: int16(state.CardType),
-		Status:   string(state.Status),
-		SortName: state.SortName,
-		Metadata: raw,
+		CardID:       state.CardID.String(),
+		CardType:     int16(state.CardType),
+		Availability: string(state.Availability),
+		Publication:  string(state.Publication),
+		SortName:     state.SortName,
+		Metadata:     raw,
 	}
 	return row.Upsert(ctx, exec, true,
 		[]string{models.CardColumns.CardID},
-		boil.Whitelist(models.CardColumns.CardType, models.CardColumns.Status, models.CardColumns.SortName, models.CardColumns.Metadata),
+		boil.Whitelist(models.CardColumns.CardType, models.CardColumns.Availability, models.CardColumns.Publication, models.CardColumns.SortName, models.CardColumns.Metadata),
 		boil.Infer(),
 	)
 }
@@ -111,7 +112,11 @@ func cardFromRow(row *models.Card) (readmodel.Card, error) {
 	if err != nil {
 		return readmodel.Card{}, err
 	}
-	status, err := readmodel.NewCardStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return readmodel.Card{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return readmodel.Card{}, err
 	}
@@ -119,5 +124,5 @@ func cardFromRow(row *models.Card) (readmodel.Card, error) {
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return readmodel.Card{}, fmt.Errorf("cards.metadata of %s: %w", row.CardID, err)
 	}
-	return readmodel.Card{CardID: cardID, CardType: cardType, Status: status, SortName: row.SortName, Metadata: metadata}, nil
+	return readmodel.Card{CardID: cardID, CardType: cardType, Availability: availability, Publication: publication, SortName: row.SortName, Metadata: metadata}, nil
 }

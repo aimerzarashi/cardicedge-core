@@ -114,10 +114,10 @@ func (w *NPCAvatarWriter) Upsert(ctx context.Context, state readmodel.NPCAvatar)
 	if err != nil {
 		return err
 	}
-	row := &models.NPCAvatar{NPCAvatarID: state.NPCAvatarID.String(), SortName: state.SortName, Status: string(state.Status), Metadata: raw}
+	row := &models.NPCAvatar{NPCAvatarID: state.NPCAvatarID.String(), SortName: state.SortName, Availability: string(state.Availability), Publication: string(state.Publication), Metadata: raw}
 	return row.Upsert(ctx, exec, true,
 		[]string{models.NPCAvatarColumns.NPCAvatarID},
-		boil.Whitelist(models.NPCAvatarColumns.SortName, models.NPCAvatarColumns.Status, models.NPCAvatarColumns.Metadata),
+		boil.Whitelist(models.NPCAvatarColumns.SortName, models.NPCAvatarColumns.Availability, models.NPCAvatarColumns.Publication, models.NPCAvatarColumns.Metadata),
 		boil.Infer(),
 	)
 }
@@ -140,7 +140,11 @@ func npcAvatarFromRow(row *models.NPCAvatar) (readmodel.NPCAvatar, error) {
 	if err != nil {
 		return readmodel.NPCAvatar{}, err
 	}
-	status, err := readmodel.NewNPCAvatarStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return readmodel.NPCAvatar{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return readmodel.NPCAvatar{}, err
 	}
@@ -148,7 +152,7 @@ func npcAvatarFromRow(row *models.NPCAvatar) (readmodel.NPCAvatar, error) {
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return readmodel.NPCAvatar{}, fmt.Errorf("npc_avatars.metadata of %s: %w", row.NPCAvatarID, err)
 	}
-	return readmodel.NPCAvatar{NPCAvatarID: npcAvatarID, SortName: row.SortName, Status: status, Metadata: metadata}, nil
+	return readmodel.NPCAvatar{NPCAvatarID: npcAvatarID, SortName: row.SortName, Availability: availability, Publication: publication, Metadata: metadata}, nil
 }
 
 // 並びを保ったまま内部 ID にする。引けない公開 ID は誤り（削除しても識別子は残るので、ふだんは起きない）

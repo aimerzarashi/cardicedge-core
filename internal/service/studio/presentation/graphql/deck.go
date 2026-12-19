@@ -2,7 +2,6 @@ package graphql
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/google/uuid"
@@ -10,7 +9,6 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/pagination"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
@@ -72,30 +70,31 @@ func toPageInfo(pageInfo pagination.PageInfo) *model.PageInfo {
 	}
 }
 
-// statuses の null（絞り込まない）と空のリスト（入力の誤り）は、application 層が見分けるため区別して渡す。
-// プリセットデッキと NPC のデッキで enum の型が違うので、値ごとの写し方を受け取る
-func toDeckFilter[S any](nameContains *string, statuses []S, toStatus func(S) (readmodel.DeckStatus, error)) (query.DeckFilter, error) {
-	var converted []readmodel.DeckStatus
-	if statuses != nil {
-		converted = make([]readmodel.DeckStatus, 0, len(statuses))
-		for _, status := range statuses {
-			value, err := toStatus(status)
-			if err != nil {
-				return query.DeckFilter{}, err
-			}
-			converted = append(converted, value)
-		}
+func toDeckFilter(
+	nameContains *string, availabilityValues []model.Availability, publicationValues []model.Publication,
+) (query.DeckFilter, error) {
+	availabilities, err := toAvailabilities(availabilityValues)
+	if err != nil {
+		return query.DeckFilter{}, err
 	}
-	return query.DeckFilter{NameContains: nameContains, Statuses: converted}, nil
+	publications, err := toPublications(publicationValues)
+	if err != nil {
+		return query.DeckFilter{}, err
+	}
+	return query.DeckFilter{NameContains: nameContains, Availabilities: availabilities, Publications: publications}, nil
 }
 
 func fromQueryPresetDeck(deck query.Deck) (*model.PresetDeck, error) {
-	status, err := fromPresetDeckStatus(deck.Status)
+	availability, err := fromAvailability(deck.Availability)
+	if err != nil {
+		return nil, err
+	}
+	publication, err := fromPublication(deck.Publication)
 	if err != nil {
 		return nil, err
 	}
 	return &model.PresetDeck{
-		ID: deck.ID, Name: deck.Name, Status: status, TotalCount: deck.TotalCount, Revision: deck.Revision,
+		ID: deck.ID, Name: deck.Name, Availability: availability, Publication: publication, TotalCount: deck.TotalCount, Revision: deck.Revision,
 		RegisteredAt: deck.RegisteredAt, UpdatedAt: deck.UpdatedAt, CardCounts: toDeckCardCounts(deck.Cards),
 	}, nil
 }
@@ -116,43 +115,20 @@ func toPresetDeckFilter(filter *model.PresetDeckFilter) (query.DeckFilter, error
 	if filter == nil {
 		return query.DeckFilter{}, nil
 	}
-	return toDeckFilter(filter.NameContains, filter.Statuses, toPresetDeckStatus)
-}
-
-// enum の値と状態の対応を明示する（toCardStatus と同じ）
-func toPresetDeckStatus(status model.PresetDeckStatus) (readmodel.DeckStatus, error) {
-	switch status {
-	case model.PresetDeckStatusDraft:
-		return readmodel.DeckStatusDraft, nil
-	case model.PresetDeckStatusPublished:
-		return readmodel.DeckStatusPublished, nil
-	case model.PresetDeckStatusRetired:
-		return readmodel.DeckStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown grant deck status: %s", status)
-	}
-}
-
-func fromPresetDeckStatus(status readmodel.DeckStatus) (model.PresetDeckStatus, error) {
-	switch status {
-	case readmodel.DeckStatusDraft:
-		return model.PresetDeckStatusDraft, nil
-	case readmodel.DeckStatusPublished:
-		return model.PresetDeckStatusPublished, nil
-	case readmodel.DeckStatusRetired:
-		return model.PresetDeckStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown grant deck status: %q", status)
-	}
+	return toDeckFilter(filter.NameContains, filter.Availabilities, filter.Publications)
 }
 
 func fromQueryNpcDeck(deck query.Deck) (*model.NpcDeck, error) {
-	status, err := fromNpcDeckStatus(deck.Status)
+	availability, err := fromAvailability(deck.Availability)
+	if err != nil {
+		return nil, err
+	}
+	publication, err := fromPublication(deck.Publication)
 	if err != nil {
 		return nil, err
 	}
 	return &model.NpcDeck{
-		ID: deck.ID, Name: deck.Name, Status: status, TotalCount: deck.TotalCount, Revision: deck.Revision,
+		ID: deck.ID, Name: deck.Name, Availability: availability, Publication: publication, TotalCount: deck.TotalCount, Revision: deck.Revision,
 		RegisteredAt: deck.RegisteredAt, UpdatedAt: deck.UpdatedAt, CardCounts: toDeckCardCounts(deck.Cards),
 	}, nil
 }
@@ -173,31 +149,5 @@ func toNpcDeckFilter(filter *model.NpcDeckFilter) (query.DeckFilter, error) {
 	if filter == nil {
 		return query.DeckFilter{}, nil
 	}
-	return toDeckFilter(filter.NameContains, filter.Statuses, toNpcDeckStatus)
-}
-
-func toNpcDeckStatus(status model.NpcDeckStatus) (readmodel.DeckStatus, error) {
-	switch status {
-	case model.NpcDeckStatusDraft:
-		return readmodel.DeckStatusDraft, nil
-	case model.NpcDeckStatusPublished:
-		return readmodel.DeckStatusPublished, nil
-	case model.NpcDeckStatusRetired:
-		return readmodel.DeckStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown npc deck status: %s", status)
-	}
-}
-
-func fromNpcDeckStatus(status readmodel.DeckStatus) (model.NpcDeckStatus, error) {
-	switch status {
-	case readmodel.DeckStatusDraft:
-		return model.NpcDeckStatusDraft, nil
-	case readmodel.DeckStatusPublished:
-		return model.NpcDeckStatusPublished, nil
-	case readmodel.DeckStatusRetired:
-		return model.NpcDeckStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown npc deck status: %q", status)
-	}
+	return toDeckFilter(filter.NameContains, filter.Availabilities, filter.Publications)
 }

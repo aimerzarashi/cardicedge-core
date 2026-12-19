@@ -13,14 +13,11 @@ var (
 	ErrNotItem     = errors.New("card: not an item")
 	ErrNotSpell    = errors.New("card: not a spell")
 
-	ErrNameEmpty     = errors.New("card: name is empty")
-	ErrNameTooLong   = errors.New("card: name is too long")
-	ErrStatusUnknown = errors.New("card: unknown status")
-	// 準備中のカードを使用不可にしようとした
-	ErrInvalidStatusTransition = errors.New("card: invalid status transition")
-	ErrCostNegative            = errors.New("card: cost is negative")
-	ErrRarityUnknown           = errors.New("card: unknown rarity")
-	ErrItemCategoryUnknown     = errors.New("card: unknown item category")
+	ErrNameEmpty           = errors.New("card: name is empty")
+	ErrNameTooLong         = errors.New("card: name is too long")
+	ErrCostNegative        = errors.New("card: cost is negative")
+	ErrRarityUnknown       = errors.New("card: unknown rarity")
+	ErrItemCategoryUnknown = errors.New("card: unknown item category")
 
 	ErrCreatureElementsEmpty        = errors.New("card: creature elements are empty")
 	ErrCreatureElementUnknown       = errors.New("card: unknown creature element")
@@ -43,4 +40,6 @@ var (
 	ErrQuantityNotPositive       = errors.New("card: quantity must be positive")
 	ErrDeckQuantityOverMax       = errors.New("card: deck quantity exceeds the max")
 	ErrDeckTotalCountNotPositive = errors.New("card: deck total count must be positive")
+	// 効果の無いスペルを、使用可で公開しようとした
+	ErrSpellEffectMissing = errors.New("card: spell effect is missing")
 )

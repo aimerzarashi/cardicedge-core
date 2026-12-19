@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
@@ -50,8 +51,8 @@ type ChangedNPCAvatar struct {
 	Revision int64
 }
 
-// 準備中の NPC のアバターを、使うデッキ・思考パターンが空のまま作る。操作した人は context のオペレーター。
-// 入力の誤りは input.Errors、使われている名前（状態によらず、すべての NPC のアバターの中で）なら ErrNPCAvatarNameAlreadyInUse。
+// 使用可・未公開の NPC のアバターを、使うデッキ・思考パターンが空のまま作る。操作した人は context のオペレーター。
+// 入力の誤りは input.Errors、使われている名前（公開・使用可否によらず、すべての NPC のアバターの中で）なら ErrNPCAvatarNameAlreadyInUse。
 // revision は名前も持つ登録のイベントの位置
 func (c *NPCAvatarHandler) Register(ctx context.Context, nameValue string) (ChangedNPCAvatar, error) {
 	operatorID, ok := authentication.Operator(ctx)
@@ -122,8 +123,8 @@ func (c *NPCAvatarHandler) Rename(
 // 使うデッキの一覧を deckIDs（NPC のデッキの公開 ID）に置き換える。一覧は 0 件でもよく、件数の上限は持たない
 // （決まりから導ける値が無く、新しい決まりをここで作らないため）。入力の誤りはまとめて input.Errors で返す。項目名は deckIds.<番号>
 // （同じデッキの 2 つ目以降は input.Duplicated、無い・削除した・NPC のデッキでないものは input.NotFound、新しく割り当てるもので
-// 公開中でないものは input.Unavailable）。同じデッキの集まりなら（順番だけ違っても）変えずに成功する。
-// 新しく割り当てるデッキのライフサイクルのタグを読むタグで読み、保存までに使用不可になれば衝突して読み直す（2026-12-14 オーナー。core#228）。
+// 使用不可のものは input.Unavailable）。同じデッキの集まりなら（順番だけ違っても）変えずに成功する。
+// 新しく割り当てるデッキのライフサイクルのタグを読むタグで読み、保存までに使用不可になれば衝突して読み直す（core#231）。
 // 書くのは使うデッキのタグだけなので、思考パターン・名前・状態の変更とは衝突しない
 func (c *NPCAvatarHandler) SetDecks(
 	ctx context.Context, id uuid.UUID, revision int64, deckIDs []uuid.UUID,
@@ -216,7 +217,7 @@ func parseAssignments[I domain.ID](
 }
 
 // Decide が返した、使えない新しい割り当てを、入力の番号（requested の並び。parseAssignments の結果なので入力と同じ並び）の項目に写す。
-// 無い・削除したものは input.NotFound、公開中でないものは input.Unavailable
+// 無い・削除したものは input.NotFound、使用不可のものは input.Unavailable
 func unavailableAssignments[I comparable](field string, requested, notFoundIDs, unavailableIDs []I) input.Errors {
 	invalid := input.Errors{}
 	for i, id := range requested {
@@ -231,33 +232,62 @@ func unavailableAssignments[I comparable](field string, requested, notFoundIDs, 
 	return invalid
 }
 
-// 公開中にする（使用不可からの公開し直しも）。公開に満たす条件は無い（core#226 の決定 H。使うデッキが使えるかは選ぶときに確かめる）。
-// すでに公開中なら変えずに成功する
+// 公開する（今の姿の Snapshot を出す）。使用可なら、満たしていない条件のすべてを *NotPublishableError で返す。
+// 公開する中身が画面の見た時点より後に変わっていれば断る
 func (c *NPCAvatarHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedNPCAvatar, error) {
 	operatorID, npcAvatarID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
+	// 先に読む理由は PresetDeckHandler.Publish と同じ
+	loaded, err := c.store.Load(
+		ctx,
+		npcavatar.DecksSpecTag(npcAvatarID),
+		npcavatar.MindsetsSpecTag(npcAvatarID),
+	)
+	if err != nil {
+		return ChangedNPCAvatar{}, err
+	}
+	npcDeckIDs, err := npcavatar.EvolveDecks(npcAvatarID, loaded)
+	if err != nil {
+		return ChangedNPCAvatar{}, err
+	}
+	npcMindsetIDs, err := npcavatar.EvolveMindsets(npcAvatarID, loaded)
+	if err != nil {
+		return ChangedNPCAvatar{}, err
+	}
 	command := npcavatar.PublishCommand{
 		NPCAvatarID:           npcAvatarID,
+		NPCDeckIDs:            npcDeckIDs,
+		NPCMindsetIDs:         npcMindsetIDs,
 		PublishedByOperatorID: operatorID,
 	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
+	if refused, ok := errors.AsType[*npcavatar.NotPublishableError](err); ok {
+		return ChangedNPCAvatar{}, c.notPublishable(ctx, refused.Problems)
+	}
 	if err != nil {
 		return ChangedNPCAvatar{}, npcAvatarError(err)
 	}
 	return ChangedNPCAvatar{ID: id, Revision: next}, nil
 }
 
-// 使用不可にする。すでに使用不可なら変えずに成功する。準備中なら ErrInvalidNPCAvatarStatusTransition
-func (c *NPCAvatarHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedNPCAvatar, error) {
+// 使用可否を変える。同じ値なら変えずに成功する。参照しているマスタがあっても断らない（参照する側が、公開するときに確かめるため。core#231）
+func (c *NPCAvatarHandler) ChangeAvailability(
+	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
+) (ChangedNPCAvatar, error) {
+	availability, err := master.NewAvailability(availabilityValue)
+	if err != nil {
+		return ChangedNPCAvatar{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
+	}
 	operatorID, npcAvatarID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCAvatar{}, err
 	}
-	command := npcavatar.RetireCommand{
+	command := npcavatar.ChangeAvailabilityCommand{
 		NPCAvatarID:         npcAvatarID,
-		RetiredByOperatorID: operatorID,
+		Availability:        availability,
+		ChangedByOperatorID: operatorID,
 	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
@@ -266,7 +296,7 @@ func (c *NPCAvatarHandler) Retire(ctx context.Context, id uuid.UUID, revision in
 	return ChangedNPCAvatar{ID: id, Revision: next}, nil
 }
 
-// 準備中のものだけ消せる（公開したものはスターターセット等から使われうるため）。準備中でなければ ErrNPCAvatarNotDraft。
+// 公開したことが無いものだけ消せる（公開したものはスターターセット等から使われうるため）。公開したことがあれば ErrNPCAvatarAlreadyPublished。
 // 名前も手放す（後でほかの NPC のアバターが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）。
 // 使うデッキ・使う思考パターン・ライフサイクル・名前のどれかが画面の見た時点より後に変わっていれば断る（削除はすべての面を終えるため）
 func (c *NPCAvatarHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
@@ -312,10 +342,8 @@ func npcAvatarError(err error) error {
 		return ErrNPCAvatarDeleted
 	case errors.Is(err, npcavatar.ErrNameAlreadyRegistered):
 		return ErrNPCAvatarNameAlreadyInUse
-	case errors.Is(err, npcavatar.ErrNotDraft):
-		return ErrNPCAvatarNotDraft
-	case errors.Is(err, npcavatar.ErrInvalidStatusTransition):
-		return ErrInvalidNPCAvatarStatusTransition
+	case errors.Is(err, npcavatar.ErrAlreadyPublished):
+		return ErrNPCAvatarAlreadyPublished
 	default:
 		return err
 	}
@@ -333,4 +361,43 @@ func newNPCAvatarName(field, value string) (npcavatar.Name, input.Error) {
 		return "", &input.InvalidFormat{Field: field}
 	}
 	return name, nil
+}
+
+func (c *NPCAvatarHandler) notPublishable(ctx context.Context, refused []npcavatar.PublishProblem) error {
+	problems := make([]PublishProblem, 0, len(refused))
+	for _, problem := range refused {
+		switch found := problem.(type) {
+		case npcavatar.NPCDeckMissing:
+			problems = append(problems, AssignmentMissing{Kind: MasterKindNPCDeck})
+		case npcavatar.NPCMindsetMissing:
+			problems = append(problems, AssignmentMissing{Kind: MasterKindNPCMindset})
+		case npcavatar.NPCDecksUnavailable:
+			references, err := npcDeckReferences(ctx, c.store, c.npcDecks, found.NPCDeckIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnavailable{References: references})
+		case npcavatar.NPCDecksUnpublished:
+			references, err := npcDeckReferences(ctx, c.store, c.npcDecks, found.NPCDeckIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnpublished{References: references})
+		case npcavatar.NPCMindsetsUnavailable:
+			references, err := npcMindsetReferences(ctx, c.store, c.npcMindsets, found.NPCMindsetIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnavailable{References: references})
+		case npcavatar.NPCMindsetsUnpublished:
+			references, err := npcMindsetReferences(ctx, c.store, c.npcMindsets, found.NPCMindsetIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnpublished{References: references})
+		default:
+			return fmt.Errorf("command: unknown publish problem: %T", problem)
+		}
+	}
+	return &NotPublishableError{Problems: problems}
 }

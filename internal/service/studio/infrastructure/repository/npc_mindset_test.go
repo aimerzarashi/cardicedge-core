@@ -44,7 +44,7 @@ func newNPCMindsetFixture(t *testing.T) npcMindsetFixture {
 	}
 }
 
-// 公開 ID だけの準備中の行（内部 ID で読み直さないもの）。重みは種類・基準の定義の順に 1, 2, 3 …
+// 公開 ID だけの使用可・未公開の行（内部 ID で読み直さないもの）。重みは種類・基準の定義の順に 1, 2, 3 …
 func (f npcMindsetFixture) npcMindset(sortName, name string) readmodel.NPCMindset {
 	id := uuid.New()
 	at := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
@@ -57,20 +57,20 @@ func (f npcMindsetFixture) npcMindset(sortName, name string) readmodel.NPCMindse
 		criterionWeights[criterion] = i + 1
 	}
 	metadata := readmodel.NPCMindsetMetadata{
-		ID: id, Name: name, Status: readmodel.NPCMindsetStatusDraft, Revision: 3,
+		ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Revision: 3,
 		ActionWeights: actionWeights, CriterionWeights: criterionWeights,
 		RegisteredAt: at, UpdatedAt: at,
 	}
 	return readmodel.NPCMindset{
-		NPCMindsetID: id, SortName: sortName, Status: readmodel.NPCMindsetStatusDraft, Metadata: metadata,
+		NPCMindsetID: id, SortName: sortName, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Metadata: metadata,
 		RegisteredBy: f.registeredBy, UpdatedBy: f.registeredBy,
 	}
 }
 
-func (f npcMindsetFixture) put(t *testing.T, sortName, name string, status readmodel.NPCMindsetStatus) readmodel.NPCMindset {
+func (f npcMindsetFixture) put(t *testing.T, sortName, name string, publication readmodel.Publication) readmodel.NPCMindset {
 	t.Helper()
 	state := f.npcMindset(sortName, name)
-	state.Status, state.Metadata.Status = status, status
+	state.Publication, state.Metadata.Publication = publication, publication
 	require.NoError(t, f.writer.Upsert(f.ctx, state))
 	return state
 }
@@ -114,7 +114,7 @@ func TestNPCMindsetWriter_GetRejectsNPCMindsetNotProjected(t *testing.T) {
 // 重みは種類・基準の定義の順に並べて返す
 func TestNPCMindsetReader_GetReturnsWeightsInDefinitionOrder(t *testing.T) {
 	f := newNPCMindsetFixture(t)
-	state := f.put(t, "balance", "Ｂalance", readmodel.NPCMindsetStatusPublished)
+	state := f.put(t, "balance", "Ｂalance", readmodel.PublicationPublished)
 	actionWeights := make([]query.NPCMindsetActionWeight, 0, len(matchaction.Actions()))
 	for i, action := range matchaction.Actions() {
 		actionWeights = append(actionWeights, query.NPCMindsetActionWeight{Action: string(action), Weight: i + 1})
@@ -128,7 +128,7 @@ func TestNPCMindsetReader_GetReturnsWeightsInDefinitionOrder(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, query.NPCMindset{
-		ID: state.NPCMindsetID, Name: "Ｂalance", Status: readmodel.NPCMindsetStatusPublished,
+		ID: state.NPCMindsetID, Name: "Ｂalance", Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationPublished,
 		ActionWeights: actionWeights, CriterionWeights: criterionWeights,
 		Revision: 3, RegisteredAt: state.Metadata.RegisteredAt, UpdatedAt: state.Metadata.UpdatedAt,
 		RegisteredBy: f.registeredByPublicID, UpdatedBy: f.registeredByPublicID,
@@ -150,7 +150,7 @@ func TestNPCMindsetReader_GetRejectsMissingWeight(t *testing.T) {
 // 消した行は読めない。もう一度消してもエラーにしない
 func TestNPCMindsetWriter_DeleteRemovesRow(t *testing.T) {
 	f := newNPCMindsetFixture(t)
-	state := f.put(t, "balance", "Balance", readmodel.NPCMindsetStatusDraft)
+	state := f.put(t, "balance", "Balance", readmodel.PublicationUnpublished)
 
 	require.NoError(t, f.writer.Delete(f.ctx, state))
 	require.NoError(t, f.writer.Delete(f.ctx, state))
@@ -161,9 +161,9 @@ func TestNPCMindsetWriter_DeleteRemovesRow(t *testing.T) {
 
 func TestNPCMindsetReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing.T) {
 	f := newNPCMindsetFixture(t)
-	f.put(t, "c", "C", readmodel.NPCMindsetStatusDraft)
-	second := f.put(t, "b", "B", readmodel.NPCMindsetStatusDraft)
-	f.put(t, "a", "A", readmodel.NPCMindsetStatusDraft)
+	f.put(t, "c", "C", readmodel.PublicationUnpublished)
+	second := f.put(t, "b", "B", readmodel.PublicationUnpublished)
+	f.put(t, "a", "A", readmodel.PublicationUnpublished)
 	after := query.NPCMindsetListCursor{SortName: second.SortName, NPCMindsetID: second.NPCMindsetID}
 
 	require.Equal(t, []string{"A", "B", "C"}, f.list(t, query.ListNPCMindsetsCondition{Limit: 10}))
@@ -171,14 +171,20 @@ func TestNPCMindsetReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing
 	require.Equal(t, []string{"C"}, f.list(t, query.ListNPCMindsetsCondition{After: &after, Limit: 10}))
 }
 
-func TestNPCMindsetReader_FiltersByStatusesAndNameContainsLiterally(t *testing.T) {
+func TestNPCMindsetReader_FiltersByPublicationsAndAvailabilitiesAndNameContainsLiterally(t *testing.T) {
 	f := newNPCMindsetFixture(t)
-	f.put(t, "50%off", "50%off", readmodel.NPCMindsetStatusDraft)
-	f.put(t, "50xoff", "50xoff", readmodel.NPCMindsetStatusPublished)
-	f.put(t, "a_b", "a_b", readmodel.NPCMindsetStatusRetired)
+	f.put(t, "50%off", "50%off", readmodel.PublicationUnpublished)
+	f.put(t, "50xoff", "50xoff", readmodel.PublicationPublished)
+	f.put(t, "a_b", "a_b", readmodel.PublicationChanged)
 
 	require.Equal(t, []string{"50xoff", "a_b"}, f.list(t, query.ListNPCMindsetsCondition{
-		Statuses: []readmodel.NPCMindsetStatus{readmodel.NPCMindsetStatusPublished, readmodel.NPCMindsetStatusRetired}, Limit: 10,
+		Publications: []readmodel.Publication{readmodel.PublicationPublished, readmodel.PublicationChanged}, Limit: 10,
+	}))
+	unavailable := f.npcMindset("unavailable", "unavailable")
+	unavailable.Availability, unavailable.Metadata.Availability = readmodel.AvailabilityUnavailable, readmodel.AvailabilityUnavailable
+	require.NoError(t, f.writer.Upsert(f.ctx, unavailable))
+	require.Equal(t, []string{"unavailable"}, f.list(t, query.ListNPCMindsetsCondition{
+		Availabilities: []readmodel.Availability{readmodel.AvailabilityUnavailable}, Limit: 10,
 	}))
 	require.Equal(t, []string{"50%off"}, f.list(t, query.ListNPCMindsetsCondition{NameContains: "50%", Limit: 10}))
 }

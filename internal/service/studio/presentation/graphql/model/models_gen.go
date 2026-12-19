@@ -15,6 +15,7 @@ import (
 // 公開の条件を満たさない理由（BaseCountProblem・NoCheckpointProblem・UnreachableTilesProblem・UnpairedTilesProblem）。理由は __typename で見分け、
 // 座標を持つ理由は断片（... on BaseCountProblem 等）で取る
 type BoardPublishProblem interface {
+	IsPublishProblem()
 	IsBoardPublishProblem()
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	GetMessage() string
@@ -46,8 +47,10 @@ type Card interface {
 	GetID() uuid.UUID
 	// カード名
 	GetName() string
-	// 状態（準備中・公開中・使用不可）
-	GetStatus() CardStatus
+	// 使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）
+	GetAvailability() Availability
+	// 公開の状態（未公開・公開済み・変更あり）
+	GetPublication() Publication
 	// 使うのに払う魔力（0 以上）
 	GetCost() int
 	// 希少度
@@ -70,14 +73,24 @@ type CardsResult interface {
 	IsCardsResult()
 }
 
-// ボードの既定のルールの変更の結果（状態によらず変えられる。どれか 1 つでも誤りがあれば、何も変えない）
+// ボードの使用可否の変更の結果（どのマスタから参照されていても変えられる）
+type ChangeBoardAvailabilityResult interface {
+	IsChangeBoardAvailabilityResult()
+}
+
+// ボードの既定のルールの変更の結果（どれか 1 つでも誤りがあれば、何も変えない）
 type ChangeBoardDefaultRulesResult interface {
 	IsChangeBoardDefaultRulesResult()
 }
 
-// ボードのレイアウトの変更の結果（状態によらず変えられる。どれか 1 つでも誤りがあれば、何も変えない）
+// ボードのレイアウトの変更の結果（どれか 1 つでも誤りがあれば、何も変えない）
 type ChangeBoardLayoutResult interface {
 	IsChangeBoardLayoutResult()
+}
+
+// カードの使用可否の変更の結果（どのマスタから参照されていても変えられる）
+type ChangeCardAvailabilityResult interface {
+	IsChangeCardAvailabilityResult()
 }
 
 // カードのコストを変える操作の結果
@@ -130,9 +143,34 @@ type ChangeItemEffectsResult interface {
 	IsChangeItemEffectsResult()
 }
 
-// スペルの効果を変える操作の結果（カードでない ID・スペル以外のカードの ID は CardNotFoundError。どの状態のスペルも効果なしにできる）
+// NPC のアバターの使用可否の変更の結果（どのマスタから参照されていても変えられる）
+type ChangeNpcAvatarAvailabilityResult interface {
+	IsChangeNpcAvatarAvailabilityResult()
+}
+
+// NPC のデッキの使用可否の変更の結果（どのマスタから参照されていても変えられる）
+type ChangeNpcDeckAvailabilityResult interface {
+	IsChangeNpcDeckAvailabilityResult()
+}
+
+// NPC の思考パターンの使用可否の変更の結果（どのマスタから参照されていても変えられる）
+type ChangeNpcMindsetAvailabilityResult interface {
+	IsChangeNpcMindsetAvailabilityResult()
+}
+
+// プリセットデッキの使用可否の変更の結果（どのマスタから参照されていても変えられる）
+type ChangePresetDeckAvailabilityResult interface {
+	IsChangePresetDeckAvailabilityResult()
+}
+
+// スペルの効果を変える操作の結果（カードでない ID・スペル以外のカードの ID は CardNotFoundError。どのスペルも効果なしにできる。効果なしのスペルは、使用可のままでは公開できない）
 type ChangeSpellEffectResult interface {
 	IsChangeSpellEffectResult()
+}
+
+// スターターセットの使用可否の変更の結果（どのマスタから参照されていても変えられる）
+type ChangeStarterSetAvailabilityResult interface {
+	IsChangeStarterSetAvailabilityResult()
 }
 
 // studio の決まりのボードの spec の変更の結果
@@ -145,32 +183,32 @@ type CheckBoardLayoutResult interface {
 	IsCheckBoardLayoutResult()
 }
 
-// ボードの削除の結果（準備中のものだけ消せる）
+// ボードの削除の結果（未公開のものだけ消せる）
 type DeleteBoardResult interface {
 	IsDeleteBoardResult()
 }
 
-// NPC のアバターの削除の結果（準備中のものだけ消せる）
+// NPC のアバターの削除の結果（未公開のものだけ消せる）
 type DeleteNpcAvatarResult interface {
 	IsDeleteNpcAvatarResult()
 }
 
-// NPC のデッキの削除の結果（準備中のものだけ消せる）
+// NPC のデッキの削除の結果（未公開のものだけ消せる）
 type DeleteNpcDeckResult interface {
 	IsDeleteNpcDeckResult()
 }
 
-// NPC の思考パターンの削除の結果（準備中のものだけ消せる）
+// NPC の思考パターンの削除の結果（未公開のものだけ消せる）
 type DeleteNpcMindsetResult interface {
 	IsDeleteNpcMindsetResult()
 }
 
-// プリセットデッキの削除の結果（準備中のものだけ消せる）
+// プリセットデッキの削除の結果（未公開のものだけ消せる）
 type DeletePresetDeckResult interface {
 	IsDeletePresetDeckResult()
 }
 
-// スターターセットの削除の結果（準備中のものだけ消せる）
+// スターターセットの削除の結果（未公開のものだけ消せる）
 type DeleteStarterSetResult interface {
 	IsDeleteStarterSetResult()
 }
@@ -256,41 +294,26 @@ type PresetDecksResult interface {
 	IsPresetDecksResult()
 }
 
-// ボードの公開の結果（準備中・使用不可から公開中にできる。レイアウトが公開の条件を満たすかは確かめない）
-type PublishBoardResult interface {
-	IsPublishBoardResult()
+// 公開の候補の一覧の結果
+type PublishCandidatesResult interface {
+	IsPublishCandidatesResult()
 }
 
-// カードを公開中にする操作の結果（性能は見ない。効果の無いスペルも公開できる）
-type PublishCardResult interface {
-	IsPublishCardResult()
+// 1 件の公開の結果。RevisionConflictError は、一覧を読んだ後に変わっていた（何も変わっていない）
+type PublishMasterOutcome interface {
+	IsPublishMasterOutcome()
 }
 
-// NPC のアバターの公開の結果（準備中・使用不可から公開中にできる。条件は無い）
-type PublishNpcAvatarResult interface {
-	IsPublishNpcAvatarResult()
+// まとめて公開する操作の結果。入力の誤り（masters が空、masters.N.id の重複）のときは、どれも公開しない
+type PublishMastersResult interface {
+	IsPublishMastersResult()
 }
 
-// NPC のデッキの公開の結果（準備中・使用不可から公開中にできる）
-type PublishNpcDeckResult interface {
-	IsPublishNpcDeckResult()
-}
-
-// NPC の思考パターンの公開の結果（準備中・使用不可から公開中にできる。満たす条件は無い）
-type PublishNpcMindsetResult interface {
-	IsPublishNpcMindsetResult()
-}
-
-// プリセットデッキの公開の結果（準備中・使用不可から公開中にできる。公開中の数に上限は無い。どれを解放するかはスターターセットが決める）
-type PublishPresetDeckResult interface {
-	IsPublishPresetDeckResult()
-}
-
-// スターターセットの公開の結果（準備中・使用不可から公開中にできる）。
-// 公開するときは、ほかに公開中のスターターセットが無いこと（あれば StarterSetLimitReachedError）だけを確かめる。
-// すでに公開中なら確かめない
-type PublishStarterSetResult interface {
-	IsPublishStarterSetResult()
+// 公開の条件を満たさない理由。理由は __typename で見分ける（ボードの理由は BoardPublishProblem）。使用不可のマスタは確かめないので、理由は無い
+type PublishProblem interface {
+	IsPublishProblem()
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	GetMessage() string
 }
 
 // ボードの登録の結果
@@ -348,7 +371,7 @@ type RegisterStudioRuleResult interface {
 	IsRegisterStudioRuleResult()
 }
 
-// ボードの名前の変更の結果（状態によらず変えられる）
+// ボードの名前の変更の結果
 type RenameBoardResult interface {
 	IsRenameBoardResult()
 }
@@ -358,12 +381,12 @@ type RenameCardResult interface {
 	IsRenameCardResult()
 }
 
-// NPC のアバターの名前の変更の結果（どの状態でも変えられる）
+// NPC のアバターの名前の変更の結果
 type RenameNpcAvatarResult interface {
 	IsRenameNpcAvatarResult()
 }
 
-// NPC のデッキの名前の変更の結果（どの状態でも変えられる）
+// NPC のデッキの名前の変更の結果
 type RenameNpcDeckResult interface {
 	IsRenameNpcDeckResult()
 }
@@ -373,7 +396,7 @@ type RenameNpcMindsetResult interface {
 	IsRenameNpcMindsetResult()
 }
 
-// プリセットデッキの名前の変更の結果（どの状態でも変えられる）
+// プリセットデッキの名前の変更の結果
 type RenamePresetDeckResult interface {
 	IsRenamePresetDeckResult()
 }
@@ -383,56 +406,21 @@ type RenameStarterSetResult interface {
 	IsRenameStarterSetResult()
 }
 
-// ボードの使用不可の結果
-type RetireBoardResult interface {
-	IsRetireBoardResult()
-}
-
-// カードを使用不可にする操作の結果
-type RetireCardResult interface {
-	IsRetireCardResult()
-}
-
-// NPC のアバターの使用不可の結果
-type RetireNpcAvatarResult interface {
-	IsRetireNpcAvatarResult()
-}
-
-// NPC のデッキの使用不可の結果
-type RetireNpcDeckResult interface {
-	IsRetireNpcDeckResult()
-}
-
-// NPC の思考パターンの使用不可の結果
-type RetireNpcMindsetResult interface {
-	IsRetireNpcMindsetResult()
-}
-
-// プリセットデッキの使用不可の結果
-type RetirePresetDeckResult interface {
-	IsRetirePresetDeckResult()
-}
-
-// スターターセットの使用不可の結果
-type RetireStarterSetResult interface {
-	IsRetireStarterSetResult()
-}
-
-// NPC のアバターへの使うデッキの割り当ての結果（どの状態でも変えられる）。
+// NPC のアバターへの使うデッキの割り当ての結果。
 // 入力の誤りは ValidationErrors（項目名は deckIds.<番号>。同じデッキの 2 つ目以降は重複、無い・削除したデッキは存在しない、
-// 新しく入れる公開中でないデッキは使えない。デッキの中身（枚数の決まり等）は確かめない）
+// 新しく入れる使用可でないデッキは使えない。デッキの中身（枚数の決まり等）は確かめない）
 type SetNpcAvatarDecksResult interface {
 	IsSetNpcAvatarDecksResult()
 }
 
-// NPC のアバターへの使う思考パターンの割り当ての結果（どの状態でも変えられる）。
+// NPC のアバターへの使う思考パターンの割り当ての結果。
 // 入力の誤りは ValidationErrors（項目名は mindsetIds.<番号>。同じ思考パターンの 2 つ目以降は重複、無い・削除した思考パターンは存在しない、
-// 新しく入れる公開中でない思考パターンは使えない）
+// 新しく入れる使用可でない思考パターンは使えない）
 type SetNpcAvatarMindsetsResult interface {
 	IsSetNpcAvatarMindsetsResult()
 }
 
-// NPC のデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。どの状態でも変えられる）
+// NPC のデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない）
 type SetNpcDeckCardCountsResult interface {
 	IsSetNpcDeckCardCountsResult()
 }
@@ -449,28 +437,28 @@ type SetNpcMindsetCriterionWeightsResult interface {
 	IsSetNpcMindsetCriterionWeightsResult()
 }
 
-// プリセットデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。どの状態でも変えられる）
+// プリセットデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない）
 type SetPresetDeckCardCountsResult interface {
 	IsSetPresetDeckCardCountsResult()
 }
 
 // スターターセットの解放するボードの指定の結果。
 // 入力の誤りは ValidationErrors（項目名は unlockBoardIds.<番号>。同じボードの 2 つ目以降は重複、無い・削除した・ボードでないものは存在しない、
-// 新しく入れる公開中でないボードは使えない）
+// 新しく入れる使用可でないボードは使えない）
 type SetStarterSetUnlockBoardsResult interface {
 	IsSetStarterSetUnlockBoardsResult()
 }
 
 // スターターセットの解放する NPC のアバターの指定の結果。
 // 入力の誤りは ValidationErrors（項目名は unlockNpcAvatarIds.<番号>。同じアバターの 2 つ目以降は重複、無い・削除した・NPC のアバターでないものは存在しない、
-// 新しく入れる公開中でないアバターは使えない）
+// 新しく入れる使用可でないアバターは使えない）
 type SetStarterSetUnlockNpcAvatarsResult interface {
 	IsSetStarterSetUnlockNpcAvatarsResult()
 }
 
 // スターターセットの解放するプリセットデッキの指定の結果。
 // 入力の誤りは ValidationErrors（項目名は unlockPresetDeckIds.<番号>。同じデッキの 2 つ目以降は重複、無い・削除した・プリセットデッキでないものは存在しない、
-// 新しく入れる公開中でないデッキは使えない）
+// 新しく入れる使用可でないデッキは使えない）
 type SetStarterSetUnlockPresetDecksResult interface {
 	IsSetStarterSetUnlockPresetDecksResult()
 }
@@ -499,6 +487,19 @@ type StudioRuleResult interface {
 type StudioRulesResult interface {
 	IsStudioRulesResult()
 }
+
+// 1 件以上要る割り当てが 1 件も無い（NPC のアバターのデッキ・思考パターン、スターターセットのプリセットデッキ）
+type AssignmentMissingProblem struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+	// 割り当てが無い種類
+	Kind MasterKind `json:"kind"`
+}
+
+func (AssignmentMissingProblem) IsPublishProblem() {}
+
+// 開発者向けの説明（画面にそのまま出す文言ではない）
+func (this AssignmentMissingProblem) GetMessage() string { return this.Message }
 
 // AT の増減
 type AttackModifierEffect struct {
@@ -556,6 +557,8 @@ func (BaseCountProblem) IsBoardPublishProblem() {}
 // 開発者向けの説明（画面にそのまま出す文言ではない）
 func (this BaseCountProblem) GetMessage() string { return this.Message }
 
+func (BaseCountProblem) IsPublishProblem() {}
+
 // 拠点（公開するボードにちょうど 1 つ）
 type BaseTile struct {
 	// 列
@@ -576,10 +579,12 @@ func (this BaseTile) GetY() int { return this.Y }
 type Board struct {
 	// 公開用の ID
 	ID uuid.UUID `json:"id"`
-	// 名前（登録・変更したときの表記。前後の空白は除く。状態によらず、すべてのボードの中で一意）
+	// 名前（登録・変更したときの表記。前後の空白は除く。すべてのボードの中で一意）
 	Name string `json:"name"`
-	// 状態（準備中・公開中・使用不可）
-	Status BoardStatus `json:"status"`
+	// 使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）
+	Availability Availability `json:"availability"`
+	// 公開の状態（未公開・公開済み・変更あり）
+	Publication Publication `json:"publication"`
 	// 幅（列の数。範囲は sizeRange。登録した直後は 8 を範囲に収めた値）
 	Width int `json:"width"`
 	// 高さ（行の数。範囲は sizeRange。登録した直後は 8 を範囲に収めた値）
@@ -590,7 +595,7 @@ type Board struct {
 	DefaultRules *BoardDefaultRules `json:"defaultRules"`
 	// マスの数（種類ごと・土地の属性ごと。置いてあるマスから数えた値）
 	TileCounts *BoardTileCounts `json:"tileCounts"`
-	// 公開の条件を満たさない理由（空なら満たす）。保存のたびに、置いてあるマスから投影が計算する。状態によらず計算した結果を返す（公開の操作は条件を確かめないので、公開中・使用不可のボードにも理由がありうる）
+	// 公開の条件を満たさない理由（空なら満たす）。保存のたびに、置いてあるマスから投影が計算する。使用可否と公開の状態によらず計算した結果を返す（公開した後に変えたボードや、条件を確かめずに公開できる使用不可のボードにも理由がありうる）
 	PublishProblems []BoardPublishProblem `json:"publishProblems"`
 	// 置いてあるマス（置いていない座標は含まない。行 → 列の順: y の小さい順、同じ y では x の小さい順）
 	Tiles []BoardTile `json:"tiles"`
@@ -607,6 +612,14 @@ type Board struct {
 }
 
 func (Board) IsBoardResult() {}
+
+// 公開したことのあるボードを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）
+type BoardAlreadyPublishedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (BoardAlreadyPublishedError) IsDeleteBoardResult() {}
 
 // マスどうしのつながり（向きは無い）
 type BoardConnection struct {
@@ -661,19 +674,19 @@ func (BoardDeletedError) IsChangeBoardDefaultRulesResult() {}
 
 func (BoardDeletedError) IsDeleteBoardResult() {}
 
-func (BoardDeletedError) IsPublishBoardResult() {}
-
-func (BoardDeletedError) IsRetireBoardResult() {}
+func (BoardDeletedError) IsChangeBoardAvailabilityResult() {}
 
 // ボードの一覧の絞り込み
 type BoardFilter struct {
 	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
-	// 状態（指定が無ければすべて。空のリストは入力の誤り）
-	Statuses []BoardStatus `json:"statuses,omitempty"`
+	// 使用可否（指定が無ければすべて。空のリストは入力の誤り）
+	Availabilities []Availability `json:"availabilities,omitempty"`
+	// 公開の状態（指定が無ければすべて。空のリストは入力の誤り）
+	Publications []Publication `json:"publications,omitempty"`
 }
 
-// 名前が、ほかのボードですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
+// 名前が、ほかのボードですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
 type BoardNameAlreadyInUseError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
@@ -682,14 +695,6 @@ type BoardNameAlreadyInUseError struct {
 func (BoardNameAlreadyInUseError) IsRegisterBoardResult() {}
 
 func (BoardNameAlreadyInUseError) IsRenameBoardResult() {}
-
-// 準備中でないボードを削除しようとした（準備中のものだけ消せる）
-type BoardNotDraftError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (BoardNotDraftError) IsDeleteBoardResult() {}
 
 // ボードが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）
 type BoardNotFoundError struct {
@@ -707,9 +712,7 @@ func (BoardNotFoundError) IsChangeBoardDefaultRulesResult() {}
 
 func (BoardNotFoundError) IsDeleteBoardResult() {}
 
-func (BoardNotFoundError) IsPublishBoardResult() {}
-
-func (BoardNotFoundError) IsRetireBoardResult() {}
+func (BoardNotFoundError) IsChangeBoardAvailabilityResult() {}
 
 // 格子の座標。x が列、y が行（どちらも 0 始まり）
 type BoardPosition struct {
@@ -726,6 +729,19 @@ type BoardPositionInput struct {
 	// 行
 	Y int `json:"y"`
 }
+
+// 幅・高さが、選べる範囲（Board.sizeRange）の外
+type BoardSizeOutOfRangeProblem struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (BoardSizeOutOfRangeProblem) IsBoardPublishProblem() {}
+
+// 開発者向けの説明（画面にそのまま出す文言ではない）
+func (this BoardSizeOutOfRangeProblem) GetMessage() string { return this.Message }
+
+func (BoardSizeOutOfRangeProblem) IsPublishProblem() {}
 
 // ボードの幅・高さに選べる範囲（幅・高さに共通）
 type BoardSizeRange struct {
@@ -866,8 +882,10 @@ type CardFilter struct {
 	NameContains *string `json:"nameContains,omitempty"`
 	// 種類（指定が無ければすべて。空のリストは入力の誤り）
 	Types []CardType `json:"types,omitempty"`
-	// 状態（指定が無ければすべて。空のリストは入力の誤り）
-	Statuses []CardStatus `json:"statuses,omitempty"`
+	// 使用可否（指定が無ければすべて。空のリストは入力の誤り）
+	Availabilities []Availability `json:"availabilities,omitempty"`
+	// 公開の状態（指定が無ければすべて。空のリストは入力の誤り）
+	Publications []Publication `json:"publications,omitempty"`
 }
 
 // カード名が、ほかのカード（Creature・Item・Spell のどれか）ですでに使われている。前後の空白を除き、全角・半角の英数字などを同じ文字とみなして比べる
@@ -892,9 +910,7 @@ type CardNotFoundError struct {
 
 func (CardNotFoundError) IsCardResult() {}
 
-func (CardNotFoundError) IsPublishCardResult() {}
-
-func (CardNotFoundError) IsRetireCardResult() {}
+func (CardNotFoundError) IsChangeCardAvailabilityResult() {}
 
 func (CardNotFoundError) IsChangeCardCostResult() {}
 
@@ -931,6 +947,26 @@ func (this CardShopTile) GetX() int { return this.X }
 
 // 行
 func (this CardShopTile) GetY() int { return this.Y }
+
+// ボードの使用可否を変える入力
+type ChangeBoardAvailabilityInput struct {
+	// ボードの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたボードの revision
+	Revision int64 `json:"revision"`
+	// 変えた後の使用可否
+	Availability Availability `json:"availability"`
+}
+
+// ボードの使用可否を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangeBoardAvailabilitySuccess struct {
+	// 変えたボードの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangeBoardAvailabilitySuccess) IsChangeBoardAvailabilityResult() {}
 
 // ボードの既定のルールを変える入力（変えた後の 9 つの値の全体）
 type ChangeBoardDefaultRulesInput struct {
@@ -995,6 +1031,26 @@ type ChangeBoardLayoutSuccess struct {
 }
 
 func (ChangeBoardLayoutSuccess) IsChangeBoardLayoutResult() {}
+
+// カードの使用可否を変える入力
+type ChangeCardAvailabilityInput struct {
+	// カードの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたカードの revision
+	Revision int64 `json:"revision"`
+	// 変えた後の使用可否
+	Availability Availability `json:"availability"`
+}
+
+// カードの使用可否を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangeCardAvailabilitySuccess struct {
+	// 変えたカードの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたカードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangeCardAvailabilitySuccess) IsChangeCardAvailabilityResult() {}
 
 // カードのコストを変える入力
 type ChangeCardCostInput struct {
@@ -1232,6 +1288,86 @@ type ChangeItemEffectsSuccess struct {
 
 func (ChangeItemEffectsSuccess) IsChangeItemEffectsResult() {}
 
+// NPC のアバターの使用可否を変える入力
+type ChangeNpcAvatarAvailabilityInput struct {
+	// NPC のアバターの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたNPC のアバターの revision
+	Revision int64 `json:"revision"`
+	// 変えた後の使用可否
+	Availability Availability `json:"availability"`
+}
+
+// NPC のアバターの使用可否を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangeNpcAvatarAvailabilitySuccess struct {
+	// 変えたNPC のアバターの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたNPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangeNpcAvatarAvailabilitySuccess) IsChangeNpcAvatarAvailabilityResult() {}
+
+// NPC のデッキの使用可否を変える入力
+type ChangeNpcDeckAvailabilityInput struct {
+	// NPC のデッキの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたNPC のデッキの revision
+	Revision int64 `json:"revision"`
+	// 変えた後の使用可否
+	Availability Availability `json:"availability"`
+}
+
+// NPC のデッキの使用可否を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangeNpcDeckAvailabilitySuccess struct {
+	// 変えたNPC のデッキの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたNPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangeNpcDeckAvailabilitySuccess) IsChangeNpcDeckAvailabilityResult() {}
+
+// NPC の思考パターンの使用可否を変える入力
+type ChangeNpcMindsetAvailabilityInput struct {
+	// NPC の思考パターンの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたNPC の思考パターンの revision
+	Revision int64 `json:"revision"`
+	// 変えた後の使用可否
+	Availability Availability `json:"availability"`
+}
+
+// NPC の思考パターンの使用可否を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangeNpcMindsetAvailabilitySuccess struct {
+	// 変えたNPC の思考パターンの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたNPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangeNpcMindsetAvailabilitySuccess) IsChangeNpcMindsetAvailabilityResult() {}
+
+// プリセットデッキの使用可否を変える入力
+type ChangePresetDeckAvailabilityInput struct {
+	// プリセットデッキの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたプリセットデッキの revision
+	Revision int64 `json:"revision"`
+	// 変えた後の使用可否
+	Availability Availability `json:"availability"`
+}
+
+// プリセットデッキの使用可否を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangePresetDeckAvailabilitySuccess struct {
+	// 変えたプリセットデッキの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangePresetDeckAvailabilitySuccess) IsChangePresetDeckAvailabilityResult() {}
+
 // スペルの効果を変える入力
 type ChangeSpellEffectInput struct {
 	// スペルの公開用の ID
@@ -1251,6 +1387,26 @@ type ChangeSpellEffectSuccess struct {
 }
 
 func (ChangeSpellEffectSuccess) IsChangeSpellEffectResult() {}
+
+// スターターセットの使用可否を変える入力
+type ChangeStarterSetAvailabilityInput struct {
+	// スターターセットの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 画面が見ていたスターターセットの revision
+	Revision int64 `json:"revision"`
+	// 変えた後の使用可否
+	Availability Availability `json:"availability"`
+}
+
+// スターターセットの使用可否を変えた（同じ値なら何も変えず、revision も進まない）
+type ChangeStarterSetAvailabilitySuccess struct {
+	// 変えたスターターセットの公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (ChangeStarterSetAvailabilitySuccess) IsChangeStarterSetAvailabilityResult() {}
 
 // studio の決まりのボードの spec を変える入力（変えた後の全体）
 type ChangeStudioRuleBoardSpecInput struct {
@@ -1318,8 +1474,10 @@ type Creature struct {
 	ID uuid.UUID `json:"id"`
 	// カード名（登録したときの表記。前後の空白は除く）
 	Name string `json:"name"`
-	// 状態（準備中・公開中・使用不可）
-	Status CardStatus `json:"status"`
+	// 使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）
+	Availability Availability `json:"availability"`
+	// 公開の状態（未公開・公開済み・変更あり）
+	Publication Publication `json:"publication"`
 	// 使うのに払う魔力（0 以上）
 	Cost int `json:"cost"`
 	// 希少度
@@ -1338,7 +1496,7 @@ type Creature struct {
 	Effects []Effect `json:"effects"`
 	// クリーチャーが持てる効果の種類（画面が選べるものだけを出すため。決まりは core が持つ）
 	AllowedEffectKinds []EffectKind `json:"allowedEffectKinds"`
-	// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
+	// 更新の番号（画面が見ていた版。変える操作の入力にそのまま渡す。利用者には見せない）
 	Revision int64 `json:"revision"`
 	// 登録した日時
 	RegisteredAt time.Time `json:"registeredAt"`
@@ -1356,8 +1514,11 @@ func (this Creature) GetID() uuid.UUID { return this.ID }
 // カード名
 func (this Creature) GetName() string { return this.Name }
 
-// 状態（準備中・公開中・使用不可）
-func (this Creature) GetStatus() CardStatus { return this.Status }
+// 使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）
+func (this Creature) GetAvailability() Availability { return this.Availability }
+
+// 公開の状態（未公開・公開済み・変更あり）
+func (this Creature) GetPublication() Publication { return this.Publication }
 
 // 使うのに払う魔力（0 以上）
 func (this Creature) GetCost() int { return this.Cost }
@@ -1403,6 +1564,36 @@ type DeckCardCountInput struct {
 	// その枚数にする（0〜4。0 にするとデッキから外す）
 	Count int `json:"count"`
 }
+
+// デッキに、同じカードが上限より多く入っている
+type DeckCardDuplicatesExceededProblem struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+	// 上限を超えているカード
+	Cards []*MasterReference `json:"cards"`
+	// 同じカードの枚数の上限
+	MaxCount int `json:"maxCount"`
+}
+
+func (DeckCardDuplicatesExceededProblem) IsPublishProblem() {}
+
+// 開発者向けの説明（画面にそのまま出す文言ではない）
+func (this DeckCardDuplicatesExceededProblem) GetMessage() string { return this.Message }
+
+// デッキのカードの枚数の合計が、決まった枚数でない
+type DeckTotalCardCountMismatchedProblem struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+	// 今の合計
+	TotalCount int `json:"totalCount"`
+	// 決まった枚数
+	RequiredCount int `json:"requiredCount"`
+}
+
+func (DeckTotalCardCountMismatchedProblem) IsPublishProblem() {}
+
+// 開発者向けの説明（画面にそのまま出す文言ではない）
+func (this DeckTotalCardCountMismatchedProblem) GetMessage() string { return this.Message }
 
 // ボードを削除する入力
 type DeleteBoardInput struct {
@@ -1738,7 +1929,7 @@ func (FieldTotalTooLarge) IsFieldError() {}
 // 誤りのある入力の項目（GraphQL の引数・入力の項目名と同じ。入れ子の入力は filter.nameContains、一覧の中は cards.0.cardId のように . でつなぐ）
 func (this FieldTotalTooLarge) GetField() string { return this.Field }
 
-// 入力の ID が指すものが、使えない状態（準備中・使用不可のカード等）。あるが、今の状態では使えない
+// 入力の ID が指すものが、使用不可（使用不可のカード等。新しく使えるのは使用可のものだけ）
 type FieldUnavailable struct {
 	// 誤りのある入力の項目（一覧の中の位置を含む。例: cards.2.cardId）
 	Field string `json:"field"`
@@ -1811,17 +2002,13 @@ func (ForbiddenError) IsChangeBoardDefaultRulesResult() {}
 
 func (ForbiddenError) IsDeleteBoardResult() {}
 
-func (ForbiddenError) IsPublishBoardResult() {}
-
-func (ForbiddenError) IsRetireBoardResult() {}
+func (ForbiddenError) IsChangeBoardAvailabilityResult() {}
 
 func (ForbiddenError) IsCardsResult() {}
 
 func (ForbiddenError) IsCardResult() {}
 
-func (ForbiddenError) IsPublishCardResult() {}
-
-func (ForbiddenError) IsRetireCardResult() {}
+func (ForbiddenError) IsChangeCardAvailabilityResult() {}
 
 func (ForbiddenError) IsChangeCardCostResult() {}
 
@@ -1869,9 +2056,7 @@ func (ForbiddenError) IsSetNpcAvatarMindsetsResult() {}
 
 func (ForbiddenError) IsDeleteNpcAvatarResult() {}
 
-func (ForbiddenError) IsPublishNpcAvatarResult() {}
-
-func (ForbiddenError) IsRetireNpcAvatarResult() {}
+func (ForbiddenError) IsChangeNpcAvatarAvailabilityResult() {}
 
 func (ForbiddenError) IsNpcDecksResult() {}
 
@@ -1885,9 +2070,7 @@ func (ForbiddenError) IsSetNpcDeckCardCountsResult() {}
 
 func (ForbiddenError) IsDeleteNpcDeckResult() {}
 
-func (ForbiddenError) IsPublishNpcDeckResult() {}
-
-func (ForbiddenError) IsRetireNpcDeckResult() {}
+func (ForbiddenError) IsChangeNpcDeckAvailabilityResult() {}
 
 func (ForbiddenError) IsNpcMindsetsResult() {}
 
@@ -1903,9 +2086,7 @@ func (ForbiddenError) IsSetNpcMindsetCriterionWeightsResult() {}
 
 func (ForbiddenError) IsDeleteNpcMindsetResult() {}
 
-func (ForbiddenError) IsPublishNpcMindsetResult() {}
-
-func (ForbiddenError) IsRetireNpcMindsetResult() {}
+func (ForbiddenError) IsChangeNpcMindsetAvailabilityResult() {}
 
 func (ForbiddenError) IsMeResult() {}
 
@@ -1923,9 +2104,11 @@ func (ForbiddenError) IsSetPresetDeckCardCountsResult() {}
 
 func (ForbiddenError) IsDeletePresetDeckResult() {}
 
-func (ForbiddenError) IsPublishPresetDeckResult() {}
+func (ForbiddenError) IsChangePresetDeckAvailabilityResult() {}
 
-func (ForbiddenError) IsRetirePresetDeckResult() {}
+func (ForbiddenError) IsPublishCandidatesResult() {}
+
+func (ForbiddenError) IsPublishMastersResult() {}
 
 func (ForbiddenError) IsRegisterSpellResult() {}
 
@@ -1947,9 +2130,7 @@ func (ForbiddenError) IsSetStarterSetUnlockNpcAvatarsResult() {}
 
 func (ForbiddenError) IsDeleteStarterSetResult() {}
 
-func (ForbiddenError) IsPublishStarterSetResult() {}
-
-func (ForbiddenError) IsRetireStarterSetResult() {}
+func (ForbiddenError) IsChangeStarterSetAvailabilityResult() {}
 
 func (ForbiddenError) IsStudioRulesResult() {}
 
@@ -2114,72 +2295,16 @@ func (HitPointsOverrideEffect) IsEffect() {}
 // 効果の種類
 func (this HitPointsOverrideEffect) GetKind() EffectKind { return this.Kind }
 
-// 準備中のボードを使用不可にしようとした（準備中から移れるのは公開中だけ）
-type InvalidBoardStatusTransitionError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (InvalidBoardStatusTransitionError) IsRetireBoardResult() {}
-
-// 準備中のカードを使用不可にしようとした（準備中から移れるのは公開中だけ）
-type InvalidCardStatusTransitionError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (InvalidCardStatusTransitionError) IsPublishCardResult() {}
-
-func (InvalidCardStatusTransitionError) IsRetireCardResult() {}
-
-// 準備中の NPC のアバターを使用不可にしようとした（準備中から移れるのは公開中だけ）
-type InvalidNpcAvatarStatusTransitionError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (InvalidNpcAvatarStatusTransitionError) IsRetireNpcAvatarResult() {}
-
-// 準備中の NPC のデッキを使用不可にしようとした（準備中から移れるのは公開中だけ）
-type InvalidNpcDeckStatusTransitionError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (InvalidNpcDeckStatusTransitionError) IsRetireNpcDeckResult() {}
-
-// 準備中の NPC の思考パターンを使用不可にしようとした（準備中から移れるのは公開中だけ）
-type InvalidNpcMindsetStatusTransitionError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (InvalidNpcMindsetStatusTransitionError) IsRetireNpcMindsetResult() {}
-
-// 準備中のプリセットデッキを使用不可にしようとした（準備中から移れるのは公開中だけ）
-type InvalidPresetDeckStatusTransitionError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (InvalidPresetDeckStatusTransitionError) IsRetirePresetDeckResult() {}
-
-// 準備中のスターターセットを使用不可にしようとした（準備中から移れるのは公開中だけ）
-type InvalidStarterSetStatusTransitionError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (InvalidStarterSetStatusTransitionError) IsRetireStarterSetResult() {}
-
 // アイテム（カードの種類の 1 つ）
 type Item struct {
 	// 公開用の ID
 	ID uuid.UUID `json:"id"`
 	// カード名（登録したときの表記。前後の空白は除く）
 	Name string `json:"name"`
-	// 状態（準備中・公開中・使用不可）
-	Status CardStatus `json:"status"`
+	// 使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）
+	Availability Availability `json:"availability"`
+	// 公開の状態（未公開・公開済み・変更あり）
+	Publication Publication `json:"publication"`
 	// 使うのに払う魔力（0 以上）
 	Cost int `json:"cost"`
 	// 希少度
@@ -2190,7 +2315,7 @@ type Item struct {
 	Effects []Effect `json:"effects"`
 	// 今の分類で持てる効果の種類（画面が選べるものだけを出すため。分類ごとの決まりは core が持つ）
 	AllowedEffectKinds []EffectKind `json:"allowedEffectKinds"`
-	// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
+	// 更新の番号（画面が見ていた版。変える操作の入力にそのまま渡す。利用者には見せない）
 	Revision int64 `json:"revision"`
 	// 登録した日時
 	RegisteredAt time.Time `json:"registeredAt"`
@@ -2208,8 +2333,11 @@ func (this Item) GetID() uuid.UUID { return this.ID }
 // カード名
 func (this Item) GetName() string { return this.Name }
 
-// 状態（準備中・公開中・使用不可）
-func (this Item) GetStatus() CardStatus { return this.Status }
+// 使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）
+func (this Item) GetAvailability() Availability { return this.Availability }
+
+// 公開の状態（未公開・公開済み・変更あり）
+func (this Item) GetPublication() Publication { return this.Publication }
 
 // 使うのに払う魔力（0 以上）
 func (this Item) GetCost() int { return this.Cost }
@@ -2264,6 +2392,40 @@ type LandTileInput struct {
 	Element BoardTileElement `json:"element"`
 }
 
+// 公開するマスタが無い（一覧を読んだ後に削除されたものを含む）
+type MasterNotFoundError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (MasterNotFoundError) IsPublishMasterOutcome() {}
+
+// 公開の条件を満たさず、断った（何も変わっていない）
+type MasterPublishRefused struct {
+	// 満たさない理由（1 件以上）
+	Problems []PublishProblem `json:"problems"`
+}
+
+func (MasterPublishRefused) IsPublishMasterOutcome() {}
+
+// 公開した
+type MasterPublished struct {
+	// 公開したマスタの revision（画面は一覧・詳細を読み直し、その revision を持つ）
+	Revision int64 `json:"revision"`
+}
+
+func (MasterPublished) IsPublishMasterOutcome() {}
+
+// 公開できない理由の参照先
+type MasterReference struct {
+	// 種類
+	Kind MasterKind `json:"kind"`
+	// 公開用の ID
+	ID uuid.UUID `json:"id"`
+	// 名前（削除したものは、最後の名前）
+	Name string `json:"name"`
+}
+
 // サイコロを複数振る効果（対象のプレイヤーが振るとき、count 個を同時に振り、合計の分だけ進む。turns ターン効き続ける）
 type MultipleDiceSpellEffect struct {
 	// 振るサイコロの個数（2 以上）
@@ -2296,6 +2458,16 @@ func (NoCheckpointProblem) IsBoardPublishProblem() {}
 // 開発者向けの説明（画面にそのまま出す文言ではない）
 func (this NoCheckpointProblem) GetMessage() string { return this.Message }
 
+func (NoCheckpointProblem) IsPublishProblem() {}
+
+// 公開したことのあるNPC のアバターを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）
+type NpcAvatarAlreadyPublishedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (NpcAvatarAlreadyPublishedError) IsDeleteNpcAvatarResult() {}
+
 // NPC のアバターの一覧の 1 ページ（名前の順）
 type NpcAvatarConnection struct {
 	// このページの NPC のアバター
@@ -2320,9 +2492,7 @@ func (NpcAvatarDeletedError) IsSetNpcAvatarMindsetsResult() {}
 
 func (NpcAvatarDeletedError) IsDeleteNpcAvatarResult() {}
 
-func (NpcAvatarDeletedError) IsPublishNpcAvatarResult() {}
-
-func (NpcAvatarDeletedError) IsRetireNpcAvatarResult() {}
+func (NpcAvatarDeletedError) IsChangeNpcAvatarAvailabilityResult() {}
 
 // NPC のアバターの一覧の 1 件と、その位置
 type NpcAvatarEdge struct {
@@ -2336,11 +2506,13 @@ type NpcAvatarEdge struct {
 type NpcAvatarFilter struct {
 	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。20 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
-	// 状態（指定が無ければすべて。空のリストは入力の誤り）
-	Statuses []NpcAvatarStatus `json:"statuses,omitempty"`
+	// 使用可否（指定が無ければすべて。空のリストは入力の誤り）
+	Availabilities []Availability `json:"availabilities,omitempty"`
+	// 公開の状態（指定が無ければすべて。空のリストは入力の誤り）
+	Publications []Publication `json:"publications,omitempty"`
 }
 
-// 名前が、ほかの NPC のアバターですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
+// 名前が、ほかの NPC のアバターですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
 type NpcAvatarNameAlreadyInUseError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
@@ -2349,14 +2521,6 @@ type NpcAvatarNameAlreadyInUseError struct {
 func (NpcAvatarNameAlreadyInUseError) IsRegisterNpcAvatarResult() {}
 
 func (NpcAvatarNameAlreadyInUseError) IsRenameNpcAvatarResult() {}
-
-// 準備中でない NPC のアバターを削除しようとした（準備中のものだけ消せる）
-type NpcAvatarNotDraftError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (NpcAvatarNotDraftError) IsDeleteNpcAvatarResult() {}
 
 // NPC のアバターが無い（削除したものを含む）
 type NpcAvatarNotFoundError struct {
@@ -2374,9 +2538,15 @@ func (NpcAvatarNotFoundError) IsSetNpcAvatarMindsetsResult() {}
 
 func (NpcAvatarNotFoundError) IsDeleteNpcAvatarResult() {}
 
-func (NpcAvatarNotFoundError) IsPublishNpcAvatarResult() {}
+func (NpcAvatarNotFoundError) IsChangeNpcAvatarAvailabilityResult() {}
 
-func (NpcAvatarNotFoundError) IsRetireNpcAvatarResult() {}
+// 公開したことのあるNPC のデッキを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）
+type NpcDeckAlreadyPublishedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (NpcDeckAlreadyPublishedError) IsDeleteNpcDeckResult() {}
 
 // NPC のデッキの一覧の 1 ページ（名前の順）
 type NpcDeckConnection struct {
@@ -2400,9 +2570,7 @@ func (NpcDeckDeletedError) IsSetNpcDeckCardCountsResult() {}
 
 func (NpcDeckDeletedError) IsDeleteNpcDeckResult() {}
 
-func (NpcDeckDeletedError) IsPublishNpcDeckResult() {}
-
-func (NpcDeckDeletedError) IsRetireNpcDeckResult() {}
+func (NpcDeckDeletedError) IsChangeNpcDeckAvailabilityResult() {}
 
 // NPC のデッキの一覧の 1 件と、その位置
 type NpcDeckEdge struct {
@@ -2416,11 +2584,13 @@ type NpcDeckEdge struct {
 type NpcDeckFilter struct {
 	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
-	// 状態（指定が無ければすべて。空のリストは入力の誤り）
-	Statuses []NpcDeckStatus `json:"statuses,omitempty"`
+	// 使用可否（指定が無ければすべて。空のリストは入力の誤り）
+	Availabilities []Availability `json:"availabilities,omitempty"`
+	// 公開の状態（指定が無ければすべて。空のリストは入力の誤り）
+	Publications []Publication `json:"publications,omitempty"`
 }
 
-// 名前が、ほかの NPC のデッキですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
+// 名前が、ほかの NPC のデッキですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
 type NpcDeckNameAlreadyInUseError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
@@ -2429,14 +2599,6 @@ type NpcDeckNameAlreadyInUseError struct {
 func (NpcDeckNameAlreadyInUseError) IsRegisterNpcDeckResult() {}
 
 func (NpcDeckNameAlreadyInUseError) IsRenameNpcDeckResult() {}
-
-// 準備中でない NPC のデッキを削除しようとした（削除できるのは準備中のものだけ）
-type NpcDeckNotDraftError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (NpcDeckNotDraftError) IsDeleteNpcDeckResult() {}
 
 // NPC のデッキが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）
 type NpcDeckNotFoundError struct {
@@ -2452,18 +2614,18 @@ func (NpcDeckNotFoundError) IsSetNpcDeckCardCountsResult() {}
 
 func (NpcDeckNotFoundError) IsDeleteNpcDeckResult() {}
 
-func (NpcDeckNotFoundError) IsPublishNpcDeckResult() {}
-
-func (NpcDeckNotFoundError) IsRetireNpcDeckResult() {}
+func (NpcDeckNotFoundError) IsChangeNpcDeckAvailabilityResult() {}
 
 // NPC の思考パターン
 type NpcMindset struct {
 	// 公開用の ID
 	ID uuid.UUID `json:"id"`
-	// 名前（登録・変更したときの表記。前後の空白は除く。状態によらず、すべての NPC の思考パターンの中で一意）
+	// 名前（登録・変更したときの表記。前後の空白は除く。すべての NPC の思考パターンの中で一意）
 	Name string `json:"name"`
-	// 状態（準備中・公開中・使用不可）
-	Status NpcMindsetStatus `json:"status"`
+	// 使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）
+	Availability Availability `json:"availability"`
+	// 公開の状態（未公開・公開済み・変更あり）
+	Publication Publication `json:"publication"`
 	// 行動の種類ごとの重み（種類のすべてを持つ。並びは行動の種類の定義の順）。重みは 0〜100 の整数で、0 はその種類を選ばない。点の付かない段階（引く・捨てる・振る前・行き先を選ぶ）で効く
 	ActionWeights []*NpcMindsetActionWeight `json:"actionWeights"`
 	// 採点基準ごとの重み（基準のすべてを持つ）。重みは 0〜100 の整数で、0 はその基準を見ない。点の付く段階（配置・侵略・攻める・守る・手放す・領地コマンド・ターンを終える）で効く
@@ -2493,6 +2655,14 @@ type NpcMindsetActionWeightInput struct {
 	// 重み（0〜100 の整数）
 	Weight int `json:"weight"`
 }
+
+// 公開したことのあるNPC の思考パターンを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）
+type NpcMindsetAlreadyPublishedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (NpcMindsetAlreadyPublishedError) IsDeleteNpcMindsetResult() {}
 
 // NPC の思考パターンの一覧の 1 ページ（名前の順）
 type NpcMindsetConnection struct {
@@ -2534,9 +2704,7 @@ func (NpcMindsetDeletedError) IsSetNpcMindsetCriterionWeightsResult() {}
 
 func (NpcMindsetDeletedError) IsDeleteNpcMindsetResult() {}
 
-func (NpcMindsetDeletedError) IsPublishNpcMindsetResult() {}
-
-func (NpcMindsetDeletedError) IsRetireNpcMindsetResult() {}
+func (NpcMindsetDeletedError) IsChangeNpcMindsetAvailabilityResult() {}
 
 // NPC の思考パターンの一覧の 1 件と、その位置
 type NpcMindsetEdge struct {
@@ -2550,11 +2718,13 @@ type NpcMindsetEdge struct {
 type NpcMindsetFilter struct {
 	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。20 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
-	// 状態（指定が無ければすべて。空のリストは入力の誤り）
-	Statuses []NpcMindsetStatus `json:"statuses,omitempty"`
+	// 使用可否（指定が無ければすべて。空のリストは入力の誤り）
+	Availabilities []Availability `json:"availabilities,omitempty"`
+	// 公開の状態（指定が無ければすべて。空のリストは入力の誤り）
+	Publications []Publication `json:"publications,omitempty"`
 }
 
-// 名前が、ほかの NPC の思考パターンですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
+// 名前が、ほかの NPC の思考パターンですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
 type NpcMindsetNameAlreadyInUseError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
@@ -2563,14 +2733,6 @@ type NpcMindsetNameAlreadyInUseError struct {
 func (NpcMindsetNameAlreadyInUseError) IsRegisterNpcMindsetResult() {}
 
 func (NpcMindsetNameAlreadyInUseError) IsRenameNpcMindsetResult() {}
-
-// 準備中でない NPC の思考パターンを削除しようとした（準備中のものだけ消せる）
-type NpcMindsetNotDraftError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (NpcMindsetNotDraftError) IsDeleteNpcMindsetResult() {}
 
 // NPC の思考パターンが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）
 type NpcMindsetNotFoundError struct {
@@ -2588,9 +2750,7 @@ func (NpcMindsetNotFoundError) IsSetNpcMindsetCriterionWeightsResult() {}
 
 func (NpcMindsetNotFoundError) IsDeleteNpcMindsetResult() {}
 
-func (NpcMindsetNotFoundError) IsPublishNpcMindsetResult() {}
-
-func (NpcMindsetNotFoundError) IsRetireNpcMindsetResult() {}
+func (NpcMindsetNotFoundError) IsChangeNpcMindsetAvailabilityResult() {}
 
 // 相手の地形効果を無効にする
 type NullifyOpponentTerrainEffect struct {
@@ -2695,6 +2855,14 @@ type PageInfo struct {
 	EndCursor *string `json:"endCursor,omitempty"`
 }
 
+// 公開したことのあるプリセットデッキを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）
+type PresetDeckAlreadyPublishedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (PresetDeckAlreadyPublishedError) IsDeletePresetDeckResult() {}
+
 // プリセットデッキの一覧の 1 ページ（名前の順）
 type PresetDeckConnection struct {
 	// このページのプリセットデッキ
@@ -2717,9 +2885,7 @@ func (PresetDeckDeletedError) IsSetPresetDeckCardCountsResult() {}
 
 func (PresetDeckDeletedError) IsDeletePresetDeckResult() {}
 
-func (PresetDeckDeletedError) IsPublishPresetDeckResult() {}
-
-func (PresetDeckDeletedError) IsRetirePresetDeckResult() {}
+func (PresetDeckDeletedError) IsChangePresetDeckAvailabilityResult() {}
 
 // プリセットデッキの一覧の 1 件と、その位置
 type PresetDeckEdge struct {
@@ -2733,11 +2899,13 @@ type PresetDeckEdge struct {
 type PresetDeckFilter struct {
 	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
-	// 状態（指定が無ければすべて。空のリストは入力の誤り）
-	Statuses []PresetDeckStatus `json:"statuses,omitempty"`
+	// 使用可否（指定が無ければすべて。空のリストは入力の誤り）
+	Availabilities []Availability `json:"availabilities,omitempty"`
+	// 公開の状態（指定が無ければすべて。空のリストは入力の誤り）
+	Publications []Publication `json:"publications,omitempty"`
 }
 
-// 名前が、ほかのプリセットデッキですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
+// 名前が、ほかのプリセットデッキですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
 type PresetDeckNameAlreadyInUseError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
@@ -2746,14 +2914,6 @@ type PresetDeckNameAlreadyInUseError struct {
 func (PresetDeckNameAlreadyInUseError) IsRegisterPresetDeckResult() {}
 
 func (PresetDeckNameAlreadyInUseError) IsRenamePresetDeckResult() {}
-
-// 準備中でないプリセットデッキを削除しようとした（削除できるのは準備中のものだけ）
-type PresetDeckNotDraftError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (PresetDeckNotDraftError) IsDeletePresetDeckResult() {}
 
 // プリセットデッキが無い（問い合わせでは削除したものを含む。操作では、登録していない ID）
 type PresetDeckNotFoundError struct {
@@ -2769,9 +2929,7 @@ func (PresetDeckNotFoundError) IsSetPresetDeckCardCountsResult() {}
 
 func (PresetDeckNotFoundError) IsDeletePresetDeckResult() {}
 
-func (PresetDeckNotFoundError) IsPublishPresetDeckResult() {}
-
-func (PresetDeckNotFoundError) IsRetirePresetDeckResult() {}
+func (PresetDeckNotFoundError) IsChangePresetDeckAvailabilityResult() {}
 
 // 占い館（止まると、選んだ種類のカードを自分の山札から 1 枚引ける）。属性は持たない
 type ProphecyShopTile struct {
@@ -2789,134 +2947,100 @@ func (this ProphecyShopTile) GetX() int { return this.X }
 // 行
 func (this ProphecyShopTile) GetY() int { return this.Y }
 
-// ボードを公開する入力
-type PublishBoardInput struct {
-	// ボードの公開用の ID
+// 公開の候補（未公開か、変更ありのマスタ）
+type PublishCandidate struct {
+	// 種類
+	Kind MasterKind `json:"kind"`
+	// 公開用の ID
 	ID uuid.UUID `json:"id"`
-	// 画面が見ていたボードの revision
+	// 名前
+	Name string `json:"name"`
+	// 使用可否（使用不可のものは、中身を確かめずに公開できる）
+	Availability Availability `json:"availability"`
+	// 公開の状態（未公開か変更あり）
+	Publication Publication `json:"publication"`
+	// 更新の番号（画面が見ていた版。公開の入力にそのまま渡す。利用者には見せない）
 	Revision int64 `json:"revision"`
 }
 
-// ボードを公開中にした（すでに公開中なら何も変えず、revision も進まない）
-type PublishBoardSuccess struct {
-	// 公開したボードの公開用の ID
+// 公開の候補の絞り込み
+type PublishCandidateFilter struct {
+	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
+	NameContains *string `json:"nameContains,omitempty"`
+	// 種類（指定が無ければすべて。空のリストは入力の誤り）
+	Kinds []MasterKind `json:"kinds,omitempty"`
+}
+
+// 公開の候補の一覧
+type PublishCandidates struct {
+	// 候補のすべて（種類の順（MasterKind の並び）、同じ種類の中は名前の順）
+	Candidates []*PublishCandidate `json:"candidates"`
+}
+
+func (PublishCandidates) IsPublishCandidatesResult() {}
+
+// 公開するマスタの 1 件
+type PublishMasterInput struct {
+	// 種類
+	Kind MasterKind `json:"kind"`
+	// 公開用の ID
 	ID uuid.UUID `json:"id"`
-	// 公開したボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
+	// 画面が見ていた revision
 	Revision int64 `json:"revision"`
 }
 
-func (PublishBoardSuccess) IsPublishBoardResult() {}
-
-// カードを公開中にする入力
-type PublishCardInput struct {
-	// カード（Creature・Item・Spell）の公開用の ID
+// 1 件の公開の結果と、その対象
+type PublishMasterResult struct {
+	// 種類
+	Kind MasterKind `json:"kind"`
+	// 公開用の ID
 	ID uuid.UUID `json:"id"`
-	// 画面が見ていたカードの revision
-	Revision int64 `json:"revision"`
+	// 結果
+	Outcome PublishMasterOutcome `json:"outcome"`
 }
 
-// カードを公開中にした（すでに公開中なら何も変えず、revision も進まない）
-type PublishCardSuccess struct {
-	// 公開したカードの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 公開したカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int64 `json:"revision"`
+// まとめて公開する入力
+type PublishMastersInput struct {
+	// 公開するマスタ（1 件以上。同じマスタは 2 回入れられない。並びは問わず、参照される側から先に公開する）
+	Masters []*PublishMasterInput `json:"masters"`
 }
 
-func (PublishCardSuccess) IsPublishCardResult() {}
-
-// NPC のアバターを公開する入力
-type PublishNpcAvatarInput struct {
-	// NPC のアバターの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていた NPC のアバターの revision
-	Revision int64 `json:"revision"`
+// まとめて公開する操作を終えた（1 件ずつ成功・失敗する。断ったものがあっても、ほかは公開する）
+type PublishMastersSuccess struct {
+	// 入力のすべての結果（公開した順）
+	Results []*PublishMasterResult `json:"results"`
 }
 
-// NPC のアバターを公開中にした（すでに公開中なら何も変えず、revision も進まない）
-type PublishNpcAvatarSuccess struct {
-	// 公開した NPC のアバターの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 公開した NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (PublishNpcAvatarSuccess) IsPublishNpcAvatarResult() {}
-
-// NPC のデッキを公開する入力
-type PublishNpcDeckInput struct {
-	// NPC のデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていた NPC のデッキの revision
-	Revision int64 `json:"revision"`
-}
-
-// NPC のデッキを公開中にした（すでに公開中なら何も変えず、revision も進まない）
-type PublishNpcDeckSuccess struct {
-	// 公開した NPC のデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 公開した NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (PublishNpcDeckSuccess) IsPublishNpcDeckResult() {}
-
-// NPC の思考パターンを公開する入力
-type PublishNpcMindsetInput struct {
-	// NPC の思考パターンの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていた NPC の思考パターンの revision
-	Revision int64 `json:"revision"`
-}
-
-// NPC の思考パターンを公開中にした（すでに公開中なら何も変えず、revision も進まない）
-type PublishNpcMindsetSuccess struct {
-	// 公開した NPC の思考パターンの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 公開した NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (PublishNpcMindsetSuccess) IsPublishNpcMindsetResult() {}
-
-// プリセットデッキを公開する入力
-type PublishPresetDeckInput struct {
-	// プリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたプリセットデッキの revision
-	Revision int64 `json:"revision"`
-}
-
-// プリセットデッキを公開中にした（すでに公開中なら何も変えず、revision も進まない）
-type PublishPresetDeckSuccess struct {
-	// 公開したプリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 公開したプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (PublishPresetDeckSuccess) IsPublishPresetDeckResult() {}
-
-// スターターセットを公開する入力
-type PublishStarterSetInput struct {
-	// スターターセットの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたスターターセットの revision
-	Revision int64 `json:"revision"`
-}
-
-// スターターセットを公開中にした（すでに公開中なら何も変えず、revision も進まない）
-type PublishStarterSetSuccess struct {
-	// 公開したスターターセットの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 公開したスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (PublishStarterSetSuccess) IsPublishStarterSetResult() {}
+func (PublishMastersSuccess) IsPublishMastersResult() {}
 
 type Query struct {
 }
+
+// 参照先に、使用不可のものがある
+type ReferencesUnavailableProblem struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+	// 使用不可の参照先
+	References []*MasterReference `json:"references"`
+}
+
+func (ReferencesUnavailableProblem) IsPublishProblem() {}
+
+// 開発者向けの説明（画面にそのまま出す文言ではない）
+func (this ReferencesUnavailableProblem) GetMessage() string { return this.Message }
+
+// 参照先に、未公開のものがある（一緒に選んで公開すればよい。変更ありのものは、公開したことがあるので当たらない）
+type ReferencesUnpublishedProblem struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+	// 未公開の参照先
+	References []*MasterReference `json:"references"`
+}
+
+func (ReferencesUnpublishedProblem) IsPublishProblem() {}
+
+// 開発者向けの説明（画面にそのまま出す文言ではない）
+func (this ReferencesUnpublishedProblem) GetMessage() string { return this.Message }
 
 // ボードを登録する入力
 type RegisterBoardInput struct {
@@ -2924,7 +3048,7 @@ type RegisterBoardInput struct {
 	Name string `json:"name"`
 }
 
-// ボードを登録した（準備中。四角形の 8×8（範囲の外なら範囲に収めた値）で、マスもつながりも無い）
+// ボードを登録した（使用可・未公開。四角形の 8×8（範囲の外なら範囲に収めた値）で、マスもつながりも無い）
 type RegisterBoardSuccess struct {
 	// 登録したボードの公開用の ID
 	ID uuid.UUID `json:"id"`
@@ -2984,7 +3108,7 @@ type RegisterNpcAvatarInput struct {
 	Name string `json:"name"`
 }
 
-// NPC のアバターを登録した（準備中）
+// NPC のアバターを登録した（使用可・未公開）
 type RegisterNpcAvatarSuccess struct {
 	// 登録した NPC のアバターの公開用の ID
 	ID uuid.UUID `json:"id"`
@@ -3000,7 +3124,7 @@ type RegisterNpcDeckInput struct {
 	Name string `json:"name"`
 }
 
-// NPC のデッキを登録した（準備中）
+// NPC のデッキを登録した（使用可・未公開）
 type RegisterNpcDeckSuccess struct {
 	// 登録した NPC のデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
@@ -3016,7 +3140,7 @@ type RegisterNpcMindsetInput struct {
 	Name string `json:"name"`
 }
 
-// NPC の思考パターンを登録した（準備中）
+// NPC の思考パターンを登録した（使用可・未公開）
 type RegisterNpcMindsetSuccess struct {
 	// 登録した NPC の思考パターンの公開用の ID
 	ID uuid.UUID `json:"id"`
@@ -3032,7 +3156,7 @@ type RegisterPresetDeckInput struct {
 	Name string `json:"name"`
 }
 
-// プリセットデッキを登録した（準備中）
+// プリセットデッキを登録した（使用可・未公開）
 type RegisterPresetDeckSuccess struct {
 	// 登録したプリセットデッキの公開用の ID
 	ID uuid.UUID `json:"id"`
@@ -3062,7 +3186,7 @@ type RegisterStarterSetInput struct {
 	Name string `json:"name"`
 }
 
-// スターターセットを登録した（準備中。解放するプリセットデッキ・解放するボード・解放する NPC のアバターは登録の後に指定する）
+// スターターセットを登録した（使用可・未公開。解放するプリセットデッキ・解放するボード・解放する NPC のアバターは登録の後に指定する）
 type RegisterStarterSetSuccess struct {
 	// 登録したスターターセットの公開用の ID
 	ID uuid.UUID `json:"id"`
@@ -3228,132 +3352,6 @@ type RenameStarterSetSuccess struct {
 
 func (RenameStarterSetSuccess) IsRenameStarterSetResult() {}
 
-// ボードを使用不可にする入力
-type RetireBoardInput struct {
-	// ボードの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたボードの revision
-	Revision int64 `json:"revision"`
-}
-
-// ボードを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
-type RetireBoardSuccess struct {
-	// 使用不可にしたボードの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 使用不可にしたボードの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RetireBoardSuccess) IsRetireBoardResult() {}
-
-// カードを使用不可にする入力
-type RetireCardInput struct {
-	// カード（Creature・Item・Spell）の公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたカードの revision
-	Revision int64 `json:"revision"`
-}
-
-// カードを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
-type RetireCardSuccess struct {
-	// 使用不可にしたカードの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 使用不可にしたカードの revision（内容は返さない。画面はカードを読み直し、その revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RetireCardSuccess) IsRetireCardResult() {}
-
-// NPC のアバターを使用不可にする入力
-type RetireNpcAvatarInput struct {
-	// NPC のアバターの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていた NPC のアバターの revision
-	Revision int64 `json:"revision"`
-}
-
-// NPC のアバターを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
-type RetireNpcAvatarSuccess struct {
-	// 使用不可にした NPC のアバターの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 使用不可にした NPC のアバターの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RetireNpcAvatarSuccess) IsRetireNpcAvatarResult() {}
-
-// NPC のデッキを使用不可にする入力
-type RetireNpcDeckInput struct {
-	// NPC のデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていた NPC のデッキの revision
-	Revision int64 `json:"revision"`
-}
-
-// NPC のデッキを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
-type RetireNpcDeckSuccess struct {
-	// 使用不可にした NPC のデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 使用不可にした NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RetireNpcDeckSuccess) IsRetireNpcDeckResult() {}
-
-// NPC の思考パターンを使用不可にする入力
-type RetireNpcMindsetInput struct {
-	// NPC の思考パターンの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていた NPC の思考パターンの revision
-	Revision int64 `json:"revision"`
-}
-
-// NPC の思考パターンを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
-type RetireNpcMindsetSuccess struct {
-	// 使用不可にした NPC の思考パターンの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 使用不可にした NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RetireNpcMindsetSuccess) IsRetireNpcMindsetResult() {}
-
-// プリセットデッキを使用不可にする入力
-type RetirePresetDeckInput struct {
-	// プリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたプリセットデッキの revision
-	Revision int64 `json:"revision"`
-}
-
-// プリセットデッキを使用不可にした（すでに使用不可なら何も変えず、revision も進まない。新しいプレイヤーには配らない）
-type RetirePresetDeckSuccess struct {
-	// 使用不可にしたプリセットデッキの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 使用不可にしたプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RetirePresetDeckSuccess) IsRetirePresetDeckResult() {}
-
-// スターターセットを使用不可にする入力
-type RetireStarterSetInput struct {
-	// スターターセットの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 画面が見ていたスターターセットの revision
-	Revision int64 `json:"revision"`
-}
-
-// スターターセットを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）
-type RetireStarterSetSuccess struct {
-	// 使用不可にしたスターターセットの公開用の ID
-	ID uuid.UUID `json:"id"`
-	// 使用不可にしたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）
-	Revision int64 `json:"revision"`
-}
-
-func (RetireStarterSetSuccess) IsRetireStarterSetResult() {}
-
 // 破壊されたら手札に戻る
 type ReturnToHandOnDestructionEffect struct {
 	// 効果の種類
@@ -3381,13 +3379,9 @@ func (RevisionConflictError) IsChangeBoardDefaultRulesResult() {}
 
 func (RevisionConflictError) IsDeleteBoardResult() {}
 
-func (RevisionConflictError) IsPublishBoardResult() {}
+func (RevisionConflictError) IsChangeBoardAvailabilityResult() {}
 
-func (RevisionConflictError) IsRetireBoardResult() {}
-
-func (RevisionConflictError) IsPublishCardResult() {}
-
-func (RevisionConflictError) IsRetireCardResult() {}
+func (RevisionConflictError) IsChangeCardAvailabilityResult() {}
 
 func (RevisionConflictError) IsChangeCardCostResult() {}
 
@@ -3419,9 +3413,7 @@ func (RevisionConflictError) IsSetNpcAvatarMindsetsResult() {}
 
 func (RevisionConflictError) IsDeleteNpcAvatarResult() {}
 
-func (RevisionConflictError) IsPublishNpcAvatarResult() {}
-
-func (RevisionConflictError) IsRetireNpcAvatarResult() {}
+func (RevisionConflictError) IsChangeNpcAvatarAvailabilityResult() {}
 
 func (RevisionConflictError) IsRenameNpcDeckResult() {}
 
@@ -3429,9 +3421,7 @@ func (RevisionConflictError) IsSetNpcDeckCardCountsResult() {}
 
 func (RevisionConflictError) IsDeleteNpcDeckResult() {}
 
-func (RevisionConflictError) IsPublishNpcDeckResult() {}
-
-func (RevisionConflictError) IsRetireNpcDeckResult() {}
+func (RevisionConflictError) IsChangeNpcDeckAvailabilityResult() {}
 
 func (RevisionConflictError) IsRenameNpcMindsetResult() {}
 
@@ -3441,9 +3431,7 @@ func (RevisionConflictError) IsSetNpcMindsetCriterionWeightsResult() {}
 
 func (RevisionConflictError) IsDeleteNpcMindsetResult() {}
 
-func (RevisionConflictError) IsPublishNpcMindsetResult() {}
-
-func (RevisionConflictError) IsRetireNpcMindsetResult() {}
+func (RevisionConflictError) IsChangeNpcMindsetAvailabilityResult() {}
 
 func (RevisionConflictError) IsRenamePresetDeckResult() {}
 
@@ -3451,9 +3439,9 @@ func (RevisionConflictError) IsSetPresetDeckCardCountsResult() {}
 
 func (RevisionConflictError) IsDeletePresetDeckResult() {}
 
-func (RevisionConflictError) IsPublishPresetDeckResult() {}
+func (RevisionConflictError) IsChangePresetDeckAvailabilityResult() {}
 
-func (RevisionConflictError) IsRetirePresetDeckResult() {}
+func (RevisionConflictError) IsPublishMasterOutcome() {}
 
 func (RevisionConflictError) IsChangeSpellEffectResult() {}
 
@@ -3467,9 +3455,7 @@ func (RevisionConflictError) IsSetStarterSetUnlockNpcAvatarsResult() {}
 
 func (RevisionConflictError) IsDeleteStarterSetResult() {}
 
-func (RevisionConflictError) IsPublishStarterSetResult() {}
-
-func (RevisionConflictError) IsRetireStarterSetResult() {}
+func (RevisionConflictError) IsChangeStarterSetAvailabilityResult() {}
 
 func (RevisionConflictError) IsChangeStudioRuleBoardSpecResult() {}
 
@@ -3495,7 +3481,7 @@ type SetNpcAvatarDecksInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のアバターの revision
 	Revision int64 `json:"revision"`
-	// 使う NPC のデッキの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは公開中のものだけ）
+	// 使う NPC のデッキの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは使用可のものだけ）
 	DeckIds []uuid.UUID `json:"deckIds"`
 }
 
@@ -3515,7 +3501,7 @@ type SetNpcAvatarMindsetsInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のアバターの revision
 	Revision int64 `json:"revision"`
-	// 使う NPC の思考パターンの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じ思考パターンは 2 回入れられない。新しく入れる思考パターンは公開中のものだけ）
+	// 使う NPC の思考パターンの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じ思考パターンは 2 回入れられない。新しく入れる思考パターンは使用可のものだけ）
 	MindsetIds []uuid.UUID `json:"mindsetIds"`
 }
 
@@ -3535,7 +3521,7 @@ type SetNpcDeckCardCountsInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていた NPC のデッキの revision
 	Revision int64 `json:"revision"`
-	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れるカード（今入っていないカード）は公開中だけで、準備中・使用不可は cards.N.cardId の FieldUnavailable。今入っているカードは使用不可になっていても残せ、枚数も変えられる）
+	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れるカード（今入っていないカード）は使用可だけで、使用不可は cards.N.cardId の FieldUnavailable。今入っているカードは使用不可になっていても残せ、枚数も変えられる）
 	Cards []*DeckCardCountInput `json:"cards"`
 }
 
@@ -3595,7 +3581,7 @@ type SetPresetDeckCardCountsInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたプリセットデッキの revision
 	Revision int64 `json:"revision"`
-	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れるカード（今入っていないカード）は公開中だけで、準備中・使用不可は cards.N.cardId の FieldUnavailable。今入っているカードは使用不可になっていても残せ、枚数も変えられる）
+	// 変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れるカード（今入っていないカード）は使用可だけで、使用不可は cards.N.cardId の FieldUnavailable。今入っているカードは使用不可になっていても残せ、枚数も変えられる）
 	Cards []*DeckCardCountInput `json:"cards"`
 }
 
@@ -3615,7 +3601,7 @@ type SetStarterSetUnlockBoardsInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
 	Revision int64 `json:"revision"`
-	// 解放するボードの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じボードは 2 回入れられない。新しく入れるボードは公開中のものだけ）
+	// 解放するボードの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じボードは 2 回入れられない。新しく入れるボードは使用可のものだけ）
 	UnlockBoardIds []uuid.UUID `json:"unlockBoardIds"`
 }
 
@@ -3635,7 +3621,7 @@ type SetStarterSetUnlockNpcAvatarsInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
 	Revision int64 `json:"revision"`
-	// 解放する NPC のアバターの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じアバターは 2 回入れられない。新しく入れるアバターは公開中のものだけ）
+	// 解放する NPC のアバターの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じアバターは 2 回入れられない。新しく入れるアバターは使用可のものだけ）
 	UnlockNpcAvatarIds []uuid.UUID `json:"unlockNpcAvatarIds"`
 }
 
@@ -3655,7 +3641,7 @@ type SetStarterSetUnlockPresetDecksInput struct {
 	ID uuid.UUID `json:"id"`
 	// 画面が見ていたスターターセットの revision
 	Revision int64 `json:"revision"`
-	// 解放するプリセットデッキの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは公開中のものだけ）
+	// 解放するプリセットデッキの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは使用可のものだけ）
 	UnlockPresetDeckIds []uuid.UUID `json:"unlockPresetDeckIds"`
 }
 
@@ -3691,15 +3677,17 @@ type Spell struct {
 	ID uuid.UUID `json:"id"`
 	// カード名（登録したときの表記。前後の空白は除く）
 	Name string `json:"name"`
-	// 状態（準備中・公開中・使用不可）
-	Status CardStatus `json:"status"`
+	// 使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）
+	Availability Availability `json:"availability"`
+	// 公開の状態（未公開・公開済み・変更あり）
+	Publication Publication `json:"publication"`
 	// 使うのに払う魔力（0 以上）
 	Cost int `json:"cost"`
 	// 希少度
 	Rarity CardRarity `json:"rarity"`
 	// 効果（効果が無ければ null。効果の無いスペルは、対戦で使えない）
 	Effect SpellEffect `json:"effect,omitempty"`
-	// 更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）
+	// 更新の番号（画面が見ていた版。変える操作の入力にそのまま渡す。利用者には見せない）
 	Revision int64 `json:"revision"`
 	// 登録した日時
 	RegisteredAt time.Time `json:"registeredAt"`
@@ -3717,8 +3705,11 @@ func (this Spell) GetID() uuid.UUID { return this.ID }
 // カード名
 func (this Spell) GetName() string { return this.Name }
 
-// 状態（準備中・公開中・使用不可）
-func (this Spell) GetStatus() CardStatus { return this.Status }
+// 使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）
+func (this Spell) GetAvailability() Availability { return this.Availability }
+
+// 公開の状態（未公開・公開済み・変更あり）
+func (this Spell) GetPublication() Publication { return this.Publication }
 
 // 使うのに払う魔力（0 以上）
 func (this Spell) GetCost() int { return this.Cost }
@@ -3749,6 +3740,25 @@ type SpellEffectInput struct {
 	Damage *DamageSpellEffectInput `json:"damage,omitempty"`
 }
 
+// スペルに効果が無い
+type SpellEffectMissingProblem struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (SpellEffectMissingProblem) IsPublishProblem() {}
+
+// 開発者向けの説明（画面にそのまま出す文言ではない）
+func (this SpellEffectMissingProblem) GetMessage() string { return this.Message }
+
+// 公開したことのあるスターターセットを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）
+type StarterSetAlreadyPublishedError struct {
+	// 開発者向けの説明（画面にそのまま出す文言ではない）
+	Message string `json:"message"`
+}
+
+func (StarterSetAlreadyPublishedError) IsDeleteStarterSetResult() {}
+
 // スターターセットの一覧の 1 ページ（名前の順）
 type StarterSetConnection struct {
 	// このページのスターターセット
@@ -3775,9 +3785,7 @@ func (StarterSetDeletedError) IsSetStarterSetUnlockNpcAvatarsResult() {}
 
 func (StarterSetDeletedError) IsDeleteStarterSetResult() {}
 
-func (StarterSetDeletedError) IsPublishStarterSetResult() {}
-
-func (StarterSetDeletedError) IsRetireStarterSetResult() {}
+func (StarterSetDeletedError) IsChangeStarterSetAvailabilityResult() {}
 
 // スターターセットの一覧の 1 件と、その位置
 type StarterSetEdge struct {
@@ -3791,21 +3799,13 @@ type StarterSetEdge struct {
 type StarterSetFilter struct {
 	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
 	NameContains *string `json:"nameContains,omitempty"`
-	// 状態（指定が無ければすべて。空のリストは入力の誤り）
-	Statuses []StarterSetStatus `json:"statuses,omitempty"`
+	// 使用可否（指定が無ければすべて。空のリストは入力の誤り）
+	Availabilities []Availability `json:"availabilities,omitempty"`
+	// 公開の状態（指定が無ければすべて。空のリストは入力の誤り）
+	Publications []Publication `json:"publications,omitempty"`
 }
 
-// 公開中のスターターセットの数が上限（1 つ）に達している（今の公開中のセットを使用不可にすると公開できる）
-type StarterSetLimitReachedError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-	// 公開中のスターターセットの数の上限（画面が文言に出す）
-	Max int `json:"max"`
-}
-
-func (StarterSetLimitReachedError) IsPublishStarterSetResult() {}
-
-// 名前が、ほかのスターターセットですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
+// 名前が、ほかのスターターセットですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）
 type StarterSetNameAlreadyInUseError struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
 	Message string `json:"message"`
@@ -3814,14 +3814,6 @@ type StarterSetNameAlreadyInUseError struct {
 func (StarterSetNameAlreadyInUseError) IsRegisterStarterSetResult() {}
 
 func (StarterSetNameAlreadyInUseError) IsRenameStarterSetResult() {}
-
-// 準備中でないスターターセットを削除しようとした（準備中のものだけ消せる）
-type StarterSetNotDraftError struct {
-	// 開発者向けの説明（画面にそのまま出す文言ではない）
-	Message string `json:"message"`
-}
-
-func (StarterSetNotDraftError) IsDeleteStarterSetResult() {}
 
 // スターターセットが無い（削除したものを含む）
 type StarterSetNotFoundError struct {
@@ -3841,9 +3833,7 @@ func (StarterSetNotFoundError) IsSetStarterSetUnlockNpcAvatarsResult() {}
 
 func (StarterSetNotFoundError) IsDeleteStarterSetResult() {}
 
-func (StarterSetNotFoundError) IsPublishStarterSetResult() {}
-
-func (StarterSetNotFoundError) IsRetireStarterSetResult() {}
+func (StarterSetNotFoundError) IsChangeStarterSetAvailabilityResult() {}
 
 // 先に攻撃する
 type StrikeFirstEffect struct {
@@ -3959,6 +3949,8 @@ func (UnpairedTilesProblem) IsBoardPublishProblem() {}
 // 開発者向けの説明（画面にそのまま出す文言ではない）
 func (this UnpairedTilesProblem) GetMessage() string { return this.Message }
 
+func (UnpairedTilesProblem) IsPublishProblem() {}
+
 // 拠点からつながりと対をたどって行けないマスがある（拠点がちょうど 1 つのときだけ判定する。対の 2 マスは隣どうしと同じに道として数える）
 type UnreachableTilesProblem struct {
 	// 開発者向けの説明（画面にそのまま出す文言ではない）
@@ -3971,6 +3963,8 @@ func (UnreachableTilesProblem) IsBoardPublishProblem() {}
 
 // 開発者向けの説明（画面にそのまま出す文言ではない）
 func (this UnreachableTilesProblem) GetMessage() string { return this.Message }
+
+func (UnreachableTilesProblem) IsPublishProblem() {}
 
 // 手札のクリーチャーをアイテムとして使える
 type UseCreatureAsItemEffect struct {
@@ -4071,6 +4065,10 @@ func (ValidationErrors) IsRenamePresetDeckResult() {}
 
 func (ValidationErrors) IsSetPresetDeckCardCountsResult() {}
 
+func (ValidationErrors) IsPublishCandidatesResult() {}
+
+func (ValidationErrors) IsPublishMastersResult() {}
+
 func (ValidationErrors) IsRegisterSpellResult() {}
 
 func (ValidationErrors) IsChangeSpellEffectResult() {}
@@ -4110,55 +4108,51 @@ func (this WarpTile) GetX() int { return this.X }
 // 行
 func (this WarpTile) GetY() int { return this.Y }
 
-// ボードの状態。公開するかしないかだけを表し、名前・レイアウト・既定のルールはどの状態でも変えられる。削除できるのは準備中だけ。
-// 使用不可は新しい対戦に使わない
-type BoardStatus string
+// 使用可否（新しく使ってよいか）。登録した直後は使用可。使用不可にしても、すでに割り当てているところからは外れない
+type Availability string
 
 const (
-	// 準備中（登録したときの状態）
-	BoardStatusDraft BoardStatus = "DRAFT"
-	// 公開中
-	BoardStatusPublished BoardStatus = "PUBLISHED"
+	// 使用可
+	AvailabilityAvailable Availability = "AVAILABLE"
 	// 使用不可
-	BoardStatusRetired BoardStatus = "RETIRED"
+	AvailabilityUnavailable Availability = "UNAVAILABLE"
 )
 
-var AllBoardStatus = []BoardStatus{
-	BoardStatusDraft,
-	BoardStatusPublished,
-	BoardStatusRetired,
+var AllAvailability = []Availability{
+	AvailabilityAvailable,
+	AvailabilityUnavailable,
 }
 
-func (e BoardStatus) IsValid() bool {
+func (e Availability) IsValid() bool {
 	switch e {
-	case BoardStatusDraft, BoardStatusPublished, BoardStatusRetired:
+	case AvailabilityAvailable, AvailabilityUnavailable:
 		return true
 	}
 	return false
 }
 
-func (e BoardStatus) String() string {
+func (e Availability) String() string {
 	return string(e)
 }
 
-func (e *BoardStatus) UnmarshalGQL(v any) error {
+func (e *Availability) UnmarshalGQL(v any) error {
 	str, ok := v.(string)
 	if !ok {
 		return fmt.Errorf("enums must be strings")
 	}
 
-	*e = BoardStatus(str)
+	*e = Availability(str)
 	if !e.IsValid() {
-		return fmt.Errorf("%s is not a valid BoardStatus", str)
+		return fmt.Errorf("%s is not a valid Availability", str)
 	}
 	return nil
 }
 
-func (e BoardStatus) MarshalGQL(w io.Writer) {
+func (e Availability) MarshalGQL(w io.Writer) {
 	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
-func (e *BoardStatus) UnmarshalJSON(b []byte) error {
+func (e *Availability) UnmarshalJSON(b []byte) error {
 	s, err := strconv.Unquote(string(b))
 	if err != nil {
 		return err
@@ -4166,7 +4160,7 @@ func (e *BoardStatus) UnmarshalJSON(b []byte) error {
 	return e.UnmarshalGQL(s)
 }
 
-func (e BoardStatus) MarshalJSON() ([]byte, error) {
+func (e Availability) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil
@@ -4302,68 +4296,6 @@ func (e *CardRarity) UnmarshalJSON(b []byte) error {
 }
 
 func (e CardRarity) MarshalJSON() ([]byte, error) {
-	var buf bytes.Buffer
-	e.MarshalGQL(&buf)
-	return buf.Bytes(), nil
-}
-
-// カードの状態。名前と性能はどの状態でも変えられる。準備中はデッキに入れられず、game に写さない。公開中はデッキに入れられ、game に写す。
-// 使用不可は新しくデッキに入れられないが、プレイヤーが持っているので game には写す
-type CardStatus string
-
-const (
-	// 準備中（登録したときの状態）
-	CardStatusDraft CardStatus = "DRAFT"
-	// 公開中
-	CardStatusPublished CardStatus = "PUBLISHED"
-	// 使用不可
-	CardStatusRetired CardStatus = "RETIRED"
-)
-
-var AllCardStatus = []CardStatus{
-	CardStatusDraft,
-	CardStatusPublished,
-	CardStatusRetired,
-}
-
-func (e CardStatus) IsValid() bool {
-	switch e {
-	case CardStatusDraft, CardStatusPublished, CardStatusRetired:
-		return true
-	}
-	return false
-}
-
-func (e CardStatus) String() string {
-	return string(e)
-}
-
-func (e *CardStatus) UnmarshalGQL(v any) error {
-	str, ok := v.(string)
-	if !ok {
-		return fmt.Errorf("enums must be strings")
-	}
-
-	*e = CardStatus(str)
-	if !e.IsValid() {
-		return fmt.Errorf("%s is not a valid CardStatus", str)
-	}
-	return nil
-}
-
-func (e CardStatus) MarshalGQL(w io.Writer) {
-	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
-}
-
-func (e *CardStatus) UnmarshalJSON(b []byte) error {
-	s, err := strconv.Unquote(string(b))
-	if err != nil {
-		return err
-	}
-	return e.UnmarshalGQL(s)
-}
-
-func (e CardStatus) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil
@@ -4768,6 +4700,79 @@ func (e ItemCategory) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// マスタの種類
+type MasterKind string
+
+const (
+	// カード（Creature・Item・Spell）
+	MasterKindCard MasterKind = "CARD"
+	// プリセットデッキ
+	MasterKindPresetDeck MasterKind = "PRESET_DECK"
+	// NPC のデッキ
+	MasterKindNpcDeck MasterKind = "NPC_DECK"
+	// ボード
+	MasterKindBoard MasterKind = "BOARD"
+	// NPC の思考パターン
+	MasterKindNpcMindset MasterKind = "NPC_MINDSET"
+	// NPC のアバター
+	MasterKindNpcAvatar MasterKind = "NPC_AVATAR"
+	// スターターセット
+	MasterKindStarterSet MasterKind = "STARTER_SET"
+)
+
+var AllMasterKind = []MasterKind{
+	MasterKindCard,
+	MasterKindPresetDeck,
+	MasterKindNpcDeck,
+	MasterKindBoard,
+	MasterKindNpcMindset,
+	MasterKindNpcAvatar,
+	MasterKindStarterSet,
+}
+
+func (e MasterKind) IsValid() bool {
+	switch e {
+	case MasterKindCard, MasterKindPresetDeck, MasterKindNpcDeck, MasterKindBoard, MasterKindNpcMindset, MasterKindNpcAvatar, MasterKindStarterSet:
+		return true
+	}
+	return false
+}
+
+func (e MasterKind) String() string {
+	return string(e)
+}
+
+func (e *MasterKind) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = MasterKind(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid MasterKind", str)
+	}
+	return nil
+}
+
+func (e MasterKind) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *MasterKind) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e MasterKind) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 // 行動の種類（対戦で選べる行動。game の MatchAction と同じ値）。対象（手札・領地・行き先）には重みを付けず、種類だけに付ける
 type MatchAction string
 
@@ -4877,130 +4882,6 @@ func (e MatchAction) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// NPC のアバターの状態。公開するかしないかだけを表し、名前と割り当てはどの状態でも変えられる。公開中の数に上限は無い。
-// 公開に条件は無い（使えるデッキがあるかは、使うものを選ぶときに確かめる）。使用不可は新しい対戦に使わない
-type NpcAvatarStatus string
-
-const (
-	// 準備中（登録したときの状態）
-	NpcAvatarStatusDraft NpcAvatarStatus = "DRAFT"
-	// 公開中
-	NpcAvatarStatusPublished NpcAvatarStatus = "PUBLISHED"
-	// 使用不可
-	NpcAvatarStatusRetired NpcAvatarStatus = "RETIRED"
-)
-
-var AllNpcAvatarStatus = []NpcAvatarStatus{
-	NpcAvatarStatusDraft,
-	NpcAvatarStatusPublished,
-	NpcAvatarStatusRetired,
-}
-
-func (e NpcAvatarStatus) IsValid() bool {
-	switch e {
-	case NpcAvatarStatusDraft, NpcAvatarStatusPublished, NpcAvatarStatusRetired:
-		return true
-	}
-	return false
-}
-
-func (e NpcAvatarStatus) String() string {
-	return string(e)
-}
-
-func (e *NpcAvatarStatus) UnmarshalGQL(v any) error {
-	str, ok := v.(string)
-	if !ok {
-		return fmt.Errorf("enums must be strings")
-	}
-
-	*e = NpcAvatarStatus(str)
-	if !e.IsValid() {
-		return fmt.Errorf("%s is not a valid NpcAvatarStatus", str)
-	}
-	return nil
-}
-
-func (e NpcAvatarStatus) MarshalGQL(w io.Writer) {
-	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
-}
-
-func (e *NpcAvatarStatus) UnmarshalJSON(b []byte) error {
-	s, err := strconv.Unquote(string(b))
-	if err != nil {
-		return err
-	}
-	return e.UnmarshalGQL(s)
-}
-
-func (e NpcAvatarStatus) MarshalJSON() ([]byte, error) {
-	var buf bytes.Buffer
-	e.MarshalGQL(&buf)
-	return buf.Bytes(), nil
-}
-
-// NPC のデッキの状態。名前・カードはどの状態でも変えられ、決まり（40 枚等）は公開のときに確かめない（使うときに確かめる）。
-// 公開中の数に上限は無い。使用不可は新しい対戦に使わない
-type NpcDeckStatus string
-
-const (
-	// 準備中（登録したときの状態）
-	NpcDeckStatusDraft NpcDeckStatus = "DRAFT"
-	// 公開中
-	NpcDeckStatusPublished NpcDeckStatus = "PUBLISHED"
-	// 使用不可
-	NpcDeckStatusRetired NpcDeckStatus = "RETIRED"
-)
-
-var AllNpcDeckStatus = []NpcDeckStatus{
-	NpcDeckStatusDraft,
-	NpcDeckStatusPublished,
-	NpcDeckStatusRetired,
-}
-
-func (e NpcDeckStatus) IsValid() bool {
-	switch e {
-	case NpcDeckStatusDraft, NpcDeckStatusPublished, NpcDeckStatusRetired:
-		return true
-	}
-	return false
-}
-
-func (e NpcDeckStatus) String() string {
-	return string(e)
-}
-
-func (e *NpcDeckStatus) UnmarshalGQL(v any) error {
-	str, ok := v.(string)
-	if !ok {
-		return fmt.Errorf("enums must be strings")
-	}
-
-	*e = NpcDeckStatus(str)
-	if !e.IsValid() {
-		return fmt.Errorf("%s is not a valid NpcDeckStatus", str)
-	}
-	return nil
-}
-
-func (e NpcDeckStatus) MarshalGQL(w io.Writer) {
-	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
-}
-
-func (e *NpcDeckStatus) UnmarshalJSON(b []byte) error {
-	s, err := strconv.Unquote(string(b))
-	if err != nil {
-		return err
-	}
-	return e.UnmarshalGQL(s)
-}
-
-func (e NpcDeckStatus) MarshalJSON() ([]byte, error) {
-	var buf bytes.Buffer
-	e.MarshalGQL(&buf)
-	return buf.Bytes(), nil
-}
-
 // 採点基準。候補ごとに、当てた後の状態の値（額）に重みを掛けて足す
 type NpcMindsetCriterion string
 
@@ -5062,55 +4943,54 @@ func (e NpcMindsetCriterion) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
-// NPC の思考パターンの状態。公開するかしないかだけを表し、名前と重みはどの状態でも変えられる。削除できるのは準備中だけ。公開中の数に上限は無い。公開中にするのに満たす条件は無い。
-// 使用不可は新しい対戦に使わない（すでに割り当てたアバターからは外すまで見える）
-type NpcMindsetStatus string
+// 公開の状態
+type Publication string
 
 const (
-	// 準備中（登録したときの状態）
-	NpcMindsetStatusDraft NpcMindsetStatus = "DRAFT"
-	// 公開中
-	NpcMindsetStatusPublished NpcMindsetStatus = "PUBLISHED"
-	// 使用不可
-	NpcMindsetStatusRetired NpcMindsetStatus = "RETIRED"
+	// 未公開（一度も公開していない）
+	PublicationUnpublished Publication = "UNPUBLISHED"
+	// 公開済み（最後の公開の後に変更が無い）
+	PublicationPublished Publication = "PUBLISHED"
+	// 変更あり（最後の公開の後に変更した。元の値に戻しても、公開し直すまでは変更ありのまま）
+	PublicationChanged Publication = "CHANGED"
 )
 
-var AllNpcMindsetStatus = []NpcMindsetStatus{
-	NpcMindsetStatusDraft,
-	NpcMindsetStatusPublished,
-	NpcMindsetStatusRetired,
+var AllPublication = []Publication{
+	PublicationUnpublished,
+	PublicationPublished,
+	PublicationChanged,
 }
 
-func (e NpcMindsetStatus) IsValid() bool {
+func (e Publication) IsValid() bool {
 	switch e {
-	case NpcMindsetStatusDraft, NpcMindsetStatusPublished, NpcMindsetStatusRetired:
+	case PublicationUnpublished, PublicationPublished, PublicationChanged:
 		return true
 	}
 	return false
 }
 
-func (e NpcMindsetStatus) String() string {
+func (e Publication) String() string {
 	return string(e)
 }
 
-func (e *NpcMindsetStatus) UnmarshalGQL(v any) error {
+func (e *Publication) UnmarshalGQL(v any) error {
 	str, ok := v.(string)
 	if !ok {
 		return fmt.Errorf("enums must be strings")
 	}
 
-	*e = NpcMindsetStatus(str)
+	*e = Publication(str)
 	if !e.IsValid() {
-		return fmt.Errorf("%s is not a valid NpcMindsetStatus", str)
+		return fmt.Errorf("%s is not a valid Publication", str)
 	}
 	return nil
 }
 
-func (e NpcMindsetStatus) MarshalGQL(w io.Writer) {
+func (e Publication) MarshalGQL(w io.Writer) {
 	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
 }
 
-func (e *NpcMindsetStatus) UnmarshalJSON(b []byte) error {
+func (e *Publication) UnmarshalJSON(b []byte) error {
 	s, err := strconv.Unquote(string(b))
 	if err != nil {
 		return err
@@ -5118,131 +4998,7 @@ func (e *NpcMindsetStatus) UnmarshalJSON(b []byte) error {
 	return e.UnmarshalGQL(s)
 }
 
-func (e NpcMindsetStatus) MarshalJSON() ([]byte, error) {
-	var buf bytes.Buffer
-	e.MarshalGQL(&buf)
-	return buf.Bytes(), nil
-}
-
-// プリセットデッキの状態。名前・カードはどの状態でも変えられ、決まり（40 枚等）は公開のときに確かめない（使うときに確かめる）。
-// 公開中は新しいプレイヤーに解放する。使用不可は解放しない（写して作ったデッキはプレイヤーの持ち物なので変わらない）
-type PresetDeckStatus string
-
-const (
-	// 準備中（登録したときの状態）
-	PresetDeckStatusDraft PresetDeckStatus = "DRAFT"
-	// 公開中
-	PresetDeckStatusPublished PresetDeckStatus = "PUBLISHED"
-	// 使用不可
-	PresetDeckStatusRetired PresetDeckStatus = "RETIRED"
-)
-
-var AllPresetDeckStatus = []PresetDeckStatus{
-	PresetDeckStatusDraft,
-	PresetDeckStatusPublished,
-	PresetDeckStatusRetired,
-}
-
-func (e PresetDeckStatus) IsValid() bool {
-	switch e {
-	case PresetDeckStatusDraft, PresetDeckStatusPublished, PresetDeckStatusRetired:
-		return true
-	}
-	return false
-}
-
-func (e PresetDeckStatus) String() string {
-	return string(e)
-}
-
-func (e *PresetDeckStatus) UnmarshalGQL(v any) error {
-	str, ok := v.(string)
-	if !ok {
-		return fmt.Errorf("enums must be strings")
-	}
-
-	*e = PresetDeckStatus(str)
-	if !e.IsValid() {
-		return fmt.Errorf("%s is not a valid PresetDeckStatus", str)
-	}
-	return nil
-}
-
-func (e PresetDeckStatus) MarshalGQL(w io.Writer) {
-	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
-}
-
-func (e *PresetDeckStatus) UnmarshalJSON(b []byte) error {
-	s, err := strconv.Unquote(string(b))
-	if err != nil {
-		return err
-	}
-	return e.UnmarshalGQL(s)
-}
-
-func (e PresetDeckStatus) MarshalJSON() ([]byte, error) {
-	var buf bytes.Buffer
-	e.MarshalGQL(&buf)
-	return buf.Bytes(), nil
-}
-
-// スターターセットの状態。公開するかしないかだけを表し、名前と中身はどの状態でも変えられる。公開中にできるのは同時に 1 つだけ。
-// 公開に中身の条件は無い（配れるかは、game が配布を始めるときに確かめる）。使用不可は新しいプレイヤーに解放しない
-type StarterSetStatus string
-
-const (
-	// 準備中（登録したときの状態）
-	StarterSetStatusDraft StarterSetStatus = "DRAFT"
-	// 公開中
-	StarterSetStatusPublished StarterSetStatus = "PUBLISHED"
-	// 使用不可
-	StarterSetStatusRetired StarterSetStatus = "RETIRED"
-)
-
-var AllStarterSetStatus = []StarterSetStatus{
-	StarterSetStatusDraft,
-	StarterSetStatusPublished,
-	StarterSetStatusRetired,
-}
-
-func (e StarterSetStatus) IsValid() bool {
-	switch e {
-	case StarterSetStatusDraft, StarterSetStatusPublished, StarterSetStatusRetired:
-		return true
-	}
-	return false
-}
-
-func (e StarterSetStatus) String() string {
-	return string(e)
-}
-
-func (e *StarterSetStatus) UnmarshalGQL(v any) error {
-	str, ok := v.(string)
-	if !ok {
-		return fmt.Errorf("enums must be strings")
-	}
-
-	*e = StarterSetStatus(str)
-	if !e.IsValid() {
-		return fmt.Errorf("%s is not a valid StarterSetStatus", str)
-	}
-	return nil
-}
-
-func (e StarterSetStatus) MarshalGQL(w io.Writer) {
-	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
-}
-
-func (e *StarterSetStatus) UnmarshalJSON(b []byte) error {
-	s, err := strconv.Unquote(string(b))
-	if err != nil {
-		return err
-	}
-	return e.UnmarshalGQL(s)
-}
-
-func (e StarterSetStatus) MarshalJSON() ([]byte, error) {
+func (e Publication) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

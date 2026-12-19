@@ -11,6 +11,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
@@ -115,6 +116,8 @@ const (
 	BoardPublishProblemNoCheckpoint     BoardPublishProblemKind = "no_checkpoint"
 	BoardPublishProblemUnreachableTiles BoardPublishProblemKind = "unreachable_tiles"
 	BoardPublishProblemUnpairedTiles    BoardPublishProblemKind = "unpaired_tiles"
+	// 大きさの範囲は studio_rules で変わるので read model には無く、公開を断ったときだけ返す
+	BoardPublishProblemSizeOutOfRange BoardPublishProblemKind = "size_out_of_range"
 )
 
 // 公開できない理由 1 つ。Positions は関わるマスの座標（無ければ空）
@@ -123,8 +126,8 @@ type BoardPublishProblem struct {
 	Positions []BoardPosition
 }
 
-// 空のボード（準備中。四角形でマスもつながりも無い。大きさは 8×8 を「デフォルト」の studio_rules の範囲に収めた値）を作る。
-// 操作した人は context のオペレーター。入力の誤りは input.Errors、使われている名前（状態によらず、すべてのボードの中で）なら
+// 空のボード（使用可・未公開。四角形でマスもつながりも無い。大きさは 8×8 を「デフォルト」の studio_rules の範囲に収めた値）を作る。
+// 操作した人は context のオペレーター。入力の誤りは input.Errors、使われている名前（公開・使用可否によらず、すべてのボードの中で）なら
 // ErrBoardNameAlreadyInUse。revision は名前も持つ登録のイベントの位置
 func (c *BoardHandler) Register(ctx context.Context, nameValue string) (ChangedBoard, error) {
 	operatorID, ok := authentication.Operator(ctx)
@@ -247,7 +250,7 @@ func (c *BoardHandler) CheckLayout(ctx context.Context, layoutInput BoardLayoutI
 	if err != nil {
 		return nil, err
 	}
-	return boardPublishProblems(layout.Readiness()), nil
+	return boardPublishProblems(layout.Readiness().Problems()), nil
 }
 
 // 既定のルールの全体を変える。入力の誤りは input.Errors（項目は newBoardDefaultRules）。同じ値なら変えずに成功する
@@ -277,32 +280,52 @@ func (c *BoardHandler) ChangeDefaultRules(
 	return ChangedBoard{ID: id, Revision: next}, nil
 }
 
-// 公開中にする（使用不可からの公開し直しも）。レイアウトは見ない（core#226 の決定 E）。すでに公開中なら変えずに成功する
+// 公開する（今の姿の Snapshot を出す）。使用可なら、満たしていない条件のすべてを *NotPublishableError で返す。
+// 公開する中身が画面の見た時点より後に変わっていれば断る
 func (c *BoardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedBoard, error) {
 	operatorID, boardID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedBoard{}, err
 	}
+	rules, err := c.getRules(ctx)
+	if err != nil {
+		return ChangedBoard{}, err
+	}
 	command := board.PublishCommand{
 		BoardID:               boardID,
+		SizeRange:             rules.Size,
 		PublishedByOperatorID: operatorID,
 	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
+	if refused, ok := errors.AsType[*board.NotPublishableError](err); ok {
+		problems := make([]PublishProblem, 0, len(refused.Problems))
+		for _, problem := range boardPublishProblems(refused.Problems) {
+			problems = append(problems, problem)
+		}
+		return ChangedBoard{}, &NotPublishableError{Problems: problems}
+	}
 	if err != nil {
 		return ChangedBoard{}, boardError(err)
 	}
 	return ChangedBoard{ID: id, Revision: next}, nil
 }
 
-// 使用不可にする。すでに使用不可なら変えずに成功する。準備中なら ErrInvalidBoardStatusTransition
-func (c *BoardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedBoard, error) {
+// 使用可否を変える。同じ値なら変えずに成功する。参照しているマスタがあっても断らない（参照する側が、公開するときに確かめるため。core#231）
+func (c *BoardHandler) ChangeAvailability(
+	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
+) (ChangedBoard, error) {
+	availability, err := master.NewAvailability(availabilityValue)
+	if err != nil {
+		return ChangedBoard{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
+	}
 	operatorID, boardID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedBoard{}, err
 	}
-	command := board.RetireCommand{
+	command := board.ChangeAvailabilityCommand{
 		BoardID:             boardID,
-		RetiredByOperatorID: operatorID,
+		Availability:        availability,
+		ChangedByOperatorID: operatorID,
 	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
@@ -311,7 +334,7 @@ func (c *BoardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64)
 	return ChangedBoard{ID: id, Revision: next}, nil
 }
 
-// 準備中のものだけ消せる（公開したものはスターターセット等から使われうるため）。準備中でなければ ErrBoardNotDraft。
+// 公開したことが無いものだけ消せる（公開したものはスターターセット等から使われうるため）。公開したことがあれば ErrBoardAlreadyPublished。
 // 名前も手放す（後でほかのボードが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）
 // レイアウト・既定のルール・ライフサイクルの状態・名前のどれかが画面の見た時点より後に変わっていれば断る（削除はすべての面を終えるため）
 func (c *BoardHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
@@ -357,10 +380,8 @@ func boardError(err error) error {
 		return ErrBoardDeleted
 	case errors.Is(err, board.ErrNameAlreadyRegistered):
 		return ErrBoardNameAlreadyInUse
-	case errors.Is(err, board.ErrNotDraft):
-		return ErrBoardNotDraft
-	case errors.Is(err, board.ErrInvalidStatusTransition):
-		return ErrInvalidBoardStatusTransition
+	case errors.Is(err, board.ErrAlreadyPublished):
+		return ErrBoardAlreadyPublished
 	default:
 		return err
 	}
@@ -613,8 +634,7 @@ func tileInputField(kind string) string {
 	}
 }
 
-func boardPublishProblems(readiness board.Readiness) []BoardPublishProblem {
-	problems := readiness.Problems()
+func boardPublishProblems(problems []board.PublishProblem) []BoardPublishProblem {
 	result := make([]BoardPublishProblem, 0, len(problems))
 	for _, problem := range problems {
 		positions := make([]BoardPosition, 0, len(problem.Positions))

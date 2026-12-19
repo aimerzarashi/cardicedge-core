@@ -15,10 +15,10 @@ type DeleteCommand struct {
 // 削除はすべての面を終えるので、ライフサイクル・名前の持ち主のタグに加えて、3 つの割り当て（性能）のタグも読んで、
 // どれかが画面の見た時点より後に変わっていれば断る。割り当てのタグは書かない（削除のイベントは付けない）。
 // 今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版から書く（domain.NewSaveCondition）。
-// 公開の枠は読まない（消せるのは準備中だけで、公開の枠のタグを持つイベントを出さないため）
 func (c DeleteCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{
 		LifecycleTag(c.StarterSetID),
+		AvailabilityTag(c.StarterSetID),
 		NameOwnerTag(c.StarterSetID),
 		UnlockPresetDecksSpecTag(c.StarterSetID),
 		UnlockBoardsSpecTag(c.StarterSetID),
@@ -26,13 +26,15 @@ func (c DeleteCommand) RevisionTags() []domain.Tag {
 	}
 }
 
+// 公開と同時なら、どちらか一方だけが通る。画面の revision と比べないのは、公開した事実を「先に変えられた」で隠さないため
 func (c DeleteCommand) ReferenceTags() []domain.Tag {
-	return nil
+	return []domain.Tag{PublicationTag(c.StarterSetID)}
 }
 
-// 削除は準備中かを見て、今の名前を手放す
+// 削除は公開したことがあるかを見て、今の名前を手放す
 type DeleteState struct {
 	Lifecycle Lifecycle
+	Published bool
 	Name      Name
 }
 
@@ -41,18 +43,21 @@ func (c DeleteCommand) Evolve(events []domain.RecordedEvent) (DeleteState, error
 	if err != nil {
 		return DeleteState{}, err
 	}
-	current, nameErr := evolveCurrentName(c.StarterSetID, events)
-	return DeleteState{Lifecycle: lifecycle, Name: current}, nameErr
+	published, publishedErr := EvolvePublished(c.StarterSetID, events)
+	if publishedErr != nil {
+		return DeleteState{}, publishedErr
+	}
+	current, nameErr := EvolveCurrentName(c.StarterSetID, events)
+	return DeleteState{Lifecycle: lifecycle, Published: published, Name: current}, nameErr
 }
 
-// 準備中だけ消せる（公開したものは game に写して配っているため）。名前も手放す
+// 公開したことが無いものだけ消せる（公開したものは game に写して配っているため）。名前も手放す
 func (c DeleteCommand) Decide(state DeleteState, now time.Time) ([]domain.Event, error) {
-	registered, err := requireRegistered(state.Lifecycle)
-	if err != nil {
+	if err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
 	}
-	if registered.Status != StatusDraft {
-		return nil, ErrNotDraft
+	if state.Published {
+		return nil, ErrAlreadyPublished
 	}
 	event := &DeletedEvent{
 		EventMeta:           domain.NewEventMeta(now),

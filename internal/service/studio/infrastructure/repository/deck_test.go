@@ -88,21 +88,21 @@ func newDeckFixtureBase(t *testing.T, table string) (deckFixture, *domaindef.Reg
 	}, registry, operators
 }
 
-// 公開 ID だけの空の準備中の行（内部 ID で読み直さないもの）
+// 公開 ID だけの空の使用可・未公開の行（内部 ID で読み直さないもの）
 func (f deckFixture) deck(sortName, name string) readmodel.Deck {
 	id := uuid.New()
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
-	metadata := readmodel.DeckMetadata{ID: id, Name: name, Status: readmodel.DeckStatusDraft, Revision: 1, RegisteredAt: at, UpdatedAt: at}
+	metadata := readmodel.DeckMetadata{ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Revision: 1, RegisteredAt: at, UpdatedAt: at}
 	return readmodel.Deck{
-		DeckID: id, SortName: sortName, Status: readmodel.DeckStatusDraft, Metadata: metadata,
+		DeckID: id, SortName: sortName, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Metadata: metadata,
 		RegisteredBy: f.registeredBy, UpdatedBy: f.registeredBy, Cards: map[card.ID]int{},
 	}
 }
 
-func (f deckFixture) put(t *testing.T, sortName, name string, status readmodel.DeckStatus) readmodel.Deck {
+func (f deckFixture) put(t *testing.T, sortName, name string, publication readmodel.Publication) readmodel.Deck {
 	t.Helper()
 	state := f.deck(sortName, name)
-	state.Status, state.Metadata.Status = status, status
+	state.Publication, state.Metadata.Publication = publication, publication
 	require.NoError(t, f.upsert(f.ctx, state))
 	return state
 }
@@ -191,7 +191,7 @@ func TestDeckReader_GetReturnsDisplayValuesWithCardsInPublicIDOrder(t *testing.T
 
 			require.NoError(t, err)
 			require.Equal(t, query.Deck{
-				ID: state.DeckID, Name: "Ｆire", Status: readmodel.DeckStatusDraft, Cards: want, TotalCount: 5, Revision: 1,
+				ID: state.DeckID, Name: "Ｆire", Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Cards: want, TotalCount: 5, Revision: 1,
 				RegisteredAt: state.Metadata.RegisteredAt, UpdatedAt: state.Metadata.UpdatedAt,
 				RegisteredBy: f.registeredByPublicID, UpdatedBy: f.registeredByPublicID,
 			}, got)
@@ -204,7 +204,7 @@ func TestDeckWriter_DeleteRemovesRow(t *testing.T) {
 	for name, newFixture := range deckFixtures() {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			state := f.put(t, "fire", "Fire", readmodel.DeckStatusDraft)
+			state := f.put(t, "fire", "Fire", readmodel.PublicationUnpublished)
 
 			require.NoError(t, f.delete(f.ctx, state))
 			require.NoError(t, f.delete(f.ctx, state))
@@ -219,9 +219,9 @@ func TestDeckReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing.T) {
 	for name, newFixture := range deckFixtures() {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			f.put(t, "c", "C", readmodel.DeckStatusDraft)
-			second := f.put(t, "b", "B", readmodel.DeckStatusDraft)
-			f.put(t, "a", "A", readmodel.DeckStatusDraft)
+			f.put(t, "c", "C", readmodel.PublicationUnpublished)
+			second := f.put(t, "b", "B", readmodel.PublicationUnpublished)
+			f.put(t, "a", "A", readmodel.PublicationUnpublished)
 			after := query.DeckListCursor{SortName: second.SortName, DeckID: second.DeckID}
 
 			require.Equal(t, []string{"A", "B", "C"}, f.list(t, query.ListDecksCondition{Limit: 10}))
@@ -231,17 +231,23 @@ func TestDeckReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing.T) {
 	}
 }
 
-func TestDeckReader_FiltersByStatuses(t *testing.T) {
+func TestDeckReader_FiltersByPublicationsAndAvailabilities(t *testing.T) {
 	for name, newFixture := range deckFixtures() {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			f.put(t, "a", "Draft", readmodel.DeckStatusDraft)
-			f.put(t, "b", "Published", readmodel.DeckStatusPublished)
-			f.put(t, "c", "Retired", readmodel.DeckStatusRetired)
+			f.put(t, "a", "Unpublished", readmodel.PublicationUnpublished)
+			f.put(t, "b", "Published", readmodel.PublicationPublished)
+			f.put(t, "c", "Changed", readmodel.PublicationChanged)
 
-			names := f.list(t, query.ListDecksCondition{Statuses: []readmodel.DeckStatus{readmodel.DeckStatusPublished, readmodel.DeckStatusRetired}, Limit: 10})
+			names := f.list(t, query.ListDecksCondition{Publications: []readmodel.Publication{readmodel.PublicationPublished, readmodel.PublicationChanged}, Limit: 10})
 
-			require.Equal(t, []string{"Published", "Retired"}, names)
+			require.Equal(t, []string{"Published", "Changed"}, names)
+			unavailable := f.deck("d", "Unavailable")
+			unavailable.Availability, unavailable.Metadata.Availability = readmodel.AvailabilityUnavailable, readmodel.AvailabilityUnavailable
+			require.NoError(t, f.upsert(f.ctx, unavailable))
+			require.Equal(t, []string{"Unavailable"}, f.list(t, query.ListDecksCondition{
+				Availabilities: []readmodel.Availability{readmodel.AvailabilityUnavailable}, Limit: 10,
+			}))
 		})
 	}
 }
@@ -262,7 +268,7 @@ func TestDeckReader_FiltersByNameContainsLiterally(t *testing.T) {
 			t.Run(name+"/"+tt.name, func(t *testing.T) {
 				f := newFixture(t)
 				for _, deckName := range []string{"50%off", "50xoff", "a_b", "axb"} {
-					f.put(t, deckName, deckName, readmodel.DeckStatusDraft)
+					f.put(t, deckName, deckName, readmodel.PublicationUnpublished)
 				}
 
 				require.Equal(t, tt.want, f.list(t, query.ListDecksCondition{NameContains: tt.nameContains, Limit: 10}))
@@ -272,17 +278,19 @@ func TestDeckReader_FiltersByNameContainsLiterally(t *testing.T) {
 }
 
 // 状態の列は CHECK で守る（make publish-master が写すデッキの選びの根拠なので、read model でも列だけは守る）
-func TestDecks_RejectUnknownStatus(t *testing.T) {
+func TestDecks_RejectUnknownAvailabilityAndPublication(t *testing.T) {
 	for name, newFixture := range deckFixtures() {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
-			f.put(t, "a", "Deck", readmodel.DeckStatusDraft)
+			f.put(t, "a", "Deck", readmodel.PublicationUnpublished)
 			exec, err := rdb.GetExecutor(f.ctx)
 			require.NoError(t, err)
 
-			_, updateErr := exec.ExecContext(f.ctx, "UPDATE "+f.table+" SET status = 'archived'")
+			_, availabilityErr := exec.ExecContext(f.ctx, "UPDATE "+f.table+" SET availability = 'archived'")
+			_, publicationErr := exec.ExecContext(f.ctx, "UPDATE "+f.table+" SET publication = 'archived'")
 
-			require.Error(t, updateErr)
+			require.Error(t, availabilityErr)
+			require.Error(t, publicationErr)
 		})
 	}
 }
