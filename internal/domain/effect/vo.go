@@ -1,14 +1,12 @@
 // 効果の定義（効果の種類・値・制約と、スペルの効果）。誰が持つかによらない語彙で、クリーチャー・アイテム・スペルが持つ
 // （2026-11-15 オーナー。core#178。施設が効果を持つときは board も読む）。board を読まない（board → effect と循環するため）。
-// 効果が指すボードの語彙は element の段に降ろす。どの持ち主がどの効果を持てるかの表は持ち主の側（card）に置く。
+// 効果がボードの語彙を指すようになったら、board と effect の両方より下の段に置く。どの持ち主がどの効果を持てるかの表は持ち主の側（card）に置く。
 // 効果の当て方（戦闘・通行料・侵略と移動）は match の決まり
 package effect
 
 import (
 	"fmt"
 	"slices"
-
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
 )
 
 // 戦闘中に足す AT。下げる効果も作れるよう、負も認める（確かめることが無いので、生成関数は誤りを返さない）
@@ -154,22 +152,46 @@ func (d Destructions) Equal(other Destructions) bool {
 	return slices.Equal(d, other)
 }
 
+// クリーチャーの属性 1 つ。火・地・水・風と、どれでもない無。card に置かないのは、効果もこの属性で対象を決め、card が effect を
+// 読むので循環するため（2026-12-19 オーナー）。土地の属性は意味も値も違うので、board.LandElement と card.PlacementRestriction に分ける
+type CreatureElement string
+
+const (
+	CreatureElementFire    CreatureElement = "fire"
+	CreatureElementEarth   CreatureElement = "earth"
+	CreatureElementWater   CreatureElement = "water"
+	CreatureElementWind    CreatureElement = "wind"
+	CreatureElementNeutral CreatureElement = "neutral"
+)
+
+func NewCreatureElement(value string) (CreatureElement, error) {
+	switch creatureElement := CreatureElement(value); creatureElement {
+	case CreatureElementFire, CreatureElementEarth, CreatureElementWater, CreatureElementWind, CreatureElementNeutral:
+		return creatureElement, nil
+	}
+	return "", fmt.Errorf("%w: %q", ErrCreatureElementUnknown, value)
+}
+
+func (e CreatureElement) String() string {
+	return string(e)
+}
+
 // 効果が対象にするクリーチャーの属性の集合（相手のクリーチャーの制約・援護で使えるクリーチャー）。1 つ以上（重複なし）で、無とほかを一緒に選べる（クリーチャー自身の属性の
 // 「無は無だけ」の決まりはカードのもので、ここには当てない）。並びは火・地・水・風・無に固定する。値の比較は Equal
-type TargetCreatureElements []element.Creature
+type TargetCreatureElements []CreatureElement
 
 // 保存の並び。入力の並びが違うだけの同じ集合を別の値にしない
-var canonicalTargetCreatureElements = []element.Creature{element.CreatureFire, element.CreatureEarth, element.CreatureWater, element.CreatureWind, element.CreatureNeutral}
+var canonicalTargetCreatureElements = []CreatureElement{CreatureElementFire, CreatureElementEarth, CreatureElementWater, CreatureElementWind, CreatureElementNeutral}
 
 func NewTargetCreatureElements(values []string) (TargetCreatureElements, error) {
 	if len(values) == 0 {
 		return nil, ErrTargetCreatureElementsEmpty
 	}
-	selected := map[element.Creature]bool{}
+	selected := map[CreatureElement]bool{}
 	for _, value := range values {
-		creatureElement, err := element.NewCreature(value)
+		creatureElement, err := NewCreatureElement(value)
 		if err != nil {
-			return nil, fmt.Errorf("%w: %q", ErrCreatureElementUnknown, value)
+			return nil, err
 		}
 		if selected[creatureElement] {
 			return nil, fmt.Errorf("%w: %q", ErrTargetCreatureElementsDuplicated, value)
@@ -217,11 +239,11 @@ func (c Constraint) equal(other Constraint) bool {
 }
 
 // 戦う相手のクリーチャーの属性で、制約を満たすか
-func (c Constraint) SatisfiedByOpponentCreatureElements(opponentElements []element.Creature) bool {
+func (c Constraint) SatisfiedByOpponentCreatureElements(opponentElements []CreatureElement) bool {
 	if c.OpponentCreatureElement == nil {
 		return false
 	}
-	return slices.ContainsFunc(c.OpponentCreatureElement.Elements, func(creatureElement element.Creature) bool {
+	return slices.ContainsFunc(c.OpponentCreatureElement.Elements, func(creatureElement CreatureElement) bool {
 		return slices.Contains(opponentElements, creatureElement)
 	})
 }
@@ -242,7 +264,7 @@ func (c Constraints) Equal(other Constraints) bool {
 	return slices.EqualFunc(c, other, Constraint.equal)
 }
 
-func (c Constraints) SatisfiedByOpponentCreatureElements(opponentElements []element.Creature) bool {
+func (c Constraints) SatisfiedByOpponentCreatureElements(opponentElements []CreatureElement) bool {
 	for _, constraint := range c {
 		if !constraint.SatisfiedByOpponentCreatureElements(opponentElements) {
 			return false
@@ -415,11 +437,11 @@ func NewUseCreatureAsItemEffect(elements TargetCreatureElements) Effect {
 }
 
 // 手札のクリーチャーをアイテムとして使えるとき、属性が elements のクリーチャーを出せるか（属性のどれかが合えば出せる）
-func (e Effect) AcceptsCreatureAsItem(elements []element.Creature) bool {
+func (e Effect) AcceptsCreatureAsItem(elements []CreatureElement) bool {
 	if e.UseCreatureAsItem == nil {
 		return false
 	}
-	return slices.ContainsFunc(e.UseCreatureAsItem.Elements, func(creatureElement element.Creature) bool {
+	return slices.ContainsFunc(e.UseCreatureAsItem.Elements, func(creatureElement CreatureElement) bool {
 		return slices.Contains(elements, creatureElement)
 	})
 }

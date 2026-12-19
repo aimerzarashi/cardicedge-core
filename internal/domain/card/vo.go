@@ -9,7 +9,6 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
 )
 
 // クリーチャー・アイテム・スペルで 1 つの entity の種類。種類は登録のイベントで決まる（core#222。v0.21.0 は種類ごとの集約で、
@@ -123,27 +122,27 @@ func (c ItemCategory) String() string {
 }
 
 // 保存の並び（火・地・水・風）。複数持つときはこの順にそろえ、入力の並びが違うだけの同じ集合を別の値にしない
-var canonicalCreatureElements = []element.Creature{
-	element.CreatureFire, element.CreatureEarth, element.CreatureWater, element.CreatureWind,
+var canonicalCreatureElements = []effect.CreatureElement{
+	effect.CreatureElementFire, effect.CreatureElementEarth, effect.CreatureElementWater, effect.CreatureElementWind,
 }
 
 // クリーチャーが持つ属性の集合。無だけを単独で持つか、火・地・水・風から 1〜4 つ（重複なし）を持つ。
 // 並びは火・地・水・風に固定する。値の比較は Equal（スライスなので == は使えない）
-type CreatureElements []element.Creature
+type CreatureElements []effect.CreatureElement
 
 // 登録の直後の属性（無。2026-11-07 オーナー）。登録のイベントが値を明示して持つので、変えても過去のカードは変わらない。
 // 共有のスライスを変えられないよう、呼ぶたびに作る
 func DefaultCreatureElements() CreatureElements {
-	return CreatureElements{element.CreatureNeutral}
+	return CreatureElements{effect.CreatureElementNeutral}
 }
 
 func NewCreatureElements(values []string) (CreatureElements, error) {
 	if len(values) == 0 {
 		return nil, ErrCreatureElementsEmpty
 	}
-	selected := map[element.Creature]bool{}
+	selected := map[effect.CreatureElement]bool{}
 	for _, value := range values {
-		creatureElement, err := element.NewCreature(value)
+		creatureElement, err := effect.NewCreatureElement(value)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %q", ErrCreatureElementUnknown, value)
 		}
@@ -152,11 +151,11 @@ func NewCreatureElements(values []string) (CreatureElements, error) {
 		}
 		selected[creatureElement] = true
 	}
-	if selected[element.CreatureNeutral] {
+	if selected[effect.CreatureElementNeutral] {
 		if len(values) > 1 {
 			return nil, ErrCreatureElementsNeutralMixed
 		}
-		return CreatureElements{element.CreatureNeutral}, nil
+		return CreatureElements{effect.CreatureElementNeutral}, nil
 	}
 	elements := make(CreatureElements, 0, len(values))
 	for _, creatureElement := range canonicalCreatureElements {
