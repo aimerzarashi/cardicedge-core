@@ -61,7 +61,7 @@ func TestPublicationReader_ListOrdersEveryKindByKindThenName(t *testing.T) {
 		&models.Card{CardID: uuid.NewString(), CardType: 3, SortName: "a", Availability: available, Publication: unpublished, Metadata: candidateMetadata(t, "A")},
 	)
 
-	candidates, err := repository.NewPublicationReader().List(ctx)
+	candidates, err := repository.NewPublicationReader().List(ctx, query.ListPublishCandidatesCondition{})
 
 	require.NoError(t, err)
 	require.Equal(t, []string{
@@ -78,11 +78,43 @@ func TestPublicationReader_ListReturnsUnpublishedAndChangedOnly(t *testing.T) {
 		&models.Card{CardID: changedID.String(), CardType: 1, SortName: "b", Availability: "unavailable", Publication: "changed", Metadata: candidateMetadata(t, "B")},
 	)
 
-	candidates, err := repository.NewPublicationReader().List(ctx)
+	candidates, err := repository.NewPublicationReader().List(ctx, query.ListPublishCandidatesCondition{})
 
 	require.NoError(t, err)
 	require.Equal(t, []query.PublishCandidate{{
 		Kind: query.MasterKindCard, ID: changedID, Name: "B",
 		Availability: readmodel.AvailabilityUnavailable, Publication: readmodel.PublicationChanged, Revision: 7,
 	}}, candidates)
+}
+
+// 名前の % と _ は、どの文字にも当たる記号でなく、その文字として探す
+func TestPublicationReader_ListFiltersByKindAndName(t *testing.T) {
+	ctx := rdbtest.Tx(t)
+	const available, unpublished = "available", "unpublished"
+	insertRows(t, ctx,
+		&models.Card{CardID: uuid.NewString(), CardType: 1, SortName: "100%_fire", Availability: available, Publication: unpublished, Metadata: candidateMetadata(t, "100%_Fire")},
+		&models.Card{CardID: uuid.NewString(), CardType: 1, SortName: "100 fire", Availability: available, Publication: unpublished, Metadata: candidateMetadata(t, "100 Fire")},
+		&models.PresetDeck{PresetDeckID: uuid.NewString(), SortName: "100%_fire", Availability: available, Publication: unpublished, Metadata: candidateMetadata(t, "100%_Fire")},
+		&models.Board{BoardID: uuid.NewString(), SortName: "100%_fire", Availability: available, Publication: unpublished, Metadata: candidateMetadata(t, "100%_Fire")},
+	)
+	boardsAndPresetDecks := query.ListPublishCandidatesCondition{Kinds: []query.MasterKind{query.MasterKindBoard, query.MasterKindPresetDeck}}
+	named := query.ListPublishCandidatesCondition{NameContains: "%_f"}
+	namedCards := query.ListPublishCandidatesCondition{Kinds: []query.MasterKind{query.MasterKindCard}, NameContains: "%_f"}
+	tests := []struct {
+		name      string
+		condition query.ListPublishCandidatesCondition
+		want      []string
+	}{
+		{name: "kinds", condition: boardsAndPresetDecks, want: []string{"preset_deck:100%_Fire", "board:100%_Fire"}},
+		{name: "name", condition: named, want: []string{"card:100%_Fire", "preset_deck:100%_Fire", "board:100%_Fire"}},
+		{name: "kind_and_name", condition: namedCards, want: []string{"card:100%_Fire"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			candidates, err := repository.NewPublicationReader().List(ctx, tt.condition)
+
+			require.NoError(t, err)
+			require.Equal(t, tt.want, candidateNames(candidates))
+		})
+	}
 }

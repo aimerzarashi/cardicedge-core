@@ -919,7 +919,7 @@ type ComplexityRoot struct {
 		Operators         func(childComplexity int, first *int, after *string) int
 		PresetDeck        func(childComplexity int, id uuid.UUID) int
 		PresetDecks       func(childComplexity int, filter *model.PresetDeckFilter, first *int, after *string) int
-		PublishCandidates func(childComplexity int) int
+		PublishCandidates func(childComplexity int, filter *model.PublishCandidateFilter) int
 		StarterSet        func(childComplexity int, id uuid.UUID) int
 		StarterSets       func(childComplexity int, filter *model.StarterSetFilter, first *int, after *string) int
 		StudioRule        func(childComplexity int, id uuid.UUID) int
@@ -1303,7 +1303,7 @@ type QueryResolver interface {
 	Operators(ctx context.Context, first *int, after *string) (model.OperatorsResult, error)
 	PresetDecks(ctx context.Context, filter *model.PresetDeckFilter, first *int, after *string) (model.PresetDecksResult, error)
 	PresetDeck(ctx context.Context, id uuid.UUID) (model.PresetDeckResult, error)
-	PublishCandidates(ctx context.Context) (model.PublishCandidatesResult, error)
+	PublishCandidates(ctx context.Context, filter *model.PublishCandidateFilter) (model.PublishCandidatesResult, error)
 	StarterSets(ctx context.Context, filter *model.StarterSetFilter, first *int, after *string) (model.StarterSetsResult, error)
 	StarterSet(ctx context.Context, id uuid.UUID) (model.StarterSetResult, error)
 	StudioRules(ctx context.Context, first *int, after *string) (model.StudioRulesResult, error)
@@ -4439,7 +4439,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			break
 		}
 
-		return e.ComplexityRoot.Query.PublishCandidates(childComplexity), true
+		args, err := ec.field_Query_publishCandidates_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.ComplexityRoot.Query.PublishCandidates(childComplexity, args["filter"].(*model.PublishCandidateFilter)), true
 	case "Query.starterSet":
 		if e.ComplexityRoot.Query.StarterSet == nil {
 			break
@@ -5295,6 +5300,7 @@ func (e *executableSchema) Exec(ctx context.Context) graphql.ResponseHandler {
 			graphql.NewInputUnmarshaler("NpcMindsetCriterionWeightInput", ec.unmarshalInputNpcMindsetCriterionWeightInput),
 			graphql.NewInputUnmarshaler("NpcMindsetFilter", ec.unmarshalInputNpcMindsetFilter),
 			graphql.NewInputUnmarshaler("PresetDeckFilter", ec.unmarshalInputPresetDeckFilter),
+			graphql.NewInputUnmarshaler("PublishCandidateFilter", ec.unmarshalInputPublishCandidateFilter),
 			graphql.NewInputUnmarshaler("PublishMasterInput", ec.unmarshalInputPublishMasterInput),
 			graphql.NewInputUnmarshaler("PublishMastersInput", ec.unmarshalInputPublishMastersInput),
 			graphql.NewInputUnmarshaler("RegisterBoardInput", ec.unmarshalInputRegisterBoardInput),
@@ -7338,6 +7344,20 @@ func (ec *executionContext) field_Query_presetDecks_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["after"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_publishCandidates_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter",
+		func(ctx context.Context, v any) (*model.PublishCandidateFilter, error) {
+			return ec.unmarshalOPublishCandidateFilter2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidateFilter(ctx, v)
+		})
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg0
 	return args, nil
 }
 
@@ -19458,7 +19478,8 @@ func (ec *executionContext) _Query_publishCandidates(ctx context.Context, field 
 			return ec.fieldContext_Query_publishCandidates(ctx, field)
 		},
 		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Query().PublishCandidates(ctx)
+			fc := graphql.GetFieldContext(ctx)
+			return ec.Resolvers.Query().PublishCandidates(ctx, fc.Args["filter"].(*model.PublishCandidateFilter))
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v model.PublishCandidatesResult) graphql.Marshaler {
@@ -19468,8 +19489,28 @@ func (ec *executionContext) _Query_publishCandidates(ctx context.Context, field 
 		true,
 	)
 }
-func (ec *executionContext) fieldContext_Query_publishCandidates(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Query", field, true, true, "PublishCandidatesResult")
+func (ec *executionContext) fieldContext_Query_publishCandidates(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type PublishCandidatesResult does not have child fields")
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_publishCandidates_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
 }
 
 func (ec *executionContext) _Query_starterSets(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
@@ -26546,6 +26587,55 @@ func UnmarshalPresetDeckFilter(ctx context.Context, raw any) (model.PresetDeckFi
 	return out, err
 }
 
+func (ec *executionContext) unmarshalInputPublishCandidateFilter(ctx context.Context, obj any) (model.PublishCandidateFilter, error) {
+	var it model.PublishCandidateFilter
+	if obj == nil {
+		return it, nil
+	}
+
+	asMap := map[string]any{}
+	for k, v := range obj.(map[string]any) {
+		asMap[k] = v
+	}
+
+	fieldsInOrder := [...]string{"nameContains", "kinds"}
+	for _, k := range fieldsInOrder {
+		v, ok := asMap[k]
+		if !ok {
+			continue
+		}
+		switch k {
+		case "nameContains":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("nameContains"))
+			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.NameContains = data
+		case "kinds":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("kinds"))
+			data, err := ec.unmarshalOMasterKind2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKindᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.Kinds = data
+		}
+	}
+	return it, nil
+}
+
+// UnmarshalPublishCandidateFilter unmarshals raw into the PublishCandidateFilter input type, using the
+// unmarshaler bound to ctx's request. Call it from a resolver to decode an input
+// object that was not passed as a field argument.
+//
+// ctx must come from a gqlgen request; outside one there is no unmarshaler to use
+// and the returned error says so.
+func UnmarshalPublishCandidateFilter(ctx context.Context, raw any) (model.PublishCandidateFilter, error) {
+	var out model.PublishCandidateFilter
+	err := graphql.UnmarshalNamedInputFromContext(ctx, "PublishCandidateFilter", raw, &out)
+	return out, err
+}
+
 func (ec *executionContext) unmarshalInputPublishMasterInput(ctx context.Context, obj any) (model.PublishMasterInput, error) {
 	var it model.PublishMasterInput
 	if obj == nil {
@@ -30550,6 +30640,13 @@ func (ec *executionContext) _PublishCandidatesResult(ctx context.Context, sel as
 	switch obj := (obj).(type) {
 	case nil:
 		return graphql.Null
+	case model.ValidationErrors:
+		return ec._ValidationErrors(ctx, sel, &obj)
+	case *model.ValidationErrors:
+		if obj == nil {
+			return graphql.Null
+		}
+		return ec._ValidationErrors(ctx, sel, obj)
 	case model.PublishCandidates:
 		return ec._PublishCandidates(ctx, sel, &obj)
 	case *model.PublishCandidates:
@@ -40885,7 +40982,7 @@ func (ec *executionContext) _UseCreatureAsItemEffect(ctx context.Context, sel as
 	return out
 }
 
-var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "PresetDecksResult", "RegisterPresetDeckResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "PublishMastersResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
+var validationErrorsImplementors = []string{"ValidationErrors", "BoardsResult", "CheckBoardLayoutResult", "RegisterBoardResult", "RenameBoardResult", "ChangeBoardLayoutResult", "ChangeBoardDefaultRulesResult", "CardsResult", "ChangeCardCostResult", "RenameCardResult", "RegisterCreatureResult", "ChangeCreatureElementsResult", "ChangeCreatureStatsResult", "ChangeCreatureEffectsResult", "ChangeCreatureRestrictionsResult", "GameRulesResult", "RegisterGameRuleResult", "ChangeGameRulePlayerSpecResult", "ChangeGameRuleMatchSpecResult", "RegisterItemResult", "ChangeItemCategoryResult", "ChangeItemEffectsResult", "NpcAvatarsResult", "RegisterNpcAvatarResult", "RenameNpcAvatarResult", "SetNpcAvatarDecksResult", "SetNpcAvatarMindsetsResult", "NpcDecksResult", "RegisterNpcDeckResult", "RenameNpcDeckResult", "SetNpcDeckCardCountsResult", "NpcMindsetsResult", "RegisterNpcMindsetResult", "RenameNpcMindsetResult", "SetNpcMindsetActionWeightsResult", "SetNpcMindsetCriterionWeightsResult", "OperatorsResult", "PresetDecksResult", "RegisterPresetDeckResult", "RenamePresetDeckResult", "SetPresetDeckCardCountsResult", "PublishCandidatesResult", "PublishMastersResult", "RegisterSpellResult", "ChangeSpellEffectResult", "StarterSetsResult", "RegisterStarterSetResult", "RenameStarterSetResult", "SetStarterSetUnlockPresetDecksResult", "SetStarterSetUnlockBoardsResult", "SetStarterSetUnlockNpcAvatarsResult", "StudioRulesResult", "RegisterStudioRuleResult", "ChangeStudioRuleBoardSpecResult"}
 
 func (ec *executionContext) _ValidationErrors(ctx context.Context, sel ast.SelectionSet, obj *model.ValidationErrors) graphql.Marshaler {
 	fields := graphql.CollectFields(ec.OperationContext, sel, validationErrorsImplementors)
@@ -44101,6 +44198,42 @@ func (ec *executionContext) unmarshalOLandTileInput2ᚖgitlabᚗcomᚋaimerzaras
 	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
+func (ec *executionContext) unmarshalOMasterKind2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKindᚄ(ctx context.Context, v any) ([]model.MasterKind, error) {
+	if v == nil {
+		return nil, nil
+	}
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]model.MasterKind, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalOMasterKind2ᚕgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKindᚄ(ctx context.Context, sel ast.SelectionSet, v []model.MasterKind) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNMasterKind2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMasterKind(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
 func (ec *executionContext) unmarshalOMultipleDiceSpellEffectInput2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐMultipleDiceSpellEffectInput(ctx context.Context, v any) (*model.MultipleDiceSpellEffectInput, error) {
 	if v == nil {
 		return nil, nil
@@ -44175,6 +44308,14 @@ func (ec *executionContext) marshalOPublication2ᚕgitlabᚗcomᚋaimerzarashi�
 	}
 
 	return ret
+}
+
+func (ec *executionContext) unmarshalOPublishCandidateFilter2ᚖgitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐPublishCandidateFilter(ctx context.Context, v any) (*model.PublishCandidateFilter, error) {
+	if v == nil {
+		return nil, nil
+	}
+	res, err := ec.unmarshalInputPublishCandidateFilter(ctx, v)
+	return &res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalOSpellEffect2gitlabᚗcomᚋaimerzarashiᚋdiecardomainᚋcoreᚋinternalᚋserviceᚋstudioᚋpresentationᚋgraphqlᚋmodelᚐSpellEffect(ctx context.Context, sel ast.SelectionSet, v model.SpellEffect) graphql.Marshaler {

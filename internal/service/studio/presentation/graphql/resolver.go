@@ -163,7 +163,7 @@ type PublicationCommands interface {
 
 // 実装は query.PublicationHandler
 type PublicationReader interface {
-	Candidates(ctx context.Context) ([]query.PublishCandidate, error)
+	Candidates(ctx context.Context, filter query.PublishCandidateFilter) ([]query.PublishCandidate, error)
 }
 
 // DCB での作り直しの途中（core#220）。操作は Step ごとに足し、まだの resolver は gqlgen の雛形（panic）のまま

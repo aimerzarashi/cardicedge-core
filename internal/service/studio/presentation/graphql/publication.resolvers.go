@@ -31,11 +31,18 @@ func (r *mutationResolver) PublishMasters(ctx context.Context, input model.Publi
 }
 
 // PublishCandidates is the resolver for the publishCandidates field.
-func (r *queryResolver) PublishCandidates(ctx context.Context) (model.PublishCandidatesResult, error) {
+func (r *queryResolver) PublishCandidates(ctx context.Context, filter *model.PublishCandidateFilter) (model.PublishCandidatesResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
-	candidates, err := r.publicationsReader.Candidates(ctx)
+	candidateFilter, err := toPublishCandidateFilter(filter)
+	if err != nil {
+		return nil, err
+	}
+	candidates, err := r.publicationsReader.Candidates(ctx, candidateFilter)
+	if invalid := validationErrors(err); invalid != nil {
+		return invalid, nil
+	}
 	if err != nil {
 		return nil, err
 	}

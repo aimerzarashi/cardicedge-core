@@ -2963,6 +2963,14 @@ type PublishCandidate struct {
 	Revision int64 `json:"revision"`
 }
 
+// 公開の候補の絞り込み
+type PublishCandidateFilter struct {
+	// 名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）
+	NameContains *string `json:"nameContains,omitempty"`
+	// 種類（指定が無ければすべて。空のリストは入力の誤り）
+	Kinds []MasterKind `json:"kinds,omitempty"`
+}
+
 // 公開の候補の一覧
 type PublishCandidates struct {
 	// 候補のすべて（種類の順（MasterKind の並び）、同じ種類の中は名前の順）
@@ -4056,6 +4064,8 @@ func (ValidationErrors) IsRegisterPresetDeckResult() {}
 func (ValidationErrors) IsRenamePresetDeckResult() {}
 
 func (ValidationErrors) IsSetPresetDeckCardCountsResult() {}
+
+func (ValidationErrors) IsPublishCandidatesResult() {}
 
 func (ValidationErrors) IsPublishMastersResult() {}
 

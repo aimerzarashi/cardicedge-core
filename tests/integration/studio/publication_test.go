@@ -11,9 +11,10 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/tests/testhelper"
 )
 
-const publishCandidatesQuery = `query {
-	publishCandidates {
+const publishCandidatesQuery = `query ($filter: PublishCandidateFilter) {
+	publishCandidates(filter: $filter) {
 		__typename
+		... on ValidationErrors { errors { __typename field } }
 		... on PublishCandidates { candidates { kind id name availability publication revision } }
 	}
 }`
@@ -130,6 +131,36 @@ func TestPublishMasters_ReturnsFieldErrorsForEmptyAndDuplicatedInput(t *testing.
 			require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{tt.want}}, result)
 		})
 	}
+}
+
+func TestPublishCandidates_FiltersByKindAndName(t *testing.T) {
+	t.Parallel()
+	token := operators.Token(t)
+	id := testhelper.UniqueID(t)
+	registerCreature(t, token, "ドラゴン-"+id)
+	presetDeck := registerPresetDeck(t, token, "デッキ-"+id)
+	filter := map[string]any{"filter": map[string]any{"nameContains": id, "kinds": []any{"PRESET_DECK", "BOARD"}}}
+
+	testhelper.Eventually(t, func(c *assert.CollectT) {
+		result, err := client.TryData(t.Context(), token, publishCandidatesQuery, filter, "publishCandidates")
+		if assert.NoError(c, err) {
+			assert.Equal(c, []any{
+				map[string]any{"kind": "PRESET_DECK", "id": presetDeck["id"], "name": "デッキ-" + id, "availability": "AVAILABLE", "publication": "UNPUBLISHED", "revision": presetDeck["revision"]},
+			}, result["candidates"])
+		}
+	})
+}
+
+func TestPublishCandidates_ReturnsFieldErrorsForBlankNameAndEmptyKinds(t *testing.T) {
+	t.Parallel()
+	filter := map[string]any{"filter": map[string]any{"nameContains": " ", "kinds": []any{}}}
+
+	result := client.Data(t, operators.Token(t), publishCandidatesQuery, filter, "publishCandidates")
+
+	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{
+		map[string]any{"__typename": "FieldRequired", "field": "filter.nameContains"},
+		map[string]any{"__typename": "FieldRequired", "field": "filter.kinds"},
+	}}, result)
 }
 
 func TestPublication_ReturnsForbiddenErrorWhenNotOperator(t *testing.T) {

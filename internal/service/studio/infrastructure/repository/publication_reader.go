@@ -2,6 +2,9 @@ package repository
 
 import (
 	"context"
+	"fmt"
+
+	"github.com/lib/pq"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
@@ -33,15 +36,25 @@ FROM (
   UNION ALL
   SELECT 7, 'starter_set', starter_set_id, sort_name, availability, publication, metadata FROM starter_sets
 ) AS masters
-WHERE publication IN ('unpublished', 'changed')
-ORDER BY kind_order, sort_name, master_id`
+WHERE publication IN ('unpublished', 'changed')`
 
-func (r *PublicationReader) List(ctx context.Context) ([]query.PublishCandidate, error) {
+func (r *PublicationReader) List(ctx context.Context, condition query.ListPublishCandidatesCondition) ([]query.PublishCandidate, error) {
 	exec, err := rdb.GetExecutor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	rows, err := exec.QueryContext(ctx, publishCandidatesStatement)
+	statement := publishCandidatesStatement
+	var args []any
+	if len(condition.Kinds) > 0 {
+		args = append(args, pq.Array(condition.Kinds))
+		statement += fmt.Sprintf(" AND kind = ANY($%d)", len(args))
+	}
+	if condition.NameContains != "" {
+		args = append(args, likeEscaper.Replace(condition.NameContains))
+		statement += fmt.Sprintf(` AND sort_name LIKE '%%' || $%d || '%%' ESCAPE '\'`, len(args))
+	}
+	statement += " ORDER BY kind_order, sort_name, master_id"
+	rows, err := exec.QueryContext(ctx, statement, args...)
 	if err != nil {
 		return nil, err
 	}

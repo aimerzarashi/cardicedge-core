@@ -111,6 +111,45 @@ func toMasterKind(kind model.MasterKind) (command.MasterKind, error) {
 	}
 }
 
+func toQueryMasterKind(kind model.MasterKind) (query.MasterKind, error) {
+	switch kind {
+	case model.MasterKindCard:
+		return query.MasterKindCard, nil
+	case model.MasterKindPresetDeck:
+		return query.MasterKindPresetDeck, nil
+	case model.MasterKindNpcDeck:
+		return query.MasterKindNPCDeck, nil
+	case model.MasterKindBoard:
+		return query.MasterKindBoard, nil
+	case model.MasterKindNpcMindset:
+		return query.MasterKindNPCMindset, nil
+	case model.MasterKindNpcAvatar:
+		return query.MasterKindNPCAvatar, nil
+	case model.MasterKindStarterSet:
+		return query.MasterKindStarterSet, nil
+	default:
+		return "", fmt.Errorf("graphql: unknown master kind: %q", kind)
+	}
+}
+
+func toPublishCandidateFilter(filter *model.PublishCandidateFilter) (query.PublishCandidateFilter, error) {
+	if filter == nil {
+		return query.PublishCandidateFilter{}, nil
+	}
+	if filter.Kinds == nil {
+		return query.PublishCandidateFilter{NameContains: filter.NameContains}, nil
+	}
+	kinds := make([]query.MasterKind, 0, len(filter.Kinds))
+	for _, value := range filter.Kinds {
+		kind, err := toQueryMasterKind(value)
+		if err != nil {
+			return query.PublishCandidateFilter{}, err
+		}
+		kinds = append(kinds, kind)
+	}
+	return query.PublishCandidateFilter{NameContains: filter.NameContains, Kinds: kinds}, nil
+}
+
 // 種類は query（読む側）と command（公開する側）で同じ文字列
 func fromMasterKind(kind string) (model.MasterKind, error) {
 	switch kind {
