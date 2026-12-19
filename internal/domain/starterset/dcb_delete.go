@@ -20,7 +20,7 @@ func (c DeleteCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{
 		LifecycleTag(c.StarterSetID),
 		NameOwnerTag(c.StarterSetID),
-		GrantDecksSpecTag(c.StarterSetID),
+		UnlockPresetDecksSpecTag(c.StarterSetID),
 		UnlockBoardsSpecTag(c.StarterSetID),
 		UnlockNPCAvatarsSpecTag(c.StarterSetID),
 	}

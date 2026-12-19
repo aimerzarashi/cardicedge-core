@@ -18,11 +18,11 @@ var (
 	ErrInvalidStatusTransition = errors.New("starter set: invalid status transition")
 	// 準備中でないスターターセットを削除しようとした
 	ErrNotDraft = errors.New("starter set: not draft")
-	// 割り当ての一覧に、同じ配布デッキ・ボード・NPC のアバターが 2 つ以上ある
+	// 割り当ての一覧に、同じプリセットデッキ・ボード・NPC のアバターが 2 つ以上ある
 	ErrAssignmentDuplicated = errors.New("starter set: assignment duplicated")
 	// 公開中の数の上限（MaxPublished）に達している
 	ErrLimitReached = errors.New("starter set: limit reached")
-	// 新しく割り当てる配布デッキ・ボード・NPC のアバターが、無い（登録していない・削除した）か公開中でない
+	// 新しく割り当てるプリセットデッキ・ボード・NPC のアバターが、無い（登録していない・削除した）か公開中でない
 	ErrAssignmentUnavailable = errors.New("starter set: assignment unavailable")
 )
 

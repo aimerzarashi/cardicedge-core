@@ -9,9 +9,9 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 )
 
@@ -44,10 +44,10 @@ type StarterSet struct {
 	// イベントはオペレーターを内部 ID で持つため、内部 ID で持ち、書くときに公開 ID に引き直す
 	RegisteredBy operator.ID
 	UpdatedBy    operator.ID
-	// 配るデッキ・解放するボード・解放する NPC のアバター（割り当てた順）。イベントは内部 ID で持つため、内部 ID で持ち、書くときに公開 ID に引き直す
-	GrantDeckIDs []grantdeck.ID
-	BoardIDs     []board.ID
-	NPCAvatarIDs []npcavatar.ID
+	// 解放するプリセットデッキ・解放するボード・解放する NPC のアバター（割り当てた順）。イベントは内部 ID で持つため、内部 ID で持ち、書くときに公開 ID に引き直す
+	PresetDeckIDs []presetdeck.ID
+	BoardIDs      []board.ID
+	NPCAvatarIDs  []npcavatar.ID
 	// スターターセットが削除された。DB には持たず、投影が行を消すかを決めるのに使う
 	Deleted bool
 }
@@ -65,11 +65,11 @@ type StarterSetMetadata struct {
 	// 投影では空のまま。書くときに repository が RegisteredBy・UpdatedBy から公開 ID を入れる
 	RegisteredBy uuid.UUID `json:"registered_by"`
 	UpdatedBy    uuid.UUID `json:"updated_by"`
-	// 配るデッキ・解放するボード・解放する NPC のアバターの公開 ID（割り当てた順）。投影では空のまま。
-	// 書くときに repository が GrantDeckIDs・BoardIDs・NPCAvatarIDs から入れる
-	GrantDecks       []uuid.UUID `json:"grant_decks"`
-	UnlockBoards     []uuid.UUID `json:"unlock_boards"`
-	UnlockNPCAvatars []uuid.UUID `json:"unlock_npc_avatars"`
+	// 解放するプリセットデッキ・解放するボード・解放する NPC のアバターの公開 ID（割り当てた順）。投影では空のまま。
+	// 書くときに repository が PresetDeckIDs・BoardIDs・NPCAvatarIDs から入れる
+	UnlockPresetDecks []uuid.UUID `json:"unlock_preset_decks"`
+	UnlockBoards      []uuid.UUID `json:"unlock_boards"`
+	UnlockNPCAvatars  []uuid.UUID `json:"unlock_npc_avatars"`
 }
 
 // スターターセットのイベントだけを扱い、ほかは状態をそのまま返す。登録は空の状態に当てて行を作る。position はイベントの位置。
@@ -83,11 +83,11 @@ func (state StarterSet) Evolve(position int64, event domain.Event) StarterSet {
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *starterset.GrantDecksUnassignedEvent:
-		state.GrantDeckIDs = slices.DeleteFunc(slices.Clone(state.GrantDeckIDs), func(id grantdeck.ID) bool { return slices.Contains(e.GrantDeckIDs, id) })
+	case *starterset.UnlockPresetDecksUnassignedEvent:
+		state.PresetDeckIDs = slices.DeleteFunc(slices.Clone(state.PresetDeckIDs), func(id presetdeck.ID) bool { return slices.Contains(e.PresetDeckIDs, id) })
 		state = state.changed(position, occurredAt, e.UnassignedByOperatorID)
-	case *starterset.GrantDecksAssignedEvent:
-		state.GrantDeckIDs = append(slices.Clone(state.GrantDeckIDs), e.GrantDeckIDs...)
+	case *starterset.UnlockPresetDecksAssignedEvent:
+		state.PresetDeckIDs = append(slices.Clone(state.PresetDeckIDs), e.PresetDeckIDs...)
 		state = state.changed(position, occurredAt, e.AssignedByOperatorID)
 	case *starterset.UnlockBoardsUnassignedEvent:
 		state.BoardIDs = slices.DeleteFunc(slices.Clone(state.BoardIDs), func(id board.ID) bool { return slices.Contains(e.BoardIDs, id) })

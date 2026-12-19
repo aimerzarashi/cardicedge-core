@@ -49,7 +49,7 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 
 	require.Equal(t, int64(3), condition.Write[starterset.NameTag(startersettest.Name(t, "セットA"))])
 	require.Equal(t, int64(4), domain.LastPositionOf(command.RevisionTags(), loaded))
-	require.Equal(t, int64(1), condition.Read[starterset.GrantDecksSpecTag(f.id)])
+	require.Equal(t, int64(1), condition.Read[starterset.UnlockPresetDecksSpecTag(f.id)])
 	require.Equal(t, int64(1), condition.Read[starterset.UnlockBoardsSpecTag(f.id)])
 	require.Equal(t, int64(1), condition.Read[starterset.UnlockNPCAvatarsSpecTag(f.id)])
 }
@@ -57,16 +57,16 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 // 3 つの割り当てのどれかが画面の見た後に変わっていれば、削除は断る（revision のタグに割り当てのタグが入る）
 func TestDeleteCommand_ComparesTheRevisionAgainstEachAssignment(t *testing.T) {
 	f := newFixture(t)
-	history := then(f.draft(t), publishedGrantDecks(t, 1))
+	history := then(f.draft(t), publishedPresetDecks(t, 1))
 	history = then(history, publishedBoards(t, 1))
 	history = then(history, publishedNPCAvatars(t, 1))
 	command := f.deleteCommand()
 	tests := map[string]struct {
 		assigned []domain.Event
 	}{
-		"grant_decks":        {assigned: f.setGrantDecks(t, f.setGrantDecksCommand(t, 1), history...)},
-		"unlock_boards":      {assigned: f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1), history...)},
-		"unlock_npc_avatars": {assigned: f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), history...)},
+		"unlock_preset_decks": {assigned: f.setUnlockPresetDecks(t, f.setUnlockPresetDecksCommand(t, 1), history...)},
+		"unlock_boards":       {assigned: f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1), history...)},
+		"unlock_npc_avatars":  {assigned: f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), history...)},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -98,7 +98,7 @@ func toStarterSet(row *models.StarterSet) (query.StarterSet, error) {
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return query.StarterSet{}, fmt.Errorf("starter_sets.metadata of %s: %w", row.StarterSetID, err)
 	}
-	if metadata.GrantDecks == nil || metadata.UnlockBoards == nil || metadata.UnlockNPCAvatars == nil {
+	if metadata.UnlockPresetDecks == nil || metadata.UnlockBoards == nil || metadata.UnlockNPCAvatars == nil {
 		return query.StarterSet{}, fmt.Errorf("starter_sets.metadata of %s: no grant decks, unlock boards or unlock npc avatars", row.StarterSetID)
 	}
 	status, err := readmodel.NewStarterSetStatus(row.Status)
@@ -107,7 +107,7 @@ func toStarterSet(row *models.StarterSet) (query.StarterSet, error) {
 	}
 	return query.StarterSet{
 		ID: metadata.ID, Name: metadata.Name, Status: status,
-		GrantDecks: metadata.GrantDecks, UnlockBoards: metadata.UnlockBoards, UnlockNPCAvatars: metadata.UnlockNPCAvatars,
+		UnlockPresetDecks: metadata.UnlockPresetDecks, UnlockBoards: metadata.UnlockBoards, UnlockNPCAvatars: metadata.UnlockNPCAvatars,
 		Revision: metadata.Revision, RegisteredAt: metadata.RegisteredAt, UpdatedAt: metadata.UpdatedAt,
 		RegisteredBy: metadata.RegisteredBy, UpdatedBy: metadata.UpdatedBy,
 	}, nil

@@ -28,7 +28,7 @@ func NewID(value int64) (ID, error) {
 	return ID(value), nil
 }
 
-// 配布デッキ・カードの名前と長さは同じだが、型は分けて別々に変えられるようにする（core#223 の決定 G）
+// プリセットデッキ・カードの名前と長さは同じだが、型は分けて別々に変えられるようにする（core#223 の決定 G）
 const MaxNameLength = 50
 
 type Name string

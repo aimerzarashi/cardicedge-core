@@ -21,10 +21,10 @@ type StarterSet struct {
 	ID     uuid.UUID
 	Name   string
 	Status readmodel.StarterSetStatus
-	// 配るデッキ・解放するボード・解放する NPC のアバターの公開 ID（割り当てた順）
-	GrantDecks       []uuid.UUID
-	UnlockBoards     []uuid.UUID
-	UnlockNPCAvatars []uuid.UUID
+	// 解放するプリセットデッキ・解放するボード・解放する NPC のアバターの公開 ID（割り当てた順）
+	UnlockPresetDecks []uuid.UUID
+	UnlockBoards      []uuid.UUID
+	UnlockNPCAvatars  []uuid.UUID
 	// 画面が変える操作に渡す値（readmodel.StarterSetMetadata.Revision）
 	Revision     int64
 	RegisteredAt time.Time

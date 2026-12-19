@@ -13,7 +13,7 @@ var studioSubscribers = studio.Subscribers{
 	GameRule:    eventdriven.NewSubscriber(1001, "game_rules"),
 	StudioRule:  eventdriven.NewSubscriber(1002, "studio_rules"),
 	Cards:       eventdriven.NewSubscriber(1003, "cards"),
-	GrantDecks:  eventdriven.NewSubscriber(1004, "grant_decks"),
+	PresetDecks: eventdriven.NewSubscriber(1004, "preset_decks"),
 	NPCDecks:    eventdriven.NewSubscriber(1005, "npc_decks"),
 	Boards:      eventdriven.NewSubscriber(1006, "boards"),
 	NPCMindsets: eventdriven.NewSubscriber(1007, "npc_mindsets"),

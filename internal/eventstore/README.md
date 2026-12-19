@@ -106,7 +106,7 @@ DDL と、人が調べるための view（`domain_events_view` 等。タグを `
 
 2026-12-18 に、境界（`domain.Boundary`）と Decide の関数を分ける形から、コマンドがタグ・Evolve・Decide を持つ形に変えた（core#229。考え方は [domain の README](../domain/README.md) の「DCB の制御」）。DCB のパッケージはすべてこの形に移し、境界と `ExecuteBoundarySince`・`ExecuteBoundary`・`ExecuteBoundaryOnce`（core#228 の形）は消した。
 
-- コマンドと State・Evolve・Decide は 1 対 1 対 1。コマンド（`domain.Command[S]`）は、ドメインのパッケージの `dcb_<コマンド>.go` に、State と並べて置く（ファイルの分け方は [domain の README](../domain/README.md) の「パッケージの中のファイル」）（`card.PublishCommand`・`grantdeck.SetCardCountsCommand` 等）
+- コマンドと State・Evolve・Decide は 1 対 1 対 1。コマンド（`domain.Command[S]`）は、ドメインのパッケージの `dcb_<コマンド>.go` に、State と並べて置く（ファイルの分け方は [domain の README](../domain/README.md) の「パッケージの中のファイル」）（`card.PublishCommand`・`presetdeck.SetCardCountsCommand` 等）
 - コマンドは、読むタグを 2 つに分けて持つ: revision のタグ（自分の entity のタグ。画面の revision と比べる）と参照のタグ（ほかの entity のイベントも載るタグ。比べない）。流れは 2 つを合わせて 1 回で読む。書くタグはコマンドに言わせず、イベントの型が `WriteTags()` で決める
 - 書くタグは読んだタグの中だけ。保存の条件 `domain.SaveCondition{Write, Read}` は、流れが読んだイベントと出すイベントから作る（`domain.NewSaveCondition`）。書く版は、読むタグを版 0 にし、読んだイベントが持つすべてのタグの最後の版で上書きする（名前の変更の古い名前のように、読む前に値が分からないタグも書く版に入る）。読む版は、読むタグのうち書かないものの最後の版
 - State は判断の材料だけを持ち、版・位置を持たない
@@ -116,14 +116,14 @@ DDL と、人が調べるための view（`domain_events_view` 等。タグを `
 - Load は取引の外で読み、取引は一緒に確定させたいもの（ID の発行と Save）だけにする（取引の中で読んでも READ COMMITTED では読んだ行をロックせず、守りは変わらない。外で読めば、同じタグに書くほかの取引を待たせるのが、版の行を入れてから確定するまでだけになる。2026-12-07 オーナー）。登録は ID の発行と同じ取引で読むが、読んでから確定するまでの間は短い
 - 流れは domain の直下（command.go。コマンドの型 `domain.Command` の隣）に置き、studio と game のコマンドが共通に使う（サービスごとに縦に切る決まり（core#34）の例外。流れはコマンドの型と対で、サービスごとに違う扱いが無いため。2026-12-14 オーナー）。画面の revision と比べる `ExecuteSince` と、比べない 1 回分の `ExecuteOnce` に分ける（比べない操作に、比べる値の代わりに決め打ちの数を渡す形にしないため。名前は「画面が見た時点から」かどうかで分ける）
 
-例は配布デッキの登録（[command/grant_deck.go](../service/studio/application/command/grant_deck.go) の `Register`）。読むタグは発行した ID のタグと名前のタグで、ID を発行するまで決まらないので、取引の中でコマンドを組み立てる。
+例はプリセットデッキの登録（[command/preset_deck.go](../service/studio/application/command/preset_deck.go) の `Register`）。読むタグは発行した ID のタグと名前のタグで、ID を発行するまで決まらないので、取引の中でコマンドを組み立てる。
 
 ```go
-registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) {
-	return rdb.Transact(ctx, func(ctx context.Context) (ChangedGrantDeck, error) {
-		grantDeckID, publicID, err := c.identifier.Issue(ctx)
+registered, err := domain.RetryOnConflict(ctx, func() (ChangedPresetDeck, error) {
+	return rdb.Transact(ctx, func(ctx context.Context) (ChangedPresetDeck, error) {
+		presetDeckID, publicID, err := c.identifier.Issue(ctx)
 		// 読む → Evolve → Decide → 読んだイベントから作った条件で保存
-		command := grantdeck.RegisterCommand{GrantDeckID: grantDeckID, PublicID: publicID, Name: name, RegisteredByOperatorID: operatorID}
+		command := presetdeck.RegisterCommand{PresetDeckID: presetDeckID, PublicID: publicID, Name: name, RegisteredByOperatorID: operatorID}
 		saved, err := domain.ExecuteOnce(ctx, c.store, command, c.now())
 		...
 	})
@@ -193,11 +193,11 @@ registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) 
 - 確かめるのは、書くタグの行を入れた後。書くタグで先の取引の確定を待った後に確かめるので、読んでから確定するまでの隙間が狭まる。隙間は残る（同時に確定する取引どうしは、互いの行を見ずに通りうる）。取引の分離のレベルは READ COMMITTED のままにし、すり抜けは保存の時点で無くそうとしない。最終的に対象を選ぶとき（選べないようにする）・使う直前のコマンドを最後の確かめとして、そこで弾く（2026-12-14 オーナー）。読むタグは、その手前で狭める役目
 - 読むタグに書こうとするのはコードの誤りで、`ErrUnreadTag` にする（書くタグと読むタグは重ねない）
 - どの判断に使うかは、境界を決めるときに 1 つずつ決める。今使っているのは、別のリソースを新しく入れる・割り当てる操作で、相手のライフサイクルのタグを読み、新しく入れるものが公開中かを確かめる（core#228。2026-12-14 オーナー）
-  - 配布デッキ・NPC のデッキの枚数の変更（`grantdeck.SetCardCountsCommand` の参照のタグ・`npcdeck.SetCardCountsCommand` の参照のタグ）: 入れるカードの `card.LifecycleTag`
+  - プリセットデッキ・NPC のデッキの枚数の変更（`presetdeck.SetCardCountsCommand` の参照のタグ・`npcdeck.SetCardCountsCommand` の参照のタグ）: 入れるカードの `card.LifecycleTag`
   - NPC のアバターの割り当て（`npcavatar.SetDecksCommand`・`SetMindsetsCommand`）: NPC のデッキ・思考パターンのライフサイクルのタグ
-  - スターターセットの割り当て（`starterset.SetGrantDecksCommand` 等）。公開・使用不可（`starterset.PublishCommand`・`RetireCommand`）は公開の枠のタグ（イベントが書くので保存の条件に入る）: 配布デッキ・ボード・NPC のアバターのライフサイクルのタグ
+  - スターターセットの割り当て（`starterset.SetUnlockPresetDecksCommand` 等）。公開・使用不可（`starterset.PublishCommand`・`RetireCommand`）は公開の枠のタグ（イベントが書くので保存の条件に入る）: プリセットデッキ・ボード・NPC のアバターのライフサイクルのタグ
 - どれが新しく入れるものかは読んだ後でないと分からないので、入力のものをすべて読む。すでに入っているものは使用不可でも残せるので、その状態が変わって衝突しても、読み直せば同じ判断になる（やり直しが 1 回増えるだけ）
-- NPC のアバター・スターターセットの割り当ては、core#226・core#227 では衝突の条件に入れずに読んでいた（決定 G）。配布デッキと形をそろえるため、core#228 で読むタグにした。どちらの形でも、使う時点（選ぶとき・使うとき）の確かめは残す（読むタグで守れるのは保存までで、その後に相手が使用不可になることは止めないため）
+- NPC のアバター・スターターセットの割り当ては、core#226・core#227 では衝突の条件に入れずに読んでいた（決定 G）。プリセットデッキと形をそろえるため、core#228 で読むタグにした。どちらの形でも、使う時点（選ぶとき・使うとき）の確かめは残す（読むタグで守れるのは保存までで、その後に相手が使用不可になることは止めないため）
 
 ## 読む側
 
@@ -213,7 +213,7 @@ registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) 
 ## 境界の決め方
 
 - **衝突の条件は、副作用の対象だけ。** 別々のプレイヤーが、それぞれのデッキに同じカードを入れる操作は、カードを参照しただけで、副作用の対象（それぞれのデッキ）は重ならない。同じデッキへの操作どうしは競合させる
-- **参照しているものが同時に変わったら失敗させたい要件**（例: 使用不可にした瞬間のカードをデッキに入れるのを止める）があれば、参照しているもののタグを読むタグにする（上の「読むタグ」。core#228 で、副作用として表す前の案から変えた。副作用にすると、そのタグを読むほかの操作どうしが互いの版を進めて衝突するため）。配布デッキに新しく入れるカードが公開中かがこれ（core#228。オーナーの決定）
+- **参照しているものが同時に変わったら失敗させたい要件**（例: 使用不可にした瞬間のカードをデッキに入れるのを止める）があれば、参照しているもののタグを読むタグにする（上の「読むタグ」。core#228 で、副作用として表す前の案から変えた。副作用にすると、そのタグを読むほかの操作どうしが互いの版を進めて衝突するため）。プリセットデッキに新しく入れるカードが公開中かがこれ（core#228。オーナーの決定）
 - **判断に読むが、衝突の条件に入れないものがある。** 書く側で読む値が、読んだ後に変わっても今の操作を止める必要が無いなら、Load で読んで判断に使い、Save の版には入れない（そのタグを書く操作と互いに待たせない）。ボードの大きさの範囲（「デフォルト」の `studio_rules`）、デッキの決まり（「デフォルト」の `game_rules`）がこれ（core#226）。保存しない読み出しなので、コマンドを作らず、タグで読んで Evolve だけを当てる（`GameRuleHandler.GetDefault`）。NPC のアバターの割り当ての相手も前はここに入れていたが、core#228 で読むタグにした（上の「読むタグ」）
 - **タグは、そのタグで Load して判断するコマンドが、そのイベントを使うかで決める。** 判断に使わないイベントにタグを付けると、関係ない操作どうしが衝突する。読む側の都合では付けない
 - **決まりの持ち主の境界で判断する。** 同じ値（オペレーターの ID）を持つイベントでも、その決まりがどの境界のものかでタグを選ぶ。オペレーターの認証（core#219）では、初めてのログインで、確認済みのメールアドレスから名簿に載ったオペレーターを引き、(iss, sub) に紐づける。「1 つの (iss, sub) は 1 人に」は (iss, sub) の名簿、「名簿のアドレスは 1 回だけ紐づけられる」（前のアカウントで紐づけ済みのアドレスに、DB の作り直し・iss の変更で別の (iss, sub) が来たら断る）はメールアドレスの名簿の決まりで、オペレーターの判断には入らない
@@ -258,7 +258,7 @@ registered, err := domain.RetryOnConflict(ctx, func() (ChangedGrantDeck, error) 
 ## モジュールとリソース
 
 - `internal/domain/<モジュール>` は、集約ではなくモジュール（Evans の modules。関わりの深いリソースをまとめた単位）。リソースは、タグ・版・`Decide` を持つ単位で、今までの集約と、一意性・上限の表の代わりになる名簿などが仲間。1 つのモジュールに複数のリソースが入る（`operator` には、オペレーター自身 `Operator` と、メールアドレスごとの `OperatorEmail`・外のアカウント（JWT の (iss, sub)）ごとの `OperatorAccount`）
-- モジュールの中の Go の名前とファイルには、パッケージのリソースの頭を付けない（`grantdeck.PublishCommand`・`dcb_publish.go`。DB とログに出る文字列の名前は頭を付けたまま。決まりは [domain の README](../domain/README.md) の「パッケージの中のファイル」。2026-12-16 オーナー。core#229）。前はリソースの名前を必ず含めていた（`operator.DecideOperatorRegister`・`operator_decide.go`。リソースが増えても並びが崩れないように。2026-12-07 オーナー）が、パッケージが 1 つのリソースで名前がパッケージ名と重なるため、コマンドごとのファイルに移すときに外した
+- モジュールの中の Go の名前とファイルには、パッケージのリソースの頭を付けない（`presetdeck.PublishCommand`・`dcb_publish.go`。DB とログに出る文字列の名前は頭を付けたまま。決まりは [domain の README](../domain/README.md) の「パッケージの中のファイル」。2026-12-16 オーナー。core#229）。前はリソースの名前を必ず含めていた（`operator.DecideOperatorRegister`・`operator_decide.go`。リソースが増えても並びが崩れないように。2026-12-07 オーナー）が、パッケージが 1 つのリソースで名前がパッケージ名と重なるため、コマンドごとのファイルに移すときに外した
 - モジュールは種別（entity・タグ・イベントと読み戻し方）を `Types()` で宣言し、`eventstore.New` と起動時の照合に渡す。イベントの種別名は全体で一意にする（名前にリソース名を含める）
 
 ## 測ったこと

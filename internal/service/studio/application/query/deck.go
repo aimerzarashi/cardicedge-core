@@ -7,20 +7,20 @@ import (
 
 	"github.com/google/uuid"
 
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/pagination"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 )
 
-// 公開 ID に当たる配布デッキが read model に無い（無い・削除した・まだ投影されていない）
-var ErrGrantDeckNotFound = errors.New("query: grant deck not found")
+// 公開 ID に当たるプリセットデッキが read model に無い（無い・削除した・まだ投影されていない）
+var ErrPresetDeckNotFound = errors.New("query: grant deck not found")
 
-// 公開 ID に当たる NPC のデッキが read model に無い（ErrGrantDeckNotFound と同じ）
+// 公開 ID に当たる NPC のデッキが read model に無い（ErrPresetDeckNotFound と同じ）
 var ErrNPCDeckNotFound = errors.New("query: npc deck not found")
 
-// 配布デッキと NPC のデッキで共通。presentation 層に read model の作りを見せず、表示に要る値だけを返す
+// プリセットデッキと NPC のデッキで共通。presentation 層に read model の作りを見せず、表示に要る値だけを返す
 type Deck struct {
 	ID     uuid.UUID
 	Name   string
@@ -76,25 +76,25 @@ type DeckListRow struct {
 
 type ListDecksFunc func(ctx context.Context, condition ListDecksCondition) ([]DeckListRow, error)
 
-// 無ければ、デッキの種類ごとの「見つからない」（ErrGrantDeckNotFound・ErrNPCDeckNotFound）
+// 無ければ、デッキの種類ごとの「見つからない」（ErrPresetDeckNotFound・ErrNPCDeckNotFound）
 type GetDeckFunc func(ctx context.Context, id uuid.UUID) (Deck, error)
 
-type GrantDeckHandler struct {
+type PresetDeckHandler struct {
 	listDecks ListDecksFunc
 	getDeck   GetDeckFunc
 }
 
-func NewGrantDeckHandler(listDecks ListDecksFunc, getDeck GetDeckFunc) *GrantDeckHandler {
-	return &GrantDeckHandler{listDecks: listDecks, getDeck: getDeck}
+func NewPresetDeckHandler(listDecks ListDecksFunc, getDeck GetDeckFunc) *PresetDeckHandler {
+	return &PresetDeckHandler{listDecks: listDecks, getDeck: getDeck}
 }
 
 // 入力の誤りは input.Errors（まとめて返す）。項目名は GraphQL の引数・入力の項目名
-func (q *GrantDeckHandler) List(ctx context.Context, filter DeckFilter, first *int, after *string) (pagination.Connection[Deck], error) {
-	return listDecks(ctx, q.listDecks, grantdeck.MaxNameLength, filter, first, after)
+func (q *PresetDeckHandler) List(ctx context.Context, filter DeckFilter, first *int, after *string) (pagination.Connection[Deck], error) {
+	return listDecks(ctx, q.listDecks, presetdeck.MaxNameLength, filter, first, after)
 }
 
-// 無ければ ErrGrantDeckNotFound
-func (q *GrantDeckHandler) Get(ctx context.Context, id uuid.UUID) (Deck, error) {
+// 無ければ ErrPresetDeckNotFound
+func (q *PresetDeckHandler) Get(ctx context.Context, id uuid.UUID) (Deck, error) {
 	return q.getDeck(ctx, id)
 }
 
@@ -107,7 +107,7 @@ func NewNPCDeckHandler(listDecks ListDecksFunc, getDeck GetDeckFunc) *NPCDeckHan
 	return &NPCDeckHandler{listDecks: listDecks, getDeck: getDeck}
 }
 
-// 入力の誤りは GrantDeckHandler.List と同じ
+// 入力の誤りは PresetDeckHandler.List と同じ
 func (q *NPCDeckHandler) List(ctx context.Context, filter DeckFilter, first *int, after *string) (pagination.Connection[Deck], error) {
 	return listDecks(ctx, q.listDecks, npcdeck.MaxNameLength, filter, first, after)
 }

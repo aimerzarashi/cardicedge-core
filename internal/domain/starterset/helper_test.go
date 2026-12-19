@@ -11,11 +11,11 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck/grantdecktest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck/presetdecktest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset/startersettest"
 )
@@ -190,10 +190,10 @@ func (f fixture) status(t *testing.T, history ...domain.Event) starterset.Status
 	return registered.Status
 }
 
-func (f fixture) setGrantDecksCommand(t *testing.T, values ...int64) starterset.SetGrantDecksCommand {
+func (f fixture) setUnlockPresetDecksCommand(t *testing.T, values ...int64) starterset.SetUnlockPresetDecksCommand {
 	t.Helper()
-	return starterset.SetGrantDecksCommand{
-		StarterSetID: f.id, GrantDeckIDs: grantDeckIDs(t, values...), ChangedByOperatorID: f.operatorID,
+	return starterset.SetUnlockPresetDecksCommand{
+		StarterSetID: f.id, PresetDeckIDs: presetDeckIDs(t, values...), ChangedByOperatorID: f.operatorID,
 	}
 }
 
@@ -211,8 +211,8 @@ func (f fixture) setUnlockNPCAvatarsCommand(t *testing.T, values ...int64) start
 	}
 }
 
-func (f fixture) setGrantDecks(
-	t *testing.T, command starterset.SetGrantDecksCommand, history ...domain.Event,
+func (f fixture) setUnlockPresetDecks(
+	t *testing.T, command starterset.SetUnlockPresetDecksCommand, history ...domain.Event,
 ) []domain.Event {
 	t.Helper()
 	return decide(t, command, history...)
@@ -232,9 +232,9 @@ func (f fixture) setUnlockNPCAvatars(
 	return decide(t, command, history...)
 }
 
-func (f fixture) grantDecks(t *testing.T, history ...domain.Event) []grantdeck.ID {
+func (f fixture) unlockPresetDecks(t *testing.T, history ...domain.Event) []presetdeck.ID {
 	t.Helper()
-	return evolve(t, f.setGrantDecksCommand(t), history...).GrantDeckIDs
+	return evolve(t, f.setUnlockPresetDecksCommand(t), history...).PresetDeckIDs
 }
 
 func (f fixture) unlockBoards(t *testing.T, history ...domain.Event) []board.ID {
@@ -247,11 +247,11 @@ func (f fixture) unlockNPCAvatars(t *testing.T, history ...domain.Event) []npcav
 	return evolve(t, f.setUnlockNPCAvatarsCommand(t), history...).NPCAvatarIDs
 }
 
-func grantDeckIDs(t *testing.T, values ...int64) []grantdeck.ID {
+func presetDeckIDs(t *testing.T, values ...int64) []presetdeck.ID {
 	t.Helper()
-	ids := make([]grantdeck.ID, len(values))
+	ids := make([]presetdeck.ID, len(values))
 	for i, value := range values {
-		ids[i] = grantdecktest.ID(t, value)
+		ids[i] = presetdecktest.ID(t, value)
 	}
 	return ids
 }
@@ -274,40 +274,40 @@ func npcAvatarIDs(t *testing.T, values ...int64) []npcavatar.ID {
 	return ids
 }
 
-// 配布デッキの記録（ライフサイクルのタグに書く登録と公開・使用不可）。スターターセットの判断はライフサイクルの状態だけを読む
-func registeredGrantDecks(t *testing.T, values ...int64) []domain.Event {
+// プリセットデッキの記録（ライフサイクルのタグに書く登録と公開・使用不可）。スターターセットの判断はライフサイクルの状態だけを読む
+func registeredPresetDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &grantdeck.RegisteredEvent{GrantDeckID: grantdecktest.ID(t, value)})
+		events = append(events, &presetdeck.RegisteredEvent{PresetDeckID: presetdecktest.ID(t, value)})
 	}
 	return events
 }
 
-func publishedGrantDecks(t *testing.T, values ...int64) []domain.Event {
+func publishedPresetDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
-	events := registeredGrantDecks(t, values...)
+	events := registeredPresetDecks(t, values...)
 	for _, value := range values {
-		events = append(events, &grantdeck.PublishedEvent{GrantDeckID: grantdecktest.ID(t, value)})
+		events = append(events, &presetdeck.PublishedEvent{PresetDeckID: presetdecktest.ID(t, value)})
 	}
 	return events
 }
 
-func retiredGrantDecks(t *testing.T, values ...int64) []domain.Event {
+func retiredPresetDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &grantdeck.RetiredEvent{GrantDeckID: grantdecktest.ID(t, value)})
+		events = append(events, &presetdeck.RetiredEvent{PresetDeckID: presetdecktest.ID(t, value)})
 	}
 	return events
 }
 
-func deletedGrantDecks(t *testing.T, values ...int64) []domain.Event {
+func deletedPresetDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &grantdeck.DeletedEvent{
-			GrantDeckID: grantdecktest.ID(t, value), Name: grantdecktest.Name(t, "削除したデッキ"),
+		events = append(events, &presetdeck.DeletedEvent{
+			PresetDeckID: presetdecktest.ID(t, value), Name: presetdecktest.Name(t, "削除したデッキ"),
 		})
 	}
 	return events

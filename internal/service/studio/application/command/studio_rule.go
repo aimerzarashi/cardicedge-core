@@ -152,7 +152,7 @@ func (c *StudioRuleHandler) register(ctx context.Context, name studiorule.Name) 
 	})
 }
 
-// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は GrantDeckHandler.prepare と同じ
+// 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は PresetDeckHandler.prepare と同じ
 func (c *StudioRuleHandler) prepare(ctx context.Context, publicID uuid.UUID) (operator.ID, studiorule.ID, error) {
 	operatorID, ok := authentication.Operator(ctx)
 	if !ok {

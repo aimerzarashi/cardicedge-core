@@ -9,7 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 解放する NPC のアバターの割り当て。SetGrantDecksCommand と同じ形
+// 解放する NPC のアバターの割り当て。SetUnlockPresetDecksCommand と同じ形
 type SetUnlockNPCAvatarsCommand struct {
 	StarterSetID        ID
 	NPCAvatarIDs        []npcavatar.ID
@@ -21,7 +21,7 @@ func (c SetUnlockNPCAvatarsCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(c.StarterSetID), UnlockNPCAvatarsSpecTag(c.StarterSetID)}
 }
 
-// 割り当てる NPC のアバターのライフサイクルのタグ。読む理由は SetGrantDecksCommand と同じ
+// 割り当てる NPC のアバターのライフサイクルのタグ。読む理由は SetUnlockPresetDecksCommand と同じ
 func (c SetUnlockNPCAvatarsCommand) ReferenceTags() []domain.Tag {
 	tags := make([]domain.Tag, 0, len(c.NPCAvatarIDs))
 	for _, npcAvatarID := range c.NPCAvatarIDs {
@@ -60,7 +60,7 @@ func (c SetUnlockNPCAvatarsCommand) Evolve(events []domain.RecordedEvent) (SetUn
 	}, nil
 }
 
-// 解放する NPC のアバターのタグを持つイベントを順に当てる。持ち方は evolveGrantDecks と同じ
+// 解放する NPC のアバターのタグを持つイベントを順に当てる。持ち方は evolveUnlockPresetDecks と同じ
 func evolveUnlockNPCAvatars(starterSetID ID, events []domain.RecordedEvent) ([]npcavatar.ID, error) {
 	var assigned []npcavatar.ID
 	tag := UnlockNPCAvatarsSpecTag(starterSetID)
@@ -85,7 +85,7 @@ func evolveUnlockNPCAvatars(starterSetID ID, events []domain.RecordedEvent) ([]n
 	return assigned, nil
 }
 
-// 状態を見ない理由と出し方、新しく割り当てるものが公開中だけなのは SetGrantDecksCommand と同じ
+// 状態を見ない理由と出し方、新しく割り当てるものが公開中だけなのは SetUnlockPresetDecksCommand と同じ
 func (c SetUnlockNPCAvatarsCommand) Decide(state SetUnlockNPCAvatarsState, now time.Time) ([]domain.Event, error) {
 	if _, err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
@@ -121,7 +121,7 @@ func (c SetUnlockNPCAvatarsCommand) Decide(state SetUnlockNPCAvatarsState, now t
 	return events, nil
 }
 
-// 使えないものの分け方は SetGrantDecksState.unavailable と同じ
+// 使えないものの分け方は SetUnlockPresetDecksState.unavailable と同じ
 func (s SetUnlockNPCAvatarsState) unavailable(
 	assigned []npcavatar.ID,
 ) *AssignmentUnavailableError[npcavatar.ID] {

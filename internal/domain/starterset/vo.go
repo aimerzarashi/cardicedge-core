@@ -55,7 +55,7 @@ func (n Name) String() string {
 const MaxPublished = 1
 
 // NPC のアバターの状態（npcavatar.Status）と移り方は同じだが、型は共有しない。片方だけ移り方を変えたくなったときに
-// 分けられなくなるため。公開中は game に写して新しいプレイヤーに配る
+// 分けられなくなるため。公開中は game に写して新しいプレイヤーに解放する
 type Status string
 
 const (

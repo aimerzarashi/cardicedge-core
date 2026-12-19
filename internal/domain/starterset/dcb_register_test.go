@@ -26,7 +26,7 @@ func TestDecideRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) 
 		},
 	}, events)
 	require.Equal(t, []domain.Tag{
-		starterset.GrantDecksSpecTag(f.id),
+		starterset.UnlockPresetDecksSpecTag(f.id),
 		starterset.UnlockBoardsSpecTag(f.id),
 		starterset.UnlockNPCAvatarsSpecTag(f.id),
 		starterset.LifecycleTag(f.id),
@@ -34,7 +34,7 @@ func TestDecideRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) 
 		starterset.NameOwnerTag(f.id),
 	}, events[0].WriteTags())
 	require.Equal(t, starterset.StatusDraft, f.status(t, events...))
-	require.Empty(t, f.grantDecks(t, events...))
+	require.Empty(t, f.unlockPresetDecks(t, events...))
 	require.Empty(t, f.unlockBoards(t, events...))
 	require.Empty(t, f.unlockNPCAvatars(t, events...))
 }

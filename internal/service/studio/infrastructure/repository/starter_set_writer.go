@@ -12,9 +12,9 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/orm/sqlboiler/models"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
@@ -27,7 +27,7 @@ var ErrStarterSetNotProjected = errors.New("repository: starter set is not proje
 // イベントはスターターセット・3 つの割り当て・操作したオペレーターを内部 ID で持ち、行は公開 ID で持つため、それぞれの引き方を持つ
 type StarterSetWriter struct {
 	starterSets domain.Identifier[starterset.ID]
-	grantDecks  domain.Identifier[grantdeck.ID]
+	presetDecks domain.Identifier[presetdeck.ID]
 	boards      domain.Identifier[board.ID]
 	npcAvatars  domain.Identifier[npcavatar.ID]
 	operators   domain.Identifier[operator.ID]
@@ -35,12 +35,12 @@ type StarterSetWriter struct {
 
 func NewStarterSetWriter(
 	starterSets domain.Identifier[starterset.ID],
-	grantDecks domain.Identifier[grantdeck.ID],
+	presetDecks domain.Identifier[presetdeck.ID],
 	boards domain.Identifier[board.ID],
 	npcAvatars domain.Identifier[npcavatar.ID],
 	operators domain.Identifier[operator.ID],
 ) *StarterSetWriter {
-	return &StarterSetWriter{starterSets: starterSets, grantDecks: grantDecks, boards: boards, npcAvatars: npcAvatars, operators: operators}
+	return &StarterSetWriter{starterSets: starterSets, presetDecks: presetDecks, boards: boards, npcAvatars: npcAvatars, operators: operators}
 }
 
 // 行が無ければ ErrStarterSetNotProjected
@@ -64,9 +64,9 @@ func (w *StarterSetWriter) Get(ctx context.Context, starterSetID starterset.ID) 
 	if err != nil {
 		return readmodel.StarterSet{}, err
 	}
-	grantDeckIDs, err := internalIDsInOrder(ctx, w.grantDecks, state.Metadata.GrantDecks)
+	presetDeckIDs, err := internalIDsInOrder(ctx, w.presetDecks, state.Metadata.UnlockPresetDecks)
 	if err != nil {
-		return readmodel.StarterSet{}, fmt.Errorf("starter_sets.metadata.grant_decks of %s: %w", publicID, err)
+		return readmodel.StarterSet{}, fmt.Errorf("starter_sets.metadata.unlock_preset_decks of %s: %w", publicID, err)
 	}
 	boardIDs, err := internalIDsInOrder(ctx, w.boards, state.Metadata.UnlockBoards)
 	if err != nil {
@@ -84,10 +84,10 @@ func (w *StarterSetWriter) Get(ctx context.Context, starterSetID starterset.ID) 
 	if err != nil {
 		return readmodel.StarterSet{}, err
 	}
-	state.GrantDeckIDs, state.BoardIDs, state.NPCAvatarIDs = grantDeckIDs, boardIDs, npcAvatarIDs
+	state.PresetDeckIDs, state.BoardIDs, state.NPCAvatarIDs = presetDeckIDs, boardIDs, npcAvatarIDs
 	state.RegisteredBy, state.UpdatedBy = registeredBy, updatedBy
 	// metadata の割り当てと人は書くときに入れる値なので、Evolve が作る状態と同じく空にして返す（古い公開 ID を持ち回らないため）
-	state.Metadata.GrantDecks, state.Metadata.UnlockBoards, state.Metadata.UnlockNPCAvatars = nil, nil, nil
+	state.Metadata.UnlockPresetDecks, state.Metadata.UnlockBoards, state.Metadata.UnlockNPCAvatars = nil, nil, nil
 	state.Metadata.RegisteredBy, state.Metadata.UpdatedBy = uuid.Nil, uuid.Nil
 	return state, nil
 }
@@ -98,7 +98,7 @@ func (w *StarterSetWriter) Upsert(ctx context.Context, state readmodel.StarterSe
 	if err != nil {
 		return err
 	}
-	grantDecks, err := publicIDsInOrder(ctx, w.grantDecks, state.GrantDeckIDs)
+	unlockPresetDecks, err := publicIDsInOrder(ctx, w.presetDecks, state.PresetDeckIDs)
 	if err != nil {
 		return fmt.Errorf("grant decks of starter set %s: %w", state.StarterSetID, err)
 	}
@@ -119,7 +119,7 @@ func (w *StarterSetWriter) Upsert(ctx context.Context, state readmodel.StarterSe
 		return err
 	}
 	metadata := state.Metadata
-	metadata.GrantDecks, metadata.UnlockBoards, metadata.UnlockNPCAvatars = grantDecks, unlockBoards, unlockNPCAvatars
+	metadata.UnlockPresetDecks, metadata.UnlockBoards, metadata.UnlockNPCAvatars = unlockPresetDecks, unlockBoards, unlockNPCAvatars
 	metadata.RegisteredBy, metadata.UpdatedBy = registeredBy, updatedBy
 	raw, err := json.Marshal(metadata)
 	if err != nil {

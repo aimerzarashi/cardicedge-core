@@ -9,9 +9,9 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
@@ -21,28 +21,28 @@ import (
 type StarterSetHandler struct {
 	store      domain.EventStore
 	identifier domain.Identifier[starterset.ID]
-	// 割り当てる配布デッキ・ボード・NPC のアバターの公開 ID を引く。ほかの種類の ID は引けないので、種類の違いも「無い」になる
-	grantDecks domain.Identifier[grantdeck.ID]
-	boards     domain.Identifier[board.ID]
-	npcAvatars domain.Identifier[npcavatar.ID]
-	now        func() time.Time
+	// 割り当てるプリセットデッキ・ボード・NPC のアバターの公開 ID を引く。ほかの種類の ID は引けないので、種類の違いも「無い」になる
+	presetDecks domain.Identifier[presetdeck.ID]
+	boards      domain.Identifier[board.ID]
+	npcAvatars  domain.Identifier[npcavatar.ID]
+	now         func() time.Time
 }
 
 func NewStarterSetHandler(
 	store domain.EventStore,
 	identifier domain.Identifier[starterset.ID],
-	grantDecks domain.Identifier[grantdeck.ID],
+	presetDecks domain.Identifier[presetdeck.ID],
 	boards domain.Identifier[board.ID],
 	npcAvatars domain.Identifier[npcavatar.ID],
 	now func() time.Time,
 ) *StarterSetHandler {
 	return &StarterSetHandler{
-		store:      store,
-		identifier: identifier,
-		grantDecks: grantDecks,
-		boards:     boards,
-		npcAvatars: npcAvatars,
-		now:        now,
+		store:       store,
+		identifier:  identifier,
+		presetDecks: presetDecks,
+		boards:      boards,
+		npcAvatars:  npcAvatars,
+		now:         now,
 	}
 }
 
@@ -52,7 +52,7 @@ type ChangedStarterSet struct {
 	Revision int64
 }
 
-// 準備中のスターターセットを、配るデッキ・解放するボード・解放する NPC のアバターが空のまま作る。操作した人は context のオペレーター。
+// 準備中のスターターセットを、解放するプリセットデッキ・解放するボード・解放する NPC のアバターが空のまま作る。操作した人は context のオペレーター。
 // 入力の誤りは input.Errors、使われている名前（状態によらず、すべてのスターターセットの中で）なら ErrStarterSetNameAlreadyInUse。
 // revision は名前も持つ登録のイベントの位置
 func (c *StarterSetHandler) Register(ctx context.Context, nameValue string) (ChangedStarterSet, error) {
@@ -121,16 +121,16 @@ func (c *StarterSetHandler) Rename(
 	return ChangedStarterSet{ID: id, Revision: next}, nil
 }
 
-// 配るデッキの一覧を grantDeckIDs（配布デッキの公開 ID）に置き換える。一覧は 0 件でもよく（配るデッキが要るかは配布の流れが使うときに
-// 確かめる。core#227 の決定 H）、件数の上限は持たない（NPCAvatarHandler.SetDecks と同じ）。入力の誤りはまとめて input.Errors で返す。
-// 項目名は grantDeckIds.<番号>（同じデッキの 2 つ目以降は input.Duplicated、無い・削除した・配布デッキでないものは input.NotFound、
-// 新しく割り当てるもので公開中でないものは input.Unavailable）。同じデッキの集まりなら（順番だけ違っても）変えずに成功する。
+// 解放するプリセットデッキの一覧を presetDeckIDs（プリセットデッキの公開 ID）に置き換える。一覧は 0 件でもよく
+// （要るかは配布の流れが使うときに確かめる。core#227 の決定 H）、件数の上限は持たない（NPCAvatarHandler.SetDecks と同じ）。
+// 入力の誤りはまとめて input.Errors で返す。項目名は unlockPresetDeckIds.<番号>（同じデッキの 2 つ目以降は input.Duplicated、
+// 無い・削除した・プリセットデッキでないものは input.NotFound、新しく割り当てるもので公開中でないものは input.Unavailable）。同じデッキの集まりなら（順番だけ違っても）変えずに成功する。
 // 新しく割り当てるデッキのライフサイクルのタグを読むタグで読み、保存までに使用不可になれば衝突して読み直す（2026-12-14 オーナー。core#228）。
-// 書くのは配るデッキのタグだけなので、ほかの割り当て・名前・状態の変更とは衝突しない
-func (c *StarterSetHandler) SetGrantDecks(
-	ctx context.Context, id uuid.UUID, revision int64, grantDeckIDs []uuid.UUID,
+// 書くのは解放するプリセットデッキのタグだけなので、ほかの割り当て・名前・状態の変更とは衝突しない
+func (c *StarterSetHandler) SetUnlockPresetDecks(
+	ctx context.Context, id uuid.UUID, revision int64, presetDeckIDs []uuid.UUID,
 ) (ChangedStarterSet, error) {
-	ids, err := parseAssignments(ctx, "grantDeckIds", c.grantDecks, grantDeckIDs)
+	ids, err := parseAssignments(ctx, "unlockPresetDeckIds", c.presetDecks, presetDeckIDs)
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
@@ -138,15 +138,15 @@ func (c *StarterSetHandler) SetGrantDecks(
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	command := starterset.SetGrantDecksCommand{
+	command := starterset.SetUnlockPresetDecksCommand{
 		StarterSetID:        starterSetID,
-		GrantDeckIDs:        ids,
+		PresetDeckIDs:       ids,
 		ChangedByOperatorID: operatorID,
 	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
-	if unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[grantdeck.ID]](err); ok {
+	if unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[presetdeck.ID]](err); ok {
 		return ChangedStarterSet{}, unavailableAssignments(
-			"grantDeckIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
+			"unlockPresetDeckIds", ids, unavailable.NotFoundIDs, unavailable.UnavailableIDs,
 		)
 	}
 	if err != nil {
@@ -155,7 +155,7 @@ func (c *StarterSetHandler) SetGrantDecks(
 	return ChangedStarterSet{ID: id, Revision: next}, nil
 }
 
-// 解放するボードの一覧を boardIDs（ボードの公開 ID）に置き換える。作りと誤りは SetGrantDecks と同じで、項目名は unlockBoardIds.<番号>
+// 解放するボードの一覧を boardIDs（ボードの公開 ID）に置き換える。作りと誤りは SetUnlockPresetDecks と同じで、項目名は unlockBoardIds.<番号>
 func (c *StarterSetHandler) SetUnlockBoards(
 	ctx context.Context, id uuid.UUID, revision int64, boardIDs []uuid.UUID,
 ) (ChangedStarterSet, error) {
@@ -184,7 +184,7 @@ func (c *StarterSetHandler) SetUnlockBoards(
 	return ChangedStarterSet{ID: id, Revision: next}, nil
 }
 
-// 解放する NPC のアバターの一覧を npcAvatarIDs（NPC のアバターの公開 ID）に置き換える。作りと誤りは SetGrantDecks と同じで、
+// 解放する NPC のアバターの一覧を npcAvatarIDs（NPC のアバターの公開 ID）に置き換える。作りと誤りは SetUnlockPresetDecks と同じで、
 // 項目名は unlockNpcAvatarIds.<番号>
 func (c *StarterSetHandler) SetUnlockNPCAvatars(
 	ctx context.Context, id uuid.UUID, revision int64, npcAvatarIDs []uuid.UUID,
