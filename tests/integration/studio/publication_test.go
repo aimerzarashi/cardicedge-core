@@ -151,15 +151,35 @@ func TestPublishCandidates_FiltersByKindAndName(t *testing.T) {
 	})
 }
 
-func TestPublishCandidates_ReturnsFieldErrorsForBlankNameAndEmptyKinds(t *testing.T) {
+func TestPublishCandidates_ReturnsPublishedOnlyWhenRequested(t *testing.T) {
 	t.Parallel()
-	filter := map[string]any{"filter": map[string]any{"nameContains": " ", "kinds": []any{}}}
+	token := operators.Token(t)
+	id := testhelper.UniqueID(t)
+	card := registerPublishedCreature(t, token, "ドラゴン-"+id)
+	published := map[string]any{"filter": map[string]any{"nameContains": id, "publications": []any{"PUBLISHED"}}}
+
+	testhelper.Eventually(t, func(c *assert.CollectT) {
+		result, err := client.TryData(t.Context(), token, publishCandidatesQuery, published, "publishCandidates")
+		if assert.NoError(c, err) {
+			assert.Equal(c, []any{
+				map[string]any{"kind": "CARD", "id": card["id"], "name": "ドラゴン-" + id, "availability": "AVAILABLE", "publication": "PUBLISHED", "revision": card["revision"]},
+			}, result["candidates"])
+		}
+	})
+	result := client.Data(t, token, publishCandidatesQuery, map[string]any{"filter": map[string]any{"nameContains": id}}, "publishCandidates")
+	require.Empty(t, result["candidates"])
+}
+
+func TestPublishCandidates_ReturnsFieldErrorsForBlankNameAndEmptyLists(t *testing.T) {
+	t.Parallel()
+	filter := map[string]any{"filter": map[string]any{"nameContains": " ", "kinds": []any{}, "publications": []any{}}}
 
 	result := client.Data(t, operators.Token(t), publishCandidatesQuery, filter, "publishCandidates")
 
 	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{
 		map[string]any{"__typename": "FieldRequired", "field": "filter.nameContains"},
 		map[string]any{"__typename": "FieldRequired", "field": "filter.kinds"},
+		map[string]any{"__typename": "FieldRequired", "field": "filter.publications"},
 	}}, result)
 }
 

@@ -37,7 +37,7 @@ enum MasterKind {
   STARTER_SET
 }
 
-"公開の候補（未公開か、変更ありのマスタ）"
+"公開の候補（公開済みのものは、絞り込みで求めたときだけ入る）"
 type PublishCandidate {
   "種類"
   kind: MasterKind!
@@ -47,7 +47,7 @@ type PublishCandidate {
   name: String!
   "使用可否（使用不可のものは、中身を確かめずに公開できる）"
   availability: Availability!
-  "公開の状態（未公開か変更あり）"
+  "公開の状態"
   publication: Publication!
   "更新の番号（画面が見ていた版。公開の入力にそのまま渡す。利用者には見せない）"
   revision: BigInt!
@@ -55,7 +55,7 @@ type PublishCandidate {
 
 "公開の候補の一覧"
 type PublishCandidates {
-  "候補のすべて（種類の順（MasterKind の並び）、同じ種類の中は名前の順）"
+  "条件に合うもののすべて（種類の順（MasterKind の並び）、同じ種類の中は名前の順）"
   candidates: [PublishCandidate!]!
 }
 
@@ -68,6 +68,8 @@ input PublishCandidateFilter {
   nameContains: String
   "種類（指定が無ければすべて。空のリストは入力の誤り）"
   kinds: [MasterKind!]
+  "公開の状態（指定が無ければ未公開と変更あり。空のリストは入力の誤り）"
+  publications: [Publication!]
 }
 
 extend type Query {

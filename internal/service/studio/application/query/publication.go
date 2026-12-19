@@ -29,7 +29,7 @@ const (
 	MasterKindStarterSet MasterKind = "starter_set"
 )
 
-// 公開の候補（未公開か、最後の公開の後に変更のあるマスタ）
+// 公開のページに並べるマスタ。公開済みのものは、絞り込みで求めたときだけ入る
 type PublishCandidate struct {
 	Kind         MasterKind
 	ID           uuid.UUID
@@ -39,16 +39,18 @@ type PublishCandidate struct {
 	Revision     int64
 }
 
-// Kinds が nil なら絞り込まない。空のリストは入力の誤り（CardFilter と同じ）
+// Kinds が nil なら絞り込まず、Publications が nil なら defaultPublishCandidatePublications。空のリストは入力の誤り（CardFilter と同じ）
 type PublishCandidateFilter struct {
 	NameContains *string
 	Kinds        []MasterKind
+	Publications []readmodel.Publication
 }
 
 // 読み出しの関数に渡す条件。値は application 層で確かめ・正規化した後のもの
 type ListPublishCandidatesCondition struct {
 	NameContains string
 	Kinds        []MasterKind
+	Publications []readmodel.Publication
 }
 
 type ListPublishCandidatesFunc func(ctx context.Context, condition ListPublishCandidatesCondition) ([]PublishCandidate, error)
@@ -58,6 +60,11 @@ const maxPublishCandidateNameLength = max(
 	card.MaxNameLength, presetdeck.MaxNameLength, npcdeck.MaxNameLength, board.MaxNameLength,
 	npcmindset.MaxNameLength, npcavatar.MaxNameLength, starterset.MaxNameLength,
 )
+
+// ほかの一覧のように「指定が無ければすべて」にしないのは、公開する作業で、公開しなくてよいものに埋もれないようにするため
+func defaultPublishCandidatePublications() []readmodel.Publication {
+	return []readmodel.Publication{readmodel.PublicationUnpublished, readmodel.PublicationChanged}
+}
 
 type PublicationHandler struct {
 	listCandidates ListPublishCandidatesFunc
@@ -77,8 +84,17 @@ func (q *PublicationHandler) Candidates(ctx context.Context, filter PublishCandi
 	if filter.Kinds != nil && len(filter.Kinds) == 0 {
 		invalid = append(invalid, &input.Required{Field: "filter.kinds"})
 	}
+	if filter.Publications != nil && len(filter.Publications) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.publications"})
+	}
 	if len(invalid) > 0 {
 		return nil, invalid
 	}
-	return q.listCandidates(ctx, ListPublishCandidatesCondition{NameContains: nameContains, Kinds: filter.Kinds})
+	publications := filter.Publications
+	if publications == nil {
+		publications = defaultPublishCandidatePublications()
+	}
+	return q.listCandidates(ctx, ListPublishCandidatesCondition{
+		NameContains: nameContains, Kinds: filter.Kinds, Publications: publications,
+	})
 }
