@@ -5,6 +5,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
 // ライフサイクルの状態。ほかのリソースの Evolve も、プリセットデッキがあるかを読むのに使う（スターターセットに新しく割り当てる等）。
@@ -30,8 +31,8 @@ func EvolveLifecycle(presetDeckID ID, events []domain.RecordedEvent) (Lifecycle,
 }
 
 // 使用可否。登録していなければ使用不可（有るかはライフサイクルで見る）。参照する側の判断も読む
-func EvolveAvailability(presetDeckID ID, events []domain.RecordedEvent) (domain.Availability, error) {
-	availability := domain.AvailabilityUnavailable
+func EvolveAvailability(presetDeckID ID, events []domain.RecordedEvent) (master.Availability, error) {
+	availability := master.AvailabilityUnavailable
 	tag := AvailabilityTag(presetDeckID)
 	for _, recorded := range events {
 		if !recorded.HasTag(tag) {
@@ -39,7 +40,7 @@ func EvolveAvailability(presetDeckID ID, events []domain.RecordedEvent) (domain.
 		}
 		switch e := recorded.Event.(type) {
 		case *RegisteredEvent:
-			availability = domain.AvailabilityAvailable
+			availability = master.AvailabilityAvailable
 		case *AvailabilityChangedEvent:
 			availability = e.Availability
 		default:
@@ -72,19 +73,19 @@ func PublishReferenceTags(presetDeckID ID) []domain.Tag {
 	return []domain.Tag{LifecycleTag(presetDeckID), AvailabilityTag(presetDeckID), PublicationTag(presetDeckID)}
 }
 
-func EvolvePublishReference(presetDeckID ID, events []domain.RecordedEvent) (domain.PublishReference, error) {
+func EvolvePublishReference(presetDeckID ID, events []domain.RecordedEvent) (master.PublishReference, error) {
 	lifecycle, err := EvolveLifecycle(presetDeckID, events)
 	if err != nil {
-		return domain.PublishReference{}, err
+		return master.PublishReference{}, err
 	}
 	availability, availabilityErr := EvolveAvailability(presetDeckID, events)
 	if availabilityErr != nil {
-		return domain.PublishReference{}, availabilityErr
+		return master.PublishReference{}, availabilityErr
 	}
 	published, publishedErr := EvolvePublished(presetDeckID, events)
 	_, registered := lifecycle.(Registered)
-	return domain.PublishReference{
-		Available: registered && availability == domain.AvailabilityAvailable,
+	return master.PublishReference{
+		Available: registered && availability == master.AvailabilityAvailable,
 		Published: published,
 	}, publishedErr
 }

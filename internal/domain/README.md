@@ -19,29 +19,30 @@ core/internal/domain の全パッケージ（集約と語彙）の関係（core#
 
 | 依存レベル | パッケージ | 種類 | サービス | 役目 |
 |---|---|---|---|---|
-| 0 | `card` | 語彙 | ― | カードとは何か（識別と状態 `Ref`・`Status`、共通の性能 `Cost`・`Rarity`、カードの分類（種類と、その下のアイテムの分類）、デッキの枚数の値） |
 | 0 | `element` | 語彙 | ― | カードとボードが共に使う属性（クリーチャーの属性 `Creature` と土地の属性 `Land`。別の概念なので型も別。集合の決まりは持たない） |
 | 0 | `matchaction` | 語彙 | ― | 対戦で選べる行動の種類（`Action` と `Actions()`）。思考パターンの重みの種類であり、`match` の選択肢の種類でもあるため、両方より基礎側（レベル 0）に置く |
 | 0 | `operator` | 集約 | studio | オペレーター |
 | 0 | `player` | 集約 | game | プレイヤー（持てる数の値 `MaxDecks`・`MaxAvatars` も持つ） |
+| 0 | `master` | 語彙 | ― | マスタ（studio が公開して game に渡すもの）に共通の使用可否 `Availability` と、マスタどうしが参照するときの契約（参照先が使用可・公開済みか）`PublishReference`。置くのはこの 2 種類だけで、イベント・状態・DCB の流れ・技術的な部品は置かない（2026-12-19 オーナー。core#231） |
+| 1 | `card` | 語彙 | ― | カードとは何か（識別と状態 `Ref`・`Status`、共通の性能 `Cost`・`Rarity`、カードの分類（種類と、その下のアイテムの分類）、デッキの枚数の値） |
 | 1 | `npcmindset` | 集約 | studio | NPC の思考パターン（マスタ）。行動の種類ごとの重み・採点基準ごとの重み、採点基準の種類 `Criterion`（思考パターンが何を重く見るかの語彙なので、`match` より下のここに置く） |
 | 1 | `effect` | 語彙 | ― | 効果の定義（効果の種類・値・制約、スペルの効果）。誰が持つかによらない |
-| 1 | `board` | 集約 | studio | ボード（レイアウト・既定のルール） |
-| 1 | `gamerule` | 集約 | studio（game は写しを読む） | ゲーム全体のルール |
 | 1 | `avatar` | 集約 | game | プレイヤーのアバター |
+| 2 | `board` | 集約 | studio | ボード（レイアウト・既定のルール） |
+| 2 | `gamerule` | 集約 | studio（game は写しを読む） | ゲーム全体のルール |
 | 2 | `creature`・`item`・`spell` | 集約 | studio | カードの種類ごとの集約と、その種類だけの性能・持てる効果の表 |
-| 2 | `presetdeck` | 集約 | studio | プリセットデッキ |
-| 2 | `studiorule` | 集約 | studio | studio でマスタを作るときの決まり |
-| 2 | `npcdeck` | 集約 | studio | NPC のデッキ |
-| 3 | `npcavatar` | 集約 | studio | NPC のアバター（使う NPC のデッキと思考パターンを持つ） |
-| 4 | `starterset` | 集約 | studio | スターターセット（解放するプリセットデッキ・解放するボードと NPC） |
-| 4 | `startergrant` | 集約 | game | スターターの配布の流れ（プロセスマネージャー） |
-| 4 | `unlock` | 集約 | game | プレイヤーの解放（ボード・NPC） |
-| 5 | `deck` | 集約 | game | プレイヤーのデッキ |
-| 6 | `match` | 集約 | game | 対戦。効果の当て方（戦闘・通行料・侵略と移動）、選べる行動の種類の一覧（`ActionChoices`）、NPC の参加者に写した思考パターン（`NPCMindset`） |
-| 7 | `room` | 集約 | game | 部屋 |
-| 7 | `collection` | 集約 | game | プレイヤーの所持品（カード） |
-| 7 | `npcdecision` | ドメインサービス | game | NPC の判断（`Choose`。採点基準 `Criterion` で候補に点を付けて選ぶ。core#190）。重みは NPC の参加者に写した思考パターンから読む |
+| 3 | `presetdeck` | 集約 | studio | プリセットデッキ |
+| 3 | `studiorule` | 集約 | studio | studio でマスタを作るときの決まり |
+| 3 | `npcdeck` | 集約 | studio | NPC のデッキ |
+| 4 | `npcavatar` | 集約 | studio | NPC のアバター（使う NPC のデッキと思考パターンを持つ） |
+| 5 | `starterset` | 集約 | studio | スターターセット（解放するプリセットデッキ・解放するボードと NPC） |
+| 5 | `startergrant` | 集約 | game | スターターの配布の流れ（プロセスマネージャー） |
+| 5 | `unlock` | 集約 | game | プレイヤーの解放（ボード・NPC） |
+| 6 | `deck` | 集約 | game | プレイヤーのデッキ |
+| 7 | `match` | 集約 | game | 対戦。効果の当て方（戦闘・通行料・侵略と移動）、選べる行動の種類の一覧（`ActionChoices`）、NPC の参加者に写した思考パターン（`NPCMindset`） |
+| 8 | `room` | 集約 | game | 部屋 |
+| 8 | `collection` | 集約 | game | プレイヤーの所持品（カード） |
+| 8 | `npcdecision` | ドメインサービス | game | NPC の判断（`Choose`。採点基準 `Criterion` で候補に点を付けて選ぶ。core#190）。重みは NPC の参加者に写した思考パターンから読む |
 
 ## 語彙を使う線
 
@@ -73,6 +74,7 @@ graph TD
   presetdeck --> card
   presetdeck --> gamerule
   npcdeck --> card
+  studio_masters["card / board / presetdeck / npcdeck / npcmindset / npcavatar / starterset"] --> master
   npcdeck --> gamerule
   deck --> card
   collection --> card
@@ -80,6 +82,7 @@ graph TD
 ```
 
 - `creature / item / spell` → `element` は `creature` だけ（クリーチャー自身の属性と配置制限）。`item`・`spell` は `element` を読まない
+- `gamerule`・`studiorule` は使用可否を持たないので `master` を読まない。持たせるときは `master` という名前が合うかを見直す
 - `match` は語彙の大半を読む（カードの性能・効果・ボードの形・全体のルールを、対戦を始めるときに写して使うため）
 - `match` → `npcmindset` は、NPC の参加者に写す重みの型。写すのは対戦を始めるとき（記録したイベントだけで同じ対戦を再生できるようにするため）で、データの集約（`npcmindset`）がやり方（`npcdecision`）を読む逆向きにはしない
 - `gamerule` → `card`・`player` は、ルールの値の型（デッキの枚数・持てる数）が持ち主の側にあるため（`deck` に置かないのは、`deck` が依存する基礎側のパッケージが `gamerule` を読み循環するため）

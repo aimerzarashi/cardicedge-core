@@ -8,6 +8,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
 func TestDecideRegister_MakesAnEmptyDraftOfTheDefaultSizeWithTheName(t *testing.T) {
@@ -29,7 +30,7 @@ func TestDecideRegister_MakesAnEmptyDraftOfTheDefaultSizeWithTheName(t *testing.
 	}, events)
 	require.Equal(t, board.EmptyLayout(boardtest.Size(t, 8, 8)), f.layout(t, events...))
 	require.Equal(t, initialDefaultRules(t), f.defaultRules(t, events...))
-	require.Equal(t, domain.AvailabilityAvailable, f.availability(t, events...))
+	require.Equal(t, master.AvailabilityAvailable, f.availability(t, events...))
 }
 
 // 登録のイベントは、レイアウト・既定のルール・ライフサイクルの状態・使用可否のタグと、名簿のタグを書く

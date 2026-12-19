@@ -12,6 +12,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
@@ -33,7 +34,7 @@ func TestBoardHandler_RegisterMakesAnEmptyAvailableBoardUnderTheName(t *testing.
 	require.Empty(t, layout.Layout.Tiles())
 	require.Empty(t, layout.Layout.Connections())
 	require.Equal(t, board.InitialDefaultRules(), b.loadDefaultRules(t, ctx, registered.ID).DefaultRules)
-	require.Equal(t, domain.PublishReference{Available: true}, b.loadReference(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Available: true}, b.loadReference(t, ctx, registered.ID))
 	nameState := b.loadName(t, ctx, b.resolve(t, ctx, registered.ID), name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -439,7 +440,7 @@ func TestBoardHandler_ChangesThePublishedBoard(t *testing.T) {
 	require.NoError(t, renameErr)
 	require.NoError(t, layoutErr)
 	require.NoError(t, rulesErr)
-	require.Equal(t, domain.PublishReference{Available: true, Published: true}, b.loadReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Available: true, Published: true}, b.loadReference(t, ctx, published.ID))
 }
 
 func TestBoardHandler_ChangeDefaultRulesSavesAllValues(t *testing.T) {
@@ -540,7 +541,7 @@ func TestBoardHandler_PublishReturnsEveryUnmetCondition(t *testing.T) {
 		command.BoardPublishProblem{Kind: command.BoardPublishProblemNoCheckpoint, Positions: []command.BoardPosition{}},
 		command.BoardPublishProblem{Kind: command.BoardPublishProblemSizeOutOfRange, Positions: []command.BoardPosition{}},
 	}, refused.Problems)
-	require.Equal(t, domain.PublishReference{Available: true}, b.loadReference(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Available: true}, b.loadReference(t, ctx, registered.ID))
 }
 
 // 使用不可なら中身を確かめずに公開できる（使用不可にしたことを game に伝えるため）
@@ -555,7 +556,7 @@ func TestBoardHandler_PublishDoesNotCheckTheLayoutWhenUnavailable(t *testing.T) 
 	_, publishErr := b.handler.Publish(ctx, registered.ID, unavailable.Revision)
 
 	require.NoError(t, publishErr)
-	require.Equal(t, domain.PublishReference{Published: true}, b.loadReference(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Published: true}, b.loadReference(t, ctx, registered.ID))
 }
 
 // 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
@@ -574,7 +575,7 @@ func TestBoardHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailability(t *
 	require.Greater(t, again.Revision, published.Revision)
 	require.Greater(t, unavailable.Revision, again.Revision)
 	require.Equal(t, unavailable, same)
-	require.Equal(t, domain.PublishReference{Published: true}, b.loadReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Published: true}, b.loadReference(t, ctx, published.ID))
 }
 
 func TestBoardHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
@@ -726,7 +727,7 @@ func (b boardTest) loadDefaultRules(t *testing.T, ctx context.Context, publicID 
 	return state
 }
 
-func (b boardTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
+func (b boardTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) master.PublishReference {
 	t.Helper()
 	boardID := b.resolve(t, ctx, publicID)
 	return loadPublishReference(t, ctx, b.store, boardID, board.PublishReferenceTags, board.EvolvePublishReference)

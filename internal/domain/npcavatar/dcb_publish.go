@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
@@ -44,12 +45,12 @@ func (c PublishCommand) ReferenceTags() []domain.Tag {
 
 type PublishState struct {
 	Lifecycle            Lifecycle
-	Availability         domain.Availability
+	Availability         master.Availability
 	Name                 Name
 	NPCDeckIDs           []npcdeck.ID
 	NPCMindsetIDs        []npcmindset.ID
-	NPCDeckReferences    map[npcdeck.ID]domain.PublishReference
-	NPCMindsetReferences map[npcmindset.ID]domain.PublishReference
+	NPCDeckReferences    map[npcdeck.ID]master.PublishReference
+	NPCMindsetReferences map[npcmindset.ID]master.PublishReference
 }
 
 func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, error) {
@@ -69,7 +70,7 @@ func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, err
 	if npcDeckErr != nil {
 		return PublishState{}, npcDeckErr
 	}
-	npcDeckReferences := make(map[npcdeck.ID]domain.PublishReference, len(c.NPCDeckIDs))
+	npcDeckReferences := make(map[npcdeck.ID]master.PublishReference, len(c.NPCDeckIDs))
 	for _, npcDeckID := range c.NPCDeckIDs {
 		reference, referenceErr := npcdeck.EvolvePublishReference(npcDeckID, events)
 		if referenceErr != nil {
@@ -81,7 +82,7 @@ func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, err
 	if npcMindsetErr != nil {
 		return PublishState{}, npcMindsetErr
 	}
-	npcMindsetReferences := make(map[npcmindset.ID]domain.PublishReference, len(c.NPCMindsetIDs))
+	npcMindsetReferences := make(map[npcmindset.ID]master.PublishReference, len(c.NPCMindsetIDs))
 	for _, npcMindsetID := range c.NPCMindsetIDs {
 		reference, referenceErr := npcmindset.EvolvePublishReference(npcMindsetID, events)
 		if referenceErr != nil {
@@ -109,7 +110,7 @@ func (c PublishCommand) Decide(state PublishState, now time.Time) ([]domain.Even
 		!slices.Equal(state.NPCMindsetIDs, c.NPCMindsetIDs) {
 		return nil, domain.ErrRevisionConflict
 	}
-	if state.Availability == domain.AvailabilityAvailable {
+	if state.Availability == master.AvailabilityAvailable {
 		if problems := publishProblems(state); len(problems) > 0 {
 			return nil, &NotPublishableError{Problems: problems}
 		}
@@ -156,7 +157,7 @@ func publishProblems(state PublishState) []PublishProblem {
 }
 
 // 使用可でないものと、公開したことが無いもの（割り当てた順）。どちらにも当たるものは両方に入れる（両方を直さないと公開できないため）
-func unusableReferences[I comparable](assigned []I, references map[I]domain.PublishReference) ([]I, []I) {
+func unusableReferences[I comparable](assigned []I, references map[I]master.PublishReference) ([]I, []I) {
 	var unavailable, unpublished []I
 	for _, id := range assigned {
 		if !references[id].Available {

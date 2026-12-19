@@ -12,6 +12,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
@@ -190,7 +191,7 @@ func (c *PresetDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision 
 func (c *PresetDeckHandler) ChangeAvailability(
 	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
 ) (ChangedPresetDeck, error) {
-	availability, err := domain.NewAvailability(availabilityValue)
+	availability, err := master.NewAvailability(availabilityValue)
 	if err != nil {
 		return ChangedPresetDeck{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
 	}

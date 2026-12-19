@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 )
@@ -42,7 +43,7 @@ type SetUnlockPresetDecksState struct {
 	// 割り当てるプリセットデッキのライフサイクルの状態（読むタグで読む）。登録していないプリセットデッキは presetdeck.Unregistered
 	PresetDeckLifecycles map[presetdeck.ID]presetdeck.Lifecycle
 	// 無い（登録していない・削除した）ものを除くのはライフサイクルの役目で、ここは使用可否だけを持つ
-	PresetDeckAvailabilities map[presetdeck.ID]domain.Availability
+	PresetDeckAvailabilities map[presetdeck.ID]master.Availability
 }
 
 func (c SetUnlockPresetDecksCommand) Evolve(events []domain.RecordedEvent) (SetUnlockPresetDecksState, error) {
@@ -55,7 +56,7 @@ func (c SetUnlockPresetDecksCommand) Evolve(events []domain.RecordedEvent) (SetU
 		return SetUnlockPresetDecksState{}, assignedErr
 	}
 	presetDeckLifecycles := make(map[presetdeck.ID]presetdeck.Lifecycle, len(c.PresetDeckIDs))
-	presetDeckAvailabilities := make(map[presetdeck.ID]domain.Availability, len(c.PresetDeckIDs))
+	presetDeckAvailabilities := make(map[presetdeck.ID]master.Availability, len(c.PresetDeckIDs))
 	for _, presetDeckID := range c.PresetDeckIDs {
 		presetDeckLifecycle, presetDeckErr := presetdeck.EvolveLifecycle(presetDeckID, events)
 		if presetDeckErr != nil {
@@ -150,7 +151,7 @@ func (s SetUnlockPresetDecksState) unavailable(assigned []presetdeck.ID) *Assign
 		switch {
 		case !registered:
 			unavailable.NotFoundIDs = append(unavailable.NotFoundIDs, presetDeckID)
-		case s.PresetDeckAvailabilities[presetDeckID] != domain.AvailabilityAvailable:
+		case s.PresetDeckAvailabilities[presetDeckID] != master.AvailabilityAvailable:
 			unavailable.UnavailableIDs = append(unavailable.UnavailableIDs, presetDeckID)
 		}
 	}

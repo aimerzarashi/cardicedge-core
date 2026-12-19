@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
@@ -42,7 +43,7 @@ type SetDecksState struct {
 	// 割り当てるデッキのライフサイクルの状態（読むタグで読む）。登録されていないデッキは npcdeck.Unregistered
 	NPCDeckLifecycles map[npcdeck.ID]npcdeck.Lifecycle
 	// 無い（登録していない・削除した）ものを除くのはライフサイクルの役目で、ここは使用可否だけを持つ
-	NPCDeckAvailabilities map[npcdeck.ID]domain.Availability
+	NPCDeckAvailabilities map[npcdeck.ID]master.Availability
 }
 
 func (c SetDecksCommand) Evolve(events []domain.RecordedEvent) (SetDecksState, error) {
@@ -55,7 +56,7 @@ func (c SetDecksCommand) Evolve(events []domain.RecordedEvent) (SetDecksState, e
 		return SetDecksState{}, assignedErr
 	}
 	npcDeckLifecycles := make(map[npcdeck.ID]npcdeck.Lifecycle, len(c.NPCDeckIDs))
-	npcDeckAvailabilities := make(map[npcdeck.ID]domain.Availability, len(c.NPCDeckIDs))
+	npcDeckAvailabilities := make(map[npcdeck.ID]master.Availability, len(c.NPCDeckIDs))
 	for _, npcDeckID := range c.NPCDeckIDs {
 		npcDeckLifecycle, npcDeckErr := npcdeck.EvolveLifecycle(npcDeckID, events)
 		if npcDeckErr != nil {
@@ -122,7 +123,7 @@ func (c SetDecksCommand) Decide(state SetDecksState, now time.Time) ([]domain.Ev
 func unavailableNPCDecks(
 	assigned []npcdeck.ID,
 	lifecycles map[npcdeck.ID]npcdeck.Lifecycle,
-	availabilities map[npcdeck.ID]domain.Availability,
+	availabilities map[npcdeck.ID]master.Availability,
 ) *AssignmentUnavailableError[npcdeck.ID] {
 	var unavailable AssignmentUnavailableError[npcdeck.ID]
 	for _, npcDeckID := range assigned {
@@ -130,7 +131,7 @@ func unavailableNPCDecks(
 		switch {
 		case !registered:
 			unavailable.NotFoundIDs = append(unavailable.NotFoundIDs, npcDeckID)
-		case availabilities[npcDeckID] != domain.AvailabilityAvailable:
+		case availabilities[npcDeckID] != master.AvailabilityAvailable:
 			unavailable.UnavailableIDs = append(unavailable.UnavailableIDs, npcDeckID)
 		}
 	}

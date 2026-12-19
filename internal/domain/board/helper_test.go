@@ -11,6 +11,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -147,7 +148,7 @@ func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 }
 
 // 公開のイベントの期待値。中身は引数で渡し、公開のコマンドが持ち出す項目をすべて比べる
-func (f fixture) snapshot(t *testing.T, availability domain.Availability, layout board.Layout, rules board.DefaultRules) *board.PublishedEvent {
+func (f fixture) snapshot(t *testing.T, availability master.Availability, layout board.Layout, rules board.DefaultRules) *board.PublishedEvent {
 	t.Helper()
 	return &board.PublishedEvent{
 		EventMeta:             domain.NewEventMeta(changedAt),
@@ -163,18 +164,18 @@ func (f fixture) snapshot(t *testing.T, availability domain.Availability, layout
 	}
 }
 
-func (f fixture) changeAvailabilityCommand(availability domain.Availability) board.ChangeAvailabilityCommand {
+func (f fixture) changeAvailabilityCommand(availability master.Availability) board.ChangeAvailabilityCommand {
 	return board.ChangeAvailabilityCommand{BoardID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID}
 }
 
-func (f fixture) changeAvailability(t *testing.T, availability domain.Availability, history ...domain.Event) []domain.Event {
+func (f fixture) changeAvailability(t *testing.T, availability master.Availability, history ...domain.Event) []domain.Event {
 	t.Helper()
 	return decide(t, f.changeAvailabilityCommand(availability), history...)
 }
 
-func (f fixture) availability(t *testing.T, history ...domain.Event) domain.Availability {
+func (f fixture) availability(t *testing.T, history ...domain.Event) master.Availability {
 	t.Helper()
-	return evolve(t, f.changeAvailabilityCommand(domain.AvailabilityAvailable), history...).Availability
+	return evolve(t, f.changeAvailabilityCommand(master.AvailabilityAvailable), history...).Availability
 }
 
 func (f fixture) deleteCommand() board.DeleteCommand {

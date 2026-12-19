@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
@@ -30,7 +31,7 @@ func TestNPCAvatarHandler_RegisterMakesAnAvailableAvatarWithoutAssignmentsUnderT
 	npcAvatarID := a.resolve(t, ctx, registered.ID)
 	require.Empty(t, a.loadDecks(t, ctx, npcAvatarID).NPCDeckIDs)
 	require.Empty(t, a.loadMindsets(t, ctx, npcAvatarID).NPCMindsetIDs)
-	require.Equal(t, domain.PublishReference{Available: true}, a.loadReference(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Available: true}, a.loadReference(t, ctx, registered.ID))
 	nameState := a.loadName(t, ctx, npcAvatarID, name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -269,7 +270,7 @@ func TestNPCAvatarHandler_SetDecksChangesThePublishedAvatar(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, changed.Revision, published.Revision)
 	require.Equal(t, a.npcDeckIDs(t, ctx, deck), a.loadDecks(t, ctx, a.resolve(t, ctx, published.ID)).NPCDeckIDs)
-	require.Equal(t, domain.PublishReference{Available: true, Published: true}, a.loadReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Available: true, Published: true}, a.loadReference(t, ctx, published.ID))
 }
 
 // 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
@@ -288,7 +289,7 @@ func TestNPCAvatarHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailability
 	require.Greater(t, again.Revision, published.Revision)
 	require.Greater(t, unavailable.Revision, again.Revision)
 	require.Equal(t, unavailable, same)
-	require.Equal(t, domain.PublishReference{Published: true}, a.loadReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Published: true}, a.loadReference(t, ctx, published.ID))
 }
 
 // 満たしていない条件は、相手の名前と公開 ID を添えて、すべてまとめて返す
@@ -499,7 +500,7 @@ func (a npcAvatarTest) loadMindsets(t *testing.T, ctx context.Context, npcAvatar
 	return state
 }
 
-func (a npcAvatarTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
+func (a npcAvatarTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) master.PublishReference {
 	t.Helper()
 	npcAvatarID := a.resolve(t, ctx, publicID)
 	return loadPublishReference(t, ctx, a.store, npcAvatarID, npcavatar.PublishReferenceTags, npcavatar.EvolvePublishReference)

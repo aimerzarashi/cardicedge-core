@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 )
@@ -56,7 +57,7 @@ func TestDecideDelete_RejectsAfterPublished(t *testing.T) {
 	published := f.published(t)
 	tests := map[string][]domain.Event{
 		"published":   published,
-		"unavailable": then(published, f.changeAvailability(t, domain.AvailabilityUnavailable, published...)),
+		"unavailable": then(published, f.changeAvailability(t, master.AvailabilityUnavailable, published...)),
 	}
 	for name, history := range tests {
 		t.Run(name, func(t *testing.T) {

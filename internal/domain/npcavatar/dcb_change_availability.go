@@ -4,12 +4,13 @@ import (
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
 type ChangeAvailabilityCommand struct {
 	NPCAvatarID         ID
-	Availability        domain.Availability
+	Availability        master.Availability
 	ChangedByOperatorID operator.ID
 }
 
@@ -24,7 +25,7 @@ func (c ChangeAvailabilityCommand) ReferenceTags() []domain.Tag {
 
 type ChangeAvailabilityState struct {
 	Lifecycle    Lifecycle
-	Availability domain.Availability
+	Availability master.Availability
 }
 
 func (c ChangeAvailabilityCommand) Evolve(events []domain.RecordedEvent) (ChangeAvailabilityState, error) {

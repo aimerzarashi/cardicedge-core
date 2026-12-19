@@ -12,6 +12,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -115,7 +116,7 @@ func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	return decide(t, card.PublishCommand{CardID: f.id, PublishedByOperatorID: f.operatorID}, history...)
 }
 
-func (f fixture) changeAvailability(t *testing.T, availability domain.Availability, history ...domain.Event) []domain.Event {
+func (f fixture) changeAvailability(t *testing.T, availability master.Availability, history ...domain.Event) []domain.Event {
 	t.Helper()
 	command := card.ChangeAvailabilityCommand{CardID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID}
 	return decide(t, command, history...)

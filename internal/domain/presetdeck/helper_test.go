@@ -12,6 +12,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck/presetdecktest"
@@ -167,12 +168,12 @@ func (f fixture) publishCommand(t *testing.T, cardIDs ...int64) presetdeck.Publi
 	}
 }
 
-func (f fixture) changeAvailability(t *testing.T, availability domain.Availability, history ...domain.Event) []domain.Event {
+func (f fixture) changeAvailability(t *testing.T, availability master.Availability, history ...domain.Event) []domain.Event {
 	t.Helper()
 	return decide(t, f.changeAvailabilityCommand(availability), history...)
 }
 
-func (f fixture) changeAvailabilityCommand(availability domain.Availability) presetdeck.ChangeAvailabilityCommand {
+func (f fixture) changeAvailabilityCommand(availability master.Availability) presetdeck.ChangeAvailabilityCommand {
 	return presetdeck.ChangeAvailabilityCommand{
 		PresetDeckID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID,
 	}
@@ -245,7 +246,7 @@ func unavailableCards(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &card.AvailabilityChangedEvent{
-			CardID: cardtest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+			CardID: cardtest.ID(t, value), Availability: master.AvailabilityUnavailable,
 		})
 	}
 	return events
@@ -256,7 +257,7 @@ func availableCards(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &card.AvailabilityChangedEvent{
-			CardID: cardtest.ID(t, value), Availability: domain.AvailabilityAvailable,
+			CardID: cardtest.ID(t, value), Availability: master.AvailabilityAvailable,
 		})
 	}
 	return events

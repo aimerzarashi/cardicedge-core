@@ -7,6 +7,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
@@ -51,7 +52,7 @@ func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	f := newFixture(t)
 	other := f.other(t, 51)
 	history := f.published(t)
-	history = then(history, other.changeAvailability(t, domain.AvailabilityUnavailable, other.draft(t)...))
+	history = then(history, other.changeAvailability(t, master.AvailabilityUnavailable, other.draft(t)...))
 	history = then(history, unavailablePresetDecks(t, 1))
 	recorded := recordedEvents(history...)
 
@@ -69,19 +70,19 @@ func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	require.Equal(t, npcAvatarIDs(t, 1), unlockNPCAvatars.NPCAvatarIDs)
 	require.Equal(t, starterset.PublishState{
 		Lifecycle:     registered,
-		Availability:  domain.AvailabilityAvailable,
+		Availability:  master.AvailabilityAvailable,
 		Name:          startersettest.Name(t, "スターターセット"),
 		PresetDeckIDs: presetDeckIDs(t, 1, 2),
 		BoardIDs:      boardIDs(t, 1),
 		NPCAvatarIDs:  npcAvatarIDs(t, 1),
-		PresetDeckReferences: map[presetdeck.ID]domain.PublishReference{
+		PresetDeckReferences: map[presetdeck.ID]master.PublishReference{
 			presetDeckIDs(t, 1)[0]: {Available: false, Published: true},
 			presetDeckIDs(t, 2)[0]: {Available: true, Published: true},
 		},
-		BoardReferences: map[board.ID]domain.PublishReference{
+		BoardReferences: map[board.ID]master.PublishReference{
 			boardIDs(t, 1)[0]: {Available: true, Published: true},
 		},
-		NPCAvatarReferences: map[npcavatar.ID]domain.PublishReference{
+		NPCAvatarReferences: map[npcavatar.ID]master.PublishReference{
 			npcAvatarIDs(t, 1)[0]: {Available: true, Published: true},
 		},
 	}, publish)

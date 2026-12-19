@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
@@ -19,7 +20,7 @@ import (
 )
 
 func (f fixture) snapshot(
-	t *testing.T, availability domain.Availability, presetDeckValues, boardValues, npcAvatarValues []int64,
+	t *testing.T, availability master.Availability, presetDeckValues, boardValues, npcAvatarValues []int64,
 ) *starterset.PublishedEvent {
 	t.Helper()
 	return &starterset.PublishedEvent{
@@ -42,7 +43,7 @@ func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 	first := f.publish(t, history...)
 	second := f.publish(t, then(history, first)...)
 
-	want := []domain.Event{f.snapshot(t, domain.AvailabilityAvailable, []int64{1, 2}, []int64{1}, []int64{1})}
+	want := []domain.Event{f.snapshot(t, master.AvailabilityAvailable, []int64{1, 2}, []int64{1}, []int64{1})}
 	require.Equal(t, want, first)
 	require.Equal(t, want, second)
 	require.Equal(t, []domain.Tag{starterset.PublicationTag(f.id)}, first[0].WriteTags())
@@ -56,18 +57,18 @@ func TestDecidePublish_PublishesWhileAnotherSetIsPublished(t *testing.T) {
 
 	events := f.publish(t, history...)
 
-	require.Equal(t, []domain.Event{f.snapshot(t, domain.AvailabilityAvailable, []int64{1, 2}, []int64{1}, []int64{1})}, events)
+	require.Equal(t, []domain.Event{f.snapshot(t, master.AvailabilityAvailable, []int64{1, 2}, []int64{1}, []int64{1})}, events)
 }
 
 // 使用不可なら、割り当てが空でも公開できる（使用不可になったことを game に伝えるため）
 func TestDecidePublish_PublishesUnavailableWithoutCheckingTheAssignments(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)
-	history = then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+	history = then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
 
 	events := decide(t, f.publishCommand(t, nil, nil, nil), history...)
 
-	require.Equal(t, []domain.Event{f.snapshot(t, domain.AvailabilityUnavailable, nil, nil, nil)}, events)
+	require.Equal(t, []domain.Event{f.snapshot(t, master.AvailabilityUnavailable, nil, nil, nil)}, events)
 }
 
 // 使用可でプリセットデッキの割り当てが空なら断る。ボード・NPC のアバターは空でもよい

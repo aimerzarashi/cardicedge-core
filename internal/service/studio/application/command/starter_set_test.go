@@ -10,6 +10,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
@@ -32,7 +33,7 @@ func TestStarterSetHandler_RegisterMakesAnAvailableSetWithoutAssignmentsUnderThe
 	require.Empty(t, s.loadPresetDecks(t, ctx, starterSetID).PresetDeckIDs)
 	require.Empty(t, s.loadUnlockBoards(t, ctx, starterSetID).BoardIDs)
 	require.Empty(t, s.loadUnlockNPCAvatars(t, ctx, starterSetID).NPCAvatarIDs)
-	require.Equal(t, domain.PublishReference{Available: true}, s.loadReference(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Available: true}, s.loadReference(t, ctx, registered.ID))
 	nameState := s.loadName(t, ctx, starterSetID, name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -274,7 +275,7 @@ func TestStarterSetHandler_SetUnlockPresetDecksAndRenameChangeThePublishedStarte
 	starterSetID := s.resolve(t, ctx, published.ID)
 	require.Equal(t, s.presetDeckIDs(t, ctx, presetDeck), s.loadPresetDecks(t, ctx, starterSetID).PresetDeckIDs)
 	require.Equal(t, name, s.loadName(t, ctx, starterSetID, name).Current.String())
-	require.Equal(t, domain.PublishReference{Available: true, Published: true}, s.loadReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Available: true, Published: true}, s.loadReference(t, ctx, published.ID))
 }
 
 // 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
@@ -293,7 +294,7 @@ func TestStarterSetHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailabilit
 	require.Greater(t, again.Revision, published.Revision)
 	require.Greater(t, unavailable.Revision, again.Revision)
 	require.Equal(t, unavailable, same)
-	require.Equal(t, domain.PublishReference{Published: true}, s.loadReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Published: true}, s.loadReference(t, ctx, published.ID))
 }
 
 // 満たしていない条件は、相手の名前と公開 ID を添えて、すべてまとめて返す
@@ -346,8 +347,8 @@ func TestStarterSetHandler_PublishAllowsMoreThanOneStarterSet(t *testing.T) {
 
 	first, second := s.published(t, ctx), s.published(t, ctx)
 
-	require.Equal(t, domain.PublishReference{Available: true, Published: true}, s.loadReference(t, ctx, first.ID))
-	require.Equal(t, domain.PublishReference{Available: true, Published: true}, s.loadReference(t, ctx, second.ID))
+	require.Equal(t, master.PublishReference{Available: true, Published: true}, s.loadReference(t, ctx, first.ID))
+	require.Equal(t, master.PublishReference{Available: true, Published: true}, s.loadReference(t, ctx, second.ID))
 }
 
 func TestStarterSetHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
@@ -548,7 +549,7 @@ func (s starterSetTest) loadUnlockNPCAvatars(
 }
 
 // スターターセットを参照するマスタは無いので、公開の判断に使う形はほかのリソースと違って自分では持たない
-func (s starterSetTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
+func (s starterSetTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) master.PublishReference {
 	t.Helper()
 	starterSetID := s.resolve(t, ctx, publicID)
 	loaded, err := s.store.Load(ctx, starterset.AvailabilityTag(starterSetID), starterset.PublicationTag(starterSetID))
@@ -557,7 +558,7 @@ func (s starterSetTest) loadReference(t *testing.T, ctx context.Context, publicI
 	require.NoError(t, err)
 	published, err := starterset.EvolvePublished(starterSetID, loaded)
 	require.NoError(t, err)
-	return domain.PublishReference{Available: availability == domain.AvailabilityAvailable, Published: published}
+	return master.PublishReference{Available: availability == master.AvailabilityAvailable, Published: published}
 }
 
 type loadedStarterSetName struct {

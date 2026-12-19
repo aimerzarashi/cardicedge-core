@@ -3,6 +3,7 @@ package npcmindset
 import (
 	"github.com/google/uuid"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -132,7 +133,7 @@ type PublishedEvent struct {
 	domain.EventMeta
 	NPCMindsetID          ID
 	Name                  Name
-	Availability          domain.Availability
+	Availability          master.Availability
 	ActionWeights         ActionWeights
 	CriterionWeights      CriterionWeights
 	PublishedByOperatorID operator.ID
@@ -164,7 +165,7 @@ func decodeNPCMindsetPublishedEvent(meta domain.EventMeta, _ int, payload []byte
 type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	NPCMindsetID        ID
-	Availability        domain.Availability
+	Availability        master.Availability
 	ChangedByOperatorID operator.ID
 }
 

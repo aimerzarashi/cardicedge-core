@@ -11,6 +11,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
@@ -152,12 +153,12 @@ func (f fixture) publishCommand(
 	}
 }
 
-func (f fixture) changeAvailability(t *testing.T, availability domain.Availability, history ...domain.Event) []domain.Event {
+func (f fixture) changeAvailability(t *testing.T, availability master.Availability, history ...domain.Event) []domain.Event {
 	t.Helper()
 	return decide(t, f.changeAvailabilityCommand(availability), history...)
 }
 
-func (f fixture) changeAvailabilityCommand(availability domain.Availability) starterset.ChangeAvailabilityCommand {
+func (f fixture) changeAvailabilityCommand(availability master.Availability) starterset.ChangeAvailabilityCommand {
 	return starterset.ChangeAvailabilityCommand{
 		StarterSetID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID,
 	}
@@ -198,7 +199,7 @@ func (f fixture) renameCommand(t *testing.T, name string) starterset.RenameComma
 	}
 }
 
-func (f fixture) availability(t *testing.T, history ...domain.Event) domain.Availability {
+func (f fixture) availability(t *testing.T, history ...domain.Event) master.Availability {
 	t.Helper()
 	availability, err := starterset.EvolveAvailability(f.id, recordedEvents(history...))
 	require.NoError(t, err)
@@ -313,7 +314,7 @@ func unavailablePresetDecks(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &presetdeck.AvailabilityChangedEvent{
-			PresetDeckID: presetdecktest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+			PresetDeckID: presetdecktest.ID(t, value), Availability: master.AvailabilityUnavailable,
 		})
 	}
 	return events
@@ -324,7 +325,7 @@ func availablePresetDecks(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &presetdeck.AvailabilityChangedEvent{
-			PresetDeckID: presetdecktest.ID(t, value), Availability: domain.AvailabilityAvailable,
+			PresetDeckID: presetdecktest.ID(t, value), Availability: master.AvailabilityAvailable,
 		})
 	}
 	return events
@@ -364,7 +365,7 @@ func unavailableBoards(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &board.AvailabilityChangedEvent{
-			BoardID: boardtest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+			BoardID: boardtest.ID(t, value), Availability: master.AvailabilityUnavailable,
 		})
 	}
 	return events
@@ -375,7 +376,7 @@ func availableBoards(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &board.AvailabilityChangedEvent{
-			BoardID: boardtest.ID(t, value), Availability: domain.AvailabilityAvailable,
+			BoardID: boardtest.ID(t, value), Availability: master.AvailabilityAvailable,
 		})
 	}
 	return events
@@ -404,7 +405,7 @@ func unavailableNPCAvatars(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &npcavatar.AvailabilityChangedEvent{
-			NPCAvatarID: npcavatartest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+			NPCAvatarID: npcavatartest.ID(t, value), Availability: master.AvailabilityUnavailable,
 		})
 	}
 	return events
@@ -415,7 +416,7 @@ func availableNPCAvatars(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &npcavatar.AvailabilityChangedEvent{
-			NPCAvatarID: npcavatartest.ID(t, value), Availability: domain.AvailabilityAvailable,
+			NPCAvatarID: npcavatartest.ID(t, value), Availability: master.AvailabilityAvailable,
 		})
 	}
 	return events

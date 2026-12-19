@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/matchaction"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
@@ -29,7 +30,7 @@ func TestNPCMindsetHandler_RegisterMakesAnAvailableMindsetWithDefaultWeightsUnde
 	npcMindsetID := m.resolve(t, ctx, registered.ID)
 	require.Equal(t, npcmindset.DefaultActionWeights(), m.loadActionWeights(t, ctx, npcMindsetID).ActionWeights)
 	require.Equal(t, npcmindset.DefaultCriterionWeights(), m.loadCriterionWeights(t, ctx, npcMindsetID).CriterionWeights)
-	require.Equal(t, domain.PublishReference{Available: true}, m.loadReference(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Available: true}, m.loadReference(t, ctx, registered.ID))
 	nameState := m.loadName(t, ctx, npcMindsetID, name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -227,7 +228,7 @@ func TestNPCMindsetHandler_SetWeightsChangesThePublishedMindset(t *testing.T) {
 	require.Greater(t, changed.Revision, published.Revision)
 	npcMindsetID := m.resolve(t, ctx, published.ID)
 	require.Equal(t, 2, m.loadCriterionWeights(t, ctx, npcMindsetID).CriterionWeights[npcmindset.CriterionOwnTotalMagic].Int())
-	require.Equal(t, domain.PublishReference{Available: true, Published: true}, m.loadReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Available: true, Published: true}, m.loadReference(t, ctx, published.ID))
 }
 
 // 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
@@ -246,7 +247,7 @@ func TestNPCMindsetHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailabilit
 	require.Greater(t, again.Revision, published.Revision)
 	require.Greater(t, unavailable.Revision, again.Revision)
 	require.Equal(t, unavailable, same)
-	require.Equal(t, domain.PublishReference{Published: true}, m.loadReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Published: true}, m.loadReference(t, ctx, published.ID))
 }
 
 func TestNPCMindsetHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
@@ -345,7 +346,7 @@ func (m npcMindsetTest) loadCriterionWeights(
 	return state
 }
 
-func (m npcMindsetTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
+func (m npcMindsetTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) master.PublishReference {
 	t.Helper()
 	npcMindsetID := m.resolve(t, ctx, publicID)
 	return loadPublishReference(t, ctx, m.store, npcMindsetID, npcmindset.PublishReferenceTags, npcmindset.EvolvePublishReference)

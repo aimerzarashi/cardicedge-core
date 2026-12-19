@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
 )
@@ -36,7 +37,7 @@ func TestDecideRegister_MakesADraftWithTheDefaultWeightsAndTheName(t *testing.T)
 	}, events[0].WriteTags())
 	require.Equal(t, npcmindset.DefaultActionWeights(), f.actionWeights(t, events...))
 	require.Equal(t, npcmindset.DefaultCriterionWeights(), f.criterionWeights(t, events...))
-	require.Equal(t, domain.AvailabilityAvailable, f.availability(t, events...))
+	require.Equal(t, master.AvailabilityAvailable, f.availability(t, events...))
 }
 
 // 発行した ID の思考パターンがもう登録されている・削除されているのは、ID の使い回し（コードの誤り）

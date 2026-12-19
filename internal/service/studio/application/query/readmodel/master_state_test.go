@@ -9,6 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
@@ -20,7 +21,7 @@ import (
 // 公開の状態の移り方は、どのマスタでも同じ
 func TestMasters_PublicationFollowsPublishAndLaterChanges(t *testing.T) {
 	meta := domain.NewEventMeta(time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC))
-	unavailable, available := domain.AvailabilityUnavailable, domain.AvailabilityAvailable
+	unavailable, available := master.AvailabilityUnavailable, master.AvailabilityAvailable
 	unpublished := readmodel.PublicationUnpublished
 	tests := map[string]struct {
 		evolve  func(events ...domain.Event) readmodel.Publication

@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck/presetdecktest"
@@ -90,7 +91,7 @@ func TestBoard_LaterEventsAdvanceRevision(t *testing.T) {
 			rules: board.InitialDefaultRules(),
 		},
 		"availability_changed": {
-			event:        &board.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, Availability: domain.AvailabilityUnavailable, ChangedByOperatorID: by},
+			event:        &board.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(boardChangedAt), BoardID: boardID, Availability: master.AvailabilityUnavailable, ChangedByOperatorID: by},
 			availability: readmodel.AvailabilityUnavailable, publication: readmodel.PublicationUnpublished,
 			name:  "草原",
 			rules: board.InitialDefaultRules(),

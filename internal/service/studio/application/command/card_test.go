@@ -12,6 +12,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
@@ -114,7 +115,7 @@ func TestCardHandler_PublishAndAvailabilityAdvanceTheRevision(t *testing.T) {
 	require.Greater(t, again.Revision, published.Revision)
 	require.Greater(t, unavailable.Revision, again.Revision)
 	require.Equal(t, unavailable, same)
-	require.Equal(t, domain.PublishReference{Published: true}, loadCardReference(t, ctx, store, registered.ID))
+	require.Equal(t, master.PublishReference{Published: true}, loadCardReference(t, ctx, store, registered.ID))
 }
 
 // 変わらない操作でも、画面が見ていた revision が古ければ知らせる
@@ -417,7 +418,7 @@ func TestCardHandler_PublishRequiresTheEffectOfAnAvailableSpell(t *testing.T) {
 
 	requireNotPublishable(t, refused, command.SpellEffectMissing{})
 	require.NoError(t, publishErr)
-	require.Equal(t, domain.PublishReference{Published: true}, loadCardReference(t, ctx, store, spell.ID))
+	require.Equal(t, master.PublishReference{Published: true}, loadCardReference(t, ctx, store, spell.ID))
 }
 
 // 公開は今の姿をまるごと出すので、画面が見た後に性能が変わっていれば断る。使用可否の変更は性能を見ないので通る
@@ -666,7 +667,7 @@ func loadCardState[S any](t *testing.T, ctx context.Context, store domain.EventS
 	return state
 }
 
-func loadCardReference(t *testing.T, ctx context.Context, store domain.EventStore, publicID uuid.UUID) domain.PublishReference {
+func loadCardReference(t *testing.T, ctx context.Context, store domain.EventStore, publicID uuid.UUID) master.PublishReference {
 	t.Helper()
 	cardID := resolveCardID(t, ctx, publicID)
 	return loadPublishReference(t, ctx, store, cardID, card.PublishReferenceTags, card.EvolvePublishReference)

@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
@@ -97,7 +98,7 @@ func TestNPCAvatar_LaterEventsAdvanceRevision(t *testing.T) {
 			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationPublished, name: "ゴリガン", decks: npcDeckIDs(t, 1, 2), mindsets: npcMindsetIDs(t, 3),
 		},
 		"availability_changed": {
-			event:        &npcavatar.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, Availability: domain.AvailabilityUnavailable, ChangedByOperatorID: by},
+			event:        &npcavatar.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(npcAvatarChangedAt), NPCAvatarID: npcAvatarID, Availability: master.AvailabilityUnavailable, ChangedByOperatorID: by},
 			availability: readmodel.AvailabilityUnavailable, publication: readmodel.PublicationUnpublished, name: "ゴリガン", decks: npcDeckIDs(t, 1, 2), mindsets: npcMindsetIDs(t, 3),
 		},
 	}

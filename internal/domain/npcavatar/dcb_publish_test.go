@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
@@ -17,7 +18,7 @@ import (
 )
 
 func (f fixture) snapshot(
-	t *testing.T, availability domain.Availability, deckValues, mindsetValues []int64,
+	t *testing.T, availability master.Availability, deckValues, mindsetValues []int64,
 ) *npcavatar.PublishedEvent {
 	t.Helper()
 	return &npcavatar.PublishedEvent{
@@ -39,7 +40,7 @@ func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 	first := f.publish(t, history...)
 	second := f.publish(t, then(history, first)...)
 
-	want := []domain.Event{f.snapshot(t, domain.AvailabilityAvailable, []int64{1, 2}, []int64{1})}
+	want := []domain.Event{f.snapshot(t, master.AvailabilityAvailable, []int64{1, 2}, []int64{1})}
 	require.Equal(t, want, first)
 	require.Equal(t, want, second)
 	require.Equal(t, []domain.Tag{npcavatar.PublicationTag(f.id)}, first[0].WriteTags())
@@ -49,11 +50,11 @@ func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 func TestDecidePublish_PublishesUnavailableWithoutCheckingTheAssignments(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)
-	history = then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+	history = then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
 
 	events := decide(t, f.publishCommand(t, nil, nil), history...)
 
-	require.Equal(t, []domain.Event{f.snapshot(t, domain.AvailabilityUnavailable, nil, nil)}, events)
+	require.Equal(t, []domain.Event{f.snapshot(t, master.AvailabilityUnavailable, nil, nil)}, events)
 }
 
 // 使用可で割り当てが空なら、デッキと思考パターンの両方の理由を返す

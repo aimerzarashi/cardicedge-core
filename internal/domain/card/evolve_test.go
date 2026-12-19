@@ -4,10 +4,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
 // 登録の直後は使用可で公開したことが無く、性能は種類ごとの既定の値
@@ -20,7 +20,7 @@ func TestEvolve_ReadsTheRegisteredCardWithDefaults(t *testing.T) {
 
 	reference, err := card.EvolvePublishReference(f.id, recordedEvents(creature...))
 	require.NoError(t, err)
-	require.Equal(t, domain.PublishReference{Available: true}, reference)
+	require.Equal(t, master.PublishReference{Available: true}, reference)
 	require.Equal(t, card.ChangeCostState{Lifecycle: registered, Cost: card.DefaultCost}, evolve(t, card.ChangeCostCommand{CardID: f.id}, item...))
 	require.Equal(t, card.ChangeCreatureStatsState{Lifecycle: registered, Creature: true, Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints}, evolve(t, card.ChangeCreatureStatsCommand{CardID: f.id}, creature...))
 	require.Equal(t, card.ChangeItemEffectsState{Lifecycle: registered, Item: true, Category: card.DefaultItemCategory, Effects: effect.DefaultEffects()}, evolve(t, card.ChangeItemEffectsCommand{CardID: f.id}, item...))

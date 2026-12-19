@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset/startersettest"
 )
@@ -34,7 +35,7 @@ func TestDecideRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) 
 		starterset.NameTag(startersettest.Name(t, "スターターセット")),
 		starterset.NameOwnerTag(f.id),
 	}, events[0].WriteTags())
-	require.Equal(t, domain.AvailabilityAvailable, f.availability(t, events...))
+	require.Equal(t, master.AvailabilityAvailable, f.availability(t, events...))
 	require.Empty(t, f.unlockPresetDecks(t, events...))
 	require.Empty(t, f.unlockBoards(t, events...))
 	require.Empty(t, f.unlockNPCAvatars(t, events...))

@@ -2,6 +2,7 @@ package starterset
 
 import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
 // ライフサイクルの状態。保存済みのイベントを信じて当てるだけで、並び（削除の後のイベント）は確かめない
@@ -26,8 +27,8 @@ func EvolveLifecycle(starterSetID ID, events []domain.RecordedEvent) (Lifecycle,
 }
 
 // 使用可否。登録していなければ使用不可（有るかはライフサイクルで見る）。参照する側の判断も読む
-func EvolveAvailability(starterSetID ID, events []domain.RecordedEvent) (domain.Availability, error) {
-	availability := domain.AvailabilityUnavailable
+func EvolveAvailability(starterSetID ID, events []domain.RecordedEvent) (master.Availability, error) {
+	availability := master.AvailabilityUnavailable
 	tag := AvailabilityTag(starterSetID)
 	for _, recorded := range events {
 		if !recorded.HasTag(tag) {
@@ -35,7 +36,7 @@ func EvolveAvailability(starterSetID ID, events []domain.RecordedEvent) (domain.
 		}
 		switch e := recorded.Event.(type) {
 		case *RegisteredEvent:
-			availability = domain.AvailabilityAvailable
+			availability = master.AvailabilityAvailable
 		case *AvailabilityChangedEvent:
 			availability = e.Availability
 		default:

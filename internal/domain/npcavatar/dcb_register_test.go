@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 )
@@ -33,7 +34,7 @@ func TestDecideRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) 
 		npcavatar.NameTag(npcavatartest.Name(t, "ゴリガン")),
 		npcavatar.NameOwnerTag(f.id),
 	}, events[0].WriteTags())
-	require.Equal(t, domain.AvailabilityAvailable, f.availability(t, events...))
+	require.Equal(t, master.AvailabilityAvailable, f.availability(t, events...))
 	require.Empty(t, f.decks(t, events...))
 	require.Empty(t, f.mindsets(t, events...))
 }

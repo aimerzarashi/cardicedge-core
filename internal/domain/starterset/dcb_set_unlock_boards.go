@@ -6,6 +6,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -37,7 +38,7 @@ type SetUnlockBoardsState struct {
 	// 割り当てるボードのライフサイクルの状態（読むタグで読む）。登録していないボードは board.Unregistered
 	BoardLifecycles map[board.ID]board.Lifecycle
 	// 無い（登録していない・削除した）ものを除くのはライフサイクルの役目で、ここは使用可否だけを持つ
-	BoardAvailabilities map[board.ID]domain.Availability
+	BoardAvailabilities map[board.ID]master.Availability
 }
 
 func (c SetUnlockBoardsCommand) Evolve(events []domain.RecordedEvent) (SetUnlockBoardsState, error) {
@@ -50,7 +51,7 @@ func (c SetUnlockBoardsCommand) Evolve(events []domain.RecordedEvent) (SetUnlock
 		return SetUnlockBoardsState{}, assignedErr
 	}
 	boardLifecycles := make(map[board.ID]board.Lifecycle, len(c.BoardIDs))
-	boardAvailabilities := make(map[board.ID]domain.Availability, len(c.BoardIDs))
+	boardAvailabilities := make(map[board.ID]master.Availability, len(c.BoardIDs))
 	for _, boardID := range c.BoardIDs {
 		boardLifecycle, boardErr := board.EvolveLifecycle(boardID, events)
 		if boardErr != nil {
@@ -140,7 +141,7 @@ func (s SetUnlockBoardsState) unavailable(assigned []board.ID) *AssignmentUnavai
 		switch {
 		case !registered:
 			unavailable.NotFoundIDs = append(unavailable.NotFoundIDs, boardID)
-		case s.BoardAvailabilities[boardID] != domain.AvailabilityAvailable:
+		case s.BoardAvailabilities[boardID] != master.AvailabilityAvailable:
 			unavailable.UnavailableIDs = append(unavailable.UnavailableIDs, boardID)
 		}
 	}

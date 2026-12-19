@@ -4,6 +4,7 @@ import (
 	"github.com/google/uuid"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -170,7 +171,7 @@ type CreaturePublishedEvent struct {
 	domain.EventMeta
 	CardID                ID
 	Name                  Name
-	Availability          domain.Availability
+	Availability          master.Availability
 	Cost                  Cost
 	Rarity                Rarity
 	Elements              CreatureElements
@@ -208,7 +209,7 @@ type ItemPublishedEvent struct {
 	domain.EventMeta
 	CardID                ID
 	Name                  Name
-	Availability          domain.Availability
+	Availability          master.Availability
 	Cost                  Cost
 	Rarity                Rarity
 	Category              ItemCategory
@@ -242,7 +243,7 @@ type SpellPublishedEvent struct {
 	domain.EventMeta
 	CardID                ID
 	Name                  Name
-	Availability          domain.Availability
+	Availability          master.Availability
 	Cost                  Cost
 	Rarity                Rarity
 	Effect                effect.SpellEffect
@@ -275,7 +276,7 @@ func decodeCardSpellPublishedEvent(meta domain.EventMeta, _ int, payload []byte)
 type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	CardID              ID
-	Availability        domain.Availability
+	Availability        master.Availability
 	ChangedByOperatorID operator.ID
 }
 

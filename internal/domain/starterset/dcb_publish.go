@@ -6,6 +6,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
@@ -50,14 +51,14 @@ func (c PublishCommand) ReferenceTags() []domain.Tag {
 
 type PublishState struct {
 	Lifecycle            Lifecycle
-	Availability         domain.Availability
+	Availability         master.Availability
 	Name                 Name
 	PresetDeckIDs        []presetdeck.ID
 	BoardIDs             []board.ID
 	NPCAvatarIDs         []npcavatar.ID
-	PresetDeckReferences map[presetdeck.ID]domain.PublishReference
-	BoardReferences      map[board.ID]domain.PublishReference
-	NPCAvatarReferences  map[npcavatar.ID]domain.PublishReference
+	PresetDeckReferences map[presetdeck.ID]master.PublishReference
+	BoardReferences      map[board.ID]master.PublishReference
+	NPCAvatarReferences  map[npcavatar.ID]master.PublishReference
 }
 
 func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, error) {
@@ -77,7 +78,7 @@ func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, err
 	if presetDeckErr != nil {
 		return PublishState{}, presetDeckErr
 	}
-	presetDeckReferences := make(map[presetdeck.ID]domain.PublishReference, len(c.PresetDeckIDs))
+	presetDeckReferences := make(map[presetdeck.ID]master.PublishReference, len(c.PresetDeckIDs))
 	for _, presetDeckID := range c.PresetDeckIDs {
 		reference, referenceErr := presetdeck.EvolvePublishReference(presetDeckID, events)
 		if referenceErr != nil {
@@ -89,7 +90,7 @@ func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, err
 	if boardsErr != nil {
 		return PublishState{}, boardsErr
 	}
-	boardReferences := make(map[board.ID]domain.PublishReference, len(c.BoardIDs))
+	boardReferences := make(map[board.ID]master.PublishReference, len(c.BoardIDs))
 	for _, boardID := range c.BoardIDs {
 		reference, referenceErr := board.EvolvePublishReference(boardID, events)
 		if referenceErr != nil {
@@ -101,7 +102,7 @@ func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, err
 	if npcAvatarErr != nil {
 		return PublishState{}, npcAvatarErr
 	}
-	npcAvatarReferences := make(map[npcavatar.ID]domain.PublishReference, len(c.NPCAvatarIDs))
+	npcAvatarReferences := make(map[npcavatar.ID]master.PublishReference, len(c.NPCAvatarIDs))
 	for _, npcAvatarID := range c.NPCAvatarIDs {
 		reference, referenceErr := npcavatar.EvolvePublishReference(npcAvatarID, events)
 		if referenceErr != nil {
@@ -132,7 +133,7 @@ func (c PublishCommand) Decide(state PublishState, now time.Time) ([]domain.Even
 		!slices.Equal(state.NPCAvatarIDs, c.NPCAvatarIDs) {
 		return nil, domain.ErrRevisionConflict
 	}
-	if state.Availability == domain.AvailabilityAvailable {
+	if state.Availability == master.AvailabilityAvailable {
 		if problems := publishProblems(state); len(problems) > 0 {
 			return nil, &NotPublishableError{Problems: problems}
 		}
@@ -186,7 +187,7 @@ func publishProblems(state PublishState) []PublishProblem {
 }
 
 // 使用可でないものと、公開したことが無いもの（割り当てた順）。どちらにも当たるものは両方に入れる（両方を直さないと公開できないため）
-func unusableReferences[I comparable](assigned []I, references map[I]domain.PublishReference) ([]I, []I) {
+func unusableReferences[I comparable](assigned []I, references map[I]master.PublishReference) ([]I, []I) {
 	var unavailable, unpublished []I
 	for _, id := range assigned {
 		if !references[id].Available {

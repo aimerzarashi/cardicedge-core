@@ -7,6 +7,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck/presetdecktest"
 )
@@ -48,7 +49,7 @@ func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	registered := presetdeck.Registered{}
 	f := newFixture(t)
 	history := f.published(t)
-	history = then(history, f.other(t, 21).changeAvailability(t, domain.AvailabilityUnavailable, f.other(t, 21).register(t, "水のデッキ")...))
+	history = then(history, f.other(t, 21).changeAvailability(t, master.AvailabilityUnavailable, f.other(t, 21).register(t, "水のデッキ")...))
 	history = then(history, unavailableCards(t, 1))
 
 	state, err := f.publishCommand(t, 1, 2).Evolve(recordedEvents(history...))
@@ -56,11 +57,11 @@ func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, presetdeck.PublishState{
 		Lifecycle:    registered,
-		Availability: domain.AvailabilityAvailable,
+		Availability: master.AvailabilityAvailable,
 		Name:         presetdecktest.Name(t, "火のデッキ"),
 		Cards:        map[card.ID]card.DeckQuantity{cardtest.ID(t, 1): f.quantity(t, 3), cardtest.ID(t, 2): f.quantity(t, 2)},
 		MatchSpec:    f.matchSpec,
-		CardReferences: map[card.ID]domain.PublishReference{
+		CardReferences: map[card.ID]master.PublishReference{
 			cardtest.ID(t, 1): {Available: false, Published: true},
 			cardtest.ID(t, 2): {Available: true, Published: true},
 		},
@@ -69,13 +70,13 @@ func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 
 // 参照する側の公開から見た状態。削除したものは使用可と見ない
 func TestEvolvePublishReference_FollowsTheEvents(t *testing.T) {
-	neither := domain.PublishReference{}
-	availableOnly := domain.PublishReference{Available: true}
-	publishedOnly := domain.PublishReference{Published: true}
-	both := domain.PublishReference{Available: true, Published: true}
+	neither := master.PublishReference{}
+	availableOnly := master.PublishReference{Available: true}
+	publishedOnly := master.PublishReference{Published: true}
+	both := master.PublishReference{Available: true, Published: true}
 	tests := map[string]struct {
 		history func(f fixture, t *testing.T) []domain.Event
-		want    domain.PublishReference
+		want    master.PublishReference
 	}{
 		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: neither},
 		"registered":   {history: fixture.draft, want: availableOnly},
@@ -83,7 +84,7 @@ func TestEvolvePublishReference_FollowsTheEvents(t *testing.T) {
 		"unavailable": {
 			history: func(f fixture, t *testing.T) []domain.Event {
 				history := f.published(t)
-				return then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+				return then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
 			},
 			want: publishedOnly,
 		},

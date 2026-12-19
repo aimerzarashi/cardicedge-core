@@ -6,6 +6,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 )
 
@@ -14,26 +15,26 @@ func TestDecideChangeAvailability_SwitchesBothWays(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)
 
-	unavailable := f.changeAvailability(t, domain.AvailabilityUnavailable, history...)
-	available := f.changeAvailability(t, domain.AvailabilityAvailable, then(history, unavailable)...)
+	unavailable := f.changeAvailability(t, master.AvailabilityUnavailable, history...)
+	available := f.changeAvailability(t, master.AvailabilityAvailable, then(history, unavailable)...)
 
 	require.Equal(t, []domain.Event{&npcavatar.AvailabilityChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id,
-		Availability: domain.AvailabilityUnavailable, ChangedByOperatorID: f.operatorID,
+		Availability: master.AvailabilityUnavailable, ChangedByOperatorID: f.operatorID,
 	}}, unavailable)
 	require.Equal(t, []domain.Event{&npcavatar.AvailabilityChangedEvent{
 		EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id,
-		Availability: domain.AvailabilityAvailable, ChangedByOperatorID: f.operatorID,
+		Availability: master.AvailabilityAvailable, ChangedByOperatorID: f.operatorID,
 	}}, available)
 	require.Equal(t, []domain.Tag{npcavatar.AvailabilityTag(f.id)}, unavailable[0].WriteTags())
-	require.Equal(t, domain.AvailabilityUnavailable, f.availability(t, then(history, unavailable)...))
-	require.Equal(t, domain.AvailabilityAvailable, f.availability(t, then(then(history, unavailable), available)...))
+	require.Equal(t, master.AvailabilityUnavailable, f.availability(t, then(history, unavailable)...))
+	require.Equal(t, master.AvailabilityAvailable, f.availability(t, then(then(history, unavailable), available)...))
 }
 
 func TestDecideChangeAvailability_EmitsNothingWhenUnchanged(t *testing.T) {
 	f := newFixture(t)
 
-	events := f.changeAvailability(t, domain.AvailabilityAvailable, f.draft(t)...)
+	events := f.changeAvailability(t, master.AvailabilityAvailable, f.draft(t)...)
 
 	require.Empty(t, events)
 }
@@ -50,7 +51,7 @@ func TestDecideChangeAvailability_RejectsUnregisteredAndDeleted(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 
-			err := decideError(t, f.changeAvailabilityCommand(domain.AvailabilityUnavailable), tt.history(f, t)...)
+			err := decideError(t, f.changeAvailabilityCommand(master.AvailabilityUnavailable), tt.history(f, t)...)
 
 			require.ErrorIs(t, err, tt.want)
 		})

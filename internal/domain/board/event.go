@@ -4,6 +4,7 @@ import (
 	"github.com/google/uuid"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -146,7 +147,7 @@ type PublishedEvent struct {
 	domain.EventMeta
 	BoardID               ID
 	Name                  Name
-	Availability          domain.Availability
+	Availability          master.Availability
 	Size                  Size
 	Tiles                 []Tile
 	Connections           []Connection
@@ -181,7 +182,7 @@ func decodeBoardPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (do
 type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	BoardID             ID
-	Availability        domain.Availability
+	Availability        master.Availability
 	ChangedByOperatorID operator.ID
 }
 

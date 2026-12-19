@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
@@ -111,7 +112,7 @@ func TestStarterSet_LaterEventsAdvanceRevision(t *testing.T) {
 			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationPublished, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 		"availability_changed": {
-			event:        &starterset.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, Availability: domain.AvailabilityUnavailable, ChangedByOperatorID: by},
+			event:        &starterset.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(starterSetChangedAt), StarterSetID: starterSetID, Availability: master.AvailabilityUnavailable, ChangedByOperatorID: by},
 			availability: readmodel.AvailabilityUnavailable, publication: readmodel.PublicationUnpublished, name: "スターター", unlockPresetDecks: presetDeckIDs(t, 1, 2), boards: boardIDs(t, 3), npcAvatars: npcAvatarIDs(t, 4),
 		},
 	}

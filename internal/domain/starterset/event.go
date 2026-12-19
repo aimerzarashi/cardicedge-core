@@ -5,6 +5,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
@@ -268,7 +269,7 @@ type PublishedEvent struct {
 	domain.EventMeta
 	StarterSetID          ID
 	Name                  Name
-	Availability          domain.Availability
+	Availability          master.Availability
 	PresetDeckIDs         []presetdeck.ID
 	BoardIDs              []board.ID
 	NPCAvatarIDs          []npcavatar.ID
@@ -301,7 +302,7 @@ func decodeStarterSetPublishedEvent(meta domain.EventMeta, _ int, payload []byte
 type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	StarterSetID        ID
-	Availability        domain.Availability
+	Availability        master.Availability
 	ChangedByOperatorID operator.ID
 }
 

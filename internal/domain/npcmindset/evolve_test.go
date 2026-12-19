@@ -5,6 +5,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
 )
@@ -64,7 +65,7 @@ func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	other := f.other(t, 41)
 	history := f.published(t)
 	otherHistory := other.register(t, "侵略型")
-	otherHistory = then(otherHistory, other.changeAvailability(t, domain.AvailabilityUnavailable, otherHistory...))
+	otherHistory = then(otherHistory, other.changeAvailability(t, master.AvailabilityUnavailable, otherHistory...))
 	otherHistory = then(otherHistory, other.setActionWeights(t, aggressiveActionWeights(t), otherHistory...))
 	recorded := recordedEvents(then(history, otherHistory)...)
 
@@ -79,7 +80,7 @@ func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	require.Equal(t, aggressiveCriterionWeights(t), criterionWeights.CriterionWeights)
 	require.Equal(t, npcmindset.PublishState{
 		Lifecycle:        registered,
-		Availability:     domain.AvailabilityAvailable,
+		Availability:     master.AvailabilityAvailable,
 		Name:             npcmindsettest.Name(t, "バランス"),
 		ActionWeights:    aggressiveActionWeights(t),
 		CriterionWeights: aggressiveCriterionWeights(t),
@@ -88,13 +89,13 @@ func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 
 // 参照する側の公開から見た状態。削除したものは使用可と見ない
 func TestEvolvePublishReference_FollowsTheEvents(t *testing.T) {
-	neither := domain.PublishReference{}
-	availableOnly := domain.PublishReference{Available: true}
-	publishedOnly := domain.PublishReference{Published: true}
-	both := domain.PublishReference{Available: true, Published: true}
+	neither := master.PublishReference{}
+	availableOnly := master.PublishReference{Available: true}
+	publishedOnly := master.PublishReference{Published: true}
+	both := master.PublishReference{Available: true, Published: true}
 	tests := map[string]struct {
 		history func(f fixture, t *testing.T) []domain.Event
-		want    domain.PublishReference
+		want    master.PublishReference
 	}{
 		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: neither},
 		"registered":   {history: fixture.draft, want: availableOnly},
@@ -102,7 +103,7 @@ func TestEvolvePublishReference_FollowsTheEvents(t *testing.T) {
 		"unavailable": {
 			history: func(f fixture, t *testing.T) []domain.Event {
 				history := f.published(t)
-				return then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+				return then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
 			},
 			want: publishedOnly,
 		},

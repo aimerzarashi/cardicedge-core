@@ -4,6 +4,7 @@ import (
 	"github.com/google/uuid"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -104,7 +105,7 @@ type PublishedEvent struct {
 	domain.EventMeta
 	PresetDeckID          ID
 	Name                  Name
-	Availability          domain.Availability
+	Availability          master.Availability
 	Cards                 []DeckCard
 	PublishedByOperatorID operator.ID
 }
@@ -140,7 +141,7 @@ type DeckCard struct {
 type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	PresetDeckID        ID
-	Availability        domain.Availability
+	Availability        master.Availability
 	ChangedByOperatorID operator.ID
 }
 

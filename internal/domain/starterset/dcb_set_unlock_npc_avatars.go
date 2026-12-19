@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
@@ -37,7 +38,7 @@ type SetUnlockNPCAvatarsState struct {
 	// 割り当てる NPC のアバターのライフサイクルの状態（読むタグで読む）。登録していない NPC のアバターは npcavatar.Unregistered
 	NPCAvatarLifecycles map[npcavatar.ID]npcavatar.Lifecycle
 	// 無い（登録していない・削除した）ものを除くのはライフサイクルの役目で、ここは使用可否だけを持つ
-	NPCAvatarAvailabilities map[npcavatar.ID]domain.Availability
+	NPCAvatarAvailabilities map[npcavatar.ID]master.Availability
 }
 
 func (c SetUnlockNPCAvatarsCommand) Evolve(events []domain.RecordedEvent) (SetUnlockNPCAvatarsState, error) {
@@ -50,7 +51,7 @@ func (c SetUnlockNPCAvatarsCommand) Evolve(events []domain.RecordedEvent) (SetUn
 		return SetUnlockNPCAvatarsState{}, assignedErr
 	}
 	npcAvatarLifecycles := make(map[npcavatar.ID]npcavatar.Lifecycle, len(c.NPCAvatarIDs))
-	npcAvatarAvailabilities := make(map[npcavatar.ID]domain.Availability, len(c.NPCAvatarIDs))
+	npcAvatarAvailabilities := make(map[npcavatar.ID]master.Availability, len(c.NPCAvatarIDs))
 	for _, npcAvatarID := range c.NPCAvatarIDs {
 		npcAvatarLifecycle, npcAvatarErr := npcavatar.EvolveLifecycle(npcAvatarID, events)
 		if npcAvatarErr != nil {
@@ -142,7 +143,7 @@ func (s SetUnlockNPCAvatarsState) unavailable(
 		switch {
 		case !registered:
 			unavailable.NotFoundIDs = append(unavailable.NotFoundIDs, npcAvatarID)
-		case s.NPCAvatarAvailabilities[npcAvatarID] != domain.AvailabilityAvailable:
+		case s.NPCAvatarAvailabilities[npcAvatarID] != master.AvailabilityAvailable:
 			unavailable.UnavailableIDs = append(unavailable.UnavailableIDs, npcAvatarID)
 		}
 	}

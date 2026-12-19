@@ -9,6 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
 // 削除は、ライフサイクルの状態のタグと、名簿の持ち主・今の名前のタグを書く（性能のタグは書かない）。名前を手放し、ほかのボードが使える
@@ -68,7 +69,7 @@ func TestDecideDelete_RejectsAfterPublished(t *testing.T) {
 	published := f.published(t)
 	tests := map[string][]domain.Event{
 		"published":                   published,
-		"unavailable_after_published": then(published, f.changeAvailability(t, domain.AvailabilityUnavailable, published...)),
+		"unavailable_after_published": then(published, f.changeAvailability(t, master.AvailabilityUnavailable, published...)),
 	}
 	for name, history := range tests {
 		t.Run(name, func(t *testing.T) {

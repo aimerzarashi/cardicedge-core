@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
 // 公開した時点の姿をまるごと持ち、公開のタグだけを書く。中身が同じでも、公開するたびに出す
@@ -20,7 +21,7 @@ func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 	first := f.publish(t, history...)
 	second := f.publish(t, then(history, first)...)
 
-	want := []domain.Event{f.snapshot(t, domain.AvailabilityAvailable, richLayout(t), publishedRules(t))}
+	want := []domain.Event{f.snapshot(t, master.AvailabilityAvailable, richLayout(t), publishedRules(t))}
 	require.Equal(t, want, first)
 	require.Equal(t, want, second)
 	require.Equal(t, []domain.Tag{board.PublicationTag(f.id)}, first[0].WriteTags())
@@ -30,12 +31,12 @@ func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 func TestDecidePublish_PublishesUnavailableWithoutCheckingTheLayout(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)
-	history = then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+	history = then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
 
 	events := f.publish(t, history...)
 
 	require.Equal(t, []domain.Event{
-		f.snapshot(t, domain.AvailabilityUnavailable, board.EmptyLayout(boardtest.Size(t, 8, 8)), initialDefaultRules(t)),
+		f.snapshot(t, master.AvailabilityUnavailable, board.EmptyLayout(boardtest.Size(t, 8, 8)), initialDefaultRules(t)),
 	}, events)
 }
 

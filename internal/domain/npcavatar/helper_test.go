@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
@@ -152,12 +153,12 @@ func (f fixture) publishCommand(t *testing.T, deckValues, mindsetValues []int64)
 	}
 }
 
-func (f fixture) changeAvailability(t *testing.T, availability domain.Availability, history ...domain.Event) []domain.Event {
+func (f fixture) changeAvailability(t *testing.T, availability master.Availability, history ...domain.Event) []domain.Event {
 	t.Helper()
 	return decide(t, f.changeAvailabilityCommand(availability), history...)
 }
 
-func (f fixture) changeAvailabilityCommand(availability domain.Availability) npcavatar.ChangeAvailabilityCommand {
+func (f fixture) changeAvailabilityCommand(availability master.Availability) npcavatar.ChangeAvailabilityCommand {
 	return npcavatar.ChangeAvailabilityCommand{
 		NPCAvatarID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID,
 	}
@@ -184,7 +185,7 @@ func (f fixture) renameCommand(t *testing.T, name string) npcavatar.RenameComman
 	}
 }
 
-func (f fixture) availability(t *testing.T, history ...domain.Event) domain.Availability {
+func (f fixture) availability(t *testing.T, history ...domain.Event) master.Availability {
 	t.Helper()
 	availability, err := npcavatar.EvolveAvailability(f.id, recordedEvents(history...))
 	require.NoError(t, err)
@@ -267,7 +268,7 @@ func unavailableDecks(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &npcdeck.AvailabilityChangedEvent{
-			NPCDeckID: npcdecktest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+			NPCDeckID: npcdecktest.ID(t, value), Availability: master.AvailabilityUnavailable,
 		})
 	}
 	return events
@@ -278,7 +279,7 @@ func availableDecks(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &npcdeck.AvailabilityChangedEvent{
-			NPCDeckID: npcdecktest.ID(t, value), Availability: domain.AvailabilityAvailable,
+			NPCDeckID: npcdecktest.ID(t, value), Availability: master.AvailabilityAvailable,
 		})
 	}
 	return events
@@ -316,7 +317,7 @@ func unavailableMindsets(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &npcmindset.AvailabilityChangedEvent{
-			NPCMindsetID: npcmindsettest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+			NPCMindsetID: npcmindsettest.ID(t, value), Availability: master.AvailabilityUnavailable,
 		})
 	}
 	return events
@@ -327,7 +328,7 @@ func availableMindsets(t *testing.T, values ...int64) []domain.Event {
 	var events []domain.Event
 	for _, value := range values {
 		events = append(events, &npcmindset.AvailabilityChangedEvent{
-			NPCMindsetID: npcmindsettest.ID(t, value), Availability: domain.AvailabilityAvailable,
+			NPCMindsetID: npcmindsettest.ID(t, value), Availability: master.AvailabilityAvailable,
 		})
 	}
 	return events

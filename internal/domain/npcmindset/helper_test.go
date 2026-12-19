@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/matchaction"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
@@ -143,7 +144,7 @@ func (f fixture) publishCommand() npcmindset.PublishCommand {
 
 // 公開のイベントの期待値。重みは変えた後の値を渡す
 func (f fixture) snapshot(
-	t *testing.T, availability domain.Availability, actionWeights npcmindset.ActionWeights, criterionWeights npcmindset.CriterionWeights,
+	t *testing.T, availability master.Availability, actionWeights npcmindset.ActionWeights, criterionWeights npcmindset.CriterionWeights,
 ) *npcmindset.PublishedEvent {
 	t.Helper()
 	return &npcmindset.PublishedEvent{
@@ -157,20 +158,20 @@ func (f fixture) snapshot(
 	}
 }
 
-func (f fixture) changeAvailability(t *testing.T, availability domain.Availability, history ...domain.Event) []domain.Event {
+func (f fixture) changeAvailability(t *testing.T, availability master.Availability, history ...domain.Event) []domain.Event {
 	t.Helper()
 	return decide(t, f.changeAvailabilityCommand(availability), history...)
 }
 
-func (f fixture) changeAvailabilityCommand(availability domain.Availability) npcmindset.ChangeAvailabilityCommand {
+func (f fixture) changeAvailabilityCommand(availability master.Availability) npcmindset.ChangeAvailabilityCommand {
 	return npcmindset.ChangeAvailabilityCommand{
 		NPCMindsetID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID,
 	}
 }
 
-func (f fixture) availability(t *testing.T, history ...domain.Event) domain.Availability {
+func (f fixture) availability(t *testing.T, history ...domain.Event) master.Availability {
 	t.Helper()
-	return evolve(t, f.changeAvailabilityCommand(domain.AvailabilityAvailable), history...).Availability
+	return evolve(t, f.changeAvailabilityCommand(master.AvailabilityAvailable), history...).Availability
 }
 
 func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {

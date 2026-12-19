@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck/npcdecktest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
@@ -92,7 +93,7 @@ func TestDeck_PresetDeckLaterEventsAdvanceRevision(t *testing.T) {
 			name: "Starter",
 		},
 		"availability_changed": {
-			event:        &presetdeck.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(later), PresetDeckID: deckID, Availability: domain.AvailabilityUnavailable, ChangedByOperatorID: by},
+			event:        &presetdeck.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(later), PresetDeckID: deckID, Availability: master.AvailabilityUnavailable, ChangedByOperatorID: by},
 			availability: readmodel.AvailabilityUnavailable, publication: readmodel.PublicationUnpublished,
 			name: "Starter",
 		},

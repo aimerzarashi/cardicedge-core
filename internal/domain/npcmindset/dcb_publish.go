@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -30,7 +31,7 @@ func (c PublishCommand) ReferenceTags() []domain.Tag {
 
 type PublishState struct {
 	Lifecycle        Lifecycle
-	Availability     domain.Availability
+	Availability     master.Availability
 	Name             Name
 	ActionWeights    ActionWeights
 	CriterionWeights CriterionWeights

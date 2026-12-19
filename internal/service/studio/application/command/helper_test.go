@@ -12,6 +12,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
@@ -85,8 +86,8 @@ func registerGameRule(
 // 参照する側の公開が見る、使用可否と公開したことがあるか
 func loadPublishReference[I any](
 	t *testing.T, ctx context.Context, store domain.EventStore, id I,
-	tags func(I) []domain.Tag, evolve func(I, []domain.RecordedEvent) (domain.PublishReference, error),
-) domain.PublishReference {
+	tags func(I) []domain.Tag, evolve func(I, []domain.RecordedEvent) (master.PublishReference, error),
+) master.PublishReference {
 	t.Helper()
 	loaded, err := store.Load(ctx, tags(id)...)
 	require.NoError(t, err)
@@ -185,7 +186,7 @@ func (d deckTest) loadPresetDeckCardsPosition(t *testing.T, ctx context.Context,
 	return position
 }
 
-func (d deckTest) loadPresetDeckReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
+func (d deckTest) loadPresetDeckReference(t *testing.T, ctx context.Context, publicID uuid.UUID) master.PublishReference {
 	t.Helper()
 	presetDeckID := d.presetDeckID(t, ctx, publicID)
 	return loadPublishReference(t, ctx, d.store, presetDeckID, presetdeck.PublishReferenceTags, presetdeck.EvolvePublishReference)
@@ -243,7 +244,7 @@ func (d deckTest) loadNPCDeckCardsPosition(t *testing.T, ctx context.Context, pu
 	return position
 }
 
-func (d deckTest) loadNPCDeckReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
+func (d deckTest) loadNPCDeckReference(t *testing.T, ctx context.Context, publicID uuid.UUID) master.PublishReference {
 	t.Helper()
 	npcDeckID := d.npcDeckID(t, ctx, publicID)
 	return loadPublishReference(t, ctx, d.store, npcDeckID, npcdeck.PublishReferenceTags, npcdeck.EvolvePublishReference)

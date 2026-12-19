@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
@@ -36,7 +37,7 @@ type SetMindsetsState struct {
 	// 割り当てる思考パターンのライフサイクルの状態（読むタグで読む）。登録されていない思考パターンは npcmindset.Unregistered
 	NPCMindsetLifecycles map[npcmindset.ID]npcmindset.Lifecycle
 	// 無い（登録していない・削除した）ものを除くのはライフサイクルの役目で、ここは使用可否だけを持つ
-	NPCMindsetAvailabilities map[npcmindset.ID]domain.Availability
+	NPCMindsetAvailabilities map[npcmindset.ID]master.Availability
 }
 
 func (c SetMindsetsCommand) Evolve(events []domain.RecordedEvent) (SetMindsetsState, error) {
@@ -49,7 +50,7 @@ func (c SetMindsetsCommand) Evolve(events []domain.RecordedEvent) (SetMindsetsSt
 		return SetMindsetsState{}, assignedErr
 	}
 	npcMindsetLifecycles := make(map[npcmindset.ID]npcmindset.Lifecycle, len(c.NPCMindsetIDs))
-	npcMindsetAvailabilities := make(map[npcmindset.ID]domain.Availability, len(c.NPCMindsetIDs))
+	npcMindsetAvailabilities := make(map[npcmindset.ID]master.Availability, len(c.NPCMindsetIDs))
 	for _, npcMindsetID := range c.NPCMindsetIDs {
 		npcMindsetLifecycle, npcMindsetErr := npcmindset.EvolveLifecycle(npcMindsetID, events)
 		if npcMindsetErr != nil {
@@ -111,7 +112,7 @@ func (c SetMindsetsCommand) Decide(state SetMindsetsState, now time.Time) ([]dom
 func unavailableNPCMindsets(
 	assigned []npcmindset.ID,
 	lifecycles map[npcmindset.ID]npcmindset.Lifecycle,
-	availabilities map[npcmindset.ID]domain.Availability,
+	availabilities map[npcmindset.ID]master.Availability,
 ) *AssignmentUnavailableError[npcmindset.ID] {
 	var unavailable AssignmentUnavailableError[npcmindset.ID]
 	for _, npcMindsetID := range assigned {
@@ -119,7 +120,7 @@ func unavailableNPCMindsets(
 		switch {
 		case !registered:
 			unavailable.NotFoundIDs = append(unavailable.NotFoundIDs, npcMindsetID)
-		case availabilities[npcMindsetID] != domain.AvailabilityAvailable:
+		case availabilities[npcMindsetID] != master.AvailabilityAvailable:
 			unavailable.UnavailableIDs = append(unavailable.UnavailableIDs, npcMindsetID)
 		}
 	}

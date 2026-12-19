@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 )
 
@@ -17,7 +18,7 @@ func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 	first := f.publish(t, history...)
 	second := f.publish(t, then(history, first)...)
 
-	want := []domain.Event{f.snapshot(t, domain.AvailabilityAvailable, aggressiveActionWeights(t), aggressiveCriterionWeights(t))}
+	want := []domain.Event{f.snapshot(t, master.AvailabilityAvailable, aggressiveActionWeights(t), aggressiveCriterionWeights(t))}
 	require.Equal(t, want, first)
 	require.Equal(t, want, second)
 	require.Equal(t, []domain.Tag{npcmindset.PublicationTag(f.id)}, first[0].WriteTags())
@@ -27,12 +28,12 @@ func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 func TestDecidePublish_PublishesUnavailableToo(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)
-	history = then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+	history = then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
 
 	events := f.publish(t, history...)
 
 	require.Equal(t, []domain.Event{
-		f.snapshot(t, domain.AvailabilityUnavailable, npcmindset.DefaultActionWeights(), npcmindset.DefaultCriterionWeights()),
+		f.snapshot(t, master.AvailabilityUnavailable, npcmindset.DefaultActionWeights(), npcmindset.DefaultCriterionWeights()),
 	}, events)
 }
 

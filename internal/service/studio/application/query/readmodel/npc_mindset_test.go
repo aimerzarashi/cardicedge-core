@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/matchaction"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
@@ -91,7 +92,7 @@ func TestNPCMindset_LaterEventsAdvanceRevision(t *testing.T) {
 			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationPublished, name: "バランス", payToll: 1, ownTotalMagic: 1,
 		},
 		"availability_changed": {
-			event:        &npcmindset.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, Availability: domain.AvailabilityUnavailable, ChangedByOperatorID: by},
+			event:        &npcmindset.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, Availability: master.AvailabilityUnavailable, ChangedByOperatorID: by},
 			availability: readmodel.AvailabilityUnavailable, publication: readmodel.PublicationUnpublished, name: "バランス", payToll: 1, ownTotalMagic: 1,
 		},
 	}

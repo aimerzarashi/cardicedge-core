@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 )
 
@@ -32,7 +33,7 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 		f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), withNPCAvatars...),
 		f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 2), assignedNPCAvatars...),
 		f.publish(t, publishable...),
-		f.changeAvailability(t, domain.AvailabilityUnavailable, draft...),
+		f.changeAvailability(t, master.AvailabilityUnavailable, draft...),
 		f.rename(t, "別のセット", draft...),
 		f.delete(t, draft...),
 	)

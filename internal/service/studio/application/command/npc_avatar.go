@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
@@ -275,7 +276,7 @@ func (c *NPCAvatarHandler) Publish(ctx context.Context, id uuid.UUID, revision i
 func (c *NPCAvatarHandler) ChangeAvailability(
 	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
 ) (ChangedNPCAvatar, error) {
-	availability, err := domain.NewAvailability(availabilityValue)
+	availability, err := master.NewAvailability(availabilityValue)
 	if err != nil {
 		return ChangedNPCAvatar{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
 	}

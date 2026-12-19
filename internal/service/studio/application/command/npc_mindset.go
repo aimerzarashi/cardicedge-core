@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/matchaction"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
@@ -264,7 +265,7 @@ func (c *NPCMindsetHandler) Publish(ctx context.Context, id uuid.UUID, revision 
 func (c *NPCMindsetHandler) ChangeAvailability(
 	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
 ) (ChangedNPCMindset, error) {
-	availability, err := domain.NewAvailability(availabilityValue)
+	availability, err := master.NewAvailability(availabilityValue)
 	if err != nil {
 		return ChangedNPCMindset{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
 	}

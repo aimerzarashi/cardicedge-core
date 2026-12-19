@@ -9,6 +9,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb/rdbtest"
@@ -24,7 +25,7 @@ func TestNPCDeckHandler_RegisterMakesAnEmptyAvailableDeckUnderTheName(t *testing
 	registered, err := d.npcDecks.Register(ctx, " "+name+" ")
 
 	require.NoError(t, err)
-	require.Equal(t, domain.PublishReference{Available: true}, d.loadNPCDeckReference(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Available: true}, d.loadNPCDeckReference(t, ctx, registered.ID))
 	require.Empty(t, d.loadNPCDeckCards(t, ctx, registered.ID).Cards)
 	nameState, namePosition := d.loadNPCDeckName(t, ctx, registered.ID, name)
 	require.Equal(t, name, nameState.Current.String())
@@ -214,7 +215,7 @@ func TestNPCDeckHandler_SetCardCountsChangesThePublishedDeck(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, reduced.Revision, published.Revision)
 	require.Equal(t, 4, d.loadNPCDeckCards(t, ctx, published.ID).TotalCount())
-	require.Equal(t, domain.PublishReference{Available: true, Published: true}, d.loadNPCDeckReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Available: true, Published: true}, d.loadNPCDeckReference(t, ctx, published.ID))
 }
 
 // 満たしていない条件は、カードの名前と公開 ID を添えて、すべてまとめて返す
@@ -244,7 +245,7 @@ func TestNPCDeckHandler_PublishReturnsEveryUnmetCondition(t *testing.T) {
 			{Kind: command.MasterKindCard, ID: unpublishedCard.ID, Name: unpublishedCard.Name},
 		}},
 	)
-	require.Equal(t, domain.PublishReference{Available: true}, d.loadNPCDeckReference(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Available: true}, d.loadNPCDeckReference(t, ctx, registered.ID))
 }
 
 // 使用不可なら中身を確かめずに公開できる（使用不可にしたことを game に伝えるため）
@@ -259,7 +260,7 @@ func TestNPCDeckHandler_PublishDoesNotCheckTheCardsWhenUnavailable(t *testing.T)
 	_, publishErr := d.npcDecks.Publish(ctx, registered.ID, unavailable.Revision)
 
 	require.NoError(t, publishErr)
-	require.Equal(t, domain.PublishReference{Published: true}, d.loadNPCDeckReference(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Published: true}, d.loadNPCDeckReference(t, ctx, registered.ID))
 }
 
 // 公開は今の姿をまるごと出すので、画面が見た後に枚数が変わっていれば断る。使用可否の変更は枚数を見ないので通る
@@ -313,8 +314,8 @@ func TestNPCDeckHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailability(t
 	require.Greater(t, again.Revision, published.Revision)
 	require.Greater(t, unavailable.Revision, again.Revision)
 	require.Equal(t, unavailable, same)
-	require.Equal(t, domain.PublishReference{Published: true}, whileUnavailable)
-	require.Equal(t, domain.PublishReference{Available: true, Published: true}, d.loadNPCDeckReference(t, ctx, published.ID))
+	require.Equal(t, master.PublishReference{Published: true}, whileUnavailable)
+	require.Equal(t, master.PublishReference{Available: true, Published: true}, d.loadNPCDeckReference(t, ctx, published.ID))
 }
 
 func TestNPCDeckHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {

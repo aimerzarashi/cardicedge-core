@@ -11,6 +11,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/authentication"
@@ -313,7 +314,7 @@ func (c *BoardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64
 func (c *BoardHandler) ChangeAvailability(
 	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
 ) (ChangedBoard, error) {
-	availability, err := domain.NewAvailability(availabilityValue)
+	availability, err := master.NewAvailability(availabilityValue)
 	if err != nil {
 		return ChangedBoard{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
 	}

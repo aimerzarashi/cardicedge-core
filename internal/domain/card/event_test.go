@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect/effecttest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
 // 名前の変更は、前の名前・新しい名前・カードのタグを書く（前の名前のタグで手放したことを、新しい名前のタグで使ったことを残す）
@@ -35,7 +36,7 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 	collect(f.publish(t, creature...))
 	collect(f.publish(t, item...))
 	collect(f.publish(t, then(spell, decide(t, card.ChangeSpellEffectCommand{CardID: f.id, Effect: drawCards(t, 2)}, spell...))...))
-	collect(f.changeAvailability(t, domain.AvailabilityUnavailable, creature...))
+	collect(f.changeAvailability(t, master.AvailabilityUnavailable, creature...))
 	collect(decide(t, card.ChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID}, creature...))
 	collect(decide(t, card.ChangeRarityCommand{CardID: f.id, Rarity: card.RarityStrange, ChangedByOperatorID: f.operatorID}, creature...))
 	collect(decide(t, card.ChangeCreatureElementsCommand{CardID: f.id, Elements: cardtest.CreatureElements(t, "wind", "fire"), ChangedByOperatorID: f.operatorID}, creature...))

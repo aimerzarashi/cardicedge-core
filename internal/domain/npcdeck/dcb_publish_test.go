@@ -9,11 +9,12 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck/npcdecktest"
 )
 
-func (f fixture) snapshot(t *testing.T, availability domain.Availability, cards ...npcdeck.DeckCard) *npcdeck.PublishedEvent {
+func (f fixture) snapshot(t *testing.T, availability master.Availability, cards ...npcdeck.DeckCard) *npcdeck.PublishedEvent {
 	t.Helper()
 	return &npcdeck.PublishedEvent{
 		EventMeta:             domain.NewEventMeta(changedAt),
@@ -34,7 +35,7 @@ func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 	first := decide(t, command, history...)
 	second := decide(t, command, then(history, first)...)
 
-	want := []domain.Event{f.snapshot(t, domain.AvailabilityAvailable,
+	want := []domain.Event{f.snapshot(t, master.AvailabilityAvailable,
 		npcdeck.DeckCard{CardID: cardtest.ID(t, 1), Quantity: f.quantity(t, 3)},
 		npcdeck.DeckCard{CardID: cardtest.ID(t, 2), Quantity: f.quantity(t, 2)},
 	)}
@@ -47,11 +48,11 @@ func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 func TestDecidePublish_PublishesUnavailableWithoutCheckingTheCards(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), f.gameRule())
-	history = then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+	history = then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
 
 	events := decide(t, f.publishCommand(t), history...)
 
-	require.Equal(t, []domain.Event{f.snapshot(t, domain.AvailabilityUnavailable)}, events)
+	require.Equal(t, []domain.Event{f.snapshot(t, master.AvailabilityUnavailable)}, events)
 }
 
 // 理由は 1 つ目で止めずにすべて返す

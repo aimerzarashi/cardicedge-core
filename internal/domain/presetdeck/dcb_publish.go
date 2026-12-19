@@ -8,6 +8,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -42,11 +43,11 @@ func (c PublishCommand) ReferenceTags() []domain.Tag {
 
 type PublishState struct {
 	Lifecycle      Lifecycle
-	Availability   domain.Availability
+	Availability   master.Availability
 	Name           Name
 	Cards          map[card.ID]card.DeckQuantity
 	MatchSpec      gamerule.MatchSpec
-	CardReferences map[card.ID]domain.PublishReference
+	CardReferences map[card.ID]master.PublishReference
 }
 
 func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, error) {
@@ -70,7 +71,7 @@ func (c PublishCommand) Evolve(events []domain.RecordedEvent) (PublishState, err
 	if matchSpecErr != nil {
 		return PublishState{}, matchSpecErr
 	}
-	cardReferences := make(map[card.ID]domain.PublishReference, len(c.CardIDs))
+	cardReferences := make(map[card.ID]master.PublishReference, len(c.CardIDs))
 	for _, cardID := range c.CardIDs {
 		reference, referenceErr := card.EvolvePublishReference(cardID, events)
 		if referenceErr != nil {
@@ -93,7 +94,7 @@ func (c PublishCommand) Decide(state PublishState, now time.Time) ([]domain.Even
 	if !slices.Equal(cardIDs, c.CardIDs) {
 		return nil, domain.ErrRevisionConflict
 	}
-	if state.Availability == domain.AvailabilityAvailable {
+	if state.Availability == master.AvailabilityAvailable {
 		if problems := publishProblems(cardIDs, state); len(problems) > 0 {
 			return nil, &NotPublishableError{Problems: problems}
 		}

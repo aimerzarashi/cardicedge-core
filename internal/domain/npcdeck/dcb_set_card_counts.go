@@ -9,6 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -51,7 +52,7 @@ type SetCardCountsState struct {
 	// 枚数が 0 のカードは持たない（DeckQuantity は 1 以上）
 	Cards map[card.ID]card.DeckQuantity
 	// 枚数を決めるカードの使用可否（読むタグで読む）。登録されていないカードは空
-	CardAvailabilities map[card.ID]domain.Availability
+	CardAvailabilities map[card.ID]master.Availability
 }
 
 func (s SetCardCountsState) TotalCount() int {
@@ -71,7 +72,7 @@ func (c SetCardCountsCommand) Evolve(events []domain.RecordedEvent) (SetCardCoun
 	if cardsErr != nil {
 		return SetCardCountsState{}, cardsErr
 	}
-	cardAvailabilities := make(map[card.ID]domain.Availability, len(c.Set))
+	cardAvailabilities := make(map[card.ID]master.Availability, len(c.Set))
 	for _, cardID := range c.setCardIDs() {
 		cardAvailability, cardErr := card.EvolveAvailability(cardID, events)
 		if cardErr != nil {
@@ -120,7 +121,7 @@ func unavailableCards(state SetCardCountsState, set map[card.ID]card.DeckQuantit
 		if _, ok := state.Cards[cardID]; ok {
 			continue
 		}
-		if state.CardAvailabilities[cardID] != domain.AvailabilityAvailable {
+		if state.CardAvailabilities[cardID] != master.AvailabilityAvailable {
 			unavailable = append(unavailable, cardID)
 		}
 	}

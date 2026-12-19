@@ -4,6 +4,7 @@ import (
 	"github.com/google/uuid"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
@@ -196,7 +197,7 @@ type PublishedEvent struct {
 	domain.EventMeta
 	NPCAvatarID           ID
 	Name                  Name
-	Availability          domain.Availability
+	Availability          master.Availability
 	NPCDeckIDs            []npcdeck.ID
 	NPCMindsetIDs         []npcmindset.ID
 	PublishedByOperatorID operator.ID
@@ -228,7 +229,7 @@ func decodeNPCAvatarPublishedEvent(meta domain.EventMeta, _ int, payload []byte)
 type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	NPCAvatarID         ID
-	Availability        domain.Availability
+	Availability        master.Availability
 	ChangedByOperatorID operator.ID
 }
 

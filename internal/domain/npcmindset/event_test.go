@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 )
 
@@ -17,7 +18,7 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 	events = append(events, f.setActionWeights(t, aggressiveActionWeights(t), draft...)...)
 	events = append(events, f.setCriterionWeights(t, aggressiveCriterionWeights(t), draft...)...)
 	events = append(events, f.publish(t, draft...)...)
-	events = append(events, f.changeAvailability(t, domain.AvailabilityUnavailable, draft...)...)
+	events = append(events, f.changeAvailability(t, master.AvailabilityUnavailable, draft...)...)
 	events = append(events, f.rename(t, "侵略型", draft...)...)
 	events = append(events, f.delete(t, draft...)...)
 	decoders := map[domain.EventName]domain.EventDecoder{}

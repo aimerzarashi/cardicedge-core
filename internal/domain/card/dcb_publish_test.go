@@ -8,6 +8,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
 // 公開した時点の姿を、種類ごとのイベントでまるごと持つ
@@ -21,19 +22,19 @@ func TestDecidePublish_EmitsTheSnapshotOfEachKind(t *testing.T) {
 	spell = then(spell, decide(t, card.ChangeSpellEffectCommand{CardID: f.id, Effect: drawCards(t, 2)}, spell...))
 
 	require.Equal(t, []domain.Event{&card.CreaturePublishedEvent{
-		EventMeta: meta, CardID: f.id, Name: cardtest.Name(t, "火竜"), Availability: domain.AvailabilityAvailable,
+		EventMeta: meta, CardID: f.id, Name: cardtest.Name(t, "火竜"), Availability: master.AvailabilityAvailable,
 		Cost: cardtest.Cost(t, 30), Rarity: card.DefaultRarity, Elements: card.DefaultCreatureElements(),
 		Attack: card.DefaultAttack, HitPoints: card.DefaultHitPoints,
 		ItemRestrictions: card.DefaultItemRestrictions(), PlacementRestrictions: card.DefaultPlacementRestrictions(),
 		Effects: effect.DefaultEffects(), PublishedByOperatorID: f.operatorID,
 	}}, f.publish(t, creature...))
 	require.Equal(t, []domain.Event{&card.ItemPublishedEvent{
-		EventMeta: meta, CardID: f.id, Name: cardtest.Name(t, "剣"), Availability: domain.AvailabilityAvailable,
+		EventMeta: meta, CardID: f.id, Name: cardtest.Name(t, "剣"), Availability: master.AvailabilityAvailable,
 		Cost: card.DefaultCost, Rarity: card.DefaultRarity, Category: card.DefaultItemCategory,
 		Effects: effect.DefaultEffects(), PublishedByOperatorID: f.operatorID,
 	}}, f.publish(t, f.registerItem(t, "剣")...))
 	require.Equal(t, []domain.Event{&card.SpellPublishedEvent{
-		EventMeta: meta, CardID: f.id, Name: cardtest.Name(t, "雷"), Availability: domain.AvailabilityAvailable,
+		EventMeta: meta, CardID: f.id, Name: cardtest.Name(t, "雷"), Availability: master.AvailabilityAvailable,
 		Cost: card.DefaultCost, Rarity: card.DefaultRarity, Effect: drawCards(t, 2), PublishedByOperatorID: f.operatorID,
 	}}, f.publish(t, spell...))
 }
@@ -53,13 +54,13 @@ func TestDecidePublish_RequiresSpellEffectOnlyWhenAvailable(t *testing.T) {
 	f := newFixture(t)
 	command := card.PublishCommand{CardID: f.id, PublishedByOperatorID: f.operatorID}
 	available := f.registerSpell(t, "雷")
-	unavailable := then(available, f.changeAvailability(t, domain.AvailabilityUnavailable, available...))
+	unavailable := then(available, f.changeAvailability(t, master.AvailabilityUnavailable, available...))
 
 	_, err := command.Decide(evolve(t, command, available...), changedAt)
 	events := f.publish(t, unavailable...)
 
 	require.ErrorIs(t, err, card.ErrSpellEffectMissing)
-	require.Equal(t, domain.AvailabilityUnavailable, events[0].(*card.SpellPublishedEvent).Availability)
+	require.Equal(t, master.AvailabilityUnavailable, events[0].(*card.SpellPublishedEvent).Availability)
 }
 
 func TestDecidePublish_RejectsCardNotRegistered(t *testing.T) {

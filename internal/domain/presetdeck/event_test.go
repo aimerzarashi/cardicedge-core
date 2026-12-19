@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 )
 
@@ -17,7 +18,7 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 	events := slices.Clone(draft)
 	events = append(events, f.setCounts(t, f.setCountsCommand(t, map[int64]int{1: 3, 2: 2}), then(draft, publishedCards(t, 1, 2))...)...)
 	events = append(events, decide(t, f.publishCommand(t, 1, 2), publishable...)...)
-	events = append(events, f.changeAvailability(t, domain.AvailabilityUnavailable, draft...)...)
+	events = append(events, f.changeAvailability(t, master.AvailabilityUnavailable, draft...)...)
 	events = append(events, f.rename(t, "炎のデッキ", draft...)...)
 	events = append(events, f.delete(t, draft...)...)
 	decoders := map[domain.EventName]domain.EventDecoder{}

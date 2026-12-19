@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 )
 
@@ -26,7 +27,7 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 		f.setMindsets(t, f.setMindsetsCommand(t, 1), withMindsets...),
 		f.setMindsets(t, f.setMindsetsCommand(t, 2), assignedMindsets...),
 		f.publish(t, publishable...),
-		f.changeAvailability(t, domain.AvailabilityUnavailable, draft...),
+		f.changeAvailability(t, master.AvailabilityUnavailable, draft...),
 		f.rename(t, "森の番人", draft...),
 		f.delete(t, draft...),
 	)

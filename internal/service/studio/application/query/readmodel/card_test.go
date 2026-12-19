@@ -13,6 +13,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect/effecttest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 )
@@ -94,7 +95,7 @@ func TestCard_EvolvesPublicationAndAvailability(t *testing.T) {
 	registered := registeredCreatureRow(t, registeredAt)
 
 	afterPublished := registered.Evolve(7, &card.CreaturePublishedEvent{EventMeta: domain.NewEventMeta(publishedAt), CardID: cardtest.ID(t, 1), PublishedByOperatorID: mustOperatorID(t, 11)})
-	afterUnavailable := afterPublished.Evolve(9, &card.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(unavailableAt), CardID: cardtest.ID(t, 1), Availability: domain.AvailabilityUnavailable, ChangedByOperatorID: mustOperatorID(t, 12)})
+	afterUnavailable := afterPublished.Evolve(9, &card.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(unavailableAt), CardID: cardtest.ID(t, 1), Availability: master.AvailabilityUnavailable, ChangedByOperatorID: mustOperatorID(t, 12)})
 
 	require.Equal(t, readmodel.PublicationPublished, afterPublished.Publication)
 	require.Equal(t, readmodel.PublicationPublished, afterPublished.Metadata.Publication)
