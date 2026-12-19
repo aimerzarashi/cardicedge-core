@@ -5,6 +5,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
@@ -19,14 +20,14 @@ var (
 	unlockNPCAvatarsUnassignedEventName  = domain.NewEventName("StarterSetUnlockNPCAvatarsUnassignedEvent")
 	unlockNPCAvatarsAssignedEventName    = domain.NewEventName("StarterSetUnlockNPCAvatarsAssignedEvent")
 	publishedEventName                   = domain.NewEventName("StarterSetPublishedEvent")
-	retiredEventName                     = domain.NewEventName("StarterSetRetiredEvent")
+	availabilityChangedEventName         = domain.NewEventName("StarterSetAvailabilityChangedEvent")
 	deletedEventName                     = domain.NewEventName("StarterSetDeletedEvent")
 	nameChangedEventName                 = domain.NewEventName("StarterSetNameChangedEvent")
 )
 
 // スターターセットのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、割り当てはそれぞれの一覧、
 // 公開・使用不可はライフサイクルの状態と公開の枠、削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）。
-// 割り当てた相手のタグは付けない（相手は公開中なら消せないため。core#227 の決定 G）
+// 割り当てた相手のタグは付けない（割り当てた相手が消えていれば、公開のときに断るため。core#227 の決定 G）
 type Event interface {
 	domain.Event
 	isStarterSetEvent()
@@ -51,6 +52,7 @@ func (e *RegisteredEvent) WriteTags() []domain.Tag {
 		UnlockBoardsSpecTag(e.StarterSetID),
 		UnlockNPCAvatarsSpecTag(e.StarterSetID),
 		LifecycleTag(e.StarterSetID),
+		AvailabilityTag(e.StarterSetID),
 		NameTag(e.Name),
 		NameOwnerTag(e.StarterSetID),
 	}
@@ -261,17 +263,23 @@ func decodeStarterSetUnlockNPCAvatarsAssignedEvent(
 	return event, nil
 }
 
-// 公開の枠のタグも付ける（公開中は同時に MaxPublished まで。core#227 の決定 J）
+// 公開した時点の姿をまるごと持つ（Snapshot）。公開するたびに出し、game に渡すものはこのイベントだけから作る（core#231）。
+// 参照先は ID だけを持ち、参照先の中身は参照先の公開のイベントから読む
 type PublishedEvent struct {
 	domain.EventMeta
 	StarterSetID          ID
+	Name                  Name
+	Availability          master.Availability
+	PresetDeckIDs         []presetdeck.ID
+	BoardIDs              []board.ID
+	NPCAvatarIDs          []npcavatar.ID
 	PublishedByOperatorID operator.ID
 }
 
 func (*PublishedEvent) isStarterSetEvent() {}
 
 func (e *PublishedEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.StarterSetID), PublicationTag()}
+	return []domain.Tag{PublicationTag(e.StarterSetID)}
 }
 
 func (*PublishedEvent) EventType() domain.EventName {
@@ -290,29 +298,30 @@ func decodeStarterSetPublishedEvent(meta domain.EventMeta, _ int, payload []byte
 	return event, nil
 }
 
-// 公開中からだけ移るので、いつも公開の枠を空ける。そのため公開の枠のタグも付ける
-type RetiredEvent struct {
+// 変えた後の使用可否を持つ。使用不可と使用可でイベントを分けないのは、持つ項目が同じで、値を変えるほかのイベントとそろうため（core#231）
+type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	StarterSetID        ID
-	RetiredByOperatorID operator.ID
+	Availability        master.Availability
+	ChangedByOperatorID operator.ID
 }
 
-func (*RetiredEvent) isStarterSetEvent() {}
+func (*AvailabilityChangedEvent) isStarterSetEvent() {}
 
-func (e *RetiredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.StarterSetID), PublicationTag()}
+func (e *AvailabilityChangedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{AvailabilityTag(e.StarterSetID)}
 }
 
-func (*RetiredEvent) EventType() domain.EventName {
-	return retiredEventName
+func (*AvailabilityChangedEvent) EventType() domain.EventName {
+	return availabilityChangedEventName
 }
 
-func (*RetiredEvent) SchemaVersion() int {
+func (*AvailabilityChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeStarterSetRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &RetiredEvent{EventMeta: meta}
+func decodeStarterSetAvailabilityChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &AvailabilityChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
@@ -322,7 +331,7 @@ func decodeStarterSetRetiredEvent(meta domain.EventMeta, _ int, payload []byte) 
 // 削除は、以後の操作を止めることと名前を手放すことの両方なので、ライフサイクルの状態のタグと名簿のタグ（持ち主・今の名前）を付ける。
 // 割り当て（性能）のタグを付けないのは、削除の後に割り当ては読まれず（有るかはライフサイクルで見る）、書く理由が無いため。
 // 削除は割り当てのタグを書かないが、画面が見た後に中身が変わっていれば断るために、読んで比べる。
-// 準備中だけ消せるので、公開の枠のタグは付けない。名前を持つのは、名前のタグを中身から決め、
+// 公開したことが無いものだけ消せるので、公開のタグは付けない。名前を持つのは、名前のタグを中身から決め、
 // 後でその名前を登録する操作に手放したことを見せるため
 type DeletedEvent struct {
 	domain.EventMeta

@@ -5,24 +5,24 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
 )
 
 func TestEvolveLifecycle_FollowsTheEvents(t *testing.T) {
-	unregistered := npcmindset.Unregistered{}
-	draft := npcmindset.Registered{Status: npcmindset.StatusDraft}
-	published := npcmindset.Registered{Status: npcmindset.StatusPublished}
-	retired := npcmindset.Registered{Status: npcmindset.StatusRetired}
-	deleted := npcmindset.Deleted{}
+	unregisteredState := npcmindset.Unregistered{}
+	registeredState := npcmindset.Registered{}
+	deletedState := npcmindset.Deleted{}
 	tests := map[string]struct {
 		history func(f fixture, t *testing.T) []domain.Event
 		want    npcmindset.Lifecycle
 	}{
-		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: unregistered},
-		"draft":        {history: fixture.draft, want: draft},
-		"published":    {history: fixture.published, want: published},
-		"retired":      {history: fixture.retired, want: retired},
-		"deleted":      {history: fixture.deleted, want: deleted},
+		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: unregisteredState},
+		"registered":   {history: fixture.draft, want: registeredState},
+		// 公開はライフサイクルを変えない
+		"published": {history: fixture.published, want: registeredState},
+		"deleted":   {history: fixture.deleted, want: deletedState},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -38,7 +38,7 @@ func TestEvolveLifecycle_FollowsTheEvents(t *testing.T) {
 
 func TestLifecycle_OnlyDeletedIsTerminal(t *testing.T) {
 	require.False(t, npcmindset.Unregistered{}.IsTerminal())
-	require.False(t, npcmindset.Registered{Status: npcmindset.StatusDraft}.IsTerminal())
+	require.False(t, npcmindset.Registered{}.IsTerminal())
 	require.True(t, npcmindset.Deleted{}.IsTerminal())
 }
 
@@ -60,12 +60,14 @@ func TestEvolve_KeepsTheRegisteredWeights(t *testing.T) {
 
 // 1 回の Load にほかの面・リソースのイベントが並んでも、それぞれのタグを持つイベントだけを当てる
 func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
+	registered := npcmindset.Registered{}
 	f := newFixture(t)
-	history := f.draft(t)
-	history = then(history, f.setActionWeights(t, aggressiveActionWeights(t), history...))
-	history = then(history, f.setCriterionWeights(t, aggressiveCriterionWeights(t), history...))
-	history = then(history, f.publish(t, history...))
-	recorded := recordedEvents(history...)
+	other := f.other(t, 41)
+	history := f.published(t)
+	otherHistory := other.register(t, "侵略型")
+	otherHistory = then(otherHistory, other.changeAvailability(t, master.AvailabilityUnavailable, otherHistory...))
+	otherHistory = then(otherHistory, other.setActionWeights(t, aggressiveActionWeights(t), otherHistory...))
+	recorded := recordedEvents(then(history, otherHistory)...)
 
 	actionWeights, actionErr := f.setActionWeightsCommand(nil).Evolve(recorded)
 	criterionWeights, criterionErr := f.setCriterionWeightsCommand(nil).Evolve(recorded)
@@ -76,5 +78,45 @@ func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
 	require.NoError(t, publishedErr)
 	require.Equal(t, aggressiveActionWeights(t), actionWeights.ActionWeights)
 	require.Equal(t, aggressiveCriterionWeights(t), criterionWeights.CriterionWeights)
-	require.Equal(t, npcmindset.Registered{Status: npcmindset.StatusPublished}, published.Lifecycle)
+	require.Equal(t, npcmindset.PublishState{
+		Lifecycle:        registered,
+		Availability:     master.AvailabilityAvailable,
+		Name:             npcmindsettest.Name(t, "バランス"),
+		ActionWeights:    aggressiveActionWeights(t),
+		CriterionWeights: aggressiveCriterionWeights(t),
+	}, published)
+}
+
+// 参照する側の公開から見た状態。削除したものは使用可と見ない
+func TestEvolvePublishReference_FollowsTheEvents(t *testing.T) {
+	neither := master.PublishReference{}
+	availableOnly := master.PublishReference{Available: true}
+	publishedOnly := master.PublishReference{Published: true}
+	both := master.PublishReference{Available: true, Published: true}
+	tests := map[string]struct {
+		history func(f fixture, t *testing.T) []domain.Event
+		want    master.PublishReference
+	}{
+		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: neither},
+		"registered":   {history: fixture.draft, want: availableOnly},
+		"published":    {history: fixture.published, want: both},
+		"unavailable": {
+			history: func(f fixture, t *testing.T) []domain.Event {
+				history := f.published(t)
+				return then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
+			},
+			want: publishedOnly,
+		},
+		"deleted": {history: fixture.deleted, want: neither},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+
+			reference, err := npcmindset.EvolvePublishReference(f.id, recordedEvents(tt.history(f, t)...))
+
+			require.NoError(t, err)
+			require.Equal(t, tt.want, reference)
+		})
+	}
 }

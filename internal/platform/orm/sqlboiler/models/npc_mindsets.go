@@ -28,8 +28,10 @@ type NPCMindset struct {
 	NPCMindsetID string `boil:"npc_mindset_id" json:"npc_mindset_id" toml:"npc_mindset_id" yaml:"npc_mindset_id"`
 	// 比べ方をそろえた名前。並べ替えと名前の部分一致に使う。名前の登録を当てる前は空
 	SortName string `boil:"sort_name" json:"sort_name" toml:"sort_name" yaml:"sort_name"`
-	// 思考パターンの状態。draft は準備中、published は公開中、retired は使用不可
-	Status string `boil:"status" json:"status" toml:"status" yaml:"status"`
+	// 思考パターンの使用可否。available は使用可、unavailable は使用不可
+	Availability string `boil:"availability" json:"availability" toml:"availability" yaml:"availability"`
+	// 思考パターンの公開の状態。unpublished は未公開、published は公開済み、changed は最後の公開より後に変更あり
+	Publication string `boil:"publication" json:"publication" toml:"publication" yaml:"publication"`
 	// 表示に使う値。項目と形は studio の readmodel.NPCMindsetMetadata の json のタグが決める
 	Metadata types.JSON `boil:"metadata" json:"metadata" toml:"metadata" yaml:"metadata"`
 
@@ -40,24 +42,28 @@ type NPCMindset struct {
 var NPCMindsetColumns = struct {
 	NPCMindsetID string
 	SortName     string
-	Status       string
+	Availability string
+	Publication  string
 	Metadata     string
 }{
 	NPCMindsetID: "npc_mindset_id",
 	SortName:     "sort_name",
-	Status:       "status",
+	Availability: "availability",
+	Publication:  "publication",
 	Metadata:     "metadata",
 }
 
 var NPCMindsetTableColumns = struct {
 	NPCMindsetID string
 	SortName     string
-	Status       string
+	Availability string
+	Publication  string
 	Metadata     string
 }{
 	NPCMindsetID: "npc_mindsets.npc_mindset_id",
 	SortName:     "npc_mindsets.sort_name",
-	Status:       "npc_mindsets.status",
+	Availability: "npc_mindsets.availability",
+	Publication:  "npc_mindsets.publication",
 	Metadata:     "npc_mindsets.metadata",
 }
 
@@ -66,12 +72,14 @@ var NPCMindsetTableColumns = struct {
 var NPCMindsetWhere = struct {
 	NPCMindsetID whereHelperstring
 	SortName     whereHelperstring
-	Status       whereHelperstring
+	Availability whereHelperstring
+	Publication  whereHelperstring
 	Metadata     whereHelpertypes_JSON
 }{
 	NPCMindsetID: whereHelperstring{field: "\"npc_mindsets\".\"npc_mindset_id\""},
 	SortName:     whereHelperstring{field: "\"npc_mindsets\".\"sort_name\""},
-	Status:       whereHelperstring{field: "\"npc_mindsets\".\"status\""},
+	Availability: whereHelperstring{field: "\"npc_mindsets\".\"availability\""},
+	Publication:  whereHelperstring{field: "\"npc_mindsets\".\"publication\""},
 	Metadata:     whereHelpertypes_JSON{field: "\"npc_mindsets\".\"metadata\""},
 }
 
@@ -92,8 +100,8 @@ func (*npcMindsetR) NewStruct() *npcMindsetR {
 type npcMindsetL struct{}
 
 var (
-	npcMindsetAllColumns            = []string{"npc_mindset_id", "sort_name", "status", "metadata"}
-	npcMindsetColumnsWithoutDefault = []string{"npc_mindset_id", "sort_name", "status", "metadata"}
+	npcMindsetAllColumns            = []string{"npc_mindset_id", "sort_name", "availability", "publication", "metadata"}
+	npcMindsetColumnsWithoutDefault = []string{"npc_mindset_id", "sort_name", "availability", "publication", "metadata"}
 	npcMindsetColumnsWithDefault    = []string{}
 	npcMindsetPrimaryKeyColumns     = []string{"npc_mindset_id"}
 	npcMindsetGeneratedColumns      = []string{}

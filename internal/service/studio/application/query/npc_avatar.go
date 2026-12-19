@@ -18,9 +18,10 @@ var ErrNPCAvatarNotFound = errors.New("query: npc avatar not found")
 
 // presentation 層に read model の作りを見せず、表示に要る値だけを返す
 type NPCAvatar struct {
-	ID     uuid.UUID
-	Name   string
-	Status readmodel.NPCAvatarStatus
+	ID           uuid.UUID
+	Name         string
+	Availability readmodel.Availability
+	Publication  readmodel.Publication
 	// 使う NPC のデッキ・思考パターンの公開 ID（割り当てた順）
 	Decks    []uuid.UUID
 	Mindsets []uuid.UUID
@@ -33,10 +34,11 @@ type NPCAvatar struct {
 	UpdatedBy    uuid.UUID
 }
 
-// Statuses が nil なら絞り込まない。空のリストは入力の誤り（CardFilter と同じ）
+// Availabilities・Publications が nil なら絞り込まない。空のリストは入力の誤り（CardFilter と同じ）
 type NPCAvatarFilter struct {
-	NameContains *string
-	Statuses     []readmodel.NPCAvatarStatus
+	NameContains   *string
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
 }
 
 // 並び順（正規化した名前 → 公開 ID）の位置。項目名を 1 文字にする理由は CardListCursor と同じ
@@ -54,10 +56,11 @@ func (c NPCAvatarListCursor) Validate() error {
 
 // 読み出しの関数に渡す条件。値は application 層で確かめ・正規化した後のもの
 type ListNPCAvatarsCondition struct {
-	NameContains string
-	Statuses     []readmodel.NPCAvatarStatus
-	After        *NPCAvatarListCursor
-	Limit        int
+	NameContains   string
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
+	After          *NPCAvatarListCursor
+	Limit          int
 }
 
 type NPCAvatarListRow struct {
@@ -96,14 +99,18 @@ func (q *NPCAvatarHandler) List(ctx context.Context, filter NPCAvatarFilter, fir
 	if nameErr != nil {
 		invalid = append(invalid, nameErr)
 	}
-	if filter.Statuses != nil && len(filter.Statuses) == 0 {
-		invalid = append(invalid, &input.Required{Field: "filter.statuses"})
+	if filter.Availabilities != nil && len(filter.Availabilities) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.availabilities"})
+	}
+	if filter.Publications != nil && len(filter.Publications) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.publications"})
 	}
 	if len(invalid) > 0 {
 		return pagination.Connection[NPCAvatar]{}, invalid
 	}
 	rows, err := q.listNPCAvatars(ctx, ListNPCAvatarsCondition{
-		NameContains: nameContains, Statuses: filter.Statuses, After: page.After, Limit: page.FetchLimit(),
+		NameContains: nameContains, Availabilities: filter.Availabilities, Publications: filter.Publications,
+		After: page.After, Limit: page.FetchLimit(),
 	})
 	if err != nil {
 		return pagination.Connection[NPCAvatar]{}, err

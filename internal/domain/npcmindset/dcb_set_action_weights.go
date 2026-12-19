@@ -40,11 +40,11 @@ func (c SetActionWeightsCommand) Evolve(events []domain.RecordedEvent) (SetActio
 	return SetActionWeightsState{Lifecycle: lifecycle, ActionWeights: weights}, weightsErr
 }
 
-// ライフサイクルの状態によらず変えられ、状態を見ない（状態をほかの情報と依存させないため。公開中の重みを変えても、
+// ライフサイクルの状態によらず変えられ、状態を見ない（状態をほかの情報と依存させないため。公開した後の重みを変えても、
 // 始めた対戦は始めるときに写した重みで進む。2026-12-12 オーナー。core#226）。
 // 同じ重みなら、画面の revision を古くしないためにイベントを作らない
 func (c SetActionWeightsCommand) Decide(state SetActionWeightsState, now time.Time) ([]domain.Event, error) {
-	if _, err := requireRegistered(state.Lifecycle); err != nil {
+	if err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
 	}
 	if !c.ActionWeights.complete() {

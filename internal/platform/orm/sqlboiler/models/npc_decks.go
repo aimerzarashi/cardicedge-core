@@ -28,8 +28,10 @@ type NPCDeck struct {
 	NPCDeckID string `boil:"npc_deck_id" json:"npc_deck_id" toml:"npc_deck_id" yaml:"npc_deck_id"`
 	// 比べ方をそろえた名前。並べ替えと名前の部分一致に使う。名前の登録を当てる前は空
 	SortName string `boil:"sort_name" json:"sort_name" toml:"sort_name" yaml:"sort_name"`
-	// NPC のデッキの状態。draft は準備中、published は公開中、retired は使用不可
-	Status string `boil:"status" json:"status" toml:"status" yaml:"status"`
+	// NPC のデッキの使用可否。available は使用可、unavailable は使用不可
+	Availability string `boil:"availability" json:"availability" toml:"availability" yaml:"availability"`
+	// NPC のデッキの公開の状態。unpublished は未公開、published は公開済み、changed は最後の公開より後に変更あり
+	Publication string `boil:"publication" json:"publication" toml:"publication" yaml:"publication"`
 	// カードの枚数の合計
 	TotalCount int `boil:"total_count" json:"total_count" toml:"total_count" yaml:"total_count"`
 	// 表示に使う値。項目と形は studio の readmodel.DeckMetadata の json のタグが決める
@@ -40,47 +42,53 @@ type NPCDeck struct {
 }
 
 var NPCDeckColumns = struct {
-	NPCDeckID  string
-	SortName   string
-	Status     string
-	TotalCount string
-	Metadata   string
+	NPCDeckID    string
+	SortName     string
+	Availability string
+	Publication  string
+	TotalCount   string
+	Metadata     string
 }{
-	NPCDeckID:  "npc_deck_id",
-	SortName:   "sort_name",
-	Status:     "status",
-	TotalCount: "total_count",
-	Metadata:   "metadata",
+	NPCDeckID:    "npc_deck_id",
+	SortName:     "sort_name",
+	Availability: "availability",
+	Publication:  "publication",
+	TotalCount:   "total_count",
+	Metadata:     "metadata",
 }
 
 var NPCDeckTableColumns = struct {
-	NPCDeckID  string
-	SortName   string
-	Status     string
-	TotalCount string
-	Metadata   string
+	NPCDeckID    string
+	SortName     string
+	Availability string
+	Publication  string
+	TotalCount   string
+	Metadata     string
 }{
-	NPCDeckID:  "npc_decks.npc_deck_id",
-	SortName:   "npc_decks.sort_name",
-	Status:     "npc_decks.status",
-	TotalCount: "npc_decks.total_count",
-	Metadata:   "npc_decks.metadata",
+	NPCDeckID:    "npc_decks.npc_deck_id",
+	SortName:     "npc_decks.sort_name",
+	Availability: "npc_decks.availability",
+	Publication:  "npc_decks.publication",
+	TotalCount:   "npc_decks.total_count",
+	Metadata:     "npc_decks.metadata",
 }
 
 // Generated where
 
 var NPCDeckWhere = struct {
-	NPCDeckID  whereHelperstring
-	SortName   whereHelperstring
-	Status     whereHelperstring
-	TotalCount whereHelperint
-	Metadata   whereHelpertypes_JSON
+	NPCDeckID    whereHelperstring
+	SortName     whereHelperstring
+	Availability whereHelperstring
+	Publication  whereHelperstring
+	TotalCount   whereHelperint
+	Metadata     whereHelpertypes_JSON
 }{
-	NPCDeckID:  whereHelperstring{field: "\"npc_decks\".\"npc_deck_id\""},
-	SortName:   whereHelperstring{field: "\"npc_decks\".\"sort_name\""},
-	Status:     whereHelperstring{field: "\"npc_decks\".\"status\""},
-	TotalCount: whereHelperint{field: "\"npc_decks\".\"total_count\""},
-	Metadata:   whereHelpertypes_JSON{field: "\"npc_decks\".\"metadata\""},
+	NPCDeckID:    whereHelperstring{field: "\"npc_decks\".\"npc_deck_id\""},
+	SortName:     whereHelperstring{field: "\"npc_decks\".\"sort_name\""},
+	Availability: whereHelperstring{field: "\"npc_decks\".\"availability\""},
+	Publication:  whereHelperstring{field: "\"npc_decks\".\"publication\""},
+	TotalCount:   whereHelperint{field: "\"npc_decks\".\"total_count\""},
+	Metadata:     whereHelpertypes_JSON{field: "\"npc_decks\".\"metadata\""},
 }
 
 // NPCDeckRels is where relationship names are stored.
@@ -100,8 +108,8 @@ func (*npcDeckR) NewStruct() *npcDeckR {
 type npcDeckL struct{}
 
 var (
-	npcDeckAllColumns            = []string{"npc_deck_id", "sort_name", "status", "total_count", "metadata"}
-	npcDeckColumnsWithoutDefault = []string{"npc_deck_id", "sort_name", "status", "total_count", "metadata"}
+	npcDeckAllColumns            = []string{"npc_deck_id", "sort_name", "availability", "publication", "total_count", "metadata"}
+	npcDeckColumnsWithoutDefault = []string{"npc_deck_id", "sort_name", "availability", "publication", "total_count", "metadata"}
 	npcDeckColumnsWithDefault    = []string{}
 	npcDeckPrimaryKeyColumns     = []string{"npc_deck_id"}
 	npcDeckGeneratedColumns      = []string{}

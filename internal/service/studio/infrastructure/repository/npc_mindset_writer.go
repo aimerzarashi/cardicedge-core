@@ -86,10 +86,10 @@ func (w *NPCMindsetWriter) Upsert(ctx context.Context, state readmodel.NPCMindse
 	if err != nil {
 		return err
 	}
-	row := &models.NPCMindset{NPCMindsetID: state.NPCMindsetID.String(), SortName: state.SortName, Status: string(state.Status), Metadata: raw}
+	row := &models.NPCMindset{NPCMindsetID: state.NPCMindsetID.String(), SortName: state.SortName, Availability: string(state.Availability), Publication: string(state.Publication), Metadata: raw}
 	return row.Upsert(ctx, exec, true,
 		[]string{models.NPCMindsetColumns.NPCMindsetID},
-		boil.Whitelist(models.NPCMindsetColumns.SortName, models.NPCMindsetColumns.Status, models.NPCMindsetColumns.Metadata),
+		boil.Whitelist(models.NPCMindsetColumns.SortName, models.NPCMindsetColumns.Availability, models.NPCMindsetColumns.Publication, models.NPCMindsetColumns.Metadata),
 		boil.Infer(),
 	)
 }
@@ -112,7 +112,11 @@ func npcMindsetFromRow(row *models.NPCMindset) (readmodel.NPCMindset, error) {
 	if err != nil {
 		return readmodel.NPCMindset{}, err
 	}
-	status, err := readmodel.NewNPCMindsetStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return readmodel.NPCMindset{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return readmodel.NPCMindset{}, err
 	}
@@ -120,5 +124,5 @@ func npcMindsetFromRow(row *models.NPCMindset) (readmodel.NPCMindset, error) {
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return readmodel.NPCMindset{}, fmt.Errorf("npc_mindsets.metadata of %s: %w", row.NPCMindsetID, err)
 	}
-	return readmodel.NPCMindset{NPCMindsetID: npcMindsetID, SortName: row.SortName, Status: status, Metadata: metadata}, nil
+	return readmodel.NPCMindset{NPCMindsetID: npcMindsetID, SortName: row.SortName, Availability: availability, Publication: publication, Metadata: metadata}, nil
 }

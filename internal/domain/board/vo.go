@@ -53,57 +53,6 @@ func (n Name) String() string {
 	return string(n)
 }
 
-// プリセットデッキの状態（presetdeck.Status）と移り方は同じだが、型は共有しない。片方だけ移り方を変えたくなったときに分けられるようにするため。
-// 公開中 → 準備中に戻せないのは、使われている間に中身が変わったと見せないため（中身はどの状態でも変えられる。core#223）
-type Status string
-
-const (
-	StatusDraft     Status = "draft"
-	StatusPublished Status = "published"
-	StatusRetired   Status = "retired"
-)
-
-// DB の boards.status など、外から来た値を状態にする
-func NewStatus(value string) (Status, error) {
-	status := Status(value)
-	switch status {
-	case StatusDraft, StatusPublished, StatusRetired:
-		return status, nil
-	default:
-		return "", fmt.Errorf("%w: %q", ErrStatusUnknown, value)
-	}
-}
-
-func (s Status) String() string {
-	return string(s)
-}
-
-// 公開した後の状態と、状態が変わるか。準備中・使用不可からは公開中にでき、公開中にもう一度公開しても変わらない
-func (s Status) Publish() (Status, bool, error) {
-	switch s {
-	case StatusDraft, StatusRetired:
-		return StatusPublished, true, nil
-	case StatusPublished:
-		return StatusPublished, false, nil
-	default:
-		return s, false, ErrStatusUnknown
-	}
-}
-
-// 使用不可にした後の状態と、状態が変わるか。一度も公開していない準備中は使用不可にできない。使用不可にもう一度しても変わらない
-func (s Status) Retire() (Status, bool, error) {
-	switch s {
-	case StatusPublished:
-		return StatusRetired, true, nil
-	case StatusRetired:
-		return StatusRetired, false, nil
-	case StatusDraft:
-		return s, false, ErrInvalidStatusTransition
-	default:
-		return s, false, ErrStatusUnknown
-	}
-}
-
 // 登録の直後の既定のルール（対戦を始めるとき、ここから変えられる前提の値）。登録のイベントが値を明示して持つので、
 // 変えても過去のボードの値は変わらない。ラウンドの上限（30）は仮の値
 const (
@@ -626,7 +575,7 @@ func ValidateLayout(size Size, tiles []Tile, connections []Connection, pairs []P
 	return violations
 }
 
-// 大きさ・マス・つながり・対をまとめた値オブジェクト。保存の時点で ValidateLayout の決まりを必ず守る（どの状態でも）。
+// 大きさ・マス・つながり・対をまとめた値オブジェクト。保存の時点で ValidateLayout の決まりを必ず守る（公開・使用可否によらず）。
 // 作った後は変えない（中の map を外に出さず、読むときは並べて写す）
 type Layout struct {
 	size        Size
@@ -701,8 +650,8 @@ func (l Layout) KindAt(pos Position) (TileKind, bool) {
 	return tile.Kind, ok
 }
 
-// 公開できるかの目安を調べた結果。満たさない理由の一覧は Problems。公開の操作では確かめない（使うとき・選ぶときに確かめる。
-// 2026-12-12 オーナー。core#226）ので、ここは画面に見せる理由を作るためだけにある
+// 公開できるかをレイアウトから調べた結果。満たさない理由の一覧は Problems。大きさの範囲は studio_rules の値が要るので含めない
+// （Layout.PublishProblems が合わせる）
 type Readiness struct {
 	// 拠点の座標（y → x の順）。ちょうど 1 つでなければ理由になる
 	BasePositions   []Position
@@ -730,6 +679,8 @@ const (
 	PublishProblemUnreachableTiles PublishProblemKind = "unreachable_tiles"
 	// 対の相手のいない転送円・橋がある
 	PublishProblemUnpairedTiles PublishProblemKind = "unpaired_tiles"
+	// 幅・高さが studio_rules の範囲の外（範囲を後から狭めたとき）
+	PublishProblemSizeOutOfRange PublishProblemKind = "size_out_of_range"
 )
 
 // 公開できない理由 1 つ。Positions は理由に関わるマスの座標（関わるマスの無い理由では空）
@@ -753,6 +704,15 @@ func (r Readiness) Problems() []PublishProblem {
 	}
 	if len(r.UnpairedTiles) > 0 {
 		problems = append(problems, PublishProblem{Kind: PublishProblemUnpairedTiles, Positions: r.UnpairedTiles})
+	}
+	return problems
+}
+
+// 公開できない理由の一覧。レイアウトの理由の後に、大きさの範囲の理由を並べる
+func (l Layout) PublishProblems(within SizeRange) []PublishProblem {
+	problems := l.Readiness().Problems()
+	if !within.Contains(l.size.Width.Int()) || !within.Contains(l.size.Height.Int()) {
+		problems = append(problems, PublishProblem{Kind: PublishProblemSizeOutOfRange})
 	}
 	return problems
 }

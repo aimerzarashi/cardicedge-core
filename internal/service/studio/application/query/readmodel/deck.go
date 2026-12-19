@@ -1,7 +1,6 @@
 package readmodel
 
 import (
-	"fmt"
 	"maps"
 	"time"
 
@@ -14,33 +13,13 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 )
 
-// preset_decks.status・npc_decks.status の値。domain の Status を使わない理由は CardStatus と同じ。
-// プリセットデッキと NPC のデッキで型を分けないのは、read model では表の形も値も同じで、分けても画面に見せる違いが無いため
-type DeckStatus string
-
-const (
-	DeckStatusDraft     DeckStatus = "draft"
-	DeckStatusPublished DeckStatus = "published"
-	DeckStatusRetired   DeckStatus = "retired"
-)
-
-// DB の status など、外から来た値を状態にする
-func NewDeckStatus(value string) (DeckStatus, error) {
-	status := DeckStatus(value)
-	switch status {
-	case DeckStatusDraft, DeckStatusPublished, DeckStatusRetired:
-		return status, nil
-	default:
-		return "", fmt.Errorf("readmodel: unknown deck status: %q", value)
-	}
-}
-
-// preset_decks・npc_decks の 1 行。個別の列（SortName・Status・TotalCount）は並べ替え・絞り込み用、Metadata は表示用
+// preset_decks・npc_decks の 1 行。個別の列（SortName・Availability・Publication・TotalCount）は並べ替え・絞り込み用、Metadata は表示用
 type Deck struct {
-	DeckID   uuid.UUID
-	SortName string
-	Status   DeckStatus
-	Metadata DeckMetadata
+	DeckID       uuid.UUID
+	SortName     string
+	Availability Availability
+	Publication  Publication
+	Metadata     DeckMetadata
 	// イベントはオペレーターを内部 ID で持つため、内部 ID で持ち、書くときに公開 ID に引き直す
 	RegisteredBy operator.ID
 	UpdatedBy    operator.ID
@@ -53,9 +32,10 @@ type Deck struct {
 
 // 日時はイベントの発生時刻から作る（DB の現在時刻は使わない）
 type DeckMetadata struct {
-	ID     uuid.UUID  `json:"id"`
-	Name   string     `json:"name"`
-	Status DeckStatus `json:"status"`
+	ID           uuid.UUID    `json:"id"`
+	Name         string       `json:"name"`
+	Availability Availability `json:"availability"`
+	Publication  Publication  `json:"publication"`
 	// 画面が変える操作に渡す値。デッキのタグか、そのデッキの名前の名簿のイベントの最後の位置（domain_events.id）。
 	// 名前の変更のコマンドは名前の名簿を、ほかのコマンドはデッキのタグを読んで比べるので、どちらでも進める
 	Revision int64 `json:"revision"`
@@ -96,9 +76,9 @@ func (state Deck) EvolvePresetDeck(position int64, event domain.Event) Deck {
 		}
 		state = state.cardCountsChanged(deltas, position, occurredAt, e.ChangedByOperatorID)
 	case *presetdeck.PublishedEvent:
-		state = state.changeStatus(DeckStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *presetdeck.RetiredEvent:
-		state = state.changeStatus(DeckStatusRetired, position, occurredAt, e.RetiredByOperatorID)
+		state = state.published(position, occurredAt, e.PublishedByOperatorID)
+	case *presetdeck.AvailabilityChangedEvent:
+		state = state.availabilityChanged(Availability(e.Availability), position, occurredAt, e.ChangedByOperatorID)
 	case *presetdeck.DeletedEvent:
 		state.Deleted = true
 	}
@@ -120,9 +100,9 @@ func (state Deck) EvolveNPCDeck(position int64, event domain.Event) Deck {
 		}
 		state = state.cardCountsChanged(deltas, position, occurredAt, e.ChangedByOperatorID)
 	case *npcdeck.PublishedEvent:
-		state = state.changeStatus(DeckStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *npcdeck.RetiredEvent:
-		state = state.changeStatus(DeckStatusRetired, position, occurredAt, e.RetiredByOperatorID)
+		state = state.published(position, occurredAt, e.PublishedByOperatorID)
+	case *npcdeck.AvailabilityChangedEvent:
+		state = state.availabilityChanged(Availability(e.Availability), position, occurredAt, e.ChangedByOperatorID)
 	case *npcdeck.DeletedEvent:
 		state.Deleted = true
 	}
@@ -131,11 +111,13 @@ func (state Deck) EvolveNPCDeck(position int64, event domain.Event) Deck {
 
 func registeredDeck(publicID uuid.UUID, name string, position int64, occurredAt time.Time, by operator.ID) Deck {
 	return Deck{
-		DeckID:   publicID,
-		Status:   DeckStatusDraft,
-		SortName: domain.NormalizeName(name),
+		DeckID:       publicID,
+		Availability: AvailabilityAvailable,
+		Publication:  PublicationUnpublished,
+		SortName:     domain.NormalizeName(name),
 		Metadata: DeckMetadata{
-			ID: publicID, Name: name, Status: DeckStatusDraft, Revision: position, RegisteredAt: occurredAt, UpdatedAt: occurredAt,
+			ID: publicID, Name: name, Availability: AvailabilityAvailable, Publication: PublicationUnpublished,
+			Revision: position, RegisteredAt: occurredAt, UpdatedAt: occurredAt,
 		},
 		RegisteredBy: by,
 		UpdatedBy:    by,
@@ -163,14 +145,24 @@ func (state Deck) cardCountsChanged(deltas map[card.ID]int, position int64, occu
 	return state.changed(position, occurredAt, by)
 }
 
-func (state Deck) changeStatus(status DeckStatus, position int64, occurredAt time.Time, by operator.ID) Deck {
-	state.Status = status
-	state.Metadata.Status = status
+func (state Deck) availabilityChanged(availability Availability, position int64, occurredAt time.Time, by operator.ID) Deck {
+	state.Availability = availability
+	state.Metadata.Availability = availability
 	return state.changed(position, occurredAt, by)
+}
+
+// 公開も revision を進める（画面は、操作が返した revision まで投影が追いつくのを待つため）
+func (state Deck) published(position int64, occurredAt time.Time, by operator.ID) Deck {
+	state = state.changed(position, occurredAt, by)
+	state.Publication = PublicationPublished
+	state.Metadata.Publication = PublicationPublished
+	return state
 }
 
 // 変えた操作の位置・日時・人を残す
 func (state Deck) changed(position int64, occurredAt time.Time, by operator.ID) Deck {
+	state.Publication = state.Publication.afterChange()
+	state.Metadata.Publication = state.Publication
 	state.Metadata.Revision = position
 	state.Metadata.UpdatedAt = occurredAt
 	state.UpdatedBy = by

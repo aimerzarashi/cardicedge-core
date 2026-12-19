@@ -18,9 +18,10 @@ var ErrNPCMindsetNotFound = errors.New("query: npc mindset not found")
 
 // presentation 層に read model の作りを見せず、表示に要る値だけを返す
 type NPCMindset struct {
-	ID     uuid.UUID
-	Name   string
-	Status readmodel.NPCMindsetStatus
+	ID           uuid.UUID
+	Name         string
+	Availability readmodel.Availability
+	Publication  readmodel.Publication
 	// 行動の種類ごとの重みと採点基準ごとの重み（種類・基準のすべてを、定義の順に持つ）
 	ActionWeights    []NPCMindsetActionWeight
 	CriterionWeights []NPCMindsetCriterionWeight
@@ -44,10 +45,11 @@ type NPCMindsetCriterionWeight struct {
 	Weight    int
 }
 
-// Statuses が nil なら絞り込まない。空のリストは入力の誤り（CardFilter と同じ）
+// Availabilities・Publications が nil なら絞り込まない。空のリストは入力の誤り（CardFilter と同じ）
 type NPCMindsetFilter struct {
-	NameContains *string
-	Statuses     []readmodel.NPCMindsetStatus
+	NameContains   *string
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
 }
 
 // 並び順（正規化した名前 → 公開 ID）の位置。項目名を 1 文字にする理由は CardListCursor と同じ
@@ -65,10 +67,11 @@ func (c NPCMindsetListCursor) Validate() error {
 
 // 読み出しの関数に渡す条件。値は application 層で確かめ・正規化した後のもの
 type ListNPCMindsetsCondition struct {
-	NameContains string
-	Statuses     []readmodel.NPCMindsetStatus
-	After        *NPCMindsetListCursor
-	Limit        int
+	NameContains   string
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
+	After          *NPCMindsetListCursor
+	Limit          int
 }
 
 type NPCMindsetListRow struct {
@@ -107,14 +110,18 @@ func (q *NPCMindsetHandler) List(ctx context.Context, filter NPCMindsetFilter, f
 	if nameErr != nil {
 		invalid = append(invalid, nameErr)
 	}
-	if filter.Statuses != nil && len(filter.Statuses) == 0 {
-		invalid = append(invalid, &input.Required{Field: "filter.statuses"})
+	if filter.Availabilities != nil && len(filter.Availabilities) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.availabilities"})
+	}
+	if filter.Publications != nil && len(filter.Publications) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.publications"})
 	}
 	if len(invalid) > 0 {
 		return pagination.Connection[NPCMindset]{}, invalid
 	}
 	rows, err := q.listNPCMindsets(ctx, ListNPCMindsetsCondition{
-		NameContains: nameContains, Statuses: filter.Statuses, After: page.After, Limit: page.FetchLimit(),
+		NameContains: nameContains, Availabilities: filter.Availabilities, Publications: filter.Publications,
+		After: page.After, Limit: page.FetchLimit(),
 	})
 	if err != nil {
 		return pagination.Connection[NPCMindset]{}, err

@@ -26,10 +26,10 @@ func TestDecideRegister_MakesAnEmptyDraftWithTheName(t *testing.T) {
 	require.Equal(t, []domain.Tag{
 		presetdeck.SpecTag(f.id),
 		presetdeck.LifecycleTag(f.id),
+		presetdeck.AvailabilityTag(f.id),
 		presetdeck.NameTag(presetdecktest.Name(t, "火のデッキ")),
 		presetdeck.NameOwnerTag(f.id),
 	}, events[0].WriteTags())
-	require.Equal(t, presetdeck.StatusDraft, f.status(t, events...))
 	require.Empty(t, f.cards(t, events...))
 }
 

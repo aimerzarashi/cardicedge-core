@@ -134,8 +134,8 @@ func (r *mutationResolver) DeleteStarterSet(ctx context.Context, input model.Del
 		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
 	case errors.Is(err, command.ErrStarterSetDeleted):
 		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
-	case errors.Is(err, command.ErrStarterSetNotDraft):
-		return &model.StarterSetNotDraftError{Message: "starter set is not draft"}, nil
+	case errors.Is(err, command.ErrStarterSetAlreadyPublished):
+		return &model.StarterSetAlreadyPublishedError{Message: "starter set already published"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -144,47 +144,27 @@ func (r *mutationResolver) DeleteStarterSet(ctx context.Context, input model.Del
 	return &model.DeleteStarterSetSuccess{ID: input.ID}, nil
 }
 
-// PublishStarterSet is the resolver for the publishStarterSet field.
-func (r *mutationResolver) PublishStarterSet(ctx context.Context, input model.PublishStarterSetInput) (model.PublishStarterSetResult, error) {
+// ChangeStarterSetAvailability is the resolver for the changeStarterSetAvailability field.
+func (r *mutationResolver) ChangeStarterSetAvailability(ctx context.Context, input model.ChangeStarterSetAvailabilityInput) (model.ChangeStarterSetAvailabilityResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
-	published, err := r.starterSets.Publish(ctx, input.ID, input.Revision)
-	var limitReached *command.LimitReachedError
+	availability, err := toAvailability(input.Availability)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.starterSets.ChangeAvailability(ctx, input.ID, input.Revision, string(availability))
 	switch {
 	case errors.Is(err, command.ErrStarterSetNotFound):
 		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
 	case errors.Is(err, command.ErrStarterSetDeleted):
 		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
-	case errors.Is(err, command.ErrStarterSetLimitReached) && errors.As(err, &limitReached):
-		return &model.StarterSetLimitReachedError{Message: "published starter set limit reached", Max: limitReached.Max}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
 		return nil, err
 	}
-	return &model.PublishStarterSetSuccess{ID: published.ID, Revision: published.Revision}, nil
-}
-
-// RetireStarterSet is the resolver for the retireStarterSet field.
-func (r *mutationResolver) RetireStarterSet(ctx context.Context, input model.RetireStarterSetInput) (model.RetireStarterSetResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	retired, err := r.starterSets.Retire(ctx, input.ID, input.Revision)
-	switch {
-	case errors.Is(err, command.ErrStarterSetNotFound):
-		return &model.StarterSetNotFoundError{Message: "starter set not found"}, nil
-	case errors.Is(err, command.ErrStarterSetDeleted):
-		return &model.StarterSetDeletedError{Message: "starter set deleted"}, nil
-	case errors.Is(err, command.ErrInvalidStarterSetStatusTransition):
-		return &model.InvalidStarterSetStatusTransitionError{Message: "invalid starter set status transition"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RetireStarterSetSuccess{ID: retired.ID, Revision: retired.Revision}, nil
+	return &model.ChangeStarterSetAvailabilitySuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // StarterSets is the resolver for the starterSets field.
@@ -226,7 +206,7 @@ func (r *starterSetResolver) UnlockPresetDecks(ctx context.Context, obj *model.S
 	unlockPresetDecks := make([]*model.PresetDeck, 0, len(obj.UnlockPresetDeckIDs))
 	for _, id := range obj.UnlockPresetDeckIDs {
 		presetDeck, err := r.presetDecksReader.Get(ctx, id)
-		// 割り当てたデッキは公開中で、公開したデッキは消せないため、無いのは投影が遅れているときだけ。画面を止めずに飛ばす
+		// 無いのは、未公開のまま割り当てて削除したか、投影が遅れているとき（公開のときには断る）。画面を止めずに飛ばす
 		if errors.Is(err, query.ErrPresetDeckNotFound) {
 			continue
 		}

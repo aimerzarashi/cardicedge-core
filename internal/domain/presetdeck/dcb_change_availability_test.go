@@ -1,0 +1,56 @@
+package presetdeck_test
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
+)
+
+// 使用可否は公開したことが無くても変えられ、使用可否のタグだけを書く（公開・中身の画面を古くしない）
+func TestDecideChangeAvailability_SwitchesBothWays(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+
+	unavailable := f.changeAvailability(t, master.AvailabilityUnavailable, history...)
+	available := f.changeAvailability(t, master.AvailabilityAvailable, then(history, unavailable)...)
+
+	require.Equal(t, []domain.Event{&presetdeck.AvailabilityChangedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), PresetDeckID: f.id,
+		Availability: master.AvailabilityUnavailable, ChangedByOperatorID: f.operatorID,
+	}}, unavailable)
+	require.Equal(t, []domain.Event{&presetdeck.AvailabilityChangedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), PresetDeckID: f.id,
+		Availability: master.AvailabilityAvailable, ChangedByOperatorID: f.operatorID,
+	}}, available)
+	require.Equal(t, []domain.Tag{presetdeck.AvailabilityTag(f.id)}, unavailable[0].WriteTags())
+}
+
+func TestDecideChangeAvailability_EmitsNothingWhenUnchanged(t *testing.T) {
+	f := newFixture(t)
+
+	events := f.changeAvailability(t, master.AvailabilityAvailable, f.draft(t)...)
+
+	require.Empty(t, events)
+}
+
+func TestDecideChangeAvailability_RejectsUnregisteredAndDeleted(t *testing.T) {
+	tests := map[string]struct {
+		history func(f fixture, t *testing.T) []domain.Event
+		want    error
+	}{
+		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: presetdeck.ErrPresetDeckNotFound},
+		"deleted":      {history: fixture.deleted, want: presetdeck.ErrPresetDeckDeleted},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+
+			err := decideError(t, f.changeAvailabilityCommand(master.AvailabilityUnavailable), tt.history(f, t)...)
+
+			require.ErrorIs(t, err, tt.want)
+		})
+	}
+}

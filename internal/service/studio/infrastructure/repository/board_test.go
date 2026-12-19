@@ -43,14 +43,14 @@ func newBoardFixture(t *testing.T) boardFixture {
 	}
 }
 
-// 公開 ID だけの、マスを 2 つ置いた準備中の行（内部 ID で読み直さないもの）
+// 公開 ID だけの、マスを 2 つ置いた使用可・未公開の行（内部 ID で読み直さないもの）
 func (f boardFixture) board(sortName, name string) readmodel.Board {
 	id := uuid.New()
 	at := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
 	rules := readmodel.BoardDefaultRules{TargetMagic: 8000, RoundLimit: 30, DiceMin: 1, DiceMax: 6, BaseLandValue: 100}
 	counts := readmodel.BoardTileCounts{Land: 1, Base: 1, Fire: 1}
 	metadata := readmodel.BoardMetadata{
-		ID: id, Name: name, Status: readmodel.BoardStatusDraft, Revision: 3, Width: 2, Height: 1,
+		ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Revision: 3, Width: 2, Height: 1,
 		Tiles: []readmodel.BoardTile{
 			{X: 0, Y: 0, Kind: readmodel.BoardTileKindBase}, {X: 1, Y: 0, Kind: readmodel.BoardTileKindLand, Element: readmodel.BoardTileElementFire},
 		},
@@ -64,15 +64,15 @@ func (f boardFixture) board(sortName, name string) readmodel.Board {
 		RegisteredAt: at, UpdatedAt: at,
 	}
 	return readmodel.Board{
-		BoardID: id, SortName: sortName, Status: readmodel.BoardStatusDraft, Metadata: metadata,
+		BoardID: id, SortName: sortName, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Metadata: metadata,
 		RegisteredBy: f.registeredBy, UpdatedBy: f.registeredBy,
 	}
 }
 
-func (f boardFixture) put(t *testing.T, sortName, name string, status readmodel.BoardStatus) readmodel.Board {
+func (f boardFixture) put(t *testing.T, sortName, name string, publication readmodel.Publication) readmodel.Board {
 	t.Helper()
 	state := f.board(sortName, name)
-	state.Status, state.Metadata.Status = status, status
+	state.Publication, state.Metadata.Publication = publication, publication
 	require.NoError(t, f.writer.Upsert(f.ctx, state))
 	return state
 }
@@ -115,13 +115,13 @@ func TestBoardWriter_GetRejectsBoardNotProjected(t *testing.T) {
 
 func TestBoardReader_GetReturnsDisplayValues(t *testing.T) {
 	f := newBoardFixture(t)
-	state := f.put(t, "fire", "Ｆire", readmodel.BoardStatusPublished)
+	state := f.put(t, "fire", "Ｆire", readmodel.PublicationPublished)
 
 	got, err := f.reader.Get(f.ctx, state.BoardID)
 
 	require.NoError(t, err)
 	require.Equal(t, query.Board{
-		ID: state.BoardID, Name: "Ｆire", Status: readmodel.BoardStatusPublished, Width: 2, Height: 1,
+		ID: state.BoardID, Name: "Ｆire", Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationPublished, Width: 2, Height: 1,
 		Tiles: state.Metadata.Tiles, Connections: state.Metadata.Connections, Pairs: state.Metadata.Pairs,
 		DefaultRules: state.Metadata.DefaultRules, TileCounts: state.Metadata.TileCounts, PublishProblems: state.Metadata.PublishProblems,
 		Revision: 3, RegisteredAt: state.Metadata.RegisteredAt, UpdatedAt: state.Metadata.UpdatedAt,
@@ -132,7 +132,7 @@ func TestBoardReader_GetReturnsDisplayValues(t *testing.T) {
 // 消した行は読めない。もう一度消してもエラーにしない
 func TestBoardWriter_DeleteRemovesRow(t *testing.T) {
 	f := newBoardFixture(t)
-	state := f.put(t, "fire", "Fire", readmodel.BoardStatusDraft)
+	state := f.put(t, "fire", "Fire", readmodel.PublicationUnpublished)
 
 	require.NoError(t, f.writer.Delete(f.ctx, state))
 	require.NoError(t, f.writer.Delete(f.ctx, state))
@@ -143,9 +143,9 @@ func TestBoardWriter_DeleteRemovesRow(t *testing.T) {
 
 func TestBoardReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing.T) {
 	f := newBoardFixture(t)
-	f.put(t, "c", "C", readmodel.BoardStatusDraft)
-	second := f.put(t, "b", "B", readmodel.BoardStatusDraft)
-	f.put(t, "a", "A", readmodel.BoardStatusDraft)
+	f.put(t, "c", "C", readmodel.PublicationUnpublished)
+	second := f.put(t, "b", "B", readmodel.PublicationUnpublished)
+	f.put(t, "a", "A", readmodel.PublicationUnpublished)
 	after := query.BoardListCursor{SortName: second.SortName, BoardID: second.BoardID}
 
 	require.Equal(t, []string{"A", "B", "C"}, f.list(t, query.ListBoardsCondition{Limit: 10}))
@@ -153,14 +153,20 @@ func TestBoardReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing.T) {
 	require.Equal(t, []string{"C"}, f.list(t, query.ListBoardsCondition{After: &after, Limit: 10}))
 }
 
-func TestBoardReader_FiltersByStatusesAndNameContainsLiterally(t *testing.T) {
+func TestBoardReader_FiltersByPublicationsAndAvailabilitiesAndNameContainsLiterally(t *testing.T) {
 	f := newBoardFixture(t)
-	f.put(t, "50%off", "50%off", readmodel.BoardStatusDraft)
-	f.put(t, "50xoff", "50xoff", readmodel.BoardStatusPublished)
-	f.put(t, "a_b", "a_b", readmodel.BoardStatusRetired)
+	f.put(t, "50%off", "50%off", readmodel.PublicationUnpublished)
+	f.put(t, "50xoff", "50xoff", readmodel.PublicationPublished)
+	f.put(t, "a_b", "a_b", readmodel.PublicationChanged)
 
 	require.Equal(t, []string{"50xoff", "a_b"}, f.list(t, query.ListBoardsCondition{
-		Statuses: []readmodel.BoardStatus{readmodel.BoardStatusPublished, readmodel.BoardStatusRetired}, Limit: 10,
+		Publications: []readmodel.Publication{readmodel.PublicationPublished, readmodel.PublicationChanged}, Limit: 10,
+	}))
+	unavailable := f.board("unavailable", "unavailable")
+	unavailable.Availability, unavailable.Metadata.Availability = readmodel.AvailabilityUnavailable, readmodel.AvailabilityUnavailable
+	require.NoError(t, f.writer.Upsert(f.ctx, unavailable))
+	require.Equal(t, []string{"unavailable"}, f.list(t, query.ListBoardsCondition{
+		Availabilities: []readmodel.Availability{readmodel.AvailabilityUnavailable}, Limit: 10,
 	}))
 	require.Equal(t, []string{"50%off"}, f.list(t, query.ListBoardsCondition{NameContains: "50%", Limit: 10}))
 }

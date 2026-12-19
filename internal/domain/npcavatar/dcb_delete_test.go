@@ -7,6 +7,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 )
@@ -50,19 +51,19 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 	require.Equal(t, int64(1), condition.Read[npcavatar.MindsetsSpecTag(f.id)])
 }
 
-// 公開したものはスターターセット等から使われうるため、準備中だけ消せる
-func TestDecideDelete_RejectsNotDraft(t *testing.T) {
+// 公開したことがあるものはスターターセット等から使われうるため、使用不可にしても消せない
+func TestDecideDelete_RejectsAfterPublished(t *testing.T) {
 	f := newFixture(t)
 	published := f.published(t)
 	tests := map[string][]domain.Event{
-		"published": published,
-		"retired":   then(published, f.retire(t, published...)),
+		"published":   published,
+		"unavailable": then(published, f.changeAvailability(t, master.AvailabilityUnavailable, published...)),
 	}
 	for name, history := range tests {
 		t.Run(name, func(t *testing.T) {
 			err := decideError(t, f.deleteCommand(), history...)
 
-			require.ErrorIs(t, err, npcavatar.ErrNotDraft)
+			require.ErrorIs(t, err, npcavatar.ErrAlreadyPublished)
 		})
 	}
 }

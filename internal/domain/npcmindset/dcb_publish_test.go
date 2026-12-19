@@ -1,23 +1,58 @@
 package npcmindset_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 )
 
-// 公開に満たす条件は無い
-func TestDecidePublish_PublishesTheDraft(t *testing.T) {
+// 公開した時点の姿をまるごと持ち、公開のタグだけを書く。中身が同じでも、公開するたびに出す
+func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 	f := newFixture(t)
+	history := f.publishable(t)
 
-	events := f.publish(t, f.draft(t)...)
+	first := f.publish(t, history...)
+	second := f.publish(t, then(history, first)...)
 
-	require.Equal(t, []domain.Event{&npcmindset.PublishedEvent{
-		EventMeta: domain.NewEventMeta(changedAt), NPCMindsetID: f.id, PublishedByOperatorID: f.operatorID,
-	}}, events)
-	require.Equal(t, []domain.Tag{npcmindset.LifecycleTag(f.id)}, events[0].WriteTags())
+	want := []domain.Event{f.snapshot(t, master.AvailabilityAvailable, aggressiveActionWeights(t), aggressiveCriterionWeights(t))}
+	require.Equal(t, want, first)
+	require.Equal(t, want, second)
+	require.Equal(t, []domain.Tag{npcmindset.PublicationTag(f.id)}, first[0].WriteTags())
+}
+
+// 公開に満たす条件は無いので、使用不可でも公開でき、使用不可であることを持つ
+func TestDecidePublish_PublishesUnavailableToo(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+	history = then(history, f.changeAvailability(t, master.AvailabilityUnavailable, history...))
+
+	events := f.publish(t, history...)
+
+	require.Equal(t, []domain.Event{
+		f.snapshot(t, master.AvailabilityUnavailable, npcmindset.DefaultActionWeights(), npcmindset.DefaultCriterionWeights()),
+	}, events)
+}
+
+// 公開のタグは書くが、画面の revision と比べない（公開で画面を古くしないため）。中身のタグは読んで比べる
+func TestPublishCommand_WritesThePublicationTagWithoutComparingIt(t *testing.T) {
+	f := newFixture(t)
+	history := f.published(t)
+	command := f.publishCommand()
+	loaded := load(command, history...)
+	events := decide(t, command, history...)
+
+	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
+
+	require.Equal(t, int64(1), condition.Write[npcmindset.PublicationTag(f.id)])
+	require.NotContains(t, condition.Read, npcmindset.PublicationTag(f.id))
+	require.Equal(t, int64(2), condition.Read[npcmindset.ActionWeightsSpecTag(f.id)])
+	require.Equal(t, int64(2), condition.Read[npcmindset.CriterionWeightsSpecTag(f.id)])
+	// 最後に中身を変えたイベントの位置。その後の公開は数えない
+	require.Equal(t, int64(len(history)-1), domain.LastPositionOf(command.RevisionTags(), loaded))
 }
 
 func TestDecidePublish_RejectsUnregisteredAndDeleted(t *testing.T) {

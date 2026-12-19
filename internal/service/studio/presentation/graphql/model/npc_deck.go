@@ -11,7 +11,8 @@ import (
 type NpcDeck struct {
 	ID           uuid.UUID
 	Name         string
-	Status       NpcDeckStatus
+	Availability Availability
+	Publication  Publication
 	TotalCount   int
 	Revision     int64
 	RegisteredAt time.Time

@@ -7,12 +7,15 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/pagination"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/command"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/presentation/graphql/model"
 )
 
 func fromQueryNPCMindset(npcMindset query.NPCMindset) (*model.NpcMindset, error) {
-	status, err := fromNPCMindsetStatus(npcMindset.Status)
+	availability, err := fromAvailability(npcMindset.Availability)
+	if err != nil {
+		return nil, err
+	}
+	publication, err := fromPublication(npcMindset.Publication)
 	if err != nil {
 		return nil, err
 	}
@@ -33,7 +36,7 @@ func fromQueryNPCMindset(npcMindset query.NPCMindset) (*model.NpcMindset, error)
 		criterionWeights = append(criterionWeights, &model.NpcMindsetCriterionWeight{Criterion: criterion, Weight: weight.Weight})
 	}
 	return &model.NpcMindset{
-		ID: npcMindset.ID, Name: npcMindset.Name, Status: status, Revision: npcMindset.Revision,
+		ID: npcMindset.ID, Name: npcMindset.Name, Availability: availability, Publication: publication, Revision: npcMindset.Revision,
 		RegisteredAt: npcMindset.RegisteredAt, UpdatedAt: npcMindset.UpdatedAt, ActionWeights: actionWeights, CriterionWeights: criterionWeights,
 	}, nil
 }
@@ -50,49 +53,19 @@ func toNPCMindsetConnection(connection pagination.Connection[query.NPCMindset]) 
 	return &model.NpcMindsetConnection{Edges: edges, PageInfo: toPageInfo(connection.PageInfo)}, nil
 }
 
-// statuses の null（絞り込まない）と空のリスト（入力の誤り）は、application 層が見分けるため区別して渡す
 func toNPCMindsetFilter(filter *model.NpcMindsetFilter) (query.NPCMindsetFilter, error) {
 	if filter == nil {
 		return query.NPCMindsetFilter{}, nil
 	}
-	var statuses []readmodel.NPCMindsetStatus
-	if filter.Statuses != nil {
-		statuses = make([]readmodel.NPCMindsetStatus, 0, len(filter.Statuses))
-		for _, status := range filter.Statuses {
-			converted, err := toNPCMindsetStatus(status)
-			if err != nil {
-				return query.NPCMindsetFilter{}, err
-			}
-			statuses = append(statuses, converted)
-		}
+	availabilities, err := toAvailabilities(filter.Availabilities)
+	if err != nil {
+		return query.NPCMindsetFilter{}, err
 	}
-	return query.NPCMindsetFilter{NameContains: filter.NameContains, Statuses: statuses}, nil
-}
-
-func toNPCMindsetStatus(status model.NpcMindsetStatus) (readmodel.NPCMindsetStatus, error) {
-	switch status {
-	case model.NpcMindsetStatusDraft:
-		return readmodel.NPCMindsetStatusDraft, nil
-	case model.NpcMindsetStatusPublished:
-		return readmodel.NPCMindsetStatusPublished, nil
-	case model.NpcMindsetStatusRetired:
-		return readmodel.NPCMindsetStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown npc mindset status: %q", status)
+	publications, err := toPublications(filter.Publications)
+	if err != nil {
+		return query.NPCMindsetFilter{}, err
 	}
-}
-
-func fromNPCMindsetStatus(status readmodel.NPCMindsetStatus) (model.NpcMindsetStatus, error) {
-	switch status {
-	case readmodel.NPCMindsetStatusDraft:
-		return model.NpcMindsetStatusDraft, nil
-	case readmodel.NPCMindsetStatusPublished:
-		return model.NpcMindsetStatusPublished, nil
-	case readmodel.NPCMindsetStatusRetired:
-		return model.NpcMindsetStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown npc mindset status: %q", status)
-	}
+	return query.NPCMindsetFilter{NameContains: filter.NameContains, Availabilities: availabilities, Publications: publications}, nil
 }
 
 func fromActionWeightInputs(weights []*model.NpcMindsetActionWeightInput) []command.ActionWeightInput {

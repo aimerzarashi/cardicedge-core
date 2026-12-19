@@ -6,6 +6,7 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -21,11 +22,11 @@ func (c SetUnlockBoardsCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(c.StarterSetID), UnlockBoardsSpecTag(c.StarterSetID)}
 }
 
-// 割り当てるボードのライフサイクルのタグ。読む理由は SetUnlockPresetDecksCommand と同じ
+// 割り当てるボードのライフサイクルと使用可否のタグ。読む理由は SetUnlockPresetDecksCommand と同じ
 func (c SetUnlockBoardsCommand) ReferenceTags() []domain.Tag {
-	tags := make([]domain.Tag, 0, len(c.BoardIDs))
+	tags := make([]domain.Tag, 0, 2*len(c.BoardIDs))
 	for _, boardID := range c.BoardIDs {
-		tags = append(tags, board.LifecycleTag(boardID))
+		tags = append(tags, board.LifecycleTag(boardID), board.AvailabilityTag(boardID))
 	}
 	return tags
 }
@@ -36,6 +37,8 @@ type SetUnlockBoardsState struct {
 	BoardIDs []board.ID
 	// 割り当てるボードのライフサイクルの状態（読むタグで読む）。登録していないボードは board.Unregistered
 	BoardLifecycles map[board.ID]board.Lifecycle
+	// 無い（登録していない・削除した）ものを除くのはライフサイクルの役目で、ここは使用可否だけを持つ
+	BoardAvailabilities map[board.ID]master.Availability
 }
 
 func (c SetUnlockBoardsCommand) Evolve(events []domain.RecordedEvent) (SetUnlockBoardsState, error) {
@@ -43,23 +46,34 @@ func (c SetUnlockBoardsCommand) Evolve(events []domain.RecordedEvent) (SetUnlock
 	if err != nil {
 		return SetUnlockBoardsState{}, err
 	}
-	assigned, assignedErr := evolveUnlockBoards(c.StarterSetID, events)
+	assigned, assignedErr := EvolveUnlockBoards(c.StarterSetID, events)
 	if assignedErr != nil {
 		return SetUnlockBoardsState{}, assignedErr
 	}
 	boardLifecycles := make(map[board.ID]board.Lifecycle, len(c.BoardIDs))
+	boardAvailabilities := make(map[board.ID]master.Availability, len(c.BoardIDs))
 	for _, boardID := range c.BoardIDs {
 		boardLifecycle, boardErr := board.EvolveLifecycle(boardID, events)
 		if boardErr != nil {
 			return SetUnlockBoardsState{}, boardErr
 		}
 		boardLifecycles[boardID] = boardLifecycle
+		boardAvailability, availabilityErr := board.EvolveAvailability(boardID, events)
+		if availabilityErr != nil {
+			return SetUnlockBoardsState{}, availabilityErr
+		}
+		boardAvailabilities[boardID] = boardAvailability
 	}
-	return SetUnlockBoardsState{Lifecycle: lifecycle, BoardIDs: assigned, BoardLifecycles: boardLifecycles}, nil
+	return SetUnlockBoardsState{
+		Lifecycle:           lifecycle,
+		BoardIDs:            assigned,
+		BoardLifecycles:     boardLifecycles,
+		BoardAvailabilities: boardAvailabilities,
+	}, nil
 }
 
-// 解放するボードのタグを持つイベントを順に当てる。持ち方は evolveUnlockPresetDecks と同じ
-func evolveUnlockBoards(starterSetID ID, events []domain.RecordedEvent) ([]board.ID, error) {
+// 解放するボードのタグを持つイベントを順に当てる。持ち方は EvolveUnlockPresetDecks と同じ
+func EvolveUnlockBoards(starterSetID ID, events []domain.RecordedEvent) ([]board.ID, error) {
 	var assigned []board.ID
 	tag := UnlockBoardsSpecTag(starterSetID)
 	for _, recorded := range events {
@@ -83,9 +97,9 @@ func evolveUnlockBoards(starterSetID ID, events []domain.RecordedEvent) ([]board
 	return assigned, nil
 }
 
-// 状態を見ない理由と出し方、新しく割り当てるものが公開中だけなのは SetUnlockPresetDecksCommand と同じ
+// 状態を見ない理由と出し方、新しく割り当てるものが使用可だけなのは SetUnlockPresetDecksCommand と同じ
 func (c SetUnlockBoardsCommand) Decide(state SetUnlockBoardsState, now time.Time) ([]domain.Event, error) {
-	if _, err := requireRegistered(state.Lifecycle); err != nil {
+	if err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
 	}
 	if duplicated(c.BoardIDs) {
@@ -123,11 +137,11 @@ func (c SetUnlockBoardsCommand) Decide(state SetUnlockBoardsState, now time.Time
 func (s SetUnlockBoardsState) unavailable(assigned []board.ID) *AssignmentUnavailableError[board.ID] {
 	var unavailable AssignmentUnavailableError[board.ID]
 	for _, boardID := range assigned {
-		registered, ok := s.BoardLifecycles[boardID].(board.Registered)
+		_, registered := s.BoardLifecycles[boardID].(board.Registered)
 		switch {
-		case !ok:
+		case !registered:
 			unavailable.NotFoundIDs = append(unavailable.NotFoundIDs, boardID)
-		case registered.Status != board.StatusPublished:
+		case s.BoardAvailabilities[boardID] != master.AvailabilityAvailable:
 			unavailable.UnavailableIDs = append(unavailable.UnavailableIDs, boardID)
 		}
 	}

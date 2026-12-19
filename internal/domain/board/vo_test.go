@@ -97,41 +97,32 @@ func TestSizeRange_ContainsAndClamp(t *testing.T) {
 	}
 }
 
-func TestStatus_Transitions(t *testing.T) {
+// レイアウトの理由の後に、大きさの範囲の理由を並べる。範囲は幅・高さのどちらが外れても理由になる
+func TestLayout_PublishProblemsAddsTheSizeRangeLast(t *testing.T) {
 	tests := map[string]struct {
-		from        board.Status
-		retire      bool
-		want        board.Status
-		wantChanged bool
-		wantErr     error
+		layout           board.Layout
+		minSize, maxSize int
+		want             []board.PublishProblem
 	}{
-		"publish_draft":     {from: board.StatusDraft, want: board.StatusPublished, wantChanged: true},
-		"publish_retired":   {from: board.StatusRetired, want: board.StatusPublished, wantChanged: true},
-		"publish_published": {from: board.StatusPublished, want: board.StatusPublished},
-		"retire_published":  {from: board.StatusPublished, retire: true, want: board.StatusRetired, wantChanged: true},
-		"retire_retired":    {from: board.StatusRetired, retire: true, want: board.StatusRetired},
-		"retire_draft":      {from: board.StatusDraft, retire: true, want: board.StatusDraft, wantErr: board.ErrInvalidStatusTransition},
+		"inside_range":     {layout: richLayout(t), minSize: 1, maxSize: 32},
+		"width_above_max":  {layout: richLayout(t), minSize: 1, maxSize: 3, want: []board.PublishProblem{{Kind: board.PublishProblemSizeOutOfRange}}},
+		"height_below_min": {layout: richLayout(t), minSize: 3, maxSize: 32, want: []board.PublishProblem{{Kind: board.PublishProblemSizeOutOfRange}}},
+		"after_layout_problems": {
+			layout: board.EmptyLayout(boardtest.Size(t, 4, 4)), minSize: 5, maxSize: 32,
+			want: []board.PublishProblem{
+				{Kind: board.PublishProblemBaseCount},
+				{Kind: board.PublishProblemNoCheckpoint},
+				{Kind: board.PublishProblemSizeOutOfRange},
+			},
+		},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			move := tt.from.Publish
-			if tt.retire {
-				move = tt.from.Retire
-			}
+			problems := tt.layout.PublishProblems(boardtest.SizeRange(t, tt.minSize, tt.maxSize))
 
-			status, changed, err := move()
-
-			require.ErrorIs(t, err, tt.wantErr)
-			require.Equal(t, tt.want, status)
-			require.Equal(t, tt.wantChanged, changed)
+			require.Equal(t, tt.want, problems)
 		})
 	}
-}
-
-func TestNewStatus_RejectsAnUnknownValue(t *testing.T) {
-	_, err := board.NewStatus("archived")
-
-	require.ErrorIs(t, err, board.ErrStatusUnknown)
 }
 
 func TestNewTileKind_AcceptsEveryKind(t *testing.T) {

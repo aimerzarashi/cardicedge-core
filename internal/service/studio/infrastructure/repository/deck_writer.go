@@ -134,7 +134,7 @@ func (w *DeckWriter[I]) Upsert(ctx context.Context, state readmodel.Deck) error 
 		return err
 	}
 	return w.table.upsert(ctx, exec, deckRow{
-		DeckID: state.DeckID.String(), SortName: state.SortName, Status: string(state.Status), TotalCount: state.TotalCount(), Metadata: raw,
+		DeckID: state.DeckID.String(), SortName: state.SortName, Availability: string(state.Availability), Publication: string(state.Publication), TotalCount: state.TotalCount(), Metadata: raw,
 	})
 }
 
@@ -153,7 +153,11 @@ func (w *DeckWriter[I]) deckFromRow(row deckRow) (readmodel.Deck, error) {
 	if err != nil {
 		return readmodel.Deck{}, err
 	}
-	status, err := readmodel.NewDeckStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return readmodel.Deck{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return readmodel.Deck{}, err
 	}
@@ -161,5 +165,5 @@ func (w *DeckWriter[I]) deckFromRow(row deckRow) (readmodel.Deck, error) {
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return readmodel.Deck{}, fmt.Errorf("%s.metadata of %s: %w", w.table.name, row.DeckID, err)
 	}
-	return readmodel.Deck{DeckID: deckID, SortName: row.SortName, Status: status, Metadata: metadata}, nil
+	return readmodel.Deck{DeckID: deckID, SortName: row.SortName, Availability: availability, Publication: publication, Metadata: metadata}, nil
 }

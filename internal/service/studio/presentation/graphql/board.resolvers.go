@@ -130,8 +130,8 @@ func (r *mutationResolver) DeleteBoard(ctx context.Context, input model.DeleteBo
 		return &model.BoardNotFoundError{Message: "board not found"}, nil
 	case errors.Is(err, command.ErrBoardDeleted):
 		return &model.BoardDeletedError{Message: "board deleted"}, nil
-	case errors.Is(err, command.ErrBoardNotDraft):
-		return &model.BoardNotDraftError{Message: "board is not draft"}, nil
+	case errors.Is(err, command.ErrBoardAlreadyPublished):
+		return &model.BoardAlreadyPublishedError{Message: "board already published"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -140,12 +140,16 @@ func (r *mutationResolver) DeleteBoard(ctx context.Context, input model.DeleteBo
 	return &model.DeleteBoardSuccess{ID: input.ID}, nil
 }
 
-// PublishBoard is the resolver for the publishBoard field.
-func (r *mutationResolver) PublishBoard(ctx context.Context, input model.PublishBoardInput) (model.PublishBoardResult, error) {
+// ChangeBoardAvailability is the resolver for the changeBoardAvailability field.
+func (r *mutationResolver) ChangeBoardAvailability(ctx context.Context, input model.ChangeBoardAvailabilityInput) (model.ChangeBoardAvailabilityResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
-	published, err := r.boards.Publish(ctx, input.ID, input.Revision)
+	availability, err := toAvailability(input.Availability)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.boards.ChangeAvailability(ctx, input.ID, input.Revision, string(availability))
 	switch {
 	case errors.Is(err, command.ErrBoardNotFound):
 		return &model.BoardNotFoundError{Message: "board not found"}, nil
@@ -156,28 +160,7 @@ func (r *mutationResolver) PublishBoard(ctx context.Context, input model.Publish
 	case err != nil:
 		return nil, err
 	}
-	return &model.PublishBoardSuccess{ID: published.ID, Revision: published.Revision}, nil
-}
-
-// RetireBoard is the resolver for the retireBoard field.
-func (r *mutationResolver) RetireBoard(ctx context.Context, input model.RetireBoardInput) (model.RetireBoardResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	retired, err := r.boards.Retire(ctx, input.ID, input.Revision)
-	switch {
-	case errors.Is(err, command.ErrBoardNotFound):
-		return &model.BoardNotFoundError{Message: "board not found"}, nil
-	case errors.Is(err, command.ErrBoardDeleted):
-		return &model.BoardDeletedError{Message: "board deleted"}, nil
-	case errors.Is(err, command.ErrInvalidBoardStatusTransition):
-		return &model.InvalidBoardStatusTransitionError{Message: "invalid board status transition"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RetireBoardSuccess{ID: retired.ID, Revision: retired.Revision}, nil
+	return &model.ChangeBoardAvailabilitySuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // Boards is the resolver for the boards field.

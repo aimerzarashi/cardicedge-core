@@ -47,12 +47,13 @@ func TestDeckHandler_PassesNormalizedConditionToReader(t *testing.T) {
 			after := query.DeckListCursor{SortName: "fire", DeckID: uuid.New()}
 			encoded, err := pagination.EncodeCursor(after)
 			require.NoError(t, err)
-			statuses := []readmodel.DeckStatus{readmodel.DeckStatusPublished}
+			availabilities := []readmodel.Availability{readmodel.AvailabilityAvailable}
+			publications := []readmodel.Publication{readmodel.PublicationChanged}
 
-			_, listErr := list(t.Context(), reader.list, query.DeckFilter{NameContains: ptr("  Ｆi "), Statuses: statuses}, ptr(10), &encoded)
+			_, listErr := list(t.Context(), reader.list, query.DeckFilter{NameContains: ptr("  Ｆi "), Availabilities: availabilities, Publications: publications}, ptr(10), &encoded)
 
 			require.NoError(t, listErr)
-			require.Equal(t, query.ListDecksCondition{NameContains: "fi", Statuses: statuses, After: &after, Limit: 11}, reader.condition)
+			require.Equal(t, query.ListDecksCondition{NameContains: "fi", Availabilities: availabilities, Publications: publications, After: &after, Limit: 11}, reader.condition)
 		})
 	}
 }
@@ -82,20 +83,32 @@ func TestDeckHandler_RejectsInvalidInput(t *testing.T) {
 			want: []input.Error{&input.TooLong{Field: "filter.nameContains", Max: 50}},
 		},
 		{
-			name: "empty_statuses",
+			name: "empty_availabilities",
 			filter: func() query.DeckFilter {
-				return query.DeckFilter{Statuses: []readmodel.DeckStatus{}}
+				return query.DeckFilter{Availabilities: []readmodel.Availability{}}
 			},
-			want: []input.Error{&input.Required{Field: "filter.statuses"}},
+			want: []input.Error{&input.Required{Field: "filter.availabilities"}},
+		},
+		{
+			name: "empty_publications",
+			filter: func() query.DeckFilter {
+				return query.DeckFilter{Publications: []readmodel.Publication{}}
+			},
+			want: []input.Error{&input.Required{Field: "filter.publications"}},
 		},
 		{
 			name: "all_at_once",
 			filter: func() query.DeckFilter {
-				return query.DeckFilter{NameContains: ptr(""), Statuses: []readmodel.DeckStatus{}}
+				return query.DeckFilter{
+					NameContains:   ptr(""),
+					Availabilities: []readmodel.Availability{},
+					Publications:   []readmodel.Publication{},
+				}
 			},
 			first: ptr(0),
 			want: []input.Error{
-				&input.OutOfRange{Field: "first", Min: 1, Max: 100}, &input.Required{Field: "filter.nameContains"}, &input.Required{Field: "filter.statuses"},
+				&input.OutOfRange{Field: "first", Min: 1, Max: 100}, &input.Required{Field: "filter.nameContains"},
+				&input.Required{Field: "filter.availabilities"}, &input.Required{Field: "filter.publications"},
 			},
 		},
 	}
@@ -141,7 +154,7 @@ func TestDeckHandler_ReturnsDecksWithCursorsAndNextPage(t *testing.T) {
 
 func deckRow(name string) query.DeckListRow {
 	id := uuid.New()
-	deck := query.Deck{ID: id, Name: name, Status: readmodel.DeckStatusDraft}
+	deck := query.Deck{ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished}
 	cursor := query.DeckListCursor{SortName: strings.ToLower(name), DeckID: id}
 	return query.DeckListRow{Deck: deck, Cursor: cursor}
 }

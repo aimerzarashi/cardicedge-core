@@ -13,7 +13,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/tests/testhelper"
 )
 
-const boardFields = `id name status width height revision registeredAt updatedAt
+const boardFields = `id name availability publication width height revision registeredAt updatedAt
 	sizeRange { min max }
 	defaultRules { targetMagic startingMagic lapBonus checkpointBonus roundLimit diceMin diceMax baseLandValue lapBonusPerTerritory }
 	tileCounts { land base checkpoint fire earth water wind neutral multi warp bridge sanctuary shrine prophecyShop cardShop }
@@ -89,17 +89,10 @@ const deleteBoardMutation = `mutation ($input: DeleteBoardInput!) {
 	}
 }`
 
-const publishBoardMutation = `mutation ($input: PublishBoardInput!) {
-	publishBoard(input: $input) {
+const changeBoardAvailabilityMutation = `mutation ($input: ChangeBoardAvailabilityInput!) {
+	changeBoardAvailability(input: $input) {
 		__typename
-		... on PublishBoardSuccess { id revision }
-	}
-}`
-
-const retireBoardMutation = `mutation ($input: RetireBoardInput!) {
-	retireBoard(input: $input) {
-		__typename
-		... on RetireBoardSuccess { id revision }
+		... on ChangeBoardAvailabilitySuccess { id revision }
 	}
 }`
 
@@ -133,14 +126,9 @@ func changeBoardDefaultRules(t *testing.T, token string, board map[string]any, r
 	return boardOperation(t, token, changeBoardDefaultRulesMutation, "changeBoardDefaultRules", boardInput(board, rules))
 }
 
-func publishBoard(t *testing.T, token string, board map[string]any) map[string]any {
+func changeBoardAvailability(t *testing.T, token string, board map[string]any, availability string) map[string]any {
 	t.Helper()
-	return boardOperation(t, token, publishBoardMutation, "publishBoard", boardInput(board, nil))
-}
-
-func retireBoard(t *testing.T, token string, board map[string]any) map[string]any {
-	t.Helper()
-	return boardOperation(t, token, retireBoardMutation, "retireBoard", boardInput(board, nil))
+	return boardOperation(t, token, changeBoardAvailabilityMutation, "changeBoardAvailability", boardInput(board, map[string]any{"availability": availability}))
 }
 
 func deleteBoard(t *testing.T, token string, board map[string]any) map[string]any {
@@ -197,6 +185,14 @@ func changePublishableLayout(t *testing.T, token string, board map[string]any) m
 		[]map[string]any{boardConnection(0, 0, 1, 0), boardConnection(1, 0, 2, 0)})
 }
 
+// 公開した、公開の条件を満たすボード。投影されるまで待つ
+func publishedBoard(t *testing.T, token, name string) map[string]any {
+	t.Helper()
+	published := requirePublished(t, token, "BOARD", changePublishableLayout(t, token, registerBoard(t, token, name)))
+	waitBoard(t, token, published["id"], published["revision"])
+	return published
+}
+
 // 投影されるまで待ち、revision が操作の結果の revision になった詳細を返す
 func waitBoard(t *testing.T, token string, id, revision any) map[string]any {
 	t.Helper()
@@ -213,7 +209,7 @@ func waitBoard(t *testing.T, token string, id, revision any) map[string]any {
 }
 
 // 幅・高さに選べる範囲は、レイアウトを変えるときに core が確かめる「デフォルト」の studio_rule の範囲（既定は 1〜32）
-func TestRegisterBoard_ListsDraftBoardOfDefaultSize(t *testing.T) {
+func TestRegisterBoard_ListsUnpublishedBoardOfDefaultSize(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
@@ -231,7 +227,8 @@ func TestRegisterBoard_ListsDraftBoardOfDefaultSize(t *testing.T) {
 	node := edgeNodes(connection)[0]
 	require.Equal(t, registered["id"], node["id"])
 	require.Equal(t, "草原-"+id, node["name"])
-	require.Equal(t, "DRAFT", node["status"])
+	require.Equal(t, "AVAILABLE", node["availability"])
+	require.Equal(t, "UNPUBLISHED", node["publication"])
 	require.EqualValues(t, 8, node["width"])
 	require.EqualValues(t, 8, node["height"])
 	require.Equal(t, map[string]any{"min": float64(1), "max": float64(32)}, node["sizeRange"])
@@ -246,24 +243,25 @@ func TestRegisterBoard_ListsDraftBoardOfDefaultSize(t *testing.T) {
 	require.Equal(t, node, detail)
 }
 
-func TestBoards_FiltersByStatusAndRejectsEmptyStatuses(t *testing.T) {
+func TestBoards_FiltersByPublicationAndAvailability(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
-	draft := registerBoard(t, token, "下書き-"+id)
-	ready := registerBoard(t, token, "完成-"+id)
-	published := publishBoard(t, token, ready)
-	require.Equal(t, "PublishBoardSuccess", published["__typename"])
-	waitBoard(t, token, published["id"], published["revision"])
-	waitBoard(t, token, draft["id"], draft["revision"])
+	registered := registerBoard(t, token, "名前-"+id)
+	waitBoard(t, token, registered["id"], registered["revision"])
 
-	filtered := client.Data(t, token, boardsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "statuses": []string{"PUBLISHED"}}}, "boards")
-	empty := client.Data(t, token, boardsListQuery, map[string]any{"filter": map[string]any{"statuses": []string{}}}, "boards")
+	unpublished := client.Data(t, token, boardsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "publications": []any{"UNPUBLISHED"}, "availabilities": []any{"AVAILABLE"}}}, "boards")
+	published := client.Data(t, token, boardsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "publications": []any{"PUBLISHED", "CHANGED"}}}, "boards")
+	unavailable := client.Data(t, token, boardsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "availabilities": []any{"UNAVAILABLE"}}}, "boards")
+	empty := client.Data(t, token, boardsListQuery, map[string]any{"filter": map[string]any{"availabilities": []any{}, "publications": []any{}}}, "boards")
 
-	edges := filtered["edges"].([]any)
-	require.Len(t, edges, 1)
-	require.Equal(t, ready["id"], edges[0].(map[string]any)["node"].(map[string]any)["id"])
-	require.Equal(t, "ValidationErrors", empty["__typename"])
+	require.Len(t, unpublished["edges"], 1)
+	require.Empty(t, published["edges"])
+	require.Empty(t, unavailable["edges"])
+	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{
+		map[string]any{"__typename": "FieldRequired", "field": "filter.availabilities"},
+		map[string]any{"__typename": "FieldRequired", "field": "filter.publications"},
+	}}, empty)
 }
 
 func TestChangeBoardLayout_ShowsWholeLayoutAndReplacesIt(t *testing.T) {
@@ -438,17 +436,22 @@ func position(x, y int) map[string]any {
 	return map[string]any{"x": float64(x), "y": float64(y)}
 }
 
-// 公開はレイアウトを見ない（core#226 の決定 E）。条件を満たさないボードも公開でき、理由は詳細の publishProblems にそのまま残る
-func TestPublishBoard_DoesNotCheckTheLayout(t *testing.T) {
+// 使用可なら、詳細の publishProblems と同じ理由で断る。使用不可なら確かめずに公開でき、理由は詳細に残る
+func TestPublishBoard_RefusesUnmetLayoutOnlyWhenAvailable(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
-	board := registerBoard(t, token, "草原-"+testhelper.UniqueID(t))
+	board := registerBoard(t, token, "空-"+testhelper.UniqueID(t))
 
-	published := publishBoard(t, token, board)
+	refused := publishMaster(t, token, "BOARD", board)
+	unavailable := changeBoardAvailability(t, token, board, "UNAVAILABLE")
+	published := requirePublished(t, token, "BOARD", unavailable)
 
-	require.Equal(t, "PublishBoardSuccess", published["__typename"])
+	require.Equal(t, map[string]any{"__typename": "MasterPublishRefused", "problems": []any{
+		map[string]any{"__typename": "BaseCountProblem", "positions": []any{}},
+		map[string]any{"__typename": "NoCheckpointProblem"},
+	}}, refused)
 	detail := waitBoard(t, token, published["id"], published["revision"])
-	require.Equal(t, "PUBLISHED", detail["status"])
+	require.Equal(t, "PUBLISHED", detail["publication"])
 	require.Equal(t, []any{problemBaseCount(), problemNoCheckpoint()}, detail["publishProblems"])
 }
 
@@ -474,69 +477,71 @@ func TestBoard_ShowsPublishProblemsPerReasonAndEmptyWhenLayoutMeetsConditions(t 
 	require.Empty(t, publishableDetail["publishProblems"])
 }
 
-// 同じ状態への操作は変わらず、revision も進まない
-func TestPublishBoard_PublishesRetiresAndPublishesAgain(t *testing.T) {
+// 公開は中身が同じでも何度でもでき、使用可否の同じ値への変更は revision を進めない
+func TestPublishBoard_CanBeRepeatedAndShowsChangedUntilRepublished(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
-	board := registerBoard(t, token, "草原-"+testhelper.UniqueID(t))
-	draftRetire := retireBoard(t, token, board)
-	require.Equal(t, "InvalidBoardStatusTransitionError", draftRetire["__typename"])
+	published := publishedBoard(t, token, "公開-"+testhelper.UniqueID(t))
 
-	published := publishBoard(t, token, board)
-	again := publishBoard(t, token, ref(published))
-	retired := retireBoard(t, token, ref(published))
-	sameRetired := retireBoard(t, token, ref(retired))
-	republished := publishBoard(t, token, ref(retired))
+	again := requirePublished(t, token, "BOARD", published)
+	againDetail := waitBoard(t, token, published["id"], again["revision"])
+	unavailable := changeBoardAvailability(t, token, again, "UNAVAILABLE")
+	same := changeBoardAvailability(t, token, ref(unavailable), "UNAVAILABLE")
+	unavailableDetail := waitBoard(t, token, published["id"], unavailable["revision"])
+	republished := requirePublished(t, token, "BOARD", unavailable)
+	republishedDetail := waitBoard(t, token, published["id"], republished["revision"])
 
-	require.Equal(t, "PublishBoardSuccess", published["__typename"])
-	require.Equal(t, published, again)
-	require.Equal(t, "RetireBoardSuccess", retired["__typename"])
-	require.NotEqual(t, published["revision"], retired["revision"])
-	require.Equal(t, retired, sameRetired)
-	require.Equal(t, "PublishBoardSuccess", republished["__typename"])
-	require.Equal(t, "PUBLISHED", waitBoard(t, token, board["id"], republished["revision"])["status"])
+	require.NotEqual(t, published["revision"], again["revision"])
+	require.Equal(t, "PUBLISHED", againDetail["publication"])
+	require.Equal(t, "ChangeBoardAvailabilitySuccess", unavailable["__typename"])
+	require.Equal(t, unavailable, same)
+	require.Equal(t, "UNAVAILABLE", unavailableDetail["availability"])
+	require.Equal(t, "CHANGED", unavailableDetail["publication"])
+	require.Equal(t, "UNAVAILABLE", republishedDetail["availability"])
+	require.Equal(t, "PUBLISHED", republishedDetail["publication"])
 }
 
-// 名前は状態によらず、すべてのボードの中で一意。削除すると使えるようになる
-func TestBoardName_IsUniqueAmongAllBoardsRegardlessOfStatus(t *testing.T) {
+// 名前は公開・使用可否によらず、すべてのボードの中で一意。削除すると使えるようになる
+func TestBoardName_IsUniqueAmongAllBoardsRegardlessOfStates(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
-	published := ref(publishBoard(t, token, registerBoard(t, token, "公開-"+id)))
-	draft := registerBoard(t, token, "準備中-"+id)
+	published := publishedBoard(t, token, "公開-"+id)
+	unpublished := registerBoard(t, token, "未公開-"+id)
 
 	sameAsPublished := boardOperation(t, token, registerBoardMutation, "registerBoard", map[string]any{"name": " 公開-" + id})
-	renameToPublished := renameBoard(t, token, draft, "公開-"+id)
-	retired := retireBoard(t, token, published)
-	sameAsRetired := boardOperation(t, token, registerBoardMutation, "registerBoard", map[string]any{"name": "公開-" + id})
-	deleted := deleteBoard(t, token, draft)
-	reused := boardOperation(t, token, registerBoardMutation, "registerBoard", map[string]any{"name": "準備中-" + id})
+	renameToPublished := renameBoard(t, token, unpublished, "公開-"+id)
+	unavailable := changeBoardAvailability(t, token, published, "UNAVAILABLE")
+	sameAsUnavailable := boardOperation(t, token, registerBoardMutation, "registerBoard", map[string]any{"name": "公開-" + id})
+	deleted := deleteBoard(t, token, unpublished)
+	reused := boardOperation(t, token, registerBoardMutation, "registerBoard", map[string]any{"name": "未公開-" + id})
 
 	require.Equal(t, "BoardNameAlreadyInUseError", sameAsPublished["__typename"])
 	require.Equal(t, "BoardNameAlreadyInUseError", renameToPublished["__typename"])
-	require.Equal(t, "RetireBoardSuccess", retired["__typename"])
-	require.Equal(t, "BoardNameAlreadyInUseError", sameAsRetired["__typename"])
+	require.Equal(t, "ChangeBoardAvailabilitySuccess", unavailable["__typename"])
+	require.Equal(t, "BoardNameAlreadyInUseError", sameAsUnavailable["__typename"])
 	require.Equal(t, "DeleteBoardSuccess", deleted["__typename"])
 	require.Equal(t, "RegisterBoardSuccess", reused["__typename"])
 }
 
-// 名前・レイアウト・既定のルールは状態によらず変えられる（core#226 の決定 D）
-func TestBoardEditing_IsAllowedInAnyStatus(t *testing.T) {
+// 名前・レイアウト・既定のルールは公開した後も使用不可でも変えられ、公開したものは変更ありになる
+func TestBoardEditing_IsAllowedWhenPublishedOrUnavailable(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
-	published := ref(publishBoard(t, token, registerBoard(t, token, "公開-"+id)))
-	retired := ref(retireBoard(t, token, ref(publishBoard(t, token, registerBoard(t, token, "使用不可-"+id)))))
+	published := publishedBoard(t, token, "公開-"+id)
+	unavailable := ref(changeBoardAvailability(t, token, registerBoard(t, token, "使用不可-"+id), "UNAVAILABLE"))
 	tests := []struct {
 		name  string
 		board map[string]any
+		want  string
 	}{
-		{name: "published", board: published},
-		{name: "retired", board: retired},
+		{name: "published", board: published, want: "CHANGED"},
+		{name: "unavailable", board: unavailable, want: "UNPUBLISHED"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			renamed := renameBoard(t, token, tt.board, "別名-"+tt.name+"-"+id)
+			renamed := renameBoard(t, token, tt.board, "別名-"+tt.name[:3]+"-"+id)
 			require.Equal(t, "RenameBoardSuccess", renamed["__typename"])
 			layout := changePublishableLayout(t, token, ref(renamed))
 			require.Equal(t, "ChangeBoardLayoutSuccess", layout["__typename"])
@@ -545,37 +550,29 @@ func TestBoardEditing_IsAllowedInAnyStatus(t *testing.T) {
 
 			require.Equal(t, "ChangeBoardDefaultRulesSuccess", rules["__typename"])
 			detail := waitBoard(t, token, tt.board["id"], rules["revision"])
-			require.Equal(t, "別名-"+tt.name+"-"+id, detail["name"])
+			require.Equal(t, "別名-"+tt.name[:3]+"-"+id, detail["name"])
+			require.Equal(t, tt.want, detail["publication"])
 			require.Len(t, detail["tiles"], 3)
 			require.EqualValues(t, 5000, detail["defaultRules"].(map[string]any)["targetMagic"])
 		})
 	}
 }
 
-// 消せるのは準備中だけ（公開したものはスターターセット等から使われうるため）
-func TestDeleteBoard_IsRejectedUnlessDraft(t *testing.T) {
+// 公開したことがあるものは、使用不可にしても消せない（スターターセットから使われうるため）
+func TestDeleteBoard_IsRejectedOncePublished(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
-	id := testhelper.UniqueID(t)
-	published := ref(publishBoard(t, token, registerBoard(t, token, "公開-"+id)))
-	retired := ref(retireBoard(t, token, ref(publishBoard(t, token, registerBoard(t, token, "使用不可-"+id)))))
-	tests := []struct {
-		name  string
-		board map[string]any
-	}{
-		{name: "published", board: published},
-		{name: "retired", board: retired},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := deleteBoard(t, token, tt.board)
+	published := publishedBoard(t, token, "公開-"+testhelper.UniqueID(t))
 
-			require.Equal(t, "BoardNotDraftError", result["__typename"])
-		})
-	}
+	whenPublished := deleteBoard(t, token, published)
+	unavailable := changeBoardAvailability(t, token, published, "UNAVAILABLE")
+	whenUnavailable := deleteBoard(t, token, ref(unavailable))
+
+	require.Equal(t, "BoardAlreadyPublishedError", whenPublished["__typename"])
+	require.Equal(t, "BoardAlreadyPublishedError", whenUnavailable["__typename"])
 }
 
-// 比べるのは操作が読む境界だけ。名前・レイアウト・既定のルール・状態のそれぞれの変更は、同じ境界の操作と削除の revision を古くする
+// 比べるのは操作の revision のタグだけ。変更は、同じものを変える操作と、すべてを読む削除の revision を古くする
 func TestBoardMutations_ReturnRevisionConflictWhenBoardChangedAfterRevision(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
@@ -586,8 +583,8 @@ func TestBoardMutations_ReturnRevisionConflictWhenBoardChangedAfterRevision(t *t
 	require.Equal(t, "ChangeBoardLayoutSuccess", changePublishableLayout(t, token, layoutChanged)["__typename"])
 	rulesChanged := registerBoard(t, token, "ルール-"+id)
 	require.Equal(t, "ChangeBoardDefaultRulesSuccess", changeBoardDefaultRules(t, token, rulesChanged, defaultRulesInput(5000, 0, 200, 50, 12, 2, 8, 150, 40))["__typename"])
-	statusChanged := registerBoard(t, token, "状態-"+id)
-	require.Equal(t, "PublishBoardSuccess", publishBoard(t, token, statusChanged)["__typename"])
+	availabilityChanged := registerBoard(t, token, "使用可否-"+id)
+	require.Equal(t, "ChangeBoardAvailabilitySuccess", changeBoardAvailability(t, token, availabilityChanged, "UNAVAILABLE")["__typename"])
 	layout := map[string]any{"width": 1, "height": 1, "tiles": []any{}, "connections": []any{}, "pairs": []any{}}
 	tests := []struct {
 		name     string
@@ -602,10 +599,8 @@ func TestBoardMutations_ReturnRevisionConflictWhenBoardChangedAfterRevision(t *t
 		{name: "delete_after_layout", stale: layoutChanged, mutation: deleteBoardMutation, field: "deleteBoard"},
 		{name: "change_default_rules_after_rules", stale: rulesChanged, mutation: changeBoardDefaultRulesMutation, field: "changeBoardDefaultRules", extra: defaultRulesInput(6000, 0, 200, 50, 12, 2, 8, 150, 40)},
 		{name: "delete_after_rules", stale: rulesChanged, mutation: deleteBoardMutation, field: "deleteBoard"},
-		{name: "publish_after_status", stale: statusChanged, mutation: publishBoardMutation, field: "publishBoard"},
-		{name: "retire_after_status", stale: statusChanged, mutation: retireBoardMutation, field: "retireBoard"},
-		{name: "change_layout_after_status", stale: statusChanged, mutation: changeBoardLayoutMutation, field: "changeBoardLayout", extra: layout},
-		{name: "change_default_rules_after_status", stale: statusChanged, mutation: changeBoardDefaultRulesMutation, field: "changeBoardDefaultRules", extra: defaultRulesInput(6000, 0, 200, 50, 12, 2, 8, 150, 40)},
+		{name: "change_availability_after_availability", stale: availabilityChanged, mutation: changeBoardAvailabilityMutation, field: "changeBoardAvailability", extra: map[string]any{"availability": "AVAILABLE"}},
+		{name: "delete_after_availability", stale: availabilityChanged, mutation: deleteBoardMutation, field: "deleteBoard"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -616,7 +611,7 @@ func TestBoardMutations_ReturnRevisionConflictWhenBoardChangedAfterRevision(t *t
 	}
 }
 
-// 名前・レイアウト・既定のルール・状態は別の境界なので、互いの変更で revision を古くしない
+// 名前・レイアウト・既定のルール・使用可否は別の境界なので、互いの変更で revision を古くしない
 func TestBoardMutations_DifferentBoundariesDoNotConflict(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
@@ -626,15 +621,15 @@ func TestBoardMutations_DifferentBoundariesDoNotConflict(t *testing.T) {
 	renamed := renameBoard(t, token, board, "砂漠-"+id)
 	layout := changePublishableLayout(t, token, board)
 	rules := changeBoardDefaultRules(t, token, board, defaultRulesInput(5000, 0, 200, 50, 12, 2, 8, 150, 40))
-	published := publishBoard(t, token, board)
+	availability := changeBoardAvailability(t, token, board, "UNAVAILABLE")
 
 	require.Equal(t, "RenameBoardSuccess", renamed["__typename"])
 	require.Equal(t, "ChangeBoardLayoutSuccess", layout["__typename"])
 	require.Equal(t, "ChangeBoardDefaultRulesSuccess", rules["__typename"])
-	require.Equal(t, "PublishBoardSuccess", published["__typename"])
+	require.Equal(t, "ChangeBoardAvailabilitySuccess", availability["__typename"])
 }
 
-func TestDeleteBoard_RemovesDraftBoardAndFreesName(t *testing.T) {
+func TestDeleteBoard_RemovesUnpublishedBoardAndFreesName(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	name := "草原-" + testhelper.UniqueID(t)
@@ -677,10 +672,8 @@ func TestBoardOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testing.T)
 			variables: map[string]any{"input": rules}, want: "BoardNotFoundError"},
 		{name: "delete_unknown", token: operators.Token(t), operation: deleteBoardMutation, field: "deleteBoard",
 			variables: map[string]any{"input": unknown}, want: "BoardNotFoundError"},
-		{name: "publish_unknown", token: operators.Token(t), operation: publishBoardMutation, field: "publishBoard",
-			variables: map[string]any{"input": unknown}, want: "BoardNotFoundError"},
-		{name: "retire_unknown", token: operators.Token(t), operation: retireBoardMutation, field: "retireBoard",
-			variables: map[string]any{"input": unknown}, want: "BoardNotFoundError"},
+		{name: "change_availability_unknown", token: operators.Token(t), operation: changeBoardAvailabilityMutation, field: "changeBoardAvailability",
+			variables: map[string]any{"input": boardInput(unknown, map[string]any{"availability": "AVAILABLE"})}, want: "BoardNotFoundError"},
 		{name: "list_by_not_operator", token: notOperator, operation: boardsListQuery, field: "boards",
 			variables: map[string]any{}, want: "ForbiddenError"},
 		{name: "detail_by_not_operator", token: notOperator, operation: boardQuery, field: "board",
@@ -695,10 +688,8 @@ func TestBoardOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testing.T)
 			variables: map[string]any{"input": rules}, want: "ForbiddenError"},
 		{name: "delete_by_not_operator", token: notOperator, operation: deleteBoardMutation, field: "deleteBoard",
 			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
-		{name: "publish_by_not_operator", token: notOperator, operation: publishBoardMutation, field: "publishBoard",
-			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
-		{name: "retire_by_not_operator", token: notOperator, operation: retireBoardMutation, field: "retireBoard",
-			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
+		{name: "change_availability_by_not_operator", token: notOperator, operation: changeBoardAvailabilityMutation, field: "changeBoardAvailability",
+			variables: map[string]any{"input": boardInput(unknown, map[string]any{"availability": "AVAILABLE"})}, want: "ForbiddenError"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -914,8 +905,8 @@ func TestBoardMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
 	require.Equal(t, "DeleteBoardSuccess", deleteBoard(t, token, board)["__typename"])
 
 	renamed := renameBoard(t, token, board, "砂漠-"+id)
-	published := publishBoard(t, token, board)
+	published := publishMaster(t, token, "BOARD", board)
 
 	require.Equal(t, "BoardDeletedError", renamed["__typename"])
-	require.Equal(t, "BoardDeletedError", published["__typename"])
+	require.Equal(t, "MasterNotFoundError", published["__typename"])
 }

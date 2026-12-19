@@ -30,35 +30,16 @@ func NewCardType(value int16) (CardType, error) {
 	return cardType, nil
 }
 
-// cards.status の値。domain の card.Status を使わないのは、read model の型を presentation 層に見せるため、ドメインの型への依存を持ち込まないように
-type CardStatus string
-
-const (
-	CardStatusDraft     CardStatus = "draft"
-	CardStatusPublished CardStatus = "published"
-	CardStatusRetired   CardStatus = "retired"
-)
-
-// DB の cards.status など、外から来た値を状態にする
-func NewCardStatus(value string) (CardStatus, error) {
-	status := CardStatus(value)
-	switch status {
-	case CardStatusDraft, CardStatusPublished, CardStatusRetired:
-		return status, nil
-	default:
-		return "", fmt.Errorf("readmodel: unknown card status: %q", value)
-	}
-}
-
-// cards の 1 行。個別の列（CardType・Status・SortName）は並べ替え・絞り込み用、Metadata は表示用。
+// cards の 1 行。個別の列（CardType・Availability・Publication・SortName）は並べ替え・絞り込み用、Metadata は表示用。
 // 種類は列だけに持つ（並べ替えに必ず要り、読み出しで毎回取るため。表示用にも持つと、同じ事実が 2 か所になる）。
-// 状態は絞り込みに使う列と、表示に使う metadata の両方に持つ
+// 使用可否と公開の状態は絞り込みに使う列と、表示に使う metadata の両方に持つ
 type Card struct {
-	CardID   uuid.UUID
-	CardType CardType
-	Status   CardStatus
-	SortName string
-	Metadata CardMetadata
+	CardID       uuid.UUID
+	CardType     CardType
+	Availability Availability
+	Publication  Publication
+	SortName     string
+	Metadata     CardMetadata
 	// イベントはオペレーターを内部 ID で持つため、内部 ID で持ち、書くときに公開 ID に引き直す
 	RegisteredBy operator.ID
 	UpdatedBy    operator.ID
@@ -66,9 +47,10 @@ type Card struct {
 
 // 日時はイベントの発生時刻から作る（DB の現在時刻は使わない）
 type CardMetadata struct {
-	ID     uuid.UUID  `json:"id"`
-	Name   string     `json:"name"`
-	Status CardStatus `json:"status"`
+	ID           uuid.UUID    `json:"id"`
+	Name         string       `json:"name"`
+	Availability Availability `json:"availability"`
+	Publication  Publication  `json:"publication"`
 	// 3 種類に共通の性能。game には make publish-master がこの JSON をそのまま写し、デッキ・手札の表示と、対戦を始めるときの
 	// 性能の写しの元になる（studio と game の約束。core#112）。希少度は domain の card.Rarity の値（normal・strange・rare・extra）
 	Cost   int    `json:"cost"`
@@ -303,10 +285,14 @@ func (state Card) Evolve(position int64, event domain.Event) Card {
 		state.SortName = domain.NormalizeName(e.Name.String())
 		state.Metadata.Name = e.Name.String()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
-	case *card.PublishedEvent:
-		state = state.changeStatus(CardStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *card.RetiredEvent:
-		state = state.changeStatus(CardStatusRetired, position, occurredAt, e.RetiredByOperatorID)
+	case *card.CreaturePublishedEvent:
+		state = state.published(position, occurredAt, e.PublishedByOperatorID)
+	case *card.ItemPublishedEvent:
+		state = state.published(position, occurredAt, e.PublishedByOperatorID)
+	case *card.SpellPublishedEvent:
+		state = state.published(position, occurredAt, e.PublishedByOperatorID)
+	case *card.AvailabilityChangedEvent:
+		state = state.availabilityChanged(Availability(e.Availability), position, occurredAt, e.ChangedByOperatorID)
 	case *card.CostChangedEvent:
 		state.Metadata.Cost = e.Cost.Int()
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
@@ -357,12 +343,14 @@ func registeredCard(
 	position int64, occurredAt time.Time, by operator.ID,
 ) Card {
 	return Card{
-		CardID:   publicID,
-		CardType: cardType,
-		Status:   CardStatusDraft,
-		SortName: domain.NormalizeName(name),
+		CardID:       publicID,
+		CardType:     cardType,
+		Availability: AvailabilityAvailable,
+		Publication:  PublicationUnpublished,
+		SortName:     domain.NormalizeName(name),
 		Metadata: CardMetadata{
-			ID: publicID, Name: name, Status: CardStatusDraft, Cost: cost.Int(), Rarity: rarity.String(),
+			ID: publicID, Name: name, Availability: AvailabilityAvailable, Publication: PublicationUnpublished,
+			Cost: cost.Int(), Rarity: rarity.String(),
 			Revision: position, RegisteredAt: occurredAt, UpdatedAt: occurredAt,
 		},
 		RegisteredBy: by,
@@ -370,14 +358,24 @@ func registeredCard(
 	}
 }
 
-func (state Card) changeStatus(status CardStatus, position int64, occurredAt time.Time, by operator.ID) Card {
-	state.Status = status
-	state.Metadata.Status = status
+func (state Card) availabilityChanged(availability Availability, position int64, occurredAt time.Time, by operator.ID) Card {
+	state.Availability = availability
+	state.Metadata.Availability = availability
 	return state.changed(position, occurredAt, by)
 }
 
-// 変えた操作の位置・日時・人を残す（状態・性能の変更で共通）
+// 公開も revision を進める（画面は、操作が返した revision まで投影が追いつくのを待つため）
+func (state Card) published(position int64, occurredAt time.Time, by operator.ID) Card {
+	state = state.changed(position, occurredAt, by)
+	state.Publication = PublicationPublished
+	state.Metadata.Publication = PublicationPublished
+	return state
+}
+
+// 変えた操作の位置・日時・人を残す
 func (state Card) changed(position int64, occurredAt time.Time, by operator.ID) Card {
+	state.Publication = state.Publication.afterChange()
+	state.Metadata.Publication = state.Publication
 	state.Metadata.Revision = position
 	state.Metadata.UpdatedAt = occurredAt
 	state.UpdatedBy = by

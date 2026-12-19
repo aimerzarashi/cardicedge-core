@@ -1,17 +1,19 @@
 # スターターセット（新しいプレイヤーに解放するものを指すマスタ。1 セット 1 集約。core#92）。解放するプリセットデッキと解放するボードを
 # 公開 ID で指し、中身の写しは配布を始めるときに game が取る（セットを変えても、配り終えたプレイヤーには影響しない）。
-# 項目は「セットがプレイヤーに何をするか」で名付ける（unlockPresetDecks・unlockBoards・unlockNpcAvatars）。名前と中身はどの状態でも変えられ、
-# 削除は準備中だけ（状態をほかの項目と依存させない。core#227）。公開中にできるのは同時に 1 つだけ（入れ替えは今のセットを使用不可にしてから）
+# 項目は「セットがプレイヤーに何をするか」で名付ける（unlockPresetDecks・unlockBoards・unlockNpcAvatars）。名前と中身は使用可否と公開の状態によらず変えられ、
+# 削除は未公開のものだけ（core#227・core#231）
 
 "スターターセット"
 type StarterSet {
   "公開用の ID"
   id: UUID!
-  "名前（登録・変更したときの表記。前後の空白は除く。状態によらず、すべてのスターターセットの中で一意）"
+  "名前（登録・変更したときの表記。前後の空白は除く。すべてのスターターセットの中で一意）"
   name: String!
-  "状態（準備中・公開中・使用不可）"
-  status: StarterSetStatus!
-  "解放するプリセットデッキ（割り当てた順。0 件でもよく、公開に条件は無い。使用不可にしたデッキも、外すまで含まれる）"
+  "使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）"
+  availability: Availability!
+  "公開の状態（未公開・公開済み・変更あり）"
+  publication: Publication!
+  "解放するプリセットデッキ（割り当てた順。0 件でもよいが、使用可で公開するには 1 件以上要る。使用不可にしたデッキも、外すまで含まれる）"
   unlockPresetDecks: [PresetDeck!]!
   "解放するボード（割り当てた順。0 件でもよい。使用不可にしたボードも、外すまで含まれる）"
   unlockBoards: [Board!]!
@@ -25,22 +27,7 @@ type StarterSet {
   updatedAt: DateTime!
 }
 
-# 準備中から使用不可へ直接は移れず、公開中から準備中へも戻れない。公開中にもう一度公開する・使用不可にもう一度使用不可にするのは、
-# 変わらない操作として成功する（ボードと同じ）
-"""
-スターターセットの状態。公開するかしないかだけを表し、名前と中身はどの状態でも変えられる。公開中にできるのは同時に 1 つだけ。
-公開に中身の条件は無い（配れるかは、game が配布を始めるときに確かめる）。使用不可は新しいプレイヤーに解放しない
-"""
-enum StarterSetStatus {
-  "準備中（登録したときの状態）"
-  DRAFT
-  "公開中"
-  PUBLISHED
-  "使用不可"
-  RETIRED
-}
-
-"名前が、ほかのスターターセットですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
+"名前が、ほかのスターターセットですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
 type StarterSetNameAlreadyInUseError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
@@ -58,32 +45,20 @@ type StarterSetDeletedError {
   message: String!
 }
 
-"準備中のスターターセットを使用不可にしようとした（準備中から移れるのは公開中だけ）"
-type InvalidStarterSetStatusTransitionError {
+"公開したことのあるスターターセットを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）"
+type StarterSetAlreadyPublishedError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
-}
-
-"準備中でないスターターセットを削除しようとした（準備中のものだけ消せる）"
-type StarterSetNotDraftError {
-  "開発者向けの説明（画面にそのまま出す文言ではない）"
-  message: String!
-}
-
-"公開中のスターターセットの数が上限（1 つ）に達している（今の公開中のセットを使用不可にすると公開できる）"
-type StarterSetLimitReachedError {
-  "開発者向けの説明（画面にそのまま出す文言ではない）"
-  message: String!
-  "公開中のスターターセットの数の上限（画面が文言に出す）"
-  max: Int!
 }
 
 "スターターセットの一覧の絞り込み"
 input StarterSetFilter {
   "名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）"
   nameContains: String
-  "状態（指定が無ければすべて。空のリストは入力の誤り）"
-  statuses: [StarterSetStatus!]
+  "使用可否（指定が無ければすべて。空のリストは入力の誤り）"
+  availabilities: [Availability!]
+  "公開の状態（指定が無ければすべて。空のリストは入力の誤り）"
+  publications: [Publication!]
 }
 
 "スターターセットの一覧の 1 件と、その位置"
@@ -132,7 +107,7 @@ input RegisterStarterSetInput {
 }
 
 # 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
-"スターターセットを登録した（準備中。解放するプリセットデッキ・解放するボード・解放する NPC のアバターは登録の後に指定する）"
+"スターターセットを登録した（使用可・未公開。解放するプリセットデッキ・解放するボード・解放する NPC のアバターは登録の後に指定する）"
 type RegisterStarterSetSuccess {
   "登録したスターターセットの公開用の ID"
   id: UUID!
@@ -177,7 +152,7 @@ input SetStarterSetUnlockPresetDecksInput {
   id: UUID!
   "画面が見ていたスターターセットの revision"
   revision: BigInt!
-  "解放するプリセットデッキの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは公開中のものだけ）"
+  "解放するプリセットデッキの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じデッキは 2 回入れられない。新しく入れるデッキは使用可のものだけ）"
   unlockPresetDeckIds: [UUID!]!
 }
 
@@ -192,7 +167,7 @@ type SetStarterSetUnlockPresetDecksSuccess {
 """
 スターターセットの解放するプリセットデッキの指定の結果。
 入力の誤りは ValidationErrors（項目名は unlockPresetDeckIds.<番号>。同じデッキの 2 つ目以降は重複、無い・削除した・プリセットデッキでないものは存在しない、
-新しく入れる公開中でないデッキは使えない）
+新しく入れる使用可でないデッキは使えない）
 """
 union SetStarterSetUnlockPresetDecksResult =
     SetStarterSetUnlockPresetDecksSuccess
@@ -208,7 +183,7 @@ input SetStarterSetUnlockBoardsInput {
   id: UUID!
   "画面が見ていたスターターセットの revision"
   revision: BigInt!
-  "解放するボードの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じボードは 2 回入れられない。新しく入れるボードは公開中のものだけ）"
+  "解放するボードの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じボードは 2 回入れられない。新しく入れるボードは使用可のものだけ）"
   unlockBoardIds: [UUID!]!
 }
 
@@ -223,7 +198,7 @@ type SetStarterSetUnlockBoardsSuccess {
 """
 スターターセットの解放するボードの指定の結果。
 入力の誤りは ValidationErrors（項目名は unlockBoardIds.<番号>。同じボードの 2 つ目以降は重複、無い・削除した・ボードでないものは存在しない、
-新しく入れる公開中でないボードは使えない）
+新しく入れる使用可でないボードは使えない）
 """
 union SetStarterSetUnlockBoardsResult =
     SetStarterSetUnlockBoardsSuccess
@@ -239,7 +214,7 @@ input SetStarterSetUnlockNpcAvatarsInput {
   id: UUID!
   "画面が見ていたスターターセットの revision"
   revision: BigInt!
-  "解放する NPC のアバターの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じアバターは 2 回入れられない。新しく入れるアバターは公開中のものだけ）"
+  "解放する NPC のアバターの公開用の ID（今の一覧をこの一覧に置き換える。今の一覧に無いものは後ろに足し、この一覧に無いものは外す。並べ替えだけでは変わらない。0 件でもよい。同じアバターは 2 回入れられない。新しく入れるアバターは使用可のものだけ）"
   unlockNpcAvatarIds: [UUID!]!
 }
 
@@ -254,7 +229,7 @@ type SetStarterSetUnlockNpcAvatarsSuccess {
 """
 スターターセットの解放する NPC のアバターの指定の結果。
 入力の誤りは ValidationErrors（項目名は unlockNpcAvatarIds.<番号>。同じアバターの 2 つ目以降は重複、無い・削除した・NPC のアバターでないものは存在しない、
-新しく入れる公開中でないアバターは使えない）
+新しく入れる使用可でないアバターは使えない）
 """
 union SetStarterSetUnlockNpcAvatarsResult =
     SetStarterSetUnlockNpcAvatarsSuccess
@@ -278,71 +253,43 @@ type DeleteStarterSetSuccess {
   id: UUID!
 }
 
-"スターターセットの削除の結果（準備中のものだけ消せる）"
+"スターターセットの削除の結果（未公開のものだけ消せる）"
 union DeleteStarterSetResult =
     DeleteStarterSetSuccess
   | StarterSetNotFoundError
   | StarterSetDeletedError
-  | StarterSetNotDraftError
+  | StarterSetAlreadyPublishedError
   | RevisionConflictError
   | ForbiddenError
 
-"スターターセットを公開する入力"
-input PublishStarterSetInput {
+"スターターセットの使用可否を変える入力"
+input ChangeStarterSetAvailabilityInput {
   "スターターセットの公開用の ID"
   id: UUID!
   "画面が見ていたスターターセットの revision"
   revision: BigInt!
+  "変えた後の使用可否"
+  availability: Availability!
 }
 
-"スターターセットを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
-type PublishStarterSetSuccess {
-  "公開したスターターセットの公開用の ID"
+"スターターセットの使用可否を変えた（同じ値なら何も変えず、revision も進まない）"
+type ChangeStarterSetAvailabilitySuccess {
+  "変えたスターターセットの公開用の ID"
   id: UUID!
-  "公開したスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  "変えたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
   revision: BigInt!
 }
 
-"""
-スターターセットの公開の結果（準備中・使用不可から公開中にできる）。
-公開するときは、ほかに公開中のスターターセットが無いこと（あれば StarterSetLimitReachedError）だけを確かめる。
-すでに公開中なら確かめない
-"""
-union PublishStarterSetResult =
-    PublishStarterSetSuccess
+"スターターセットの使用可否の変更の結果（どのマスタから参照されていても変えられる）"
+union ChangeStarterSetAvailabilityResult =
+    ChangeStarterSetAvailabilitySuccess
   | StarterSetNotFoundError
   | StarterSetDeletedError
-  | StarterSetLimitReachedError
-  | RevisionConflictError
-  | ForbiddenError
-
-"スターターセットを使用不可にする入力"
-input RetireStarterSetInput {
-  "スターターセットの公開用の ID"
-  id: UUID!
-  "画面が見ていたスターターセットの revision"
-  revision: BigInt!
-}
-
-"スターターセットを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）"
-type RetireStarterSetSuccess {
-  "使用不可にしたスターターセットの公開用の ID"
-  id: UUID!
-  "使用不可にしたスターターセットの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: BigInt!
-}
-
-"スターターセットの使用不可の結果"
-union RetireStarterSetResult =
-    RetireStarterSetSuccess
-  | StarterSetNotFoundError
-  | StarterSetDeletedError
-  | InvalidStarterSetStatusTransitionError
   | RevisionConflictError
   | ForbiddenError
 
 extend type Mutation {
-  "スターターセットを登録する（準備中。紐づいたオペレーターだけ）"
+  "スターターセットを登録する（使用可・未公開。紐づいたオペレーターだけ）"
   registerStarterSet(
     "登録するスターターセット"
     input: RegisterStarterSetInput!
@@ -367,19 +314,14 @@ extend type Mutation {
     "変える内容"
     input: SetStarterSetUnlockNpcAvatarsInput!
   ): SetStarterSetUnlockNpcAvatarsResult!
-  "スターターセットを削除する（準備中のものだけ。紐づいたオペレーターだけ）"
+  "スターターセットを削除する（未公開のものだけ。紐づいたオペレーターだけ）"
   deleteStarterSet(
     "削除するスターターセット"
     input: DeleteStarterSetInput!
   ): DeleteStarterSetResult!
-  "スターターセットを公開中にする（公開中は同時に 1 つだけ。紐づいたオペレーターだけ）"
-  publishStarterSet(
-    "公開するスターターセット"
-    input: PublishStarterSetInput!
-  ): PublishStarterSetResult!
-  "スターターセットを使用不可にする（紐づいたオペレーターだけ）"
-  retireStarterSet(
-    "使用不可にするスターターセット"
-    input: RetireStarterSetInput!
-  ): RetireStarterSetResult!
+  "スターターセットの使用可否を変える（紐づいたオペレーターだけ）"
+  changeStarterSetAvailability(
+    "変える内容"
+    input: ChangeStarterSetAvailabilityInput!
+  ): ChangeStarterSetAvailabilityResult!
 }

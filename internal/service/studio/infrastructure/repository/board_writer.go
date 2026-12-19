@@ -86,10 +86,10 @@ func (w *BoardWriter) Upsert(ctx context.Context, state readmodel.Board) error {
 	if err != nil {
 		return err
 	}
-	row := &models.Board{BoardID: state.BoardID.String(), SortName: state.SortName, Status: string(state.Status), Metadata: raw}
+	row := &models.Board{BoardID: state.BoardID.String(), SortName: state.SortName, Availability: string(state.Availability), Publication: string(state.Publication), Metadata: raw}
 	return row.Upsert(ctx, exec, true,
 		[]string{models.BoardColumns.BoardID},
-		boil.Whitelist(models.BoardColumns.SortName, models.BoardColumns.Status, models.BoardColumns.Metadata),
+		boil.Whitelist(models.BoardColumns.SortName, models.BoardColumns.Availability, models.BoardColumns.Publication, models.BoardColumns.Metadata),
 		boil.Infer(),
 	)
 }
@@ -112,7 +112,11 @@ func boardFromRow(row *models.Board) (readmodel.Board, error) {
 	if err != nil {
 		return readmodel.Board{}, err
 	}
-	status, err := readmodel.NewBoardStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return readmodel.Board{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return readmodel.Board{}, err
 	}
@@ -120,5 +124,5 @@ func boardFromRow(row *models.Board) (readmodel.Board, error) {
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return readmodel.Board{}, fmt.Errorf("boards.metadata of %s: %w", row.BoardID, err)
 	}
-	return readmodel.Board{BoardID: boardID, SortName: row.SortName, Status: status, Metadata: metadata}, nil
+	return readmodel.Board{BoardID: boardID, SortName: row.SortName, Availability: availability, Publication: publication, Metadata: metadata}, nil
 }

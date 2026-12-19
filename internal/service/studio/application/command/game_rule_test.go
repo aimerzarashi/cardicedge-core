@@ -343,7 +343,7 @@ func TestGameRuleHandler_GetDefaultReadsTheMatchSpecOfTheRuleNamedDefault(t *tes
 	db, _ := rdbtest.NewDatabase(t)
 	ctx := operatorContext(t, rdb.WithDB(t.Context(), db))
 	handler, store := newGameRuleHandler(t, ctx)
-	_, missingErr := handler.GetDefault(ctx)
+	_, _, missingErr := handler.GetDefault(ctx)
 	_, err := handler.RegisterInitial(ctx)
 	require.NoError(t, err)
 	values := defaultMatchSpecValues()
@@ -355,10 +355,11 @@ func TestGameRuleHandler_GetDefaultReadsTheMatchSpecOfTheRuleNamedDefault(t *tes
 	_, err = handler.ChangeMatchSpec(ctx, publicID, position, values)
 	require.NoError(t, err)
 
-	spec, err := handler.GetDefault(ctx)
+	defaultID, spec, err := handler.GetDefault(ctx)
 
 	require.ErrorIs(t, missingErr, command.ErrDefaultGameRuleNotFound)
 	require.NoError(t, err)
+	require.Equal(t, gameRuleID, defaultID)
 	require.Equal(t, 30, spec.TotalCardCount.Int())
 }
 

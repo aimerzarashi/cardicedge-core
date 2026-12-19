@@ -17,29 +17,29 @@ func TestNameTag_UsesNormalizedName(t *testing.T) {
 	require.Equal(t, half, full)
 }
 
-// 画面の revision と比べるタグは、性能の変更ならライフサイクルと性能、公開・使用不可ならライフサイクルだけ
-// （性能の変更は公開の位置で古くならず、公開も性能の変更で古くならない）
-func TestCommand_RevisionTagsSeparateLifecycleFromSpec(t *testing.T) {
+// 画面の revision と比べるタグは、性能の変更ならライフサイクルと性能、使用可否の変更ならライフサイクルと使用可否だけ
+// （互いの操作で、画面が見たカードを古くしない）。公開は、公開する中身のすべて
+func TestCommand_RevisionTagsSeparateAvailabilityFromSpec(t *testing.T) {
 	f := newFixture(t)
 
 	require.ElementsMatch(t, []domain.Tag{card.LifecycleTag(f.id), card.SpecTag(f.id)}, card.ChangeCostCommand{CardID: f.id}.RevisionTags())
-	require.Equal(t, []domain.Tag{card.LifecycleTag(f.id)}, card.PublishCommand{CardID: f.id}.RevisionTags())
-	require.Equal(t, []domain.Tag{card.LifecycleTag(f.id)}, card.RetireCommand{CardID: f.id}.RevisionTags())
+	require.ElementsMatch(t, []domain.Tag{card.LifecycleTag(f.id), card.AvailabilityTag(f.id)}, card.ChangeAvailabilityCommand{CardID: f.id}.RevisionTags())
+	require.ElementsMatch(t, []domain.Tag{
+		card.LifecycleTag(f.id), card.AvailabilityTag(f.id), card.NameOwnerTag(f.id), card.SpecTag(f.id),
+	}, card.PublishCommand{CardID: f.id}.RevisionTags())
 }
 
-// 性能の変更は公開の位置を進めず、公開は性能の変更の位置を進める（性能の変更はライフサイクルも読むため）
+// 公開は、どの画面の revision も古くしない。中身の変更は、公開の画面を古くする
 func TestCommand_LastPositionFollowsTheTagsItReads(t *testing.T) {
 	f := newFixture(t)
-	history := f.draft(t)
-	history = then(history, decide(t, card.ChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30)}, history...))
-	cost := card.ChangeCostCommand{CardID: f.id}
+	history := f.published(t)
+	cost := card.ChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30)}
 	publish := card.PublishCommand{CardID: f.id}
 
-	require.Equal(t, int64(2), domain.LastPositionOf(cost.RevisionTags(), load(cost, history...)))
+	require.Equal(t, int64(1), domain.LastPositionOf(cost.RevisionTags(), load(cost, history...)))
 	require.Equal(t, int64(1), domain.LastPositionOf(publish.RevisionTags(), load(publish, history...)))
 
-	history = then(history, f.publish(t, history...))
+	history = then(history, decide(t, cost, history...))
 
-	require.Equal(t, int64(3), domain.LastPositionOf(cost.RevisionTags(), load(cost, history...)))
 	require.Equal(t, int64(3), domain.LastPositionOf(publish.RevisionTags(), load(publish, history...)))
 }

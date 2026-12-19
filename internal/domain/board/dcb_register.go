@@ -9,7 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// 形は四角形、大きさは DefaultSize を Rules の範囲に収めた値、マスもつながりも無い準備中になる。名前も同じ 1 つの事実として載せる
+// 形は四角形、大きさは DefaultSize を Rules の範囲に収めた値、マスもつながりも無い状態になる。名前も同じ 1 つの事実として載せる
 // （名前も持つ登録のイベント 1 つ）。範囲は、ドメインが既定の値を読まず、コマンドを動かす側が
 // studio_rules を読んで渡す。ID は識別子を発行してから決まるので、登録は ID を発行した後にコマンドを作る
 type RegisterCommand struct {
@@ -20,11 +20,15 @@ type RegisterCommand struct {
 	RegisteredByOperatorID operator.ID
 }
 
-// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書くレイアウト・既定のルール・ライフサイクル・
+// 登録は画面の revision と比べないが、自分の entity のタグ（登録のイベントが書くレイアウト・既定のルール・ライフサイクル・使用可否・
 // 名前の持ち主）を revision のタグにそろえる
 func (c RegisterCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{
-		LifecycleTag(c.BoardID), LayoutSpecTag(c.BoardID), DefaultRulesSpecTag(c.BoardID), NameOwnerTag(c.BoardID),
+		LifecycleTag(c.BoardID),
+		AvailabilityTag(c.BoardID),
+		LayoutSpecTag(c.BoardID),
+		DefaultRulesSpecTag(c.BoardID),
+		NameOwnerTag(c.BoardID),
 	}
 }
 

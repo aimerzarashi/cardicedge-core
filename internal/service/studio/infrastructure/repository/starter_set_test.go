@@ -57,21 +57,21 @@ func newStarterSetFixture(t *testing.T) starterSetFixture {
 	}
 }
 
-// 公開 ID だけの準備中の行（内部 ID で読み直さないもの）。割り当ては空
+// 公開 ID だけの使用可・未公開の行（内部 ID で読み直さないもの）。割り当ては空
 func (f starterSetFixture) starterSet(sortName, name string) readmodel.StarterSet {
 	id := uuid.New()
 	at := time.Date(2026, 12, 13, 9, 0, 0, 0, time.UTC)
-	metadata := readmodel.StarterSetMetadata{ID: id, Name: name, Status: readmodel.StarterSetStatusDraft, Revision: 3, RegisteredAt: at, UpdatedAt: at}
+	metadata := readmodel.StarterSetMetadata{ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Revision: 3, RegisteredAt: at, UpdatedAt: at}
 	return readmodel.StarterSet{
-		StarterSetID: id, SortName: sortName, Status: readmodel.StarterSetStatusDraft, Metadata: metadata,
+		StarterSetID: id, SortName: sortName, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Metadata: metadata,
 		RegisteredBy: f.registeredBy, UpdatedBy: f.registeredBy,
 	}
 }
 
-func (f starterSetFixture) put(t *testing.T, sortName, name string, status readmodel.StarterSetStatus) readmodel.StarterSet {
+func (f starterSetFixture) put(t *testing.T, sortName, name string, publication readmodel.Publication) readmodel.StarterSet {
 	t.Helper()
 	state := f.starterSet(sortName, name)
-	state.Status, state.Metadata.Status = status, status
+	state.Publication, state.Metadata.Publication = publication, publication
 	require.NoError(t, f.writer.Upsert(f.ctx, state))
 	return state
 }
@@ -131,7 +131,7 @@ func TestStarterSetReader_GetReturnsAssignmentsInOrder(t *testing.T) {
 	secondDeck, secondDeckPublicID := issue(t, f.ctx, f.presetDecks)
 	boardID, boardPublicID := issue(t, f.ctx, f.boards)
 	state := f.starterSet("starter", "Ｓtarter")
-	state.Status, state.Metadata.Status = readmodel.StarterSetStatusPublished, readmodel.StarterSetStatusPublished
+	state.Publication, state.Metadata.Publication = readmodel.PublicationPublished, readmodel.PublicationPublished
 	state.PresetDeckIDs = []presetdeck.ID{secondDeck, firstDeck}
 	state.BoardIDs = []board.ID{boardID}
 	require.NoError(t, f.writer.Upsert(f.ctx, state))
@@ -140,7 +140,7 @@ func TestStarterSetReader_GetReturnsAssignmentsInOrder(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, query.StarterSet{
-		ID: state.StarterSetID, Name: "Ｓtarter", Status: readmodel.StarterSetStatusPublished,
+		ID: state.StarterSetID, Name: "Ｓtarter", Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationPublished,
 		UnlockPresetDecks: []uuid.UUID{secondDeckPublicID, firstDeckPublicID}, UnlockBoards: []uuid.UUID{boardPublicID}, UnlockNPCAvatars: []uuid.UUID{},
 		Revision: 3, RegisteredAt: state.Metadata.RegisteredAt, UpdatedAt: state.Metadata.UpdatedAt,
 		RegisteredBy: f.registeredByPublicID, UpdatedBy: f.registeredByPublicID,
@@ -151,11 +151,11 @@ func TestStarterSetReader_GetReturnsAssignmentsInOrder(t *testing.T) {
 func TestStarterSetReader_GetRejectsMissingAssignments(t *testing.T) {
 	f := newStarterSetFixture(t)
 	state := f.starterSet("starter", "Starter")
-	raw, err := json.Marshal(map[string]any{"id": state.StarterSetID, "name": "Starter", "status": "draft", "revision": 3})
+	raw, err := json.Marshal(map[string]any{"id": state.StarterSetID, "name": "Starter", "availability": "available", "publication": "unpublished", "revision": 3})
 	require.NoError(t, err)
 	exec, err := rdb.GetExecutor(f.ctx)
 	require.NoError(t, err)
-	row := &models.StarterSet{StarterSetID: state.StarterSetID.String(), SortName: "starter", Status: "draft", Metadata: raw}
+	row := &models.StarterSet{StarterSetID: state.StarterSetID.String(), SortName: "starter", Availability: "available", Publication: "unpublished", Metadata: raw}
 	require.NoError(t, row.Insert(f.ctx, exec, boil.Infer()))
 
 	_, getErr := f.reader.Get(f.ctx, state.StarterSetID)
@@ -166,7 +166,7 @@ func TestStarterSetReader_GetRejectsMissingAssignments(t *testing.T) {
 // 消した行は読めない。もう一度消してもエラーにしない
 func TestStarterSetWriter_DeleteRemovesRow(t *testing.T) {
 	f := newStarterSetFixture(t)
-	state := f.put(t, "starter", "Starter", readmodel.StarterSetStatusDraft)
+	state := f.put(t, "starter", "Starter", readmodel.PublicationUnpublished)
 
 	require.NoError(t, f.writer.Delete(f.ctx, state))
 	require.NoError(t, f.writer.Delete(f.ctx, state))
@@ -177,9 +177,9 @@ func TestStarterSetWriter_DeleteRemovesRow(t *testing.T) {
 
 func TestStarterSetReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing.T) {
 	f := newStarterSetFixture(t)
-	f.put(t, "c", "C", readmodel.StarterSetStatusDraft)
-	second := f.put(t, "b", "B", readmodel.StarterSetStatusDraft)
-	f.put(t, "a", "A", readmodel.StarterSetStatusDraft)
+	f.put(t, "c", "C", readmodel.PublicationUnpublished)
+	second := f.put(t, "b", "B", readmodel.PublicationUnpublished)
+	f.put(t, "a", "A", readmodel.PublicationUnpublished)
 	after := query.StarterSetListCursor{SortName: second.SortName, StarterSetID: second.StarterSetID}
 
 	require.Equal(t, []string{"A", "B", "C"}, f.list(t, query.ListStarterSetsCondition{Limit: 10}))
@@ -187,14 +187,20 @@ func TestStarterSetReader_ListsInSortNameOrderAndContinuesAfterCursor(t *testing
 	require.Equal(t, []string{"C"}, f.list(t, query.ListStarterSetsCondition{After: &after, Limit: 10}))
 }
 
-func TestStarterSetReader_FiltersByStatusesAndNameContainsLiterally(t *testing.T) {
+func TestStarterSetReader_FiltersByPublicationsAndAvailabilitiesAndNameContainsLiterally(t *testing.T) {
 	f := newStarterSetFixture(t)
-	f.put(t, "50%off", "50%off", readmodel.StarterSetStatusDraft)
-	f.put(t, "50xoff", "50xoff", readmodel.StarterSetStatusPublished)
-	f.put(t, "a_b", "a_b", readmodel.StarterSetStatusRetired)
+	f.put(t, "50%off", "50%off", readmodel.PublicationUnpublished)
+	f.put(t, "50xoff", "50xoff", readmodel.PublicationPublished)
+	f.put(t, "a_b", "a_b", readmodel.PublicationChanged)
 
 	require.Equal(t, []string{"50xoff", "a_b"}, f.list(t, query.ListStarterSetsCondition{
-		Statuses: []readmodel.StarterSetStatus{readmodel.StarterSetStatusPublished, readmodel.StarterSetStatusRetired}, Limit: 10,
+		Publications: []readmodel.Publication{readmodel.PublicationPublished, readmodel.PublicationChanged}, Limit: 10,
+	}))
+	unavailable := f.starterSet("unavailable", "unavailable")
+	unavailable.Availability, unavailable.Metadata.Availability = readmodel.AvailabilityUnavailable, readmodel.AvailabilityUnavailable
+	require.NoError(t, f.writer.Upsert(f.ctx, unavailable))
+	require.Equal(t, []string{"unavailable"}, f.list(t, query.ListStarterSetsCondition{
+		Availabilities: []readmodel.Availability{readmodel.AvailabilityUnavailable}, Limit: 10,
 	}))
 	require.Equal(t, []string{"50%off"}, f.list(t, query.ListStarterSetsCondition{NameContains: "50%", Limit: 10}))
 }

@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/matchaction"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
@@ -35,7 +36,8 @@ func TestNPCMindset_RegisteredMakesDraftRowWithTheNameAndDefaultWeights(t *testi
 
 	require.Equal(t, publicID, state.NPCMindsetID)
 	require.Equal(t, "balance", state.SortName)
-	require.Equal(t, readmodel.NPCMindsetStatusDraft, state.Status)
+	require.Equal(t, readmodel.AvailabilityAvailable, state.Availability)
+	require.Equal(t, readmodel.PublicationUnpublished, state.Publication)
 	require.Equal(t, by, state.RegisteredBy)
 	require.Equal(t, by, state.UpdatedBy)
 	require.Equal(t, "Ｂalance", state.Metadata.Name)
@@ -60,7 +62,8 @@ func TestNPCMindset_LaterEventsAdvanceRevision(t *testing.T) {
 	})
 	tests := map[string]struct {
 		event         domain.Event
-		status        readmodel.NPCMindsetStatus
+		availability  readmodel.Availability
+		publication   readmodel.Publication
 		name          string
 		payToll       int
 		ownTotalMagic int
@@ -70,35 +73,37 @@ func TestNPCMindset_LaterEventsAdvanceRevision(t *testing.T) {
 				EventMeta: domain.NewEventMeta(npcMindsetChangedAt), PreviousName: npcmindsettest.Name(t, "バランス"), Name: npcmindsettest.Name(t, "Ａggressive"),
 				NPCMindsetID: npcMindsetID, ChangedByOperatorID: by,
 			},
-			status: readmodel.NPCMindsetStatusDraft, name: "Ａggressive", payToll: 1, ownTotalMagic: 1,
+			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationUnpublished, name: "Ａggressive", payToll: 1, ownTotalMagic: 1,
 		},
 		"action_weights_changed": {
 			event: &npcmindset.ActionWeightsChangedEvent{
 				EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, ActionWeights: actionWeights, ChangedByOperatorID: by,
 			},
-			status: readmodel.NPCMindsetStatusDraft, name: "バランス", payToll: 0, ownTotalMagic: 1,
+			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationUnpublished, name: "バランス", payToll: 0, ownTotalMagic: 1,
 		},
 		"criterion_weights_changed": {
 			event: &npcmindset.CriterionWeightsChangedEvent{
 				EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, CriterionWeights: criterionWeights, ChangedByOperatorID: by,
 			},
-			status: readmodel.NPCMindsetStatusDraft, name: "バランス", payToll: 1, ownTotalMagic: 2,
+			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationUnpublished, name: "バランス", payToll: 1, ownTotalMagic: 2,
 		},
 		"published": {
-			event:  &npcmindset.PublishedEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, PublishedByOperatorID: by},
-			status: readmodel.NPCMindsetStatusPublished, name: "バランス", payToll: 1, ownTotalMagic: 1,
+			event:        &npcmindset.PublishedEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, PublishedByOperatorID: by},
+			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationPublished, name: "バランス", payToll: 1, ownTotalMagic: 1,
 		},
-		"retired": {
-			event:  &npcmindset.RetiredEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, RetiredByOperatorID: by},
-			status: readmodel.NPCMindsetStatusRetired, name: "バランス", payToll: 1, ownTotalMagic: 1,
+		"availability_changed": {
+			event:        &npcmindset.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(npcMindsetChangedAt), NPCMindsetID: npcMindsetID, Availability: master.AvailabilityUnavailable, ChangedByOperatorID: by},
+			availability: readmodel.AvailabilityUnavailable, publication: readmodel.PublicationUnpublished, name: "バランス", payToll: 1, ownTotalMagic: 1,
 		},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			state := registeredNPCMindset(t, npcMindsetID).Evolve(9, tt.event)
 
-			require.Equal(t, tt.status, state.Status)
-			require.Equal(t, tt.status, state.Metadata.Status)
+			require.Equal(t, tt.availability, state.Availability)
+			require.Equal(t, tt.publication, state.Publication)
+			require.Equal(t, tt.availability, state.Metadata.Availability)
+			require.Equal(t, tt.publication, state.Metadata.Publication)
 			require.Equal(t, tt.name, state.Metadata.Name)
 			require.Equal(t, domain.NormalizeName(tt.name), state.SortName)
 			require.Equal(t, tt.payToll, state.Metadata.ActionWeights[matchaction.ActionPayToll])

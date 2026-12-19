@@ -53,27 +53,42 @@ func TestDecideSetUnlockBoards_EmitsNothingWhenNothingChanges(t *testing.T) {
 	require.Empty(t, events)
 }
 
-func TestDecideSetUnlockBoards_RejectsNewBoardsNotPublished(t *testing.T) {
+// 新しく割り当てるものは使用可だけで、公開したことが無くても入れられる（解放するプリセットデッキと同じ）
+func TestDecideSetUnlockBoards_RejectsNewBoardsNotAvailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), registeredBoards(t, 1))
 	history = then(history, publishedBoards(t, 2, 4))
-	history = then(history, retiredBoards(t, 2))
+	history = then(history, unavailableBoards(t, 2))
+	history = then(history, registeredBoards(t, 5))
+	history = then(history, deletedBoards(t, 5))
 
-	err := decideError(t, f.setUnlockBoardsCommand(t, 4, 3, 2, 1), history...)
+	err := decideError(t, f.setUnlockBoardsCommand(t, 4, 3, 2, 1, 5), history...)
 
 	unavailable, ok := errors.AsType[*starterset.AssignmentUnavailableError[board.ID]](err)
 	require.True(t, ok)
 	require.ErrorIs(t, err, starterset.ErrAssignmentUnavailable)
-	require.Equal(t, boardIDs(t, 3), unavailable.NotFoundIDs)
-	require.Equal(t, boardIDs(t, 2, 1), unavailable.UnavailableIDs)
+	require.Equal(t, boardIDs(t, 3, 5), unavailable.NotFoundIDs)
+	require.Equal(t, boardIDs(t, 2), unavailable.UnavailableIDs)
+}
+
+func TestDecideSetUnlockBoards_AcceptsNewBoardsNeverPublished(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), registeredBoards(t, 1))
+
+	events := f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1), history...)
+
+	require.Equal(t, []domain.Event{&starterset.UnlockBoardsAssignedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, BoardIDs: boardIDs(t, 1),
+		AssignedByOperatorID: f.operatorID,
+	}}, events)
 }
 
 // 今の一覧のものは、使用不可になっていても残せる
-func TestDecideSetUnlockBoards_KeepsBoardsAlreadyAssignedAfterTheyAreRetired(t *testing.T) {
+func TestDecideSetUnlockBoards_KeepsBoardsAlreadyAssignedAfterTheyBecomeUnavailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedBoards(t, 1, 2))
 	history = then(history, f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1), history...))
-	history = then(history, retiredBoards(t, 1))
+	history = then(history, unavailableBoards(t, 1))
 
 	events := f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1, 2), history...)
 
@@ -102,18 +117,24 @@ func TestDecideSetUnlockBoards_RejectsUnregisteredAndDeleted(t *testing.T) {
 	}
 }
 
-// 割り当てるボードのライフサイクルのタグは読むだけ（理由は解放するプリセットデッキと同じ）
-func TestSetUnlockBoardsCommand_ReadsTheBoardLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+// 割り当てるボードのライフサイクルと使用可否のタグは読むだけ（理由は解放するプリセットデッキと同じ）
+func TestSetUnlockBoardsCommand_ReadsTheBoardLifecycleAndAvailabilityWithoutWritingOrComparingThem(t *testing.T) {
 	f := newFixture(t)
-	history := then(f.draft(t), publishedBoards(t, 1))
+	history := then(f.draft(t), registeredBoards(t, 1))
+	history = then(history, unavailableBoards(t, 1))
+	history = then(history, availableBoards(t, 1))
 	command := f.setUnlockBoardsCommand(t, 1)
 	loaded := load(command, history...)
 	events := decide(t, command, history...)
 
 	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
-	boardTag := board.LifecycleTag(boardtest.ID(t, 1))
-	require.Equal(t, domain.Versions{starterset.LifecycleTag(f.id): 1, boardTag: 2}, condition.Read)
-	require.NotContains(t, events[0].WriteTags(), boardTag)
+	boardID := boardtest.ID(t, 1)
+	require.Equal(t, domain.Versions{
+		starterset.LifecycleTag(f.id):  1,
+		board.LifecycleTag(boardID):    1,
+		board.AvailabilityTag(boardID): 3,
+	}, condition.Read)
+	require.NotContains(t, events[0].WriteTags(), board.LifecycleTag(boardID))
 	require.Equal(t, int64(1), domain.LastPositionOf(command.RevisionTags(), loaded))
 }

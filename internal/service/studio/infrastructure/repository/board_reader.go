@@ -39,17 +39,16 @@ func (r *BoardReader) List(ctx context.Context, condition query.ListBoardsCondit
 	if condition.After != nil {
 		where = append(where, fmt.Sprintf("(sort_name, board_id) > (%s, %s)", arg(condition.After.SortName), arg(condition.After.BoardID)))
 	}
-	if len(condition.Statuses) > 0 {
-		statuses := make([]string, len(condition.Statuses))
-		for i, status := range condition.Statuses {
-			statuses[i] = string(status)
-		}
-		where = append(where, fmt.Sprintf("status = ANY(%s)", arg(pq.Array(statuses))))
+	if len(condition.Availabilities) > 0 {
+		where = append(where, fmt.Sprintf("availability = ANY(%s)", arg(pq.Array(condition.Availabilities))))
+	}
+	if len(condition.Publications) > 0 {
+		where = append(where, fmt.Sprintf("publication = ANY(%s)", arg(pq.Array(condition.Publications))))
 	}
 	if condition.NameContains != "" {
 		where = append(where, fmt.Sprintf(`sort_name LIKE '%%' || %s || '%%' ESCAPE '\'`, arg(likeEscaper.Replace(condition.NameContains))))
 	}
-	statement := "SELECT board_id, sort_name, status, metadata FROM boards"
+	statement := "SELECT board_id, sort_name, availability, publication, metadata FROM boards"
 	if len(where) > 0 {
 		statement += " WHERE " + strings.Join(where, " AND ")
 	}
@@ -63,7 +62,7 @@ func (r *BoardReader) List(ctx context.Context, condition query.ListBoardsCondit
 	var result []query.BoardListRow
 	for rows.Next() {
 		var row models.Board
-		if err := rows.Scan(&row.BoardID, &row.SortName, &row.Status, &row.Metadata); err != nil {
+		if err := rows.Scan(&row.BoardID, &row.SortName, &row.Availability, &row.Publication, &row.Metadata); err != nil {
 			return nil, err
 		}
 		board, err := toBoard(&row)
@@ -92,18 +91,22 @@ func (r *BoardReader) Get(ctx context.Context, id uuid.UUID) (query.Board, error
 	return toBoard(row)
 }
 
-// 状態は列から読む（絞り込みに使う値と表示する値を同じにするため）
+// 使用可否と公開の状態は列から読む（絞り込みに使う値と表示する値を同じにするため）
 func toBoard(row *models.Board) (query.Board, error) {
 	var metadata readmodel.BoardMetadata
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
 		return query.Board{}, fmt.Errorf("boards.metadata of %s: %w", row.BoardID, err)
 	}
-	status, err := readmodel.NewBoardStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return query.Board{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return query.Board{}, err
 	}
 	return query.Board{
-		ID: metadata.ID, Name: metadata.Name, Status: status, Width: metadata.Width, Height: metadata.Height,
+		ID: metadata.ID, Name: metadata.Name, Availability: availability, Publication: publication, Width: metadata.Width, Height: metadata.Height,
 		Tiles: metadata.Tiles, Connections: metadata.Connections, Pairs: metadata.Pairs,
 		DefaultRules: metadata.DefaultRules, TileCounts: metadata.TileCounts, PublishProblems: metadata.PublishProblems,
 		Revision: metadata.Revision, RegisteredAt: metadata.RegisteredAt, UpdatedAt: metadata.UpdatedAt,

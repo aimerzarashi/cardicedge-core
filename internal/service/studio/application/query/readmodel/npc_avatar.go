@@ -1,7 +1,6 @@
 package readmodel
 
 import (
-	"fmt"
 	"slices"
 	"time"
 
@@ -14,32 +13,13 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// npc_avatars.status の値。domain の npcavatar.Status を使わない理由は CardStatus と同じ
-type NPCAvatarStatus string
-
-const (
-	NPCAvatarStatusDraft     NPCAvatarStatus = "draft"
-	NPCAvatarStatusPublished NPCAvatarStatus = "published"
-	NPCAvatarStatusRetired   NPCAvatarStatus = "retired"
-)
-
-// DB の status など、外から来た値を状態にする
-func NewNPCAvatarStatus(value string) (NPCAvatarStatus, error) {
-	status := NPCAvatarStatus(value)
-	switch status {
-	case NPCAvatarStatusDraft, NPCAvatarStatusPublished, NPCAvatarStatusRetired:
-		return status, nil
-	default:
-		return "", fmt.Errorf("readmodel: unknown npc avatar status: %q", value)
-	}
-}
-
-// npc_avatars の 1 行。個別の列（SortName・Status）は並べ替え・絞り込み用、Metadata は表示用
+// npc_avatars の 1 行。個別の列（SortName・Availability・Publication）は並べ替え・絞り込み用、Metadata は表示用
 type NPCAvatar struct {
-	NPCAvatarID uuid.UUID
-	SortName    string
-	Status      NPCAvatarStatus
-	Metadata    NPCAvatarMetadata
+	NPCAvatarID  uuid.UUID
+	SortName     string
+	Availability Availability
+	Publication  Publication
+	Metadata     NPCAvatarMetadata
 	// イベントはオペレーターを内部 ID で持つため、内部 ID で持ち、書くときに公開 ID に引き直す
 	RegisteredBy operator.ID
 	UpdatedBy    operator.ID
@@ -52,9 +32,10 @@ type NPCAvatar struct {
 
 // 日時はイベントの発生時刻から作る（DB の現在時刻は使わない）
 type NPCAvatarMetadata struct {
-	ID     uuid.UUID       `json:"id"`
-	Name   string          `json:"name"`
-	Status NPCAvatarStatus `json:"status"`
+	ID           uuid.UUID    `json:"id"`
+	Name         string       `json:"name"`
+	Availability Availability `json:"availability"`
+	Publication  Publication  `json:"publication"`
 	// 画面が変える操作に渡す値。NPC のアバターのタグか、その名前の名簿のイベントの最後の位置（domain_events.id）。
 	// コマンドは操作ごとに違うタグを読んで比べるので、どのイベントでも進める
 	Revision     int64     `json:"revision"`
@@ -91,9 +72,9 @@ func (state NPCAvatar) Evolve(position int64, event domain.Event) NPCAvatar {
 		state.NPCMindsetIDs = append(slices.Clone(state.NPCMindsetIDs), e.NPCMindsetIDs...)
 		state = state.changed(position, occurredAt, e.AssignedByOperatorID)
 	case *npcavatar.PublishedEvent:
-		state = state.changeStatus(NPCAvatarStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *npcavatar.RetiredEvent:
-		state = state.changeStatus(NPCAvatarStatusRetired, position, occurredAt, e.RetiredByOperatorID)
+		state = state.published(position, occurredAt, e.PublishedByOperatorID)
+	case *npcavatar.AvailabilityChangedEvent:
+		state = state.availabilityChanged(Availability(e.Availability), position, occurredAt, e.ChangedByOperatorID)
 	case *npcavatar.DeletedEvent:
 		state.Deleted = true
 	}
@@ -103,11 +84,13 @@ func (state NPCAvatar) Evolve(position int64, event domain.Event) NPCAvatar {
 // 使うデッキ・思考パターンは空で始まる
 func registeredNPCAvatar(e *npcavatar.RegisteredEvent, position int64, occurredAt time.Time) NPCAvatar {
 	return NPCAvatar{
-		NPCAvatarID: e.PublicID,
-		SortName:    domain.NormalizeName(e.Name.String()),
-		Status:      NPCAvatarStatusDraft,
+		NPCAvatarID:  e.PublicID,
+		SortName:     domain.NormalizeName(e.Name.String()),
+		Availability: AvailabilityAvailable,
+		Publication:  PublicationUnpublished,
 		Metadata: NPCAvatarMetadata{
-			ID: e.PublicID, Name: e.Name.String(), Status: NPCAvatarStatusDraft, Revision: position,
+			ID: e.PublicID, Name: e.Name.String(), Availability: AvailabilityAvailable, Publication: PublicationUnpublished,
+			Revision:     position,
 			RegisteredAt: occurredAt, UpdatedAt: occurredAt,
 		},
 		RegisteredBy: e.RegisteredByOperatorID,
@@ -115,14 +98,24 @@ func registeredNPCAvatar(e *npcavatar.RegisteredEvent, position int64, occurredA
 	}
 }
 
-func (state NPCAvatar) changeStatus(status NPCAvatarStatus, position int64, occurredAt time.Time, by operator.ID) NPCAvatar {
-	state.Status = status
-	state.Metadata.Status = status
+func (state NPCAvatar) availabilityChanged(availability Availability, position int64, occurredAt time.Time, by operator.ID) NPCAvatar {
+	state.Availability = availability
+	state.Metadata.Availability = availability
 	return state.changed(position, occurredAt, by)
+}
+
+// 公開も revision を進める（画面は、操作が返した revision まで投影が追いつくのを待つため）
+func (state NPCAvatar) published(position int64, occurredAt time.Time, by operator.ID) NPCAvatar {
+	state = state.changed(position, occurredAt, by)
+	state.Publication = PublicationPublished
+	state.Metadata.Publication = PublicationPublished
+	return state
 }
 
 // 変えた操作の位置・日時・人を残す
 func (state NPCAvatar) changed(position int64, occurredAt time.Time, by operator.ID) NPCAvatar {
+	state.Publication = state.Publication.afterChange()
+	state.Metadata.Publication = state.Publication
 	state.Metadata.Revision = position
 	state.Metadata.UpdatedAt = occurredAt
 	state.UpdatedBy = by

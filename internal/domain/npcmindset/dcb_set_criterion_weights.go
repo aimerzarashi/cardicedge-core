@@ -41,7 +41,7 @@ func (c SetCriterionWeightsCommand) Evolve(events []domain.RecordedEvent) (SetCr
 
 // 状態を見ない理由は SetActionWeightsCommand と同じ
 func (c SetCriterionWeightsCommand) Decide(state SetCriterionWeightsState, now time.Time) ([]domain.Event, error) {
-	if _, err := requireRegistered(state.Lifecycle); err != nil {
+	if err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
 	}
 	if !c.CriterionWeights.complete() {

@@ -4,10 +4,11 @@ import (
 	"maps"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
-// ライフサイクルの状態。ほかのリソースの Evolve も、思考パターンが使えるかを読むのに使う（NPC のアバターに新しく割り当てる等）。
-// 保存済みのイベントを信じて当てるだけで、並び（登録の前の公開・削除の後のイベント）は確かめない（壊れたイベントを出させないのは Decide。
+// ライフサイクルの状態。ほかのリソースの Evolve も、思考パターンがあるかを読むのに使う（NPC のアバターに新しく割り当てる等）。
+// 保存済みのイベントを信じて当てるだけで、並び（削除の後のイベント）は確かめない（壊れたイベントを出させないのは Decide。
 // card.EvolveLifecycle と同じ）。エラーにするのは、ライフサイクルのタグに来るはずのない種類のイベント（コードの誤り）だけ
 func EvolveLifecycle(npcMindsetID ID, events []domain.RecordedEvent) (Lifecycle, error) {
 	var lifecycle Lifecycle = Unregistered{}
@@ -18,11 +19,7 @@ func EvolveLifecycle(npcMindsetID ID, events []domain.RecordedEvent) (Lifecycle,
 		}
 		switch recorded.Event.(type) {
 		case *RegisteredEvent:
-			lifecycle = Registered{Status: StatusDraft}
-		case *PublishedEvent:
-			lifecycle = Registered{Status: StatusPublished}
-		case *RetiredEvent:
-			lifecycle = Registered{Status: StatusRetired}
+			lifecycle = Registered{}
 		case *DeletedEvent:
 			lifecycle = Deleted{}
 		default:
@@ -30,6 +27,66 @@ func EvolveLifecycle(npcMindsetID ID, events []domain.RecordedEvent) (Lifecycle,
 		}
 	}
 	return lifecycle, nil
+}
+
+// 使用可否。登録していなければ使用不可（有るかはライフサイクルで見る）。参照する側の判断も読む
+func EvolveAvailability(npcMindsetID ID, events []domain.RecordedEvent) (master.Availability, error) {
+	availability := master.AvailabilityUnavailable
+	tag := AvailabilityTag(npcMindsetID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch e := recorded.Event.(type) {
+		case *RegisteredEvent:
+			availability = master.AvailabilityAvailable
+		case *AvailabilityChangedEvent:
+			availability = e.Availability
+		default:
+			return "", ErrInvalidNPCMindsetState
+		}
+	}
+	return availability, nil
+}
+
+// 公開したことがあるか。参照する側の判断も読む
+func EvolvePublished(npcMindsetID ID, events []domain.RecordedEvent) (bool, error) {
+	published := false
+	tag := PublicationTag(npcMindsetID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch recorded.Event.(type) {
+		case *PublishedEvent:
+			published = true
+		default:
+			return false, ErrInvalidNPCMindsetState
+		}
+	}
+	return published, nil
+}
+
+// 参照する側の公開が読むタグ（EvolvePublishReference が使う）
+func PublishReferenceTags(npcMindsetID ID) []domain.Tag {
+	return []domain.Tag{LifecycleTag(npcMindsetID), AvailabilityTag(npcMindsetID), PublicationTag(npcMindsetID)}
+}
+
+func EvolvePublishReference(npcMindsetID ID, events []domain.RecordedEvent) (master.PublishReference, error) {
+	lifecycle, err := EvolveLifecycle(npcMindsetID, events)
+	if err != nil {
+		return master.PublishReference{}, err
+	}
+	availability, availabilityErr := EvolveAvailability(npcMindsetID, events)
+	if availabilityErr != nil {
+		return master.PublishReference{}, availabilityErr
+	}
+	published, publishedErr := EvolvePublished(npcMindsetID, events)
+	_, registered := lifecycle.(Registered)
+	return master.PublishReference{
+		Available: registered && availability == master.AvailabilityAvailable,
+		Published: published,
+	}, publishedErr
 }
 
 // 行動の種類ごとの重みのタグを持つイベントを順に当てて、今の重みを作る。登録していなければ空（有るかはライフサイクルで見る）。
@@ -75,7 +132,7 @@ func evolveCriterionWeights(npcMindsetID ID, events []domain.RecordedEvent) (Cri
 
 // 1 つの思考パターンの今の名前。持ち主のタグを持つイベントだけを当てる。登録していなければ空（有るかはライフサイクルで見る）。
 // 削除した後も、手放した名前のまま返す
-func evolveCurrentName(npcMindsetID ID, events []domain.RecordedEvent) (Name, error) {
+func EvolveCurrentName(npcMindsetID ID, events []domain.RecordedEvent) (Name, error) {
 	var current Name
 	tag := NameOwnerTag(npcMindsetID)
 	for _, recorded := range events {

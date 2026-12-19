@@ -31,25 +31,27 @@ func TestStarterSetHandler_PassesNormalizedConditionToReader(t *testing.T) {
 	after := query.StarterSetListCursor{SortName: "starter", StarterSetID: uuid.New()}
 	encoded, err := pagination.EncodeCursor(after)
 	require.NoError(t, err)
-	statuses := []readmodel.StarterSetStatus{readmodel.StarterSetStatusPublished}
+	availabilities := []readmodel.Availability{readmodel.AvailabilityAvailable}
+	publications := []readmodel.Publication{readmodel.PublicationChanged}
 
-	_, listErr := query.NewStarterSetHandler(reader.list, nil).List(t.Context(), query.StarterSetFilter{NameContains: ptr("  Ｓt "), Statuses: statuses}, ptr(10), &encoded)
+	_, listErr := query.NewStarterSetHandler(reader.list, nil).List(t.Context(), query.StarterSetFilter{NameContains: ptr("  Ｓt "), Availabilities: availabilities, Publications: publications}, ptr(10), &encoded)
 
 	require.NoError(t, listErr)
-	require.Equal(t, query.ListStarterSetsCondition{NameContains: "st", Statuses: statuses, After: &after, Limit: 11}, reader.condition)
+	require.Equal(t, query.ListStarterSetsCondition{NameContains: "st", Availabilities: availabilities, Publications: publications, After: &after, Limit: 11}, reader.condition)
 }
 
 // 誤りはまとめて返し、読み出しは呼ばない。名前の長さの上限はスターターセットの名前のもの
 func TestStarterSetHandler_RejectsInvalidInput(t *testing.T) {
 	reader := &fakeStarterSetReader{}
-	filter := query.StarterSetFilter{NameContains: ptr(strings.Repeat("あ", 21)), Statuses: []readmodel.StarterSetStatus{}}
+	filter := query.StarterSetFilter{NameContains: ptr(strings.Repeat("あ", 21)), Availabilities: []readmodel.Availability{}, Publications: []readmodel.Publication{}}
 
 	_, err := query.NewStarterSetHandler(reader.list, nil).List(t.Context(), filter, ptr(0), nil)
 
 	invalid, ok := input.AsErrors(err)
 	require.True(t, ok)
 	require.Equal(t, []input.Error{
-		&input.OutOfRange{Field: "first", Min: 1, Max: 100}, &input.TooLong{Field: "filter.nameContains", Max: 20}, &input.Required{Field: "filter.statuses"},
+		&input.OutOfRange{Field: "first", Min: 1, Max: 100}, &input.TooLong{Field: "filter.nameContains", Max: 20},
+		&input.Required{Field: "filter.availabilities"}, &input.Required{Field: "filter.publications"},
 	}, []input.Error(invalid))
 	require.False(t, reader.called)
 }
@@ -72,7 +74,7 @@ func TestStarterSetHandler_ReturnsStarterSetsWithCursorsAndNextPage(t *testing.T
 
 func starterSetRow(name string) query.StarterSetListRow {
 	id := uuid.New()
-	starterSet := query.StarterSet{ID: id, Name: name, Status: readmodel.StarterSetStatusDraft}
+	starterSet := query.StarterSet{ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished}
 	cursor := query.StarterSetListCursor{SortName: strings.ToLower(name), StarterSetID: id}
 	return query.StarterSetListRow{StarterSet: starterSet, Cursor: cursor}
 }

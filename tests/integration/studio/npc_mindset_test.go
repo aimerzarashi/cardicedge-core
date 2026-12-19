@@ -13,7 +13,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/tests/testhelper"
 )
 
-const npcMindsetFields = `id name status revision registeredAt updatedAt
+const npcMindsetFields = `id name availability publication revision registeredAt updatedAt
 	actionWeights { action weight }
 	criterionWeights { criterion weight }`
 
@@ -37,7 +37,7 @@ const npcMindsetsListQuery = `query ($filter: NpcMindsetFilter, $first: Int, $af
 
 const npcMindsetErrorFields = `... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } ... on FieldOutOfRange { min max } } }`
 
-// 結果の union に ValidationErrors を含まない操作（削除・公開・使用不可）は、含む操作と同じ断片を書けない
+// 結果の union に ValidationErrors を含まない操作（削除・使用可否の変更）は、含む操作と同じ断片を書けない
 func npcMindsetMutation(name, successFields string, withValidationErrors bool) string {
 	errorFields := ""
 	if withValidationErrors {
@@ -58,8 +58,7 @@ var (
 	setNpcMindsetActionWeightsMutation    = npcMindsetMutation("setNpcMindsetActionWeights", "id revision", true)
 	setNpcMindsetCriterionWeightsMutation = npcMindsetMutation("setNpcMindsetCriterionWeights", "id revision", true)
 	deleteNpcMindsetMutation              = npcMindsetMutation("deleteNpcMindset", "id", false)
-	publishNpcMindsetMutation             = npcMindsetMutation("publishNpcMindset", "id revision", false)
-	retireNpcMindsetMutation              = npcMindsetMutation("retireNpcMindset", "id revision", false)
+	changeNpcMindsetAvailabilityMutation  = npcMindsetMutation("changeNpcMindsetAvailability", "id revision", false)
 )
 
 // 名前が 20 文字までで、UUID（36 文字）をそのまま付けられないため、先頭の 8 文字を使う
@@ -103,14 +102,9 @@ func setNpcMindsetCriterionWeights(t *testing.T, token string, npcMindset map[st
 	return npcMindsetOperation(t, token, setNpcMindsetCriterionWeightsMutation, "setNpcMindsetCriterionWeights", npcMindsetInput(npcMindset, map[string]any{"weights": weights}))
 }
 
-func publishNpcMindset(t *testing.T, token string, npcMindset map[string]any) map[string]any {
+func changeNpcMindsetAvailability(t *testing.T, token string, npcMindset map[string]any, availability string) map[string]any {
 	t.Helper()
-	return npcMindsetOperation(t, token, publishNpcMindsetMutation, "publishNpcMindset", npcMindsetInput(npcMindset, nil))
-}
-
-func retireNpcMindset(t *testing.T, token string, npcMindset map[string]any) map[string]any {
-	t.Helper()
-	return npcMindsetOperation(t, token, retireNpcMindsetMutation, "retireNpcMindset", npcMindsetInput(npcMindset, nil))
+	return npcMindsetOperation(t, token, changeNpcMindsetAvailabilityMutation, "changeNpcMindsetAvailability", npcMindsetInput(npcMindset, map[string]any{"availability": availability}))
 }
 
 func deleteNpcMindset(t *testing.T, token string, npcMindset map[string]any) map[string]any {
@@ -133,11 +127,10 @@ func waitNpcMindset(t *testing.T, token string, id, revision any) map[string]any
 	return npcMindset
 }
 
-// 公開中の NPC の思考パターン（公開の結果。投影されるまで待つ）
+// 公開した NPC の思考パターン。投影されるまで待つ
 func publishedNpcMindset(t *testing.T, token, name string) map[string]any {
 	t.Helper()
-	published := publishNpcMindset(t, token, registerNpcMindset(t, token, name))
-	require.Equal(t, "PublishNpcMindsetSuccess", published["__typename"])
+	published := requirePublished(t, token, "NPC_MINDSET", registerNpcMindset(t, token, name))
 	waitNpcMindset(t, token, published["id"], published["revision"])
 	return published
 }
@@ -173,7 +166,7 @@ func criterionWeightInputs(criterion string, weight int) []any {
 	return inputs
 }
 
-func TestRegisterNpcMindset_ListsDraftNpcMindsetWithDefaultWeightsOfOne(t *testing.T) {
+func TestRegisterNpcMindset_ListsUnpublishedNpcMindsetWithDefaultWeightsOfOne(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := npcMindsetUniqueID(t)
@@ -191,7 +184,8 @@ func TestRegisterNpcMindset_ListsDraftNpcMindsetWithDefaultWeightsOfOne(t *testi
 	node := edgeNodes(connection)[0]
 	require.Equal(t, registered["id"], node["id"])
 	require.Equal(t, "バランス-"+id, node["name"])
-	require.Equal(t, "DRAFT", node["status"])
+	require.Equal(t, "AVAILABLE", node["availability"])
+	require.Equal(t, "UNPUBLISHED", node["publication"])
 	require.Equal(t, node["registeredAt"], node["updatedAt"])
 	require.Len(t, node["actionWeights"], 19)
 	for _, weight := range node["actionWeights"].([]any) {
@@ -217,21 +211,25 @@ func TestRegisterNpcMindset_ReturnsFieldErrorForTooLongName(t *testing.T) {
 	require.Equal(t, []any{map[string]any{"__typename": "FieldTooLong", "field": "name", "max": float64(20)}}, result["errors"])
 }
 
-func TestNpcMindsets_FiltersByStatusAndRejectsEmptyStatuses(t *testing.T) {
+func TestNpcMindsets_FiltersByPublicationAndAvailability(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := npcMindsetUniqueID(t)
-	draft := registerNpcMindset(t, token, "下書き-"+id)
-	published := publishedNpcMindset(t, token, "公開-"+id)
-	waitNpcMindset(t, token, draft["id"], draft["revision"])
+	registered := registerNpcMindset(t, token, "名前-"+id)
+	waitNpcMindset(t, token, registered["id"], registered["revision"])
 
-	filtered := client.Data(t, token, npcMindsetsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "statuses": []string{"PUBLISHED"}}}, "npcMindsets")
-	empty := client.Data(t, token, npcMindsetsListQuery, map[string]any{"filter": map[string]any{"statuses": []string{}}}, "npcMindsets")
+	unpublished := client.Data(t, token, npcMindsetsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "publications": []any{"UNPUBLISHED"}, "availabilities": []any{"AVAILABLE"}}}, "npcMindsets")
+	published := client.Data(t, token, npcMindsetsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "publications": []any{"PUBLISHED", "CHANGED"}}}, "npcMindsets")
+	unavailable := client.Data(t, token, npcMindsetsListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "availabilities": []any{"UNAVAILABLE"}}}, "npcMindsets")
+	empty := client.Data(t, token, npcMindsetsListQuery, map[string]any{"filter": map[string]any{"availabilities": []any{}, "publications": []any{}}}, "npcMindsets")
 
-	nodes := edgeNodes(filtered)
-	require.Len(t, nodes, 1)
-	require.Equal(t, published["id"], nodes[0]["id"])
-	require.Equal(t, "ValidationErrors", empty["__typename"])
+	require.Len(t, unpublished["edges"], 1)
+	require.Empty(t, published["edges"])
+	require.Empty(t, unavailable["edges"])
+	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{
+		map[string]any{"__typename": "FieldRequired", "field": "filter.availabilities"},
+		map[string]any{"__typename": "FieldRequired", "field": "filter.publications"},
+	}}, empty)
 }
 
 func TestRenameNpcMindset_ShowsNewNameAndFreesOldName(t *testing.T) {
@@ -297,61 +295,63 @@ func TestSetNpcMindsetWeights_ReturnsFieldErrors(t *testing.T) {
 	}}, criterionMissing)
 }
 
-// 同じ状態への操作は変わらず、revision も進まない
-func TestPublishNpcMindset_PublishesRetiresAndPublishesAgain(t *testing.T) {
+// 公開は中身が同じでも何度でもでき、使用可否の同じ値への変更は revision を進めない
+func TestPublishNpcMindset_CanBeRepeatedAndShowsChangedUntilRepublished(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
-	npcMindset := registerNpcMindset(t, token, "バランス-"+npcMindsetUniqueID(t))
-	draftRetire := retireNpcMindset(t, token, npcMindset)
-	require.Equal(t, "InvalidNpcMindsetStatusTransitionError", draftRetire["__typename"])
+	published := publishedNpcMindset(t, token, "公開-"+npcMindsetUniqueID(t))
 
-	published := publishNpcMindset(t, token, npcMindset)
-	again := publishNpcMindset(t, token, ref(published))
-	retired := retireNpcMindset(t, token, ref(published))
-	sameRetired := retireNpcMindset(t, token, ref(retired))
-	republished := publishNpcMindset(t, token, ref(retired))
+	again := requirePublished(t, token, "NPC_MINDSET", published)
+	againDetail := waitNpcMindset(t, token, published["id"], again["revision"])
+	unavailable := changeNpcMindsetAvailability(t, token, again, "UNAVAILABLE")
+	same := changeNpcMindsetAvailability(t, token, ref(unavailable), "UNAVAILABLE")
+	unavailableDetail := waitNpcMindset(t, token, published["id"], unavailable["revision"])
+	republished := requirePublished(t, token, "NPC_MINDSET", unavailable)
+	republishedDetail := waitNpcMindset(t, token, published["id"], republished["revision"])
 
-	require.Equal(t, "PublishNpcMindsetSuccess", published["__typename"])
-	require.Equal(t, published, again)
-	require.Equal(t, "RetireNpcMindsetSuccess", retired["__typename"])
-	require.NotEqual(t, published["revision"], retired["revision"])
-	require.Equal(t, retired, sameRetired)
-	require.Equal(t, "PublishNpcMindsetSuccess", republished["__typename"])
-	require.Equal(t, "PUBLISHED", waitNpcMindset(t, token, npcMindset["id"], republished["revision"])["status"])
+	require.NotEqual(t, published["revision"], again["revision"])
+	require.Equal(t, "PUBLISHED", againDetail["publication"])
+	require.Equal(t, "ChangeNpcMindsetAvailabilitySuccess", unavailable["__typename"])
+	require.Equal(t, unavailable, same)
+	require.Equal(t, "UNAVAILABLE", unavailableDetail["availability"])
+	require.Equal(t, "CHANGED", unavailableDetail["publication"])
+	require.Equal(t, "UNAVAILABLE", republishedDetail["availability"])
+	require.Equal(t, "PUBLISHED", republishedDetail["publication"])
 }
 
-// 名前は状態によらず、すべての思考パターンの中で一意
-func TestNpcMindsetName_IsUniqueAmongAllNpcMindsetsRegardlessOfStatus(t *testing.T) {
+// 名前は公開・使用可否によらず、すべての思考パターンの中で一意
+func TestNpcMindsetName_IsUniqueAmongAllNpcMindsetsRegardlessOfStates(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := npcMindsetUniqueID(t)
-	published := ref(publishNpcMindset(t, token, registerNpcMindset(t, token, "公開-"+id)))
-	draft := registerNpcMindset(t, token, "準備中-"+id)
+	published := publishedNpcMindset(t, token, "公開-"+id)
+	unpublished := registerNpcMindset(t, token, "未公開-"+id)
 
 	sameAsPublished := npcMindsetOperation(t, token, registerNpcMindsetMutation, "registerNpcMindset", map[string]any{"name": " 公開-" + id})
-	renameToPublished := renameNpcMindset(t, token, draft, "公開-"+id)
-	retired := retireNpcMindset(t, token, published)
-	sameAsRetired := npcMindsetOperation(t, token, registerNpcMindsetMutation, "registerNpcMindset", map[string]any{"name": "公開-" + id})
+	renameToPublished := renameNpcMindset(t, token, unpublished, "公開-"+id)
+	unavailable := changeNpcMindsetAvailability(t, token, published, "UNAVAILABLE")
+	sameAsUnavailable := npcMindsetOperation(t, token, registerNpcMindsetMutation, "registerNpcMindset", map[string]any{"name": "公開-" + id})
 
 	require.Equal(t, "NpcMindsetNameAlreadyInUseError", sameAsPublished["__typename"])
 	require.Equal(t, "NpcMindsetNameAlreadyInUseError", renameToPublished["__typename"])
-	require.Equal(t, "RetireNpcMindsetSuccess", retired["__typename"])
-	require.Equal(t, "NpcMindsetNameAlreadyInUseError", sameAsRetired["__typename"])
+	require.Equal(t, "ChangeNpcMindsetAvailabilitySuccess", unavailable["__typename"])
+	require.Equal(t, "NpcMindsetNameAlreadyInUseError", sameAsUnavailable["__typename"])
 }
 
-// 名前と重みは状態によらず変えられる（core#226 の決定 D）
-func TestNpcMindsetEditing_IsAllowedInAnyStatus(t *testing.T) {
+// 名前と重みは公開した後も使用不可でも変えられ、公開したものは変更ありになる
+func TestNpcMindsetEditing_IsAllowedWhenPublishedOrUnavailable(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := npcMindsetUniqueID(t)
-	published := ref(publishNpcMindset(t, token, registerNpcMindset(t, token, "公開-"+id)))
-	retired := ref(retireNpcMindset(t, token, ref(publishNpcMindset(t, token, registerNpcMindset(t, token, "使用不可-"+id)))))
+	published := publishedNpcMindset(t, token, "公開-"+id)
+	unavailable := ref(changeNpcMindsetAvailability(t, token, registerNpcMindset(t, token, "使用不可-"+id), "UNAVAILABLE"))
 	tests := []struct {
 		name       string
 		npcMindset map[string]any
+		want       string
 	}{
-		{name: "published", npcMindset: published},
-		{name: "retired", npcMindset: retired},
+		{name: "published", npcMindset: published, want: "CHANGED"},
+		{name: "unavailable", npcMindset: unavailable, want: "UNPUBLISHED"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -365,36 +365,28 @@ func TestNpcMindsetEditing_IsAllowedInAnyStatus(t *testing.T) {
 			require.Equal(t, "SetNpcMindsetCriterionWeightsSuccess", criteria["__typename"])
 			detail := waitNpcMindset(t, token, tt.npcMindset["id"], criteria["revision"])
 			require.Equal(t, "別名-"+tt.name[:3]+"-"+id, detail["name"])
+			require.Equal(t, tt.want, detail["publication"])
 			require.Contains(t, detail["actionWeights"], map[string]any{"action": "PAY_TOLL", "weight": float64(50)})
 			require.Contains(t, detail["criterionWeights"], map[string]any{"criterion": "OWN_TOTAL_MAGIC", "weight": float64(7)})
 		})
 	}
 }
 
-// 消せるのは準備中だけ（公開したものは NPC のアバターから使われうるため）
-func TestDeleteNpcMindset_IsRejectedUnlessDraft(t *testing.T) {
+// 公開したことがあるものは、使用不可にしても消せない（NPC のアバターから使われうるため）
+func TestDeleteNpcMindset_IsRejectedOncePublished(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
-	id := npcMindsetUniqueID(t)
-	published := ref(publishNpcMindset(t, token, registerNpcMindset(t, token, "公開-"+id)))
-	retired := ref(retireNpcMindset(t, token, ref(publishNpcMindset(t, token, registerNpcMindset(t, token, "使用不可-"+id)))))
-	tests := []struct {
-		name       string
-		npcMindset map[string]any
-	}{
-		{name: "published", npcMindset: published},
-		{name: "retired", npcMindset: retired},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := deleteNpcMindset(t, token, tt.npcMindset)
+	published := publishedNpcMindset(t, token, "公開-"+npcMindsetUniqueID(t))
 
-			require.Equal(t, "NpcMindsetNotDraftError", result["__typename"])
-		})
-	}
+	whenPublished := deleteNpcMindset(t, token, published)
+	unavailable := changeNpcMindsetAvailability(t, token, published, "UNAVAILABLE")
+	whenUnavailable := deleteNpcMindset(t, token, ref(unavailable))
+
+	require.Equal(t, "NpcMindsetAlreadyPublishedError", whenPublished["__typename"])
+	require.Equal(t, "NpcMindsetAlreadyPublishedError", whenUnavailable["__typename"])
 }
 
-// 比べるのは操作が読む境界だけ。名前・行動の重み・採点基準の重み・状態のそれぞれの変更は、同じ境界の操作と削除の revision を古くする
+// 比べるのは操作の revision のタグだけ。変更は、同じものを変える操作と、すべてを読む削除の revision を古くする
 func TestNpcMindsetMutations_ReturnRevisionConflictWhenNpcMindsetChangedAfterRevision(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
@@ -405,8 +397,8 @@ func TestNpcMindsetMutations_ReturnRevisionConflictWhenNpcMindsetChangedAfterRev
 	require.Equal(t, "SetNpcMindsetActionWeightsSuccess", setNpcMindsetActionWeights(t, token, actionsChanged, actionWeightInputs("PAY_TOLL", 50))["__typename"])
 	criteriaChanged := registerNpcMindset(t, token, "基準-"+id)
 	require.Equal(t, "SetNpcMindsetCriterionWeightsSuccess", setNpcMindsetCriterionWeights(t, token, criteriaChanged, criterionWeightInputs("OWN_TOTAL_MAGIC", 7))["__typename"])
-	statusChanged := registerNpcMindset(t, token, "状態-"+id)
-	require.Equal(t, "PublishNpcMindsetSuccess", publishNpcMindset(t, token, statusChanged)["__typename"])
+	availabilityChanged := registerNpcMindset(t, token, "使用可否-"+id)
+	require.Equal(t, "ChangeNpcMindsetAvailabilitySuccess", changeNpcMindsetAvailability(t, token, availabilityChanged, "UNAVAILABLE")["__typename"])
 	tests := []struct {
 		name     string
 		stale    map[string]any
@@ -422,12 +414,8 @@ func TestNpcMindsetMutations_ReturnRevisionConflictWhenNpcMindsetChangedAfterRev
 		{name: "set_criterion_weights_after_criterion_weights", stale: criteriaChanged, mutation: setNpcMindsetCriterionWeightsMutation, field: "setNpcMindsetCriterionWeights",
 			extra: map[string]any{"weights": criterionWeightInputs("OWN_TOTAL_MAGIC", 8)}},
 		{name: "delete_after_criterion_weights", stale: criteriaChanged, mutation: deleteNpcMindsetMutation, field: "deleteNpcMindset"},
-		{name: "publish_after_status", stale: statusChanged, mutation: publishNpcMindsetMutation, field: "publishNpcMindset"},
-		{name: "retire_after_status", stale: statusChanged, mutation: retireNpcMindsetMutation, field: "retireNpcMindset"},
-		{name: "set_action_weights_after_status", stale: statusChanged, mutation: setNpcMindsetActionWeightsMutation, field: "setNpcMindsetActionWeights",
-			extra: map[string]any{"weights": actionWeightInputs("PAY_TOLL", 60)}},
-		{name: "set_criterion_weights_after_status", stale: statusChanged, mutation: setNpcMindsetCriterionWeightsMutation, field: "setNpcMindsetCriterionWeights",
-			extra: map[string]any{"weights": criterionWeightInputs("OWN_TOTAL_MAGIC", 8)}},
+		{name: "change_availability_after_availability", stale: availabilityChanged, mutation: changeNpcMindsetAvailabilityMutation, field: "changeNpcMindsetAvailability", extra: map[string]any{"availability": "AVAILABLE"}},
+		{name: "delete_after_availability", stale: availabilityChanged, mutation: deleteNpcMindsetMutation, field: "deleteNpcMindset"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -438,8 +426,8 @@ func TestNpcMindsetMutations_ReturnRevisionConflictWhenNpcMindsetChangedAfterRev
 	}
 }
 
-// 名前・行動の重み・採点基準の重み・状態は別の境界なので、互いの変更で revision を古くしない
-func TestNpcMindsetMutations_DifferentBoundariesDoNotConflict(t *testing.T) {
+// 名前・行動の重み・採点基準の重み・使用可否は別の境界なので、互いの変更で revision を古くしない。公開は今の姿をまるごと出すので、どれかが変わっていれば断る
+func TestNpcMindsetMutations_DifferentBoundariesDoNotConflictExceptPublish(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := npcMindsetUniqueID(t)
@@ -448,15 +436,17 @@ func TestNpcMindsetMutations_DifferentBoundariesDoNotConflict(t *testing.T) {
 	renamed := renameNpcMindset(t, token, npcMindset, "侵略型-"+id)
 	actions := setNpcMindsetActionWeights(t, token, npcMindset, actionWeightInputs("PAY_TOLL", 50))
 	criteria := setNpcMindsetCriterionWeights(t, token, npcMindset, criterionWeightInputs("OWN_TOTAL_MAGIC", 7))
-	published := publishNpcMindset(t, token, npcMindset)
+	availability := changeNpcMindsetAvailability(t, token, npcMindset, "UNAVAILABLE")
+	stale := publishMaster(t, token, "NPC_MINDSET", npcMindset)
 
 	require.Equal(t, "RenameNpcMindsetSuccess", renamed["__typename"])
 	require.Equal(t, "SetNpcMindsetActionWeightsSuccess", actions["__typename"])
 	require.Equal(t, "SetNpcMindsetCriterionWeightsSuccess", criteria["__typename"])
-	require.Equal(t, "PublishNpcMindsetSuccess", published["__typename"])
+	require.Equal(t, "ChangeNpcMindsetAvailabilitySuccess", availability["__typename"])
+	require.Equal(t, "RevisionConflictError", stale["__typename"])
 }
 
-func TestDeleteNpcMindset_RemovesDraftNpcMindsetAndFreesName(t *testing.T) {
+func TestDeleteNpcMindset_RemovesUnpublishedNpcMindsetAndFreesName(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	name := "バランス-" + npcMindsetUniqueID(t)
@@ -499,10 +489,8 @@ func TestNpcMindsetOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testi
 			variables: map[string]any{"input": npcMindsetInput(unknown, criterionWeights)}, want: "NpcMindsetNotFoundError"},
 		{name: "delete_unknown", token: operators.Token(t), operation: deleteNpcMindsetMutation, field: "deleteNpcMindset",
 			variables: map[string]any{"input": unknown}, want: "NpcMindsetNotFoundError"},
-		{name: "publish_unknown", token: operators.Token(t), operation: publishNpcMindsetMutation, field: "publishNpcMindset",
-			variables: map[string]any{"input": unknown}, want: "NpcMindsetNotFoundError"},
-		{name: "retire_unknown", token: operators.Token(t), operation: retireNpcMindsetMutation, field: "retireNpcMindset",
-			variables: map[string]any{"input": unknown}, want: "NpcMindsetNotFoundError"},
+		{name: "change_availability_unknown", token: operators.Token(t), operation: changeNpcMindsetAvailabilityMutation, field: "changeNpcMindsetAvailability",
+			variables: map[string]any{"input": npcMindsetInput(unknown, map[string]any{"availability": "AVAILABLE"})}, want: "NpcMindsetNotFoundError"},
 		{name: "list_by_not_operator", token: notOperator, operation: npcMindsetsListQuery, field: "npcMindsets",
 			variables: map[string]any{}, want: "ForbiddenError"},
 		{name: "detail_by_not_operator", token: notOperator, operation: npcMindsetQuery, field: "npcMindset",
@@ -517,10 +505,8 @@ func TestNpcMindsetOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testi
 			variables: map[string]any{"input": npcMindsetInput(unknown, criterionWeights)}, want: "ForbiddenError"},
 		{name: "delete_by_not_operator", token: notOperator, operation: deleteNpcMindsetMutation, field: "deleteNpcMindset",
 			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
-		{name: "publish_by_not_operator", token: notOperator, operation: publishNpcMindsetMutation, field: "publishNpcMindset",
-			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
-		{name: "retire_by_not_operator", token: notOperator, operation: retireNpcMindsetMutation, field: "retireNpcMindset",
-			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
+		{name: "change_availability_by_not_operator", token: notOperator, operation: changeNpcMindsetAvailabilityMutation, field: "changeNpcMindsetAvailability",
+			variables: map[string]any{"input": npcMindsetInput(unknown, map[string]any{"availability": "AVAILABLE"})}, want: "ForbiddenError"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -542,8 +528,8 @@ func TestNpcMindsetMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
 	require.Equal(t, "DeleteNpcMindsetSuccess", deleteNpcMindset(t, token, npcMindset)["__typename"])
 
 	renamed := renameNpcMindset(t, token, npcMindset, "大胆-"+id)
-	published := publishNpcMindset(t, token, npcMindset)
+	published := publishMaster(t, token, "NPC_MINDSET", npcMindset)
 
 	require.Equal(t, "NpcMindsetDeletedError", renamed["__typename"])
-	require.Equal(t, "NpcMindsetDeletedError", published["__typename"])
+	require.Equal(t, "MasterNotFoundError", published["__typename"])
 }

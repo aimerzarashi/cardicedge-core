@@ -46,8 +46,7 @@ type CardCommands interface {
 	RegisterCreature(ctx context.Context, name string) (command.RegisteredCreature, error)
 	RegisterItem(ctx context.Context, name string) (command.RegisteredItem, error)
 	RegisterSpell(ctx context.Context, name string) (command.RegisteredSpell, error)
-	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedCard, error)
-	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedCard, error)
+	ChangeAvailability(ctx context.Context, id uuid.UUID, revision int64, availability string) (command.ChangedCard, error)
 	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedCard, error)
 	ChangeCost(ctx context.Context, id uuid.UUID, revision int64, cost int) (command.ChangedCard, error)
 	ChangeRarity(ctx context.Context, id uuid.UUID, revision int64, rarity string) (command.ChangedCard, error)
@@ -71,8 +70,7 @@ type PresetDeckCommands interface {
 	Register(ctx context.Context, name string) (command.ChangedPresetDeck, error)
 	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedPresetDeck, error)
 	SetCardCounts(ctx context.Context, id uuid.UUID, revision int64, cards []command.CardCountInput) (command.ChangedPresetDeck, error)
-	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedPresetDeck, error)
-	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedPresetDeck, error)
+	ChangeAvailability(ctx context.Context, id uuid.UUID, revision int64, availability string) (command.ChangedPresetDeck, error)
 	Delete(ctx context.Context, id uuid.UUID, revision int64) error
 }
 
@@ -81,8 +79,7 @@ type NPCDeckCommands interface {
 	Register(ctx context.Context, name string) (command.ChangedNPCDeck, error)
 	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedNPCDeck, error)
 	SetCardCounts(ctx context.Context, id uuid.UUID, revision int64, cards []command.CardCountInput) (command.ChangedNPCDeck, error)
-	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCDeck, error)
-	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCDeck, error)
+	ChangeAvailability(ctx context.Context, id uuid.UUID, revision int64, availability string) (command.ChangedNPCDeck, error)
 	Delete(ctx context.Context, id uuid.UUID, revision int64) error
 }
 
@@ -99,8 +96,7 @@ type BoardCommands interface {
 	ChangeLayout(ctx context.Context, id uuid.UUID, revision int64, layout command.BoardLayoutInput) (command.ChangedBoard, error)
 	CheckLayout(ctx context.Context, layout command.BoardLayoutInput) ([]command.BoardPublishProblem, error)
 	ChangeDefaultRules(ctx context.Context, id uuid.UUID, revision int64, rules command.BoardDefaultRulesInput) (command.ChangedBoard, error)
-	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedBoard, error)
-	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedBoard, error)
+	ChangeAvailability(ctx context.Context, id uuid.UUID, revision int64, availability string) (command.ChangedBoard, error)
 	Delete(ctx context.Context, id uuid.UUID, revision int64) error
 }
 
@@ -117,8 +113,7 @@ type NPCMindsetCommands interface {
 	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedNPCMindset, error)
 	SetActionWeights(ctx context.Context, id uuid.UUID, revision int64, weights []command.ActionWeightInput) (command.ChangedNPCMindset, error)
 	SetCriterionWeights(ctx context.Context, id uuid.UUID, revision int64, weights []command.CriterionWeightInput) (command.ChangedNPCMindset, error)
-	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCMindset, error)
-	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCMindset, error)
+	ChangeAvailability(ctx context.Context, id uuid.UUID, revision int64, availability string) (command.ChangedNPCMindset, error)
 	Delete(ctx context.Context, id uuid.UUID, revision int64) error
 }
 
@@ -134,8 +129,7 @@ type NPCAvatarCommands interface {
 	Rename(ctx context.Context, id uuid.UUID, revision int64, name string) (command.ChangedNPCAvatar, error)
 	SetDecks(ctx context.Context, id uuid.UUID, revision int64, deckIDs []uuid.UUID) (command.ChangedNPCAvatar, error)
 	SetMindsets(ctx context.Context, id uuid.UUID, revision int64, mindsetIDs []uuid.UUID) (command.ChangedNPCAvatar, error)
-	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCAvatar, error)
-	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedNPCAvatar, error)
+	ChangeAvailability(ctx context.Context, id uuid.UUID, revision int64, availability string) (command.ChangedNPCAvatar, error)
 	Delete(ctx context.Context, id uuid.UUID, revision int64) error
 }
 
@@ -152,8 +146,7 @@ type StarterSetCommands interface {
 	SetUnlockPresetDecks(ctx context.Context, id uuid.UUID, revision int64, presetDeckIDs []uuid.UUID) (command.ChangedStarterSet, error)
 	SetUnlockBoards(ctx context.Context, id uuid.UUID, revision int64, boardIDs []uuid.UUID) (command.ChangedStarterSet, error)
 	SetUnlockNPCAvatars(ctx context.Context, id uuid.UUID, revision int64, npcAvatarIDs []uuid.UUID) (command.ChangedStarterSet, error)
-	Publish(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedStarterSet, error)
-	Retire(ctx context.Context, id uuid.UUID, revision int64) (command.ChangedStarterSet, error)
+	ChangeAvailability(ctx context.Context, id uuid.UUID, revision int64, availability string) (command.ChangedStarterSet, error)
 	Delete(ctx context.Context, id uuid.UUID, revision int64) error
 }
 
@@ -163,27 +156,39 @@ type StarterSetReader interface {
 	Get(ctx context.Context, id uuid.UUID) (query.StarterSet, error)
 }
 
+// 実装は command.PublicationHandler
+type PublicationCommands interface {
+	Publish(ctx context.Context, requests []command.PublishRequest) ([]command.PublishResult, error)
+}
+
+// 実装は query.PublicationHandler
+type PublicationReader interface {
+	Candidates(ctx context.Context, filter query.PublishCandidateFilter) ([]query.PublishCandidate, error)
+}
+
 // DCB での作り直しの途中（core#220）。操作は Step ごとに足し、まだの resolver は gqlgen の雛形（panic）のまま
 type Resolver struct {
-	operators         OperatorReader
-	gameRule          GameRuleCommands
-	gameRuleReader    GameRuleReader
-	studioRule        StudioRuleCommands
-	studioRuleReader  StudioRuleReader
-	cardCommands      CardCommands
-	cards             CardReader
-	presetDecks       PresetDeckCommands
-	presetDecksReader DeckReader
-	npcDecks          NPCDeckCommands
-	npcDecksReader    DeckReader
-	boards            BoardCommands
-	boardsReader      BoardReader
-	npcMindsets       NPCMindsetCommands
-	npcMindsetsReader NPCMindsetReader
-	npcAvatars        NPCAvatarCommands
-	npcAvatarsReader  NPCAvatarReader
-	starterSets       StarterSetCommands
-	starterSetsReader StarterSetReader
+	operators          OperatorReader
+	gameRule           GameRuleCommands
+	gameRuleReader     GameRuleReader
+	studioRule         StudioRuleCommands
+	studioRuleReader   StudioRuleReader
+	cardCommands       CardCommands
+	cards              CardReader
+	presetDecks        PresetDeckCommands
+	presetDecksReader  DeckReader
+	npcDecks           NPCDeckCommands
+	npcDecksReader     DeckReader
+	boards             BoardCommands
+	boardsReader       BoardReader
+	npcMindsets        NPCMindsetCommands
+	npcMindsetsReader  NPCMindsetReader
+	npcAvatars         NPCAvatarCommands
+	npcAvatarsReader   NPCAvatarReader
+	starterSets        StarterSetCommands
+	starterSetsReader  StarterSetReader
+	publications       PublicationCommands
+	publicationsReader PublicationReader
 }
 
 func NewResolver(
@@ -197,26 +202,29 @@ func NewResolver(
 	npcMindsets NPCMindsetCommands, npcMindsetsReader NPCMindsetReader,
 	npcAvatars NPCAvatarCommands, npcAvatarsReader NPCAvatarReader,
 	starterSets StarterSetCommands, starterSetsReader StarterSetReader,
+	publications PublicationCommands, publicationsReader PublicationReader,
 ) *Resolver {
 	return &Resolver{
-		operators:         operators,
-		gameRule:          gameRule,
-		gameRuleReader:    gameRuleReader,
-		studioRule:        studioRule,
-		studioRuleReader:  studioRuleReader,
-		cardCommands:      cardCommands,
-		cards:             cards,
-		presetDecks:       presetDecks,
-		presetDecksReader: presetDecksReader,
-		npcDecks:          npcDecks,
-		npcDecksReader:    npcDecksReader,
-		boards:            boards,
-		boardsReader:      boardsReader,
-		npcMindsets:       npcMindsets,
-		npcMindsetsReader: npcMindsetsReader,
-		npcAvatars:        npcAvatars,
-		npcAvatarsReader:  npcAvatarsReader,
-		starterSets:       starterSets,
-		starterSetsReader: starterSetsReader,
+		operators:          operators,
+		gameRule:           gameRule,
+		gameRuleReader:     gameRuleReader,
+		studioRule:         studioRule,
+		studioRuleReader:   studioRuleReader,
+		cardCommands:       cardCommands,
+		cards:              cards,
+		presetDecks:        presetDecks,
+		presetDecksReader:  presetDecksReader,
+		npcDecks:           npcDecks,
+		npcDecksReader:     npcDecksReader,
+		boards:             boards,
+		boardsReader:       boardsReader,
+		npcMindsets:        npcMindsets,
+		npcMindsetsReader:  npcMindsetsReader,
+		npcAvatars:         npcAvatars,
+		npcAvatarsReader:   npcAvatarsReader,
+		starterSets:        starterSets,
+		starterSetsReader:  starterSetsReader,
+		publications:       publications,
+		publicationsReader: publicationsReader,
 	}
 }

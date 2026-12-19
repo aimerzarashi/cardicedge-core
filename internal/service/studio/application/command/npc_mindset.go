@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/matchaction"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
@@ -35,8 +36,8 @@ type ChangedNPCMindset struct {
 	Revision int64
 }
 
-// 準備中の思考パターンを作る。登録のときの重みはすべて 1（domain の既定値）。操作した人は context のオペレーター。
-// 入力の誤りは input.Errors、使われている名前（状態によらず、すべての思考パターンの中で）なら ErrNPCMindsetNameAlreadyInUse。
+// 使用可・未公開の思考パターンを作る。登録のときの重みはすべて 1（domain の既定値）。操作した人は context のオペレーター。
+// 入力の誤りは input.Errors、使われている名前（公開・使用可否によらず、すべての思考パターンの中で）なら ErrNPCMindsetNameAlreadyInUse。
 // revision は名前も持つ登録のイベントの位置
 func (c *NPCMindsetHandler) Register(ctx context.Context, nameValue string) (ChangedNPCMindset, error) {
 	operatorID, ok := authentication.Operator(ctx)
@@ -245,16 +246,14 @@ func parseCriterionWeights(inputs []CriterionWeightInput) (npcmindset.CriterionW
 	return weights, nil
 }
 
-// 公開中にする（使用不可からの公開し直しも）。公開に満たす条件は無い。すでに公開中なら変えずに成功する
+// 公開する（今の姿の Snapshot を出す）。使用可なら、満たしていない条件のすべてを *NotPublishableError で返す。
+// 公開する中身が画面の見た時点より後に変わっていれば断る
 func (c *NPCMindsetHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedNPCMindset, error) {
 	operatorID, npcMindsetID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	command := npcmindset.PublishCommand{
-		NPCMindsetID:          npcMindsetID,
-		PublishedByOperatorID: operatorID,
-	}
+	command := npcmindset.PublishCommand{NPCMindsetID: npcMindsetID, PublishedByOperatorID: operatorID}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedNPCMindset{}, npcMindsetError(err)
@@ -262,15 +261,22 @@ func (c *NPCMindsetHandler) Publish(ctx context.Context, id uuid.UUID, revision 
 	return ChangedNPCMindset{ID: id, Revision: next}, nil
 }
 
-// 使用不可にする。すでに使用不可なら変えずに成功する。準備中なら ErrInvalidNPCMindsetStatusTransition
-func (c *NPCMindsetHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedNPCMindset, error) {
+// 使用可否を変える。同じ値なら変えずに成功する。参照しているマスタがあっても断らない（参照する側が、公開するときに確かめるため。core#231）
+func (c *NPCMindsetHandler) ChangeAvailability(
+	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
+) (ChangedNPCMindset, error) {
+	availability, err := master.NewAvailability(availabilityValue)
+	if err != nil {
+		return ChangedNPCMindset{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
+	}
 	operatorID, npcMindsetID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedNPCMindset{}, err
 	}
-	command := npcmindset.RetireCommand{
+	command := npcmindset.ChangeAvailabilityCommand{
 		NPCMindsetID:        npcMindsetID,
-		RetiredByOperatorID: operatorID,
+		Availability:        availability,
+		ChangedByOperatorID: operatorID,
 	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
@@ -279,7 +285,7 @@ func (c *NPCMindsetHandler) Retire(ctx context.Context, id uuid.UUID, revision i
 	return ChangedNPCMindset{ID: id, Revision: next}, nil
 }
 
-// 準備中のものだけ消せる（公開したものは NPC のアバターから使われうるため）。準備中でなければ ErrNPCMindsetNotDraft。
+// 公開したことが無いものだけ消せる（公開したものは NPC のアバターから使われうるため）。公開したことがあれば ErrNPCMindsetAlreadyPublished。
 // 名前も手放す（後でほかの思考パターンが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）
 func (c *NPCMindsetHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
 	operatorID, npcMindsetID, err := c.prepare(ctx, id)
@@ -324,10 +330,8 @@ func npcMindsetError(err error) error {
 		return ErrNPCMindsetDeleted
 	case errors.Is(err, npcmindset.ErrNameAlreadyRegistered):
 		return ErrNPCMindsetNameAlreadyInUse
-	case errors.Is(err, npcmindset.ErrNotDraft):
-		return ErrNPCMindsetNotDraft
-	case errors.Is(err, npcmindset.ErrInvalidStatusTransition):
-		return ErrInvalidNPCMindsetStatusTransition
+	case errors.Is(err, npcmindset.ErrAlreadyPublished):
+		return ErrNPCMindsetAlreadyPublished
 	default:
 		return err
 	}

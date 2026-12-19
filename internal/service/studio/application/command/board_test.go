@@ -12,6 +12,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board/boardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
@@ -20,7 +21,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
-func TestBoardHandler_RegisterMakesAnEmptyDraftUnderTheName(t *testing.T) {
+func TestBoardHandler_RegisterMakesAnEmptyAvailableBoardUnderTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	b := newBoardTest(t, ctx, 1, 32)
 	name := uniqueCardName()
@@ -33,7 +34,7 @@ func TestBoardHandler_RegisterMakesAnEmptyDraftUnderTheName(t *testing.T) {
 	require.Empty(t, layout.Layout.Tiles())
 	require.Empty(t, layout.Layout.Connections())
 	require.Equal(t, board.InitialDefaultRules(), b.loadDefaultRules(t, ctx, registered.ID).DefaultRules)
-	require.Equal(t, board.StatusDraft, b.loadStatus(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Available: true}, b.loadReference(t, ctx, registered.ID))
 	nameState := b.loadName(t, ctx, b.resolve(t, ctx, registered.ID), name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -161,7 +162,8 @@ func TestBoardHandler_RejectsStaleRevisionAndUnknownBoard(t *testing.T) {
 		},
 		"publish": {
 			touch: func(t *testing.T, registered command.ChangedBoard) {
-				_, err := b.handler.Publish(ctx, registered.ID, registered.Revision)
+				// 公開の条件の誤りが先に返らないよう、条件を満たすレイアウトにする
+				_, err := b.handler.ChangeLayout(ctx, registered.ID, registered.Revision, publishableLayoutInput())
 				require.NoError(t, err)
 			},
 			call: func(id uuid.UUID, revision int64) error {
@@ -191,7 +193,8 @@ func TestBoardHandler_RejectsStaleRevisionAndUnknownBoard(t *testing.T) {
 	}
 }
 
-// 名前・レイアウト・既定のルール・状態は別の境界なので、互いの書き込みで画面の revision を古くしない
+// 名前・レイアウト・既定のルール・使用可否は別の境界なので、互いの書き込みで画面の revision を古くしない。
+// 公開は今の姿をまるごと出すので、どれかが変わった後の古い revision では断る
 func TestBoardHandler_SeparateBoundariesDoNotConflict(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	b := newBoardTest(t, ctx, 1, 32)
@@ -201,12 +204,14 @@ func TestBoardHandler_SeparateBoundariesDoNotConflict(t *testing.T) {
 	_, renameErr := b.handler.Rename(ctx, registered.ID, registered.Revision, uniqueCardName())
 	_, layoutErr := b.handler.ChangeLayout(ctx, registered.ID, registered.Revision, publishableLayoutInput())
 	_, rulesErr := b.handler.ChangeDefaultRules(ctx, registered.ID, registered.Revision, command.NewBoardDefaultRulesInput(5000, 0, 200, 50, 12, 2, 8, 100, 40))
+	_, availabilityErr := b.handler.ChangeAvailability(ctx, registered.ID, registered.Revision, "available")
 	_, publishErr := b.handler.Publish(ctx, registered.ID, registered.Revision)
 
 	require.NoError(t, renameErr)
 	require.NoError(t, layoutErr)
 	require.NoError(t, rulesErr)
-	require.NoError(t, publishErr)
+	require.NoError(t, availabilityErr)
+	require.ErrorIs(t, publishErr, command.ErrRevisionConflict)
 }
 
 func TestBoardHandler_ChangeLayoutReplacesTheWholeLayout(t *testing.T) {
@@ -426,19 +431,16 @@ func TestBoardHandler_ChangeLayoutSavesSpecialTilesAndPairs(t *testing.T) {
 func TestBoardHandler_ChangesThePublishedBoard(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	b := newBoardTest(t, ctx, 1, 32)
-	registered, err := b.handler.Register(ctx, uniqueCardName())
-	require.NoError(t, err)
-	published, err := b.handler.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
+	published := b.published(t, ctx)
 
-	_, renameErr := b.handler.Rename(ctx, registered.ID, published.Revision, uniqueCardName())
-	_, layoutErr := b.handler.ChangeLayout(ctx, registered.ID, published.Revision, publishableLayoutInput())
-	_, rulesErr := b.handler.ChangeDefaultRules(ctx, registered.ID, published.Revision, command.NewBoardDefaultRulesInput(5000, 0, 200, 50, 12, 2, 8, 100, 40))
+	_, renameErr := b.handler.Rename(ctx, published.ID, published.Revision, uniqueCardName())
+	_, layoutErr := b.handler.ChangeLayout(ctx, published.ID, published.Revision, layoutInput(3, 3, nil, nil))
+	_, rulesErr := b.handler.ChangeDefaultRules(ctx, published.ID, published.Revision, command.NewBoardDefaultRulesInput(5000, 0, 200, 50, 12, 2, 8, 100, 40))
 
 	require.NoError(t, renameErr)
 	require.NoError(t, layoutErr)
 	require.NoError(t, rulesErr)
-	require.Equal(t, board.StatusPublished, b.loadStatus(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Available: true, Published: true}, b.loadReference(t, ctx, published.ID))
 }
 
 func TestBoardHandler_ChangeDefaultRulesSavesAllValues(t *testing.T) {
@@ -522,49 +524,67 @@ func TestBoardHandler_ChangeDefaultRulesMapsViolationsToInputPaths(t *testing.T)
 	}
 }
 
-// 公開はレイアウトを見ないので、条件を満たさない（空の）ボードも公開できる（core#226 の決定 E）
-func TestBoardHandler_PublishDoesNotCheckTheLayout(t *testing.T) {
+// 使用可なら、満たしていない条件をすべて返す。大きさの範囲は、範囲が狭まった後のボードで外れる
+func TestBoardHandler_PublishReturnsEveryUnmetCondition(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	b := newBoardTest(t, ctx, 1, 32)
 	registered, err := b.handler.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
+	narrowed := newBoardTest(t, ctx, 1, 4)
 
-	_, publishErr := b.handler.Publish(ctx, registered.ID, registered.Revision)
+	_, publishErr := narrowed.handler.Publish(ctx, registered.ID, registered.Revision)
+
+	var refused *command.NotPublishableError
+	require.ErrorAs(t, publishErr, &refused)
+	require.ElementsMatch(t, []command.PublishProblem{
+		command.BoardPublishProblem{Kind: command.BoardPublishProblemBaseCount, Positions: []command.BoardPosition{}},
+		command.BoardPublishProblem{Kind: command.BoardPublishProblemNoCheckpoint, Positions: []command.BoardPosition{}},
+		command.BoardPublishProblem{Kind: command.BoardPublishProblemSizeOutOfRange, Positions: []command.BoardPosition{}},
+	}, refused.Problems)
+	require.Equal(t, master.PublishReference{Available: true}, b.loadReference(t, ctx, registered.ID))
+}
+
+// 使用不可なら中身を確かめずに公開できる（使用不可にしたことを game に伝えるため）
+func TestBoardHandler_PublishDoesNotCheckTheLayoutWhenUnavailable(t *testing.T) {
+	ctx := operatorContext(t, rdbtest.Tx(t))
+	b := newBoardTest(t, ctx, 1, 32)
+	registered, err := b.handler.Register(ctx, uniqueCardName())
+	require.NoError(t, err)
+	unavailable, err := b.handler.ChangeAvailability(ctx, registered.ID, registered.Revision, "unavailable")
+	require.NoError(t, err)
+
+	_, publishErr := b.handler.Publish(ctx, registered.ID, unavailable.Revision)
 
 	require.NoError(t, publishErr)
-	require.Equal(t, board.StatusPublished, b.loadStatus(t, ctx, registered.ID))
+	require.Equal(t, master.PublishReference{Published: true}, b.loadReference(t, ctx, registered.ID))
 }
 
-func TestBoardHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
+// 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
+func TestBoardHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailability(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	b := newBoardTest(t, ctx, 1, 32)
-	registered, err := b.handler.Register(ctx, uniqueCardName())
+	published := b.published(t, ctx)
+
+	again, err := b.handler.Publish(ctx, published.ID, published.Revision)
 	require.NoError(t, err)
-	published, err := b.handler.Publish(ctx, registered.ID, registered.Revision)
+	unavailable, err := b.handler.ChangeAvailability(ctx, published.ID, again.Revision, "unavailable")
+	require.NoError(t, err)
+	same, err := b.handler.ChangeAvailability(ctx, published.ID, unavailable.Revision, "unavailable")
 	require.NoError(t, err)
 
-	again, err := b.handler.Publish(ctx, registered.ID, published.Revision)
-	require.NoError(t, err)
-	retired, err := b.handler.Retire(ctx, registered.ID, again.Revision)
-	require.NoError(t, err)
-	republished, err := b.handler.Publish(ctx, registered.ID, retired.Revision)
-	require.NoError(t, err)
-
-	require.Equal(t, published, again)
-	require.Greater(t, retired.Revision, published.Revision)
-	require.Greater(t, republished.Revision, retired.Revision)
-	require.Equal(t, board.StatusPublished, b.loadStatus(t, ctx, registered.ID))
+	require.Greater(t, again.Revision, published.Revision)
+	require.Greater(t, unavailable.Revision, again.Revision)
+	require.Equal(t, unavailable, same)
+	require.Equal(t, master.PublishReference{Published: true}, b.loadReference(t, ctx, published.ID))
 }
 
-func TestBoardHandler_RetireRejectsDraft(t *testing.T) {
+func TestBoardHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	b := newBoardTest(t, ctx, 1, 32)
-	registered, err := b.handler.Register(ctx, uniqueCardName())
-	require.NoError(t, err)
 
-	_, retireErr := b.handler.Retire(ctx, registered.ID, registered.Revision)
+	_, err := b.handler.ChangeAvailability(ctx, uuid.New(), 0, "retired")
 
-	require.ErrorIs(t, retireErr, command.ErrInvalidBoardStatusTransition)
+	require.Equal(t, input.Errors{&input.InvalidFormat{Field: "availability"}}, err)
 }
 
 // 削除すると以後の操作は、画面が削除の前に見た revision でも削除済みになり、名前はほかのボードが使える
@@ -593,24 +613,21 @@ func TestBoardHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testing.T)
 	require.NoError(t, reuseErr)
 }
 
-// 削除は 4 つの境界のどれが進んでいても古い revision で消さず、準備中でなければ消さない
-func TestBoardHandler_DeleteRejectsStaleRevisionAndNotDraft(t *testing.T) {
+// 削除は 4 つの境界のどれが進んでいても古い revision で消さず、公開したことがあれば消さない
+func TestBoardHandler_DeleteRejectsStaleRevisionAndPublished(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	b := newBoardTest(t, ctx, 1, 32)
 	registered, err := b.handler.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
 	_, err = b.handler.ChangeDefaultRules(ctx, registered.ID, registered.Revision, command.NewBoardDefaultRulesInput(5000, 0, 200, 50, 12, 2, 8, 100, 40))
 	require.NoError(t, err)
-	other, err := b.handler.Register(ctx, uniqueCardName())
-	require.NoError(t, err)
-	published, err := b.handler.Publish(ctx, other.ID, other.Revision)
-	require.NoError(t, err)
+	published := b.published(t, ctx)
 
 	staleErr := b.handler.Delete(ctx, registered.ID, registered.Revision)
-	notDraftErr := b.handler.Delete(ctx, other.ID, published.Revision)
+	publishedErr := b.handler.Delete(ctx, published.ID, published.Revision)
 
 	require.ErrorIs(t, staleErr, command.ErrRevisionConflict)
-	require.ErrorIs(t, notDraftErr, command.ErrBoardNotDraft)
+	require.ErrorIs(t, publishedErr, command.ErrBoardAlreadyPublished)
 }
 
 func TestBoardHandler_CheckLayoutReportsProblemsAndSavesNothing(t *testing.T) {
@@ -710,13 +727,22 @@ func (b boardTest) loadDefaultRules(t *testing.T, ctx context.Context, publicID 
 	return state
 }
 
-// コマンドと同じく、ライフサイクルの状態のタグで読む
-func (b boardTest) loadStatus(t *testing.T, ctx context.Context, publicID uuid.UUID) board.Status {
+func (b boardTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) master.PublishReference {
 	t.Helper()
-	state, _ := loadBoardState(t, ctx, b, board.PublishCommand{BoardID: b.resolve(t, ctx, publicID)})
-	registered, ok := state.Lifecycle.(board.Registered)
-	require.True(t, ok)
-	return registered.Status
+	boardID := b.resolve(t, ctx, publicID)
+	return loadPublishReference(t, ctx, b.store, boardID, board.PublishReferenceTags, board.EvolvePublishReference)
+}
+
+// 公開の条件を満たすレイアウトで公開したボード
+func (b boardTest) published(t *testing.T, ctx context.Context) command.ChangedBoard {
+	t.Helper()
+	registered, err := b.handler.Register(ctx, uniqueCardName())
+	require.NoError(t, err)
+	changed, err := b.handler.ChangeLayout(ctx, registered.ID, registered.Revision, publishableLayoutInput())
+	require.NoError(t, err)
+	published, err := b.handler.Publish(ctx, registered.ID, changed.Revision)
+	require.NoError(t, err)
+	return published
 }
 
 func loadBoardState[S any](t *testing.T, ctx context.Context, b boardTest, command domain.Command[S]) (S, int64) {

@@ -1,7 +1,6 @@
 package readmodel
 
 import (
-	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,31 +11,12 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
-// npc_mindsets.status の値。domain の npcmindset.Status を使わない理由は CardStatus と同じ
-type NPCMindsetStatus string
-
-const (
-	NPCMindsetStatusDraft     NPCMindsetStatus = "draft"
-	NPCMindsetStatusPublished NPCMindsetStatus = "published"
-	NPCMindsetStatusRetired   NPCMindsetStatus = "retired"
-)
-
-// DB の status など、外から来た値を状態にする
-func NewNPCMindsetStatus(value string) (NPCMindsetStatus, error) {
-	status := NPCMindsetStatus(value)
-	switch status {
-	case NPCMindsetStatusDraft, NPCMindsetStatusPublished, NPCMindsetStatusRetired:
-		return status, nil
-	default:
-		return "", fmt.Errorf("readmodel: unknown npc mindset status: %q", value)
-	}
-}
-
-// npc_mindsets の 1 行。個別の列（SortName・Status）は並べ替え・絞り込み用、Metadata は表示用
+// npc_mindsets の 1 行。個別の列（SortName・Availability・Publication）は並べ替え・絞り込み用、Metadata は表示用
 type NPCMindset struct {
 	NPCMindsetID uuid.UUID
 	SortName     string
-	Status       NPCMindsetStatus
+	Availability Availability
+	Publication  Publication
 	Metadata     NPCMindsetMetadata
 	// イベントはオペレーターを内部 ID で持つため、内部 ID で持ち、書くときに公開 ID に引き直す
 	RegisteredBy operator.ID
@@ -47,9 +27,10 @@ type NPCMindset struct {
 
 // 日時はイベントの発生時刻から作る（DB の現在時刻は使わない）
 type NPCMindsetMetadata struct {
-	ID     uuid.UUID        `json:"id"`
-	Name   string           `json:"name"`
-	Status NPCMindsetStatus `json:"status"`
+	ID           uuid.UUID    `json:"id"`
+	Name         string       `json:"name"`
+	Availability Availability `json:"availability"`
+	Publication  Publication  `json:"publication"`
 	// 画面が変える操作に渡す値。思考パターンのタグか、その思考パターンの名前の名簿のイベントの最後の位置（domain_events.id）。
 	// コマンドは操作ごとに違うタグを読んで比べるので、どのイベントでも進める
 	Revision int64 `json:"revision"`
@@ -81,9 +62,9 @@ func (state NPCMindset) Evolve(position int64, event domain.Event) NPCMindset {
 		state.Metadata.CriterionWeights = criterionWeightValues(e.CriterionWeights)
 		state = state.changed(position, occurredAt, e.ChangedByOperatorID)
 	case *npcmindset.PublishedEvent:
-		state = state.changeStatus(NPCMindsetStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *npcmindset.RetiredEvent:
-		state = state.changeStatus(NPCMindsetStatusRetired, position, occurredAt, e.RetiredByOperatorID)
+		state = state.published(position, occurredAt, e.PublishedByOperatorID)
+	case *npcmindset.AvailabilityChangedEvent:
+		state = state.availabilityChanged(Availability(e.Availability), position, occurredAt, e.ChangedByOperatorID)
 	case *npcmindset.DeletedEvent:
 		state.Deleted = true
 	}
@@ -94,9 +75,11 @@ func registeredNPCMindset(e *npcmindset.RegisteredEvent, position int64, occurre
 	return NPCMindset{
 		NPCMindsetID: e.PublicID,
 		SortName:     domain.NormalizeName(e.Name.String()),
-		Status:       NPCMindsetStatusDraft,
+		Availability: AvailabilityAvailable,
+		Publication:  PublicationUnpublished,
 		Metadata: NPCMindsetMetadata{
-			ID: e.PublicID, Name: e.Name.String(), Status: NPCMindsetStatusDraft, Revision: position,
+			ID: e.PublicID, Name: e.Name.String(), Availability: AvailabilityAvailable, Publication: PublicationUnpublished,
+			Revision:      position,
 			ActionWeights: actionWeightValues(e.ActionWeights), CriterionWeights: criterionWeightValues(e.CriterionWeights),
 			RegisteredAt: occurredAt, UpdatedAt: occurredAt,
 		},
@@ -122,14 +105,24 @@ func criterionWeightValues(weights npcmindset.CriterionWeights) map[npcmindset.C
 	return values
 }
 
-func (state NPCMindset) changeStatus(status NPCMindsetStatus, position int64, occurredAt time.Time, by operator.ID) NPCMindset {
-	state.Status = status
-	state.Metadata.Status = status
+func (state NPCMindset) availabilityChanged(availability Availability, position int64, occurredAt time.Time, by operator.ID) NPCMindset {
+	state.Availability = availability
+	state.Metadata.Availability = availability
 	return state.changed(position, occurredAt, by)
+}
+
+// 公開も revision を進める（画面は、操作が返した revision まで投影が追いつくのを待つため）
+func (state NPCMindset) published(position int64, occurredAt time.Time, by operator.ID) NPCMindset {
+	state = state.changed(position, occurredAt, by)
+	state.Publication = PublicationPublished
+	state.Metadata.Publication = PublicationPublished
+	return state
 }
 
 // 変えた操作の位置・日時・人を残す
 func (state NPCMindset) changed(position int64, occurredAt time.Time, by operator.ID) NPCMindset {
+	state.Publication = state.Publication.afterChange()
+	state.Metadata.Publication = state.Publication
 	state.Metadata.Revision = position
 	state.Metadata.UpdatedAt = occurredAt
 	state.UpdatedBy = by

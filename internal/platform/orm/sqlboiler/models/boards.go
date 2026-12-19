@@ -28,8 +28,10 @@ type Board struct {
 	BoardID string `boil:"board_id" json:"board_id" toml:"board_id" yaml:"board_id"`
 	// 比べ方をそろえた名前。並べ替えと名前の部分一致に使う。名前の登録を当てる前は空
 	SortName string `boil:"sort_name" json:"sort_name" toml:"sort_name" yaml:"sort_name"`
-	// ボードの状態。draft は準備中、published は公開中、retired は使用不可
-	Status string `boil:"status" json:"status" toml:"status" yaml:"status"`
+	// ボードの使用可否。available は使用可、unavailable は使用不可
+	Availability string `boil:"availability" json:"availability" toml:"availability" yaml:"availability"`
+	// ボードの公開の状態。unpublished は未公開、published は公開済み、changed は最後の公開より後に変更あり
+	Publication string `boil:"publication" json:"publication" toml:"publication" yaml:"publication"`
 	// 表示に使う値。項目と形は studio の readmodel.BoardMetadata の json のタグが決める
 	Metadata types.JSON `boil:"metadata" json:"metadata" toml:"metadata" yaml:"metadata"`
 
@@ -38,27 +40,31 @@ type Board struct {
 }
 
 var BoardColumns = struct {
-	BoardID  string
-	SortName string
-	Status   string
-	Metadata string
+	BoardID      string
+	SortName     string
+	Availability string
+	Publication  string
+	Metadata     string
 }{
-	BoardID:  "board_id",
-	SortName: "sort_name",
-	Status:   "status",
-	Metadata: "metadata",
+	BoardID:      "board_id",
+	SortName:     "sort_name",
+	Availability: "availability",
+	Publication:  "publication",
+	Metadata:     "metadata",
 }
 
 var BoardTableColumns = struct {
-	BoardID  string
-	SortName string
-	Status   string
-	Metadata string
+	BoardID      string
+	SortName     string
+	Availability string
+	Publication  string
+	Metadata     string
 }{
-	BoardID:  "boards.board_id",
-	SortName: "boards.sort_name",
-	Status:   "boards.status",
-	Metadata: "boards.metadata",
+	BoardID:      "boards.board_id",
+	SortName:     "boards.sort_name",
+	Availability: "boards.availability",
+	Publication:  "boards.publication",
+	Metadata:     "boards.metadata",
 }
 
 // Generated where
@@ -116,15 +122,17 @@ func (w whereHelpertypes_JSON) GTE(x types.JSON) qm.QueryMod {
 }
 
 var BoardWhere = struct {
-	BoardID  whereHelperstring
-	SortName whereHelperstring
-	Status   whereHelperstring
-	Metadata whereHelpertypes_JSON
+	BoardID      whereHelperstring
+	SortName     whereHelperstring
+	Availability whereHelperstring
+	Publication  whereHelperstring
+	Metadata     whereHelpertypes_JSON
 }{
-	BoardID:  whereHelperstring{field: "\"boards\".\"board_id\""},
-	SortName: whereHelperstring{field: "\"boards\".\"sort_name\""},
-	Status:   whereHelperstring{field: "\"boards\".\"status\""},
-	Metadata: whereHelpertypes_JSON{field: "\"boards\".\"metadata\""},
+	BoardID:      whereHelperstring{field: "\"boards\".\"board_id\""},
+	SortName:     whereHelperstring{field: "\"boards\".\"sort_name\""},
+	Availability: whereHelperstring{field: "\"boards\".\"availability\""},
+	Publication:  whereHelperstring{field: "\"boards\".\"publication\""},
+	Metadata:     whereHelpertypes_JSON{field: "\"boards\".\"metadata\""},
 }
 
 // BoardRels is where relationship names are stored.
@@ -144,8 +152,8 @@ func (*boardR) NewStruct() *boardR {
 type boardL struct{}
 
 var (
-	boardAllColumns            = []string{"board_id", "sort_name", "status", "metadata"}
-	boardColumnsWithoutDefault = []string{"board_id", "sort_name", "status", "metadata"}
+	boardAllColumns            = []string{"board_id", "sort_name", "availability", "publication", "metadata"}
+	boardColumnsWithoutDefault = []string{"board_id", "sort_name", "availability", "publication", "metadata"}
 	boardColumnsWithDefault    = []string{}
 	boardPrimaryKeyColumns     = []string{"board_id"}
 	boardGeneratedColumns      = []string{}

@@ -127,7 +127,7 @@ func pairsOf(pairs map[Pair]struct{}) []Pair {
 // 決めるときに確かめる。2026-12-12 オーナー。core#226）。変えても同じになる操作（同じレイアウト）は、イベントを作らない
 // （画面の revision を古くしないため）
 func (c ChangeLayoutCommand) Decide(state ChangeLayoutState, now time.Time) ([]domain.Event, error) {
-	if _, err := requireRegistered(state.Lifecycle); err != nil {
+	if err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
 	}
 	event := diffLayout(state.Layout, c.Layout)

@@ -1,7 +1,7 @@
 package presetdeck
 
-// ライフサイクル（登録・公開・使用不可・削除）の状態。状態ごとの型の和で、Decide が型で「無い」「消えた」を見分ける
-// （有るかを bool で持つと、無いときの Status が意味の無い値になるため）。ほかのリソースの判断も、プリセットデッキが使えるかを読むのに使う
+// ライフサイクル（システムの中にあるか）の状態。変えるのは登録と削除だけで、使用可否と、公開したことがあるかは別に持つ（core#231）。状態ごとの型の和で、Decide が型で「無い」「消えた」を見分ける。
+// ほかのリソースの判断も、プリセットデッキがあるかを読むのに使う
 type Lifecycle interface {
 	// 以後のどの操作も受け付けない終わりの状態か
 	IsTerminal() bool
@@ -14,9 +14,7 @@ func (Unregistered) IsTerminal() bool {
 	return false
 }
 
-type Registered struct {
-	Status Status
-}
+type Registered struct{}
 
 func (Registered) IsTerminal() bool {
 	return false
@@ -30,13 +28,12 @@ func (Deleted) IsTerminal() bool {
 }
 
 // 既にあるプリセットデッキを指す操作の入口の確かめ。削除したプリセットデッキは、登録していないのとは別のエラーにする
-func requireRegistered(lifecycle Lifecycle) (Registered, error) {
+func requireRegistered(lifecycle Lifecycle) error {
 	if lifecycle.IsTerminal() {
-		return Registered{}, ErrPresetDeckDeleted
+		return ErrPresetDeckDeleted
 	}
-	registered, ok := lifecycle.(Registered)
-	if !ok {
-		return Registered{}, ErrPresetDeckNotFound
+	if _, ok := lifecycle.(Registered); !ok {
+		return ErrPresetDeckNotFound
 	}
-	return registered, nil
+	return nil
 }

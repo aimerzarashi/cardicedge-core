@@ -2,10 +2,11 @@ package card
 
 import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 )
 
-// ライフサイクルの状態。ほかのリソースの Evolve も、カードが使えるかを読むのに使う（プリセットデッキに新しく入れるカード等）。
-// 保存済みのイベントを信じて当てるだけで、並び（登録の前の公開・二重の登録）は確かめない（壊れたイベントを出させないのは Decide。
+// ライフサイクルの状態。ほかのリソースの Evolve も、カードがあるかを読むのに使う（プリセットデッキに新しく入れるカード等）。
+// 保存済みのイベントを信じて当てるだけで、並び（二重の登録）は確かめない（壊れたイベントを出させないのは Decide。
 // 2026-12-17 オーナー）。エラーにするのは、ライフサイクルのタグに来るはずのない種類のイベント（コードの誤り）だけ
 func EvolveLifecycle(cardID ID, events []domain.RecordedEvent) (Lifecycle, error) {
 	var lifecycle Lifecycle = Unregistered{}
@@ -16,16 +17,72 @@ func EvolveLifecycle(cardID ID, events []domain.RecordedEvent) (Lifecycle, error
 		}
 		switch recorded.Event.(type) {
 		case *CreatureRegisteredEvent, *ItemRegisteredEvent, *SpellRegisteredEvent:
-			lifecycle = Registered{Status: StatusDraft}
-		case *PublishedEvent:
-			lifecycle = Registered{Status: StatusPublished}
-		case *RetiredEvent:
-			lifecycle = Registered{Status: StatusRetired}
+			lifecycle = Registered{}
 		default:
 			return nil, ErrInvalidCardState
 		}
 	}
 	return lifecycle, nil
+}
+
+// 使用可否。登録していなければ使用不可（有るかはライフサイクルで見る）。参照する側の判断も読む
+func EvolveAvailability(cardID ID, events []domain.RecordedEvent) (master.Availability, error) {
+	availability := master.AvailabilityUnavailable
+	tag := AvailabilityTag(cardID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch e := recorded.Event.(type) {
+		case *CreatureRegisteredEvent, *ItemRegisteredEvent, *SpellRegisteredEvent:
+			availability = master.AvailabilityAvailable
+		case *AvailabilityChangedEvent:
+			availability = e.Availability
+		default:
+			return "", ErrInvalidCardState
+		}
+	}
+	return availability, nil
+}
+
+// 公開したことがあるか。参照する側の判断も読む
+func EvolvePublished(cardID ID, events []domain.RecordedEvent) (bool, error) {
+	published := false
+	tag := PublicationTag(cardID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch recorded.Event.(type) {
+		case *CreaturePublishedEvent, *ItemPublishedEvent, *SpellPublishedEvent:
+			published = true
+		default:
+			return false, ErrInvalidCardState
+		}
+	}
+	return published, nil
+}
+
+// 参照する側の公開が読むタグ（EvolvePublishReference が使う）
+func PublishReferenceTags(cardID ID) []domain.Tag {
+	return []domain.Tag{LifecycleTag(cardID), AvailabilityTag(cardID), PublicationTag(cardID)}
+}
+
+func EvolvePublishReference(cardID ID, events []domain.RecordedEvent) (master.PublishReference, error) {
+	lifecycle, err := EvolveLifecycle(cardID, events)
+	if err != nil {
+		return master.PublishReference{}, err
+	}
+	availability, availabilityErr := EvolveAvailability(cardID, events)
+	if availabilityErr != nil {
+		return master.PublishReference{}, availabilityErr
+	}
+	published, publishedErr := EvolvePublished(cardID, events)
+	_, registered := lifecycle.(Registered)
+	return master.PublishReference{
+		Available: registered && availability == master.AvailabilityAvailable,
+		Published: published,
+	}, publishedErr
 }
 
 // 今の性能（3 種類に共通の値と、種類ごとの性能）
@@ -184,6 +241,27 @@ func registeredNameOf(event domain.Event) (ID, Name, bool) {
 	default:
 		return 0, "", false
 	}
+}
+
+// 1 枚のカードの今の名前。登録していなければ空（有るかはライフサイクルで見る）
+func EvolveCurrentName(cardID ID, events []domain.RecordedEvent) (Name, error) {
+	var current Name
+	tag := NameOwnerTag(cardID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		if _, registeredName, ok := registeredNameOf(recorded.Event); ok {
+			current = registeredName
+			continue
+		}
+		changed, ok := recorded.Event.(*NameChangedEvent)
+		if !ok {
+			return "", ErrInvalidCardNameState
+		}
+		current = changed.Name
+	}
+	return current, nil
 }
 
 // 読んだイベントのうち、名簿のイベントだけを集める（複数のタグを 1 回で Load すると、ほかのリソースのイベントも並ぶため）。

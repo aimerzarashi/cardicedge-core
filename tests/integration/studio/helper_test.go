@@ -1,6 +1,7 @@
 package studio_test
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -71,7 +72,7 @@ func edgeNodes(connection map[string]any) []map[string]any {
 const registerCreatureMutation = `mutation ($input: RegisterCreatureInput!) {
 	registerCreature(input: $input) {
 		__typename
-		... on RegisterCreatureSuccess { creature { id name status revision registeredAt updatedAt } }
+		... on RegisterCreatureSuccess { creature { id name availability publication revision registeredAt updatedAt } }
 		... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } } }
 	}
 }`
@@ -79,7 +80,7 @@ const registerCreatureMutation = `mutation ($input: RegisterCreatureInput!) {
 const registerItemMutation = `mutation ($input: RegisterItemInput!) {
 	registerItem(input: $input) {
 		__typename
-		... on RegisterItemSuccess { item { id name status category effects { __typename kind } allowedEffectKinds revision registeredAt updatedAt } }
+		... on RegisterItemSuccess { item { id name availability publication category effects { __typename kind } allowedEffectKinds revision registeredAt updatedAt } }
 		... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } } }
 	}
 }`
@@ -87,7 +88,7 @@ const registerItemMutation = `mutation ($input: RegisterItemInput!) {
 const registerSpellMutation = `mutation ($input: RegisterSpellInput!) {
 	registerSpell(input: $input) {
 		__typename
-		... on RegisterSpellSuccess { spell { id name status revision registeredAt updatedAt } }
+		... on RegisterSpellSuccess { spell { id name availability publication revision registeredAt updatedAt } }
 		... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } } }
 	}
 }`
@@ -107,17 +108,41 @@ func registerSpell(t *testing.T, token, name string) map[string]any {
 	return client.Data(t, token, registerSpellMutation, map[string]any{"input": map[string]any{"name": name}}, "registerSpell")
 }
 
-const publishCardMutation = `mutation ($input: PublishCardInput!) {
-	publishCard(input: $input) {
+const changeCardAvailabilityMutation = `mutation ($input: ChangeCardAvailabilityInput!) {
+	changeCardAvailability(input: $input) {
 		__typename
-		... on PublishCardSuccess { id revision }
+		... on ChangeCardAvailabilitySuccess { id revision }
 	}
 }`
 
-const retireCardMutation = `mutation ($input: RetireCardInput!) {
-	retireCard(input: $input) {
+const masterReferenceFields = `{ kind id name }`
+
+const publishMastersMutation = `mutation ($input: PublishMastersInput!) {
+	publishMasters(input: $input) {
 		__typename
-		... on RetireCardSuccess { id revision }
+		... on PublishMastersSuccess {
+			results {
+				kind id
+				outcome {
+					__typename
+					... on MasterPublished { revision }
+					... on MasterPublishRefused {
+						problems {
+							__typename
+							... on DeckTotalCardCountMismatchedProblem { totalCount requiredCount }
+							... on DeckCardDuplicatesExceededProblem { maxCount cards ` + masterReferenceFields + ` }
+							... on AssignmentMissingProblem { kind }
+							... on ReferencesUnavailableProblem { references ` + masterReferenceFields + ` }
+							... on ReferencesUnpublishedProblem { references ` + masterReferenceFields + ` }
+							... on BaseCountProblem { positions { x y } }
+							... on UnreachableTilesProblem { positions { x y } }
+							... on UnpairedTilesProblem { positions { x y } }
+						}
+					}
+				}
+			}
+		}
+		... on ValidationErrors { errors { __typename field } }
 	}
 }`
 
@@ -137,14 +162,43 @@ const changeSpellEffectMutation = `mutation ($input: ChangeSpellEffectInput!) {
 	}
 }`
 
-func publishCard(t *testing.T, token string, id, revision any) map[string]any {
-	t.Helper()
-	return client.Data(t, token, publishCardMutation, map[string]any{"input": map[string]any{"id": id, "revision": revision}}, "publishCard")
+// 公開の操作の入力の 1 件
+func publishRequest(kind string, master map[string]any) map[string]any {
+	return map[string]any{"kind": kind, "id": master["id"], "revision": master["revision"]}
 }
 
-func retireCard(t *testing.T, token string, id, revision any) map[string]any {
+// まとめて公開し、公開した順の結果（{kind, id, outcome}）を返す
+func publishMasters(t *testing.T, token string, masters ...map[string]any) []map[string]any {
 	t.Helper()
-	return client.Data(t, token, retireCardMutation, map[string]any{"input": map[string]any{"id": id, "revision": revision}}, "retireCard")
+	result := client.Data(t, token, publishMastersMutation, map[string]any{"input": map[string]any{"masters": masters}}, "publishMasters")
+	require.Equal(t, "PublishMastersSuccess", result["__typename"])
+	results := []map[string]any{}
+	for _, published := range result["results"].([]any) {
+		results = append(results, published.(map[string]any))
+	}
+	return results
+}
+
+// 1 件だけ公開し、その結果（outcome）を返す
+func publishMaster(t *testing.T, token, kind string, master map[string]any) map[string]any {
+	t.Helper()
+	results := publishMasters(t, token, publishRequest(kind, master))
+	require.Len(t, results, 1)
+	return results[0]["outcome"].(map[string]any)
+}
+
+// 公開できる前提のマスタを公開し、次の操作に渡せる {id, revision} を返す
+func requirePublished(t *testing.T, token, kind string, master map[string]any) map[string]any {
+	t.Helper()
+	outcome := publishMaster(t, token, kind, master)
+	require.Equal(t, "MasterPublished", outcome["__typename"])
+	return map[string]any{"id": master["id"], "revision": outcome["revision"]}
+}
+
+func changeCardAvailability(t *testing.T, token string, card map[string]any, availability string) map[string]any {
+	t.Helper()
+	input := map[string]any{"id": card["id"], "revision": card["revision"], "availability": availability}
+	return client.Data(t, token, changeCardAvailabilityMutation, map[string]any{"input": input}, "changeCardAvailability")
 }
 
 func changeCardCost(t *testing.T, token string, id, revision any, cost int) map[string]any {
@@ -157,13 +211,9 @@ func changeSpellEffect(t *testing.T, token string, id, revision, effect any) map
 	return client.Data(t, token, changeSpellEffectMutation, map[string]any{"input": map[string]any{"id": id, "revision": revision, "effect": effect}}, "changeSpellEffect")
 }
 
-// デッキに入れられるカード（公開中）を、登録して公開して作り、次の操作に渡せる {id, revision} を返す
 func registerPublishedCreature(t *testing.T, token, name string) map[string]any {
 	t.Helper()
-	registered := registerCreature(t, token, name)["creature"].(map[string]any)
-	published := publishCard(t, token, registered["id"], registered["revision"])
-	require.Equal(t, "PublishCardSuccess", published["__typename"])
-	return ref(published)
+	return requirePublished(t, token, "CARD", registerCreature(t, token, name)["creature"].(map[string]any))
 }
 
 func registerPublishedSpell(t *testing.T, token, name string) map[string]any {
@@ -171,9 +221,7 @@ func registerPublishedSpell(t *testing.T, token, name string) map[string]any {
 	registered := registerSpell(t, token, name)["spell"].(map[string]any)
 	// 効果の無いスペルは公開できないので、先に効果を入れる
 	effective := changeSpellEffect(t, token, registered["id"], registered["revision"], map[string]any{"drawCards": map[string]any{"count": 1}})
-	published := publishCard(t, token, registered["id"], effective["revision"])
-	require.Equal(t, "PublishCardSuccess", published["__typename"])
-	return ref(published)
+	return requirePublished(t, token, "CARD", effective)
 }
 
 func cardCount(cardID any, count int) map[string]any {
@@ -191,7 +239,7 @@ func registerNonCardID(t *testing.T, token string) any {
 	return registerGameRule(t, token)["id"]
 }
 
-// 登録した直後のカードの id と revision。種類によらず同じ操作で状態を変えられることを、3 種類で確かめる
+// 登録した直後のカードの id と revision。種類によらず同じ操作で公開・使用可否を変えられることを、3 種類で確かめる
 func registerEachKind(t *testing.T, token, id string) map[string]map[string]any {
 	t.Helper()
 	return map[string]map[string]any{
@@ -205,7 +253,7 @@ const cardsQuery = `query ($filter: CardFilter, $first: Int, $after: String) {
 	cards(filter: $filter, first: $first, after: $after) {
 		__typename
 		... on CardConnection {
-			edges { cursor node { __typename id name status cost rarity revision registeredAt updatedAt } }
+			edges { cursor node { __typename id name availability publication cost rarity revision registeredAt updatedAt } }
 			pageInfo { hasNextPage hasPreviousPage startCursor endCursor }
 		}
 		... on ValidationErrors { errors { __typename field ... on FieldTooLong { max } ... on FieldOutOfRange { min max } } }
@@ -238,4 +286,17 @@ func cardNames(connection map[string]any) []string {
 		names = append(names, edge.(map[string]any)["node"].(map[string]any)["name"].(string))
 	}
 	return names
+}
+
+// 合計がちょうど 40 枚になる、公開したクリーチャー 10 種類と、4 枚ずつの枚数を作る
+func fullCards(t *testing.T, token, name string) ([]map[string]any, []map[string]any) {
+	t.Helper()
+	creatures := []map[string]any{}
+	cards := []map[string]any{}
+	for i := range 10 {
+		creature := registerPublishedCreature(t, token, fmt.Sprintf("c%d-%s", i, name))
+		creatures = append(creatures, creature)
+		cards = append(cards, cardCount(creature["id"], 4))
+	}
+	return creatures, cards
 }

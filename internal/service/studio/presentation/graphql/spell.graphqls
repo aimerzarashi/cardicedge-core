@@ -4,15 +4,17 @@ type Spell implements Card {
   id: UUID!
   "カード名（登録したときの表記。前後の空白は除く）"
   name: String!
-  "状態（準備中・公開中・使用不可）"
-  status: CardStatus!
+  "使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）"
+  availability: Availability!
+  "公開の状態（未公開・公開済み・変更あり）"
+  publication: Publication!
   "使うのに払う魔力（0 以上）"
   cost: Int!
   "希少度"
   rarity: CardRarity!
   "効果（効果が無ければ null。効果の無いスペルは、対戦で使えない）"
   effect: SpellEffect
-  "更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）"
+  "更新の番号（画面が見ていた版。変える操作の入力にそのまま渡す。利用者には見せない）"
   revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!
@@ -141,7 +143,7 @@ type ChangeSpellEffectSuccess {
   revision: BigInt!
 }
 
-"スペルの効果を変える操作の結果（カードでない ID・スペル以外のカードの ID は CardNotFoundError。どの状態のスペルも効果なしにできる）"
+"スペルの効果を変える操作の結果（カードでない ID・スペル以外のカードの ID は CardNotFoundError。どのスペルも効果なしにできる。効果なしのスペルは、使用可のままでは公開できない）"
 union ChangeSpellEffectResult = ChangeSpellEffectSuccess | ValidationErrors | CardNotFoundError | RevisionConflictError | ForbiddenError
 
 extend type Mutation {

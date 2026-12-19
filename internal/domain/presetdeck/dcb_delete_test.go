@@ -47,12 +47,12 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 	require.Equal(t, int64(1), condition.Read[presetdeck.SpecTag(f.id)])
 }
 
-func TestDecideDelete_RejectsNotDraft(t *testing.T) {
+func TestDecideDelete_RejectsAfterPublished(t *testing.T) {
 	f := newFixture(t)
 
 	err := decideError(t, f.deleteCommand(), f.published(t)...)
 
-	require.ErrorIs(t, err, presetdeck.ErrNotDraft)
+	require.ErrorIs(t, err, presetdeck.ErrAlreadyPublished)
 }
 
 func TestDecideDelete_RejectsUnregisteredAndDeleted(t *testing.T) {

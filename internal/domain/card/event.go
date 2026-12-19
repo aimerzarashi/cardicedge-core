@@ -4,6 +4,7 @@ import (
 	"github.com/google/uuid"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 )
 
@@ -11,8 +12,10 @@ var (
 	creatureRegisteredEventName          = domain.NewEventName("CardCreatureRegisteredEvent")
 	itemRegisteredEventName              = domain.NewEventName("CardItemRegisteredEvent")
 	spellRegisteredEventName             = domain.NewEventName("CardSpellRegisteredEvent")
-	publishedEventName                   = domain.NewEventName("CardPublishedEvent")
-	retiredEventName                     = domain.NewEventName("CardRetiredEvent")
+	creaturePublishedEventName           = domain.NewEventName("CardCreaturePublishedEvent")
+	itemPublishedEventName               = domain.NewEventName("CardItemPublishedEvent")
+	spellPublishedEventName              = domain.NewEventName("CardSpellPublishedEvent")
+	availabilityChangedEventName         = domain.NewEventName("CardAvailabilityChangedEvent")
 	costChangedEventName                 = domain.NewEventName("CardCostChangedEvent")
 	rarityChangedEventName               = domain.NewEventName("CardRarityChangedEvent")
 	creatureElementsChangedEventName     = domain.NewEventName("CardCreatureElementsChangedEvent")
@@ -26,7 +29,7 @@ var (
 )
 
 // カードのイベントは、変える面のタグを付ける。登録はすべての面（SpecTag・LifecycleTag）と名簿のタグ、
-// 公開・使用不可はライフサイクルの状態だけ、性能の変更は性能だけ、名前の変更は名簿のタグだけ。
+// 使用可否の変更は使用可否だけ、公開は公開のタグだけ、性能の変更は性能だけ、名前の変更は名簿のタグだけ。
 // カードの ID を payload に持つのは、タグを中身から決めるため（domain_events は entity の ID を持たない）。
 // 登録は種類ごとに分け（初めの性能の形が違うため）、状態・コスト・希少度は種類を問わない 1 つにする（決まりが 3 種類で同じため）
 type Event interface {
@@ -59,6 +62,7 @@ func (e *CreatureRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		SpecTag(e.CardID),
 		LifecycleTag(e.CardID),
+		AvailabilityTag(e.CardID),
 		NameTag(e.Name),
 		NameOwnerTag(e.CardID),
 	}
@@ -99,6 +103,7 @@ func (e *ItemRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		SpecTag(e.CardID),
 		LifecycleTag(e.CardID),
+		AvailabilityTag(e.CardID),
 		NameTag(e.Name),
 		NameOwnerTag(e.CardID),
 	}
@@ -137,6 +142,7 @@ func (e *SpellRegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		SpecTag(e.CardID),
 		LifecycleTag(e.CardID),
+		AvailabilityTag(e.CardID),
 		NameTag(e.Name),
 		NameOwnerTag(e.CardID),
 	}
@@ -158,58 +164,138 @@ func decodeCardSpellRegisteredEvent(meta domain.EventMeta, _ int, payload []byte
 	return event, nil
 }
 
-// 準備中・使用不可から公開中にした
-type PublishedEvent struct {
+// 公開した時点の姿をまるごと持つ（Snapshot）。公開するたびに出し、game に渡すものはこのイベントだけから作る（core#231）。
+// 参照先は ID だけを持ち、参照先の中身は参照先の公開のイベントから読む。
+// 種類ごとに分けるのは、1 つにまとめるとその種類に無い項目が空になるため
+type CreaturePublishedEvent struct {
 	domain.EventMeta
 	CardID                ID
+	Name                  Name
+	Availability          master.Availability
+	Cost                  Cost
+	Rarity                Rarity
+	Elements              CreatureElements
+	Attack                Attack
+	HitPoints             HitPoints
+	ItemRestrictions      ItemRestrictions
+	PlacementRestrictions PlacementRestrictions
+	Effects               effect.Effects
 	PublishedByOperatorID operator.ID
 }
 
-func (*PublishedEvent) isCardEvent() {}
+func (*CreaturePublishedEvent) isCardEvent() {}
 
-func (e *PublishedEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.CardID)}
+func (e *CreaturePublishedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{PublicationTag(e.CardID)}
 }
 
-func (*PublishedEvent) EventType() domain.EventName {
-	return publishedEventName
+func (*CreaturePublishedEvent) EventType() domain.EventName {
+	return creaturePublishedEventName
 }
 
-func (*PublishedEvent) SchemaVersion() int {
+func (*CreaturePublishedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeCardPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &PublishedEvent{EventMeta: meta}
+func decodeCardCreaturePublishedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &CreaturePublishedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-// 公開中から使用不可にした
-type RetiredEvent struct {
+type ItemPublishedEvent struct {
 	domain.EventMeta
-	CardID              ID
-	RetiredByOperatorID operator.ID
+	CardID                ID
+	Name                  Name
+	Availability          master.Availability
+	Cost                  Cost
+	Rarity                Rarity
+	Category              ItemCategory
+	Effects               effect.Effects
+	PublishedByOperatorID operator.ID
 }
 
-func (*RetiredEvent) isCardEvent() {}
+func (*ItemPublishedEvent) isCardEvent() {}
 
-func (e *RetiredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.CardID)}
+func (e *ItemPublishedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{PublicationTag(e.CardID)}
 }
 
-func (*RetiredEvent) EventType() domain.EventName {
-	return retiredEventName
+func (*ItemPublishedEvent) EventType() domain.EventName {
+	return itemPublishedEventName
 }
 
-func (*RetiredEvent) SchemaVersion() int {
+func (*ItemPublishedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeCardRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &RetiredEvent{EventMeta: meta}
+func decodeCardItemPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &ItemPublishedEvent{EventMeta: meta}
+	if err := domain.UnmarshalPayload(payload, event); err != nil {
+		return nil, err
+	}
+	return event, nil
+}
+
+type SpellPublishedEvent struct {
+	domain.EventMeta
+	CardID                ID
+	Name                  Name
+	Availability          master.Availability
+	Cost                  Cost
+	Rarity                Rarity
+	Effect                effect.SpellEffect
+	PublishedByOperatorID operator.ID
+}
+
+func (*SpellPublishedEvent) isCardEvent() {}
+
+func (e *SpellPublishedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{PublicationTag(e.CardID)}
+}
+
+func (*SpellPublishedEvent) EventType() domain.EventName {
+	return spellPublishedEventName
+}
+
+func (*SpellPublishedEvent) SchemaVersion() int {
+	return 1
+}
+
+func decodeCardSpellPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &SpellPublishedEvent{EventMeta: meta}
+	if err := domain.UnmarshalPayload(payload, event); err != nil {
+		return nil, err
+	}
+	return event, nil
+}
+
+// 変えた後の使用可否を持つ。使用不可と使用可でイベントを分けないのは、持つ項目が同じで、値を変えるほかのイベントとそろうため（core#231）
+type AvailabilityChangedEvent struct {
+	domain.EventMeta
+	CardID              ID
+	Availability        master.Availability
+	ChangedByOperatorID operator.ID
+}
+
+func (*AvailabilityChangedEvent) isCardEvent() {}
+
+func (e *AvailabilityChangedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{AvailabilityTag(e.CardID)}
+}
+
+func (*AvailabilityChangedEvent) EventType() domain.EventName {
+	return availabilityChangedEventName
+}
+
+func (*AvailabilityChangedEvent) SchemaVersion() int {
+	return 1
+}
+
+func decodeCardAvailabilityChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &AvailabilityChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

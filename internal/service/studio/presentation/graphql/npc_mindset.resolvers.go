@@ -112,8 +112,8 @@ func (r *mutationResolver) DeleteNpcMindset(ctx context.Context, input model.Del
 		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
 	case errors.Is(err, command.ErrNPCMindsetDeleted):
 		return &model.NpcMindsetDeletedError{Message: "npc mindset deleted"}, nil
-	case errors.Is(err, command.ErrNPCMindsetNotDraft):
-		return &model.NpcMindsetNotDraftError{Message: "npc mindset is not draft"}, nil
+	case errors.Is(err, command.ErrNPCMindsetAlreadyPublished):
+		return &model.NpcMindsetAlreadyPublishedError{Message: "npc mindset already published"}, nil
 	case errors.Is(err, command.ErrRevisionConflict):
 		return &model.RevisionConflictError{Message: "revision conflict"}, nil
 	case err != nil:
@@ -122,12 +122,16 @@ func (r *mutationResolver) DeleteNpcMindset(ctx context.Context, input model.Del
 	return &model.DeleteNpcMindsetSuccess{ID: input.ID}, nil
 }
 
-// PublishNpcMindset is the resolver for the publishNpcMindset field.
-func (r *mutationResolver) PublishNpcMindset(ctx context.Context, input model.PublishNpcMindsetInput) (model.PublishNpcMindsetResult, error) {
+// ChangeNpcMindsetAvailability is the resolver for the changeNpcMindsetAvailability field.
+func (r *mutationResolver) ChangeNpcMindsetAvailability(ctx context.Context, input model.ChangeNpcMindsetAvailabilityInput) (model.ChangeNpcMindsetAvailabilityResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
-	published, err := r.npcMindsets.Publish(ctx, input.ID, input.Revision)
+	availability, err := toAvailability(input.Availability)
+	if err != nil {
+		return nil, err
+	}
+	changed, err := r.npcMindsets.ChangeAvailability(ctx, input.ID, input.Revision, string(availability))
 	switch {
 	case errors.Is(err, command.ErrNPCMindsetNotFound):
 		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
@@ -138,28 +142,7 @@ func (r *mutationResolver) PublishNpcMindset(ctx context.Context, input model.Pu
 	case err != nil:
 		return nil, err
 	}
-	return &model.PublishNpcMindsetSuccess{ID: published.ID, Revision: published.Revision}, nil
-}
-
-// RetireNpcMindset is the resolver for the retireNpcMindset field.
-func (r *mutationResolver) RetireNpcMindset(ctx context.Context, input model.RetireNpcMindsetInput) (model.RetireNpcMindsetResult, error) {
-	if forbidden := requireOperator(ctx); forbidden != nil {
-		return forbidden, nil
-	}
-	retired, err := r.npcMindsets.Retire(ctx, input.ID, input.Revision)
-	switch {
-	case errors.Is(err, command.ErrNPCMindsetNotFound):
-		return &model.NpcMindsetNotFoundError{Message: "npc mindset not found"}, nil
-	case errors.Is(err, command.ErrNPCMindsetDeleted):
-		return &model.NpcMindsetDeletedError{Message: "npc mindset deleted"}, nil
-	case errors.Is(err, command.ErrInvalidNPCMindsetStatusTransition):
-		return &model.InvalidNpcMindsetStatusTransitionError{Message: "invalid npc mindset status transition"}, nil
-	case errors.Is(err, command.ErrRevisionConflict):
-		return &model.RevisionConflictError{Message: "revision conflict"}, nil
-	case err != nil:
-		return nil, err
-	}
-	return &model.RetireNpcMindsetSuccess{ID: retired.ID, Revision: retired.Revision}, nil
+	return &model.ChangeNpcMindsetAvailabilitySuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // NpcMindsets is the resolver for the npcMindsets field.

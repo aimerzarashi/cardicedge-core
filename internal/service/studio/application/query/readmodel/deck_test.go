@@ -10,6 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck/npcdecktest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
@@ -31,12 +32,13 @@ func TestDeck_PresetDeckRegisteredMakesEmptyDraftRowWithTheName(t *testing.T) {
 
 	require.Equal(t, publicID, state.DeckID)
 	require.Equal(t, "starter", state.SortName)
-	require.Equal(t, readmodel.DeckStatusDraft, state.Status)
+	require.Equal(t, readmodel.AvailabilityAvailable, state.Availability)
+	require.Equal(t, readmodel.PublicationUnpublished, state.Publication)
 	require.Empty(t, state.Cards)
 	require.Equal(t, by, state.RegisteredBy)
 	require.Equal(t, by, state.UpdatedBy)
 	require.Equal(t, readmodel.DeckMetadata{
-		ID: publicID, Name: "Ｓtarter", Status: readmodel.DeckStatusDraft, Revision: 6, RegisteredAt: at, UpdatedAt: at,
+		ID: publicID, Name: "Ｓtarter", Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Revision: 6, RegisteredAt: at, UpdatedAt: at,
 	}, state.Metadata)
 }
 
@@ -72,35 +74,38 @@ func TestDeck_PresetDeckLaterEventsAdvanceRevision(t *testing.T) {
 	deckID := presetdecktest.ID(t, 1)
 	by := mustOperatorID(t, 12)
 	tests := map[string]struct {
-		event  domain.Event
-		status readmodel.DeckStatus
-		name   string
+		event        domain.Event
+		availability readmodel.Availability
+		publication  readmodel.Publication
+		name         string
 	}{
 		"name_changed": {
 			event: &presetdeck.NameChangedEvent{
 				EventMeta: domain.NewEventMeta(later), PreviousName: presetdecktest.Name(t, "Starter"), Name: presetdecktest.Name(t, "Ｂasic"),
 				PresetDeckID: deckID, ChangedByOperatorID: by,
 			},
-			status: readmodel.DeckStatusDraft,
-			name:   "Ｂasic",
+			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationUnpublished,
+			name: "Ｂasic",
 		},
 		"published": {
-			event:  &presetdeck.PublishedEvent{EventMeta: domain.NewEventMeta(later), PresetDeckID: deckID, PublishedByOperatorID: by},
-			status: readmodel.DeckStatusPublished,
-			name:   "Starter",
+			event:        &presetdeck.PublishedEvent{EventMeta: domain.NewEventMeta(later), PresetDeckID: deckID, PublishedByOperatorID: by},
+			availability: readmodel.AvailabilityAvailable, publication: readmodel.PublicationPublished,
+			name: "Starter",
 		},
-		"retired": {
-			event:  &presetdeck.RetiredEvent{EventMeta: domain.NewEventMeta(later), PresetDeckID: deckID, RetiredByOperatorID: by},
-			status: readmodel.DeckStatusRetired,
-			name:   "Starter",
+		"availability_changed": {
+			event:        &presetdeck.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(later), PresetDeckID: deckID, Availability: master.AvailabilityUnavailable, ChangedByOperatorID: by},
+			availability: readmodel.AvailabilityUnavailable, publication: readmodel.PublicationUnpublished,
+			name: "Starter",
 		},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			state := registeredPresetDeck(t, deckID, at).EvolvePresetDeck(9, tt.event)
 
-			require.Equal(t, tt.status, state.Status)
-			require.Equal(t, tt.status, state.Metadata.Status)
+			require.Equal(t, tt.availability, state.Availability)
+			require.Equal(t, tt.publication, state.Publication)
+			require.Equal(t, tt.availability, state.Metadata.Availability)
+			require.Equal(t, tt.publication, state.Metadata.Publication)
 			require.Equal(t, tt.name, state.Metadata.Name)
 			require.Equal(t, domain.NormalizeName(tt.name), state.SortName)
 			require.Equal(t, int64(9), state.Metadata.Revision)
@@ -143,7 +148,7 @@ func TestDeck_NPCDeckEventsMakeRowLikePresetDeck(t *testing.T) {
 
 	require.Equal(t, publicID, state.DeckID)
 	require.Equal(t, "fire", state.SortName)
-	require.Equal(t, readmodel.DeckStatusPublished, state.Status)
+	require.Equal(t, readmodel.PublicationPublished, state.Publication)
 	require.Equal(t, map[card.ID]int{cardID: 2}, state.Cards)
 	require.Equal(t, int64(8), state.Metadata.Revision)
 	require.True(t, deleted.Deleted)

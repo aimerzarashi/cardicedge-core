@@ -12,7 +12,8 @@ import (
 type StarterSet struct {
 	ID                  uuid.UUID
 	Name                string
-	Status              StarterSetStatus
+	Availability        Availability
+	Publication         Publication
 	Revision            int64
 	RegisteredAt        time.Time
 	UpdatedAt           time.Time

@@ -10,7 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck/npcdecktest"
 )
 
-// 削除は、ライフサイクルの状態のタグと、名簿の持ち主・今の名前のタグを書く（性能のタグは書かない）。名前を手放し、ほかの NPC のデッキが使える
+// 削除は、ライフサイクルの状態のタグと、名簿の持ち主・今の名前のタグを書く（性能のタグは書かない）。名前を手放し、ほかのNPC のデッキが使える
 func TestDecideDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 	f := newFixture(t)
 	history := f.draft(t)
@@ -27,7 +27,7 @@ func TestDecideDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 }
 
 // 今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版で書く
-// （ほかの NPC のデッキが手放したあとに得た名前でも、手放したイベントの分まで数えた版になる）。比べる位置は持ち主のイベントまで含む。
+// （ほかのNPC のデッキが手放したあとに得た名前でも、手放したイベントの分まで数えた版になる）。比べる位置は持ち主のイベントまで含む。
 // 性能のタグは読むだけで、書く版には入れず、進んでいないことだけを確かめる
 func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 	f := newFixture(t)
@@ -47,12 +47,12 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 	require.Equal(t, int64(1), condition.Read[npcdeck.SpecTag(f.id)])
 }
 
-func TestDecideDelete_RejectsNotDraft(t *testing.T) {
+func TestDecideDelete_RejectsAfterPublished(t *testing.T) {
 	f := newFixture(t)
 
 	err := decideError(t, f.deleteCommand(), f.published(t)...)
 
-	require.ErrorIs(t, err, npcdeck.ErrNotDraft)
+	require.ErrorIs(t, err, npcdeck.ErrAlreadyPublished)
 }
 
 func TestDecideDelete_RejectsUnregisteredAndDeleted(t *testing.T) {

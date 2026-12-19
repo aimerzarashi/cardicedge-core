@@ -8,7 +8,7 @@ func Types() domain.ModuleTypes {
 		EntityTypes: []domain.EntityType{entityType},
 		TagTypes: []domain.TagType{
 			unlockPresetDecksSpecTagType, unlockBoardsSpecTagType, unlockNPCAvatarsSpecTagType,
-			lifecycleTagType, publicationTagType, nameTagType, nameOwnerTagType,
+			lifecycleTagType, availabilityTagType, publicationTagType, nameTagType, nameOwnerTagType,
 		},
 		EventTypes: []domain.EventTypeDef{
 			{Name: registeredEventName, Decode: decodeStarterSetRegisteredEvent},
@@ -19,7 +19,7 @@ func Types() domain.ModuleTypes {
 			{Name: unlockNPCAvatarsUnassignedEventName, Decode: decodeStarterSetUnlockNPCAvatarsUnassignedEvent},
 			{Name: unlockNPCAvatarsAssignedEventName, Decode: decodeStarterSetUnlockNPCAvatarsAssignedEvent},
 			{Name: publishedEventName, Decode: decodeStarterSetPublishedEvent},
-			{Name: retiredEventName, Decode: decodeStarterSetRetiredEvent},
+			{Name: availabilityChangedEventName, Decode: decodeStarterSetAvailabilityChangedEvent},
 			{Name: deletedEventName, Decode: decodeStarterSetDeletedEvent},
 			{Name: nameChangedEventName, Decode: decodeStarterSetNameChangedEvent},
 		},
