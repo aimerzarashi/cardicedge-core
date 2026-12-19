@@ -70,7 +70,7 @@ type CardMetadata struct {
 	UpdatedBy    uuid.UUID `json:"updated_by"`
 }
 
-// クリーチャーだけの性能。属性は domain の element.Creature の値（fire・earth・water・wind・neutral）を火・地・水・風の順に並べた配列
+// クリーチャーだけの性能。属性は domain の effect.CreatureElement の値（fire・earth・water・wind・neutral）を火・地・水・風の順に並べた配列
 type CreatureMetadata struct {
 	Elements              []string         `json:"elements"`
 	Attack                int              `json:"attack"`

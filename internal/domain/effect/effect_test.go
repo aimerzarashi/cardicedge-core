@@ -7,7 +7,6 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect/effecttest"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
 )
 
 func TestNewEffects_RejectsAnEffectWithoutAKind(t *testing.T) {
@@ -75,7 +74,7 @@ func TestNewPercents_RejectBelowOne(t *testing.T) {
 func TestNewTargetCreatureElements_SortsAcceptsNeutralWithOthersAndRejectsInvalidValues(t *testing.T) {
 	elements, err := effect.NewTargetCreatureElements([]string{"neutral", "water", "fire"})
 	require.NoError(t, err)
-	require.Equal(t, effect.TargetCreatureElements{element.CreatureFire, element.CreatureWater, element.CreatureNeutral}, elements)
+	require.Equal(t, effect.TargetCreatureElements{effect.CreatureElementFire, effect.CreatureElementWater, effect.CreatureElementNeutral}, elements)
 
 	_, emptyErr := effect.NewTargetCreatureElements(nil)
 	_, unknownErr := effect.NewTargetCreatureElements([]string{"multi"})
@@ -88,9 +87,9 @@ func TestNewTargetCreatureElements_SortsAcceptsNeutralWithOthersAndRejectsInvali
 func TestConstraints_AreSatisfiedWhenAnyOpponentCreatureElementMatchesEveryConstraint(t *testing.T) {
 	strike := effecttest.AttackMultiplier(t, 150, "water", "wind").AttackMultiplier.Constraints
 
-	require.True(t, strike.SatisfiedByOpponentCreatureElements([]element.Creature{element.CreatureFire, element.CreatureWind}))
-	require.False(t, strike.SatisfiedByOpponentCreatureElements([]element.Creature{element.CreatureFire, element.CreatureEarth}))
-	require.True(t, effect.Constraints{}.SatisfiedByOpponentCreatureElements([]element.Creature{element.CreatureFire}))
+	require.True(t, strike.SatisfiedByOpponentCreatureElements([]effect.CreatureElement{effect.CreatureElementFire, effect.CreatureElementWind}))
+	require.False(t, strike.SatisfiedByOpponentCreatureElements([]effect.CreatureElement{effect.CreatureElementFire, effect.CreatureElementEarth}))
+	require.True(t, effect.Constraints{}.SatisfiedByOpponentCreatureElements([]effect.CreatureElement{effect.CreatureElementFire}))
 }
 
 func TestEffects_AreComparedByValueAndFoundByKind(t *testing.T) {
@@ -132,11 +131,26 @@ func TestEffect_ActivatesOnlyOnTheChosenDestructions(t *testing.T) {
 func TestEffect_AcceptsCreaturesAsItemsOnlyOfTheElements(t *testing.T) {
 	dryad := effecttest.UseCreatureAsItem(t, "earth", "neutral")
 
-	require.True(t, dryad.AcceptsCreatureAsItem([]element.Creature{element.CreatureEarth}))
-	require.True(t, dryad.AcceptsCreatureAsItem([]element.Creature{element.CreatureFire, element.CreatureNeutral}))
-	require.False(t, dryad.AcceptsCreatureAsItem([]element.Creature{element.CreatureFire}))
-	require.True(t, effecttest.UseCreatureAsItem(t).AcceptsCreatureAsItem([]element.Creature{element.CreatureWind}))
-	require.False(t, effecttest.AttackModifier(10).AcceptsCreatureAsItem([]element.Creature{element.CreatureEarth}))
+	require.True(t, dryad.AcceptsCreatureAsItem([]effect.CreatureElement{effect.CreatureElementEarth}))
+	require.True(t, dryad.AcceptsCreatureAsItem([]effect.CreatureElement{effect.CreatureElementFire, effect.CreatureElementNeutral}))
+	require.False(t, dryad.AcceptsCreatureAsItem([]effect.CreatureElement{effect.CreatureElementFire}))
+	require.True(t, effecttest.UseCreatureAsItem(t).AcceptsCreatureAsItem([]effect.CreatureElement{effect.CreatureElementWind}))
+	require.False(t, effecttest.AttackModifier(10).AcceptsCreatureAsItem([]effect.CreatureElement{effect.CreatureElementEarth}))
 	require.Equal(t, effect.KindUseCreatureAsItem, dryad.Kind())
 	require.False(t, effecttest.Effects(t, dryad).Equal(effecttest.Effects(t, effecttest.UseCreatureAsItem(t, "earth"))))
+}
+
+func TestNewCreatureElement_AcceptsTheFiveElements(t *testing.T) {
+	for _, value := range []string{"fire", "earth", "water", "wind", "neutral"} {
+		creatureElement, err := effect.NewCreatureElement(value)
+
+		require.NoError(t, err)
+		require.Equal(t, value, creatureElement.String())
+	}
+}
+
+func TestNewCreatureElement_RejectsMulti(t *testing.T) {
+	_, err := effect.NewCreatureElement("multi")
+
+	require.ErrorIs(t, err, effect.ErrCreatureElementUnknown)
 }
