@@ -204,10 +204,8 @@ func registeredOf[E domain.Event](saved []domain.RecordedEvent) (E, int64, error
 	return missing, 0, fmt.Errorf("command: registered card event is missing: %d saved", len(saved))
 }
 
-// 変える操作は、どれも revision が画面で見た時点。無いカードは ErrCardNotFound、その時点より後に、操作が読む境界で
-// このカードが変わっていれば ErrRevisionConflict。変わらない操作（同じ値等）は revision を進めない
-
-// 公開中にする（準備中・使用不可から）。性能は見ない（効果の無いスペルも公開できる。使えるかは選ぶときに確かめる。core#223）
+// 公開する（今の姿の Snapshot を出す）。使用可なら、満たしていない条件のすべてを *NotPublishableError で返す。
+// 公開する中身が画面の見た時点より後に変わっていれば断る
 func (c *CardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedCard, error) {
 	operatorID, cardID, err := c.prepare(ctx, id)
 	if err != nil {
@@ -215,19 +213,32 @@ func (c *CardHandler) Publish(ctx context.Context, id uuid.UUID, revision int64)
 	}
 	command := card.PublishCommand{CardID: cardID, PublishedByOperatorID: operatorID}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
+	if errors.Is(err, card.ErrSpellEffectMissing) {
+		return ChangedCard{}, &NotPublishableError{Problems: []PublishProblem{SpellEffectMissing{}}}
+	}
 	if err != nil {
 		return ChangedCard{}, changeError(err)
 	}
 	return ChangedCard{ID: id, Revision: next}, nil
 }
 
-// 使用不可にする（公開中から）。準備中からは ErrInvalidCardStatusTransition。デッキに入っていても使用不可にできる（core#223）
-func (c *CardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedCard, error) {
+// 使用可否を変える。同じ値なら変えずに成功する。参照しているマスタがあっても断らない（参照する側が、公開するときに確かめるため。core#231）
+func (c *CardHandler) ChangeAvailability(
+	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
+) (ChangedCard, error) {
+	availability, err := domain.NewAvailability(availabilityValue)
+	if err != nil {
+		return ChangedCard{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
+	}
 	operatorID, cardID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedCard{}, err
 	}
-	command := card.RetireCommand{CardID: cardID, RetiredByOperatorID: operatorID}
+	command := card.ChangeAvailabilityCommand{
+		CardID:              cardID,
+		Availability:        availability,
+		ChangedByOperatorID: operatorID,
+	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedCard{}, changeError(err)
@@ -235,7 +246,7 @@ func (c *CardHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) 
 	return ChangedCard{ID: id, Revision: next}, nil
 }
 
-// 性能を変える操作は、どの状態のカードにもできる（公開した後に直せるようにする。core#223）
+// 性能を変える操作は、公開・使用可否によらずできる（公開した後に直せるようにする。game に届くのは次に公開したとき）
 
 // 0 未満は input.Errors
 func (c *CardHandler) ChangeCost(
@@ -485,7 +496,7 @@ func (c *CardHandler) ChangeSpellEffect(
 	return ChangedCard{ID: id, Revision: next}, nil
 }
 
-// 名前を変える。どの状態のカードでも変えられる。入力の誤りは input.Errors、ほかのカードが使っている名前は ErrCardNameAlreadyInUse。
+// 名前を変える。公開・使用可否によらず変えられる。入力の誤りは input.Errors、ほかのカードが使っている名前は ErrCardNameAlreadyInUse。
 // 書くのは名簿のタグ（カードの名前・前の名前・新しい名前）だけなので、性能の変更とは衝突しない
 func (c *CardHandler) Rename(ctx context.Context, id uuid.UUID, revision int64, nameValue string) (ChangedCard, error) {
 	name, invalid := newCardName("name", nameValue)
@@ -537,8 +548,6 @@ func changeError(err error) error {
 		errors.Is(err, card.ErrNotSpell),
 		errors.Is(err, card.ErrCardNotFound):
 		return ErrCardNotFound
-	case errors.Is(err, card.ErrInvalidStatusTransition):
-		return ErrInvalidCardStatusTransition
 	case errors.Is(err, card.ErrItemEffectNotAllowed):
 		return ErrItemEffectNotAllowed
 	default:

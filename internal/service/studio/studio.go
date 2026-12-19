@@ -44,37 +44,39 @@ type Config struct {
 }
 
 type Studio struct {
-	config          Config
-	operators       *command.OperatorHandler
-	operatorList    *query.OperatorHandler
-	operatorIDs     domain.Identifier[operator.ID]
-	gameRule        *command.GameRuleHandler
-	gameRuleQuery   *query.GameRuleHandler
-	gameRuleIDs     domain.Identifier[gamerule.ID]
-	studioRule      *command.StudioRuleHandler
-	studioRuleQuery *query.StudioRuleHandler
-	studioRuleIDs   domain.Identifier[studiorule.ID]
-	cards           *command.CardHandler
-	cardQuery       *query.CardHandler
-	cardIDs         domain.Identifier[card.ID]
-	presetDecks     *command.PresetDeckHandler
-	presetDeckQuery *query.PresetDeckHandler
-	presetDeckIDs   domain.Identifier[presetdeck.ID]
-	npcDecks        *command.NPCDeckHandler
-	npcDeckQuery    *query.NPCDeckHandler
-	npcDeckIDs      domain.Identifier[npcdeck.ID]
-	boards          *command.BoardHandler
-	boardQuery      *query.BoardHandler
-	boardIDs        domain.Identifier[board.ID]
-	npcMindsets     *command.NPCMindsetHandler
-	npcMindsetQuery *query.NPCMindsetHandler
-	npcMindsetIDs   domain.Identifier[npcmindset.ID]
-	npcAvatars      *command.NPCAvatarHandler
-	npcAvatarQuery  *query.NPCAvatarHandler
-	npcAvatarIDs    domain.Identifier[npcavatar.ID]
-	starterSets     *command.StarterSetHandler
-	starterSetQuery *query.StarterSetHandler
-	starterSetIDs   domain.Identifier[starterset.ID]
+	config           Config
+	operators        *command.OperatorHandler
+	operatorList     *query.OperatorHandler
+	operatorIDs      domain.Identifier[operator.ID]
+	gameRule         *command.GameRuleHandler
+	gameRuleQuery    *query.GameRuleHandler
+	gameRuleIDs      domain.Identifier[gamerule.ID]
+	studioRule       *command.StudioRuleHandler
+	studioRuleQuery  *query.StudioRuleHandler
+	studioRuleIDs    domain.Identifier[studiorule.ID]
+	cards            *command.CardHandler
+	cardQuery        *query.CardHandler
+	cardIDs          domain.Identifier[card.ID]
+	presetDecks      *command.PresetDeckHandler
+	presetDeckQuery  *query.PresetDeckHandler
+	presetDeckIDs    domain.Identifier[presetdeck.ID]
+	npcDecks         *command.NPCDeckHandler
+	npcDeckQuery     *query.NPCDeckHandler
+	npcDeckIDs       domain.Identifier[npcdeck.ID]
+	boards           *command.BoardHandler
+	boardQuery       *query.BoardHandler
+	boardIDs         domain.Identifier[board.ID]
+	npcMindsets      *command.NPCMindsetHandler
+	npcMindsetQuery  *query.NPCMindsetHandler
+	npcMindsetIDs    domain.Identifier[npcmindset.ID]
+	npcAvatars       *command.NPCAvatarHandler
+	npcAvatarQuery   *query.NPCAvatarHandler
+	npcAvatarIDs     domain.Identifier[npcavatar.ID]
+	starterSets      *command.StarterSetHandler
+	starterSetQuery  *query.StarterSetHandler
+	starterSetIDs    domain.Identifier[starterset.ID]
+	publications     *command.PublicationHandler
+	publicationQuery *query.PublicationHandler
 }
 
 // 購読者の id と名前。全サービスの購読者を 1 か所で見渡せるよう、一覧は internal/wiring が持って渡す
@@ -126,38 +128,47 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 	npcAvatarReader := repository.NewNPCAvatarReader()
 	starterSetIDs := identifier.New(registry, starterset.NewID)
 	starterSetReader := repository.NewStarterSetReader()
+	cards := command.NewCardHandler(store, cardIDs, now)
+	presetDecks := command.NewPresetDeckHandler(store, presetDeckIDs, cardIDs, gameRule.GetDefault, now)
+	npcDecks := command.NewNPCDeckHandler(store, npcDeckIDs, cardIDs, gameRule.GetDefault, now)
+	boards := command.NewBoardHandler(store, boardIDs, studioRule.GetDefault, now)
+	npcMindsets := command.NewNPCMindsetHandler(store, npcMindsetIDs, now)
+	npcAvatars := command.NewNPCAvatarHandler(store, npcAvatarIDs, npcDeckIDs, npcMindsetIDs, now)
+	starterSets := command.NewStarterSetHandler(store, starterSetIDs, presetDeckIDs, boardIDs, npcAvatarIDs, now)
 	return &Studio{
-		config:          config,
-		operators:       operators,
-		operatorList:    operatorList,
-		operatorIDs:     operatorIDs,
-		gameRule:        gameRule,
-		gameRuleQuery:   query.NewGameRuleHandler(gameRuleReader.List, gameRuleReader.Get),
-		gameRuleIDs:     gameRuleIDs,
-		studioRule:      studioRule,
-		studioRuleQuery: query.NewStudioRuleHandler(studioRuleReader.List, studioRuleReader.Get),
-		studioRuleIDs:   studioRuleIDs,
-		cards:           command.NewCardHandler(store, cardIDs, now),
-		cardQuery:       query.NewCardHandler(cardReader.List, cardReader.Get),
-		cardIDs:         cardIDs,
-		presetDecks:     command.NewPresetDeckHandler(store, presetDeckIDs, cardIDs, gameRule.GetDefault, now),
-		presetDeckQuery: query.NewPresetDeckHandler(presetDeckReader.List, presetDeckReader.Get),
-		presetDeckIDs:   presetDeckIDs,
-		npcDecks:        command.NewNPCDeckHandler(store, npcDeckIDs, cardIDs, gameRule.GetDefault, now),
-		npcDeckQuery:    query.NewNPCDeckHandler(npcDeckReader.List, npcDeckReader.Get),
-		npcDeckIDs:      npcDeckIDs,
-		boards:          command.NewBoardHandler(store, boardIDs, studioRule.GetDefault, now),
-		boardQuery:      query.NewBoardHandler(boardReader.List, boardReader.Get, studioRule.GetDefault),
-		boardIDs:        boardIDs,
-		npcMindsets:     command.NewNPCMindsetHandler(store, npcMindsetIDs, now),
-		npcMindsetQuery: query.NewNPCMindsetHandler(npcMindsetReader.List, npcMindsetReader.Get),
-		npcMindsetIDs:   npcMindsetIDs,
-		npcAvatars:      command.NewNPCAvatarHandler(store, npcAvatarIDs, npcDeckIDs, npcMindsetIDs, now),
-		npcAvatarQuery:  query.NewNPCAvatarHandler(npcAvatarReader.List, npcAvatarReader.Get),
-		npcAvatarIDs:    npcAvatarIDs,
-		starterSets:     command.NewStarterSetHandler(store, starterSetIDs, presetDeckIDs, boardIDs, npcAvatarIDs, now),
-		starterSetQuery: query.NewStarterSetHandler(starterSetReader.List, starterSetReader.Get),
-		starterSetIDs:   starterSetIDs,
+		config:           config,
+		operators:        operators,
+		operatorList:     operatorList,
+		operatorIDs:      operatorIDs,
+		gameRule:         gameRule,
+		gameRuleQuery:    query.NewGameRuleHandler(gameRuleReader.List, gameRuleReader.Get),
+		gameRuleIDs:      gameRuleIDs,
+		studioRule:       studioRule,
+		studioRuleQuery:  query.NewStudioRuleHandler(studioRuleReader.List, studioRuleReader.Get),
+		studioRuleIDs:    studioRuleIDs,
+		cards:            cards,
+		cardQuery:        query.NewCardHandler(cardReader.List, cardReader.Get),
+		cardIDs:          cardIDs,
+		presetDecks:      presetDecks,
+		presetDeckQuery:  query.NewPresetDeckHandler(presetDeckReader.List, presetDeckReader.Get),
+		presetDeckIDs:    presetDeckIDs,
+		npcDecks:         npcDecks,
+		npcDeckQuery:     query.NewNPCDeckHandler(npcDeckReader.List, npcDeckReader.Get),
+		npcDeckIDs:       npcDeckIDs,
+		boards:           boards,
+		boardQuery:       query.NewBoardHandler(boardReader.List, boardReader.Get, studioRule.GetDefault),
+		boardIDs:         boardIDs,
+		npcMindsets:      npcMindsets,
+		npcMindsetQuery:  query.NewNPCMindsetHandler(npcMindsetReader.List, npcMindsetReader.Get),
+		npcMindsetIDs:    npcMindsetIDs,
+		npcAvatars:       npcAvatars,
+		npcAvatarQuery:   query.NewNPCAvatarHandler(npcAvatarReader.List, npcAvatarReader.Get),
+		npcAvatarIDs:     npcAvatarIDs,
+		starterSets:      starterSets,
+		starterSetQuery:  query.NewStarterSetHandler(starterSetReader.List, starterSetReader.Get),
+		starterSetIDs:    starterSetIDs,
+		publications:     command.NewPublicationHandler(cards, presetDecks, npcDecks, boards, npcMindsets, npcAvatars, starterSets),
+		publicationQuery: query.NewPublicationHandler(repository.NewPublicationReader().List),
 	}, nil
 }
 
@@ -223,7 +234,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				eventdriven.On(func(e *presetdeck.NameChangedEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
 				eventdriven.On(func(e *presetdeck.CardCountsChangedEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
 				eventdriven.On(func(e *presetdeck.PublishedEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
-				eventdriven.On(func(e *presetdeck.RetiredEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
+				eventdriven.On(func(e *presetdeck.AvailabilityChangedEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
 				eventdriven.On(func(e *presetdeck.DeletedEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
@@ -247,7 +258,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				eventdriven.On(func(e *npcdeck.NameChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
 				eventdriven.On(func(e *npcdeck.CardCountsChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
 				eventdriven.On(func(e *npcdeck.PublishedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
-				eventdriven.On(func(e *npcdeck.RetiredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
+				eventdriven.On(func(e *npcdeck.AvailabilityChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
 				eventdriven.On(func(e *npcdeck.DeletedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
@@ -272,7 +283,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				eventdriven.On(func(e *board.LayoutChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
 				eventdriven.On(func(e *board.DefaultRulesChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
 				eventdriven.On(func(e *board.PublishedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
-				eventdriven.On(func(e *board.RetiredEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
+				eventdriven.On(func(e *board.AvailabilityChangedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
 				eventdriven.On(func(e *board.DeletedEvent) eventdriven.Unit { return idUnit(e.BoardID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
@@ -292,7 +303,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 					return idUnit(e.NPCMindsetID)
 				}),
 				eventdriven.On(func(e *npcmindset.PublishedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
-				eventdriven.On(func(e *npcmindset.RetiredEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
+				eventdriven.On(func(e *npcmindset.AvailabilityChangedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
 				eventdriven.On(func(e *npcmindset.DeletedEvent) eventdriven.Unit { return idUnit(e.NPCMindsetID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
@@ -312,7 +323,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 				}),
 				eventdriven.On(func(e *npcavatar.MindsetsAssignedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
 				eventdriven.On(func(e *npcavatar.PublishedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
-				eventdriven.On(func(e *npcavatar.RetiredEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
+				eventdriven.On(func(e *npcavatar.AvailabilityChangedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
 				eventdriven.On(func(e *npcavatar.DeletedEvent) eventdriven.Unit { return idUnit(e.NPCAvatarID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
@@ -321,7 +332,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.StarterSets,
-			// 単位の決め方は boards と同じ。公開・使用不可のイベントは公開の枠のタグも持つが、単位はそのイベントのセット
+			// 単位の決め方は boards と同じ
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *starterset.RegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
 				eventdriven.On(func(e *starterset.NameChangedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
@@ -342,7 +353,7 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 					return idUnit(e.StarterSetID)
 				}),
 				eventdriven.On(func(e *starterset.PublishedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
-				eventdriven.On(func(e *starterset.RetiredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.AvailabilityChangedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
 				eventdriven.On(func(e *starterset.DeletedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
@@ -391,7 +402,7 @@ func starterSetIDOf(event domain.Event) (starterset.ID, bool) {
 		return e.StarterSetID, true
 	case *starterset.PublishedEvent:
 		return e.StarterSetID, true
-	case *starterset.RetiredEvent:
+	case *starterset.AvailabilityChangedEvent:
 		return e.StarterSetID, true
 	case *starterset.DeletedEvent:
 		return e.StarterSetID, true
@@ -434,7 +445,7 @@ func npcAvatarIDOf(event domain.Event) (npcavatar.ID, bool) {
 		return e.NPCAvatarID, true
 	case *npcavatar.PublishedEvent:
 		return e.NPCAvatarID, true
-	case *npcavatar.RetiredEvent:
+	case *npcavatar.AvailabilityChangedEvent:
 		return e.NPCAvatarID, true
 	case *npcavatar.DeletedEvent:
 		return e.NPCAvatarID, true
@@ -473,7 +484,7 @@ func npcMindsetIDOf(event domain.Event) (npcmindset.ID, bool) {
 		return e.NPCMindsetID, true
 	case *npcmindset.PublishedEvent:
 		return e.NPCMindsetID, true
-	case *npcmindset.RetiredEvent:
+	case *npcmindset.AvailabilityChangedEvent:
 		return e.NPCMindsetID, true
 	case *npcmindset.DeletedEvent:
 		return e.NPCMindsetID, true
@@ -513,7 +524,7 @@ func boardIDOf(event domain.Event) (board.ID, bool) {
 		return e.BoardID, true
 	case *board.PublishedEvent:
 		return e.BoardID, true
-	case *board.RetiredEvent:
+	case *board.AvailabilityChangedEvent:
 		return e.BoardID, true
 	case *board.DeletedEvent:
 		return e.BoardID, true
@@ -543,7 +554,7 @@ func presetDeckIDOf(event domain.Event) (presetdeck.ID, bool) {
 		return e.PresetDeckID, true
 	case *presetdeck.PublishedEvent:
 		return e.PresetDeckID, true
-	case *presetdeck.RetiredEvent:
+	case *presetdeck.AvailabilityChangedEvent:
 		return e.PresetDeckID, true
 	case *presetdeck.DeletedEvent:
 		return e.PresetDeckID, true
@@ -559,7 +570,7 @@ func npcDeckIDOf(event domain.Event) (npcdeck.ID, bool) {
 		return e.NPCDeckID, true
 	case *npcdeck.PublishedEvent:
 		return e.NPCDeckID, true
-	case *npcdeck.RetiredEvent:
+	case *npcdeck.AvailabilityChangedEvent:
 		return e.NPCDeckID, true
 	case *npcdeck.DeletedEvent:
 		return e.NPCDeckID, true
@@ -573,8 +584,10 @@ func cardSubscriptions() []eventdriven.Subscription {
 		eventdriven.On(func(e *card.ItemRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.SpellRegisteredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.NameChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.PublishedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
-		eventdriven.On(func(e *card.RetiredEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.CreaturePublishedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.ItemPublishedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.SpellPublishedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
+		eventdriven.On(func(e *card.AvailabilityChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CostChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.RarityChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
 		eventdriven.On(func(e *card.CreatureElementsChangedEvent) eventdriven.Unit { return idUnit(e.CardID) }),
@@ -609,9 +622,13 @@ func cardIDOf(event domain.Event) (card.ID, bool) {
 	switch e := event.(type) {
 	case *card.NameChangedEvent:
 		return e.CardID, true
-	case *card.PublishedEvent:
+	case *card.CreaturePublishedEvent:
 		return e.CardID, true
-	case *card.RetiredEvent:
+	case *card.ItemPublishedEvent:
+		return e.CardID, true
+	case *card.SpellPublishedEvent:
+		return e.CardID, true
+	case *card.AvailabilityChangedEvent:
 		return e.CardID, true
 	case *card.CostChangedEvent:
 		return e.CardID, true
@@ -744,7 +761,7 @@ func (c *Studio) RegisterInitialRules(ctx context.Context) error {
 func (c *Studio) Mount(mux chi.Router, db *sql.DB) {
 	resolver := graphql.NewResolver(c.operatorList, c.gameRule, c.gameRuleQuery, c.studioRule, c.studioRuleQuery, c.cards, c.cardQuery,
 		c.presetDecks, c.presetDeckQuery, c.npcDecks, c.npcDeckQuery, c.boards, c.boardQuery, c.npcMindsets, c.npcMindsetQuery,
-		c.npcAvatars, c.npcAvatarQuery, c.starterSets, c.starterSetQuery)
+		c.npcAvatars, c.npcAvatarQuery, c.starterSets, c.starterSetQuery, c.publications, c.publicationQuery)
 	graphql.NewHandler(mux, resolver, db, c.config.Verifier, c.config.Issuer, c.operators)
 }
 

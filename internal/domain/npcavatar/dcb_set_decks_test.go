@@ -59,12 +59,13 @@ func TestDecideSetDecks_EmitsNothingWhenNothingChanges(t *testing.T) {
 	}
 }
 
-// 新しく割り当てるデッキは公開中だけ。無い・削除したものと、準備中・使用不可のものを分けて、割り当てる一覧の順にまとめて返す（2026-12-14 オーナー）
-func TestDecideSetDecks_RejectsNewDecksNotPublished(t *testing.T) {
+// 新しく割り当てるデッキは使用可だけ。無い（登録していない・削除した）ものと使用不可のものを分けて、割り当てる一覧の順にまとめて返す。
+// 公開したことが無いデッキは入れられる（公開のときに確かめる。2026-12-19 オーナー。core#231）
+func TestDecideSetDecks_RejectsNewDecksNotAvailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), registeredDecks(t, 1))
 	history = then(history, publishedDecks(t, 2, 4))
-	history = then(history, retiredDecks(t, 2))
+	history = then(history, unavailableDecks(t, 2))
 	history = then(history, registeredDecks(t, 5))
 	history = then(history, deletedDecks(t, 5))
 
@@ -74,15 +75,26 @@ func TestDecideSetDecks_RejectsNewDecksNotPublished(t *testing.T) {
 	require.True(t, ok)
 	require.ErrorIs(t, err, npcavatar.ErrAssignmentUnavailable)
 	require.Equal(t, deckIDs(t, 3, 5), unavailable.NotFoundIDs)
-	require.Equal(t, deckIDs(t, 2, 1), unavailable.UnavailableIDs)
+	require.Equal(t, deckIDs(t, 2), unavailable.UnavailableIDs)
+}
+
+func TestDecideSetDecks_AcceptsNewDecksNeverPublished(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), registeredDecks(t, 1))
+
+	events := f.setDecks(t, f.setDecksCommand(t, 1), history...)
+
+	require.Equal(t, []domain.Event{&npcavatar.DecksAssignedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, NPCDeckIDs: deckIDs(t, 1), AssignedByOperatorID: f.operatorID,
+	}}, events)
 }
 
 // 今の一覧のデッキは、使用不可になっていても残せる（外さずに、ほかのデッキだけを変えられるように）
-func TestDecideSetDecks_KeepsDecksAlreadyAssignedAfterTheyAreRetired(t *testing.T) {
+func TestDecideSetDecks_KeepsDecksAlreadyAssignedAfterTheyBecomeUnavailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedDecks(t, 1, 2))
 	history = then(history, f.setDecks(t, f.setDecksCommand(t, 1), history...))
-	history = then(history, retiredDecks(t, 1))
+	history = then(history, unavailableDecks(t, 1))
 
 	events := f.setDecks(t, f.setDecksCommand(t, 1, 2), history...)
 
@@ -110,20 +122,26 @@ func TestDecideSetDecks_RejectsUnregisteredAndDeleted(t *testing.T) {
 	}
 }
 
-// 割り当てるデッキのライフサイクルのタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書く版には入れない。
+// 割り当てるデッキのライフサイクルと使用可否のタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書く版には入れない。
 // 画面の revision と比べる位置も、NPC のアバターのライフサイクルと使うデッキのイベントだけ
-// （デッキの公開・使用不可で、画面が見た NPC のアバターを古くしない）
-func TestSetDecksCommand_ReadsTheDeckLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+// （デッキの使用可否の変更で、画面が見た NPC のアバターを古くしない）
+func TestSetDecksCommand_ReadsTheDeckLifecycleAndAvailabilityWithoutWritingOrComparingThem(t *testing.T) {
 	f := newFixture(t)
-	history := then(f.draft(t), publishedDecks(t, 1))
+	history := then(f.draft(t), registeredDecks(t, 1))
+	history = then(history, unavailableDecks(t, 1))
+	history = then(history, availableDecks(t, 1))
 	command := f.setDecksCommand(t, 1)
 	loaded := load(command, history...)
 	events := decide(t, command, history...)
 
 	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
-	deckLifecycleTag := npcdeck.LifecycleTag(npcdecktest.ID(t, 1))
-	require.Equal(t, domain.Versions{npcavatar.LifecycleTag(f.id): 1, deckLifecycleTag: 2}, condition.Read)
+	deckID := npcdecktest.ID(t, 1)
+	require.Equal(t, domain.Versions{
+		npcavatar.LifecycleTag(f.id):    1,
+		npcdeck.LifecycleTag(deckID):    1,
+		npcdeck.AvailabilityTag(deckID): 3,
+	}, condition.Read)
 	require.Equal(t, int64(1), condition.Write[npcavatar.DecksSpecTag(f.id)])
 	require.Equal(t, int64(1), domain.LastPositionOf(command.RevisionTags(), loaded))
 }

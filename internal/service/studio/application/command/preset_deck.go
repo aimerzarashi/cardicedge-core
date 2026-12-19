@@ -3,6 +3,9 @@ package command
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -41,8 +44,8 @@ type ChangedPresetDeck struct {
 	Revision int64
 }
 
-// 空のプリセットデッキ（準備中）を作る。操作した人は context のオペレーター。入力の誤りは input.Errors、
-// 使われている名前（状態によらず、すべてのプリセットデッキの中で）なら ErrPresetDeckNameAlreadyInUse。
+// 空のプリセットデッキ（使用可・未公開）を作る。操作した人は context のオペレーター。入力の誤りは input.Errors、
+// 使われている名前（公開・使用可否によらず、すべてのプリセットデッキの中で）なら ErrPresetDeckNameAlreadyInUse。
 // revision は名前も持つ登録のイベントの位置
 func (c *PresetDeckHandler) Register(ctx context.Context, nameValue string) (ChangedPresetDeck, error) {
 	operatorID, ok := authentication.Operator(ctx)
@@ -109,13 +112,13 @@ func (c *PresetDeckHandler) Rename(
 	return ChangedPresetDeck{ID: id, Revision: next}, nil
 }
 
-// 入力の誤り（cards.N.cardId の重複・無いカード・新しく入れるカードで公開中でないもの、cards.N.count の範囲、一覧が長すぎる、
+// 入力の誤り（cards.N.cardId の重複・無いカード・新しく入れるカードで使用不可のもの、cards.N.count の範囲、一覧が長すぎる、
 // 変えた後の合計が決まりの枚数を超える）は input.Errors。ライフサイクルの状態によらず変えられる（core#223）。
-// 今入っているカードは使用不可になっていても残せる（2026-12-14 オーナー。core#228）
+// 今入っているカードは使用不可になっていても残せる（core#231）
 func (c *PresetDeckHandler) SetCardCounts(
 	ctx context.Context, id uuid.UUID, revision int64, cards []CardCountInput,
 ) (ChangedPresetDeck, error) {
-	rules, err := c.getRules(ctx)
+	_, rules, err := c.getRules(ctx)
 	if err != nil {
 		return ChangedPresetDeck{}, err
 	}
@@ -147,28 +150,59 @@ func (c *PresetDeckHandler) SetCardCounts(
 	return ChangedPresetDeck{ID: id, Revision: next}, nil
 }
 
-// 公開中にする（使用不可からの公開し直しも）。カードの構成は見ない（合計・入っているカードが使えるかは、スターターセットで選ぶとき等に
-// 確かめる。core#223）。公開中の数に上限は持たない（どれを解放するかはスターターセットが決めるため）。すでに公開中なら変えずに成功する
+// 公開する（今の姿の Snapshot を出す）。使用可なら、満たしていない条件のすべてを *NotPublishableError で返す。
+// 公開する中身が画面の見た時点より後に変わっていれば断る
 func (c *PresetDeckHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedPresetDeck, error) {
 	operatorID, presetDeckID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedPresetDeck{}, err
 	}
-	command := presetdeck.PublishCommand{PresetDeckID: presetDeckID, PublishedByOperatorID: operatorID}
+	gameRuleID, _, err := c.getRules(ctx)
+	if err != nil {
+		return ChangedPresetDeck{}, err
+	}
+	// 参照先のタグは読む前に要るので、入っているカードを先に読む。この後に変わっていれば、判断が先に変えられたとして断る
+	loaded, err := c.store.Load(ctx, presetdeck.SpecTag(presetDeckID))
+	if err != nil {
+		return ChangedPresetDeck{}, err
+	}
+	cards, err := presetdeck.EvolveCards(presetDeckID, loaded)
+	if err != nil {
+		return ChangedPresetDeck{}, err
+	}
+	command := presetdeck.PublishCommand{
+		PresetDeckID:          presetDeckID,
+		CardIDs:               slices.Sorted(maps.Keys(cards)),
+		GameRuleID:            gameRuleID,
+		PublishedByOperatorID: operatorID,
+	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
+	if refused, ok := errors.AsType[*presetdeck.NotPublishableError](err); ok {
+		return ChangedPresetDeck{}, c.notPublishable(ctx, refused.Problems)
+	}
 	if err != nil {
 		return ChangedPresetDeck{}, presetDeckError(err)
 	}
 	return ChangedPresetDeck{ID: id, Revision: next}, nil
 }
 
-// 使用不可にする。すでに使用不可なら変えずに成功する。準備中なら ErrInvalidPresetDeckStatusTransition
-func (c *PresetDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedPresetDeck, error) {
+// 使用可否を変える。同じ値なら変えずに成功する。参照しているマスタがあっても断らない（参照する側が、公開するときに確かめるため。core#231）
+func (c *PresetDeckHandler) ChangeAvailability(
+	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
+) (ChangedPresetDeck, error) {
+	availability, err := domain.NewAvailability(availabilityValue)
+	if err != nil {
+		return ChangedPresetDeck{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
+	}
 	operatorID, presetDeckID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedPresetDeck{}, err
 	}
-	command := presetdeck.RetireCommand{PresetDeckID: presetDeckID, RetiredByOperatorID: operatorID}
+	command := presetdeck.ChangeAvailabilityCommand{
+		PresetDeckID:        presetDeckID,
+		Availability:        availability,
+		ChangedByOperatorID: operatorID,
+	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
 		return ChangedPresetDeck{}, presetDeckError(err)
@@ -176,7 +210,7 @@ func (c *PresetDeckHandler) Retire(ctx context.Context, id uuid.UUID, revision i
 	return ChangedPresetDeck{ID: id, Revision: next}, nil
 }
 
-// 準備中のものだけ消せる（公開したものはスターターセットから使われうるため）。準備中でなければ ErrPresetDeckNotDraft。
+// 公開したことが無いものだけ消せる（公開したものはスターターセットから使われうるため）。公開したことがあれば ErrPresetDeckAlreadyPublished。
 // 名前も手放す（後でほかのプリセットデッキが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）。
 // 性能・ライフサイクル・名前のどれかが画面の見た時点より後に変わっていれば断る（削除はすべての面を終えるため）
 func (c *PresetDeckHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
@@ -219,10 +253,8 @@ func presetDeckError(err error) error {
 		return ErrPresetDeckDeleted
 	case errors.Is(err, presetdeck.ErrNameAlreadyRegistered):
 		return ErrPresetDeckNameAlreadyInUse
-	case errors.Is(err, presetdeck.ErrNotDraft):
-		return ErrPresetDeckNotDraft
-	case errors.Is(err, presetdeck.ErrInvalidStatusTransition):
-		return ErrInvalidPresetDeckStatusTransition
+	case errors.Is(err, presetdeck.ErrAlreadyPublished):
+		return ErrPresetDeckAlreadyPublished
 	default:
 		return err
 	}
@@ -240,4 +272,37 @@ func newPresetDeckName(field, value string) (presetdeck.Name, input.Error) {
 		return "", &input.InvalidFormat{Field: field}
 	}
 	return name, nil
+}
+
+func (c *PresetDeckHandler) notPublishable(ctx context.Context, refused []presetdeck.PublishProblem) error {
+	problems := make([]PublishProblem, 0, len(refused))
+	for _, problem := range refused {
+		switch found := problem.(type) {
+		case presetdeck.TotalCardCountMismatched:
+			problems = append(problems, DeckTotalCardCountMismatched{
+				TotalCount: found.TotalCount, RequiredCount: found.RequiredCount,
+			})
+		case presetdeck.CardDuplicatesExceeded:
+			cards, err := cardReferences(ctx, c.store, c.cards, found.CardIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, DeckCardDuplicatesExceeded{Cards: cards, MaxCount: found.MaxCount})
+		case presetdeck.CardsUnavailable:
+			cards, err := cardReferences(ctx, c.store, c.cards, found.CardIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnavailable{References: cards})
+		case presetdeck.CardsUnpublished:
+			cards, err := cardReferences(ctx, c.store, c.cards, found.CardIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnpublished{References: cards})
+		default:
+			return fmt.Errorf("command: unknown publish problem: %T", problem)
+		}
+	}
+	return &NotPublishableError{Problems: problems}
 }

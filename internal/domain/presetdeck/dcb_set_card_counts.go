@@ -27,16 +27,16 @@ func (c SetCardCountsCommand) RevisionTags() []domain.Tag {
 	return []domain.Tag{LifecycleTag(c.PresetDeckID), SpecTag(c.PresetDeckID)}
 }
 
-// 枚数を決めるカードのライフサイクルのタグ（新しく入れるカードが公開中かを見るため）。ほかのリソースのイベントなので、
+// 枚数を決めるカードの使用可否のタグ（新しく入れるカードが使用可かを見るため。登録も同じタグに載るので、カードが有るかも分かる）。ほかのリソースのイベントなので、
 // 画面の revision と比べず、保存のときに進んでいないことだけを確かめる（読んでから保存するまでの間に使用不可にされたら、
-// 読み直して判断し直す）。カードの側はプリセットデッキのタグを読まないので、カードの公開・使用不可はこの操作を待たない。
+// 読み直して判断し直す）。カードの側はプリセットデッキのタグを読まないので、カードの使用可否の変更はこの操作を待たない。
 // どのカードが新しいかは読むまで分からないので、枚数を決めるカードをすべて読む（今入っているカードが使用不可になっても、
 // 読み直して同じ判断になるだけ）
 func (c SetCardCountsCommand) ReferenceTags() []domain.Tag {
 	cardIDs := c.setCardIDs()
 	tags := make([]domain.Tag, 0, len(cardIDs))
 	for _, cardID := range cardIDs {
-		tags = append(tags, card.LifecycleTag(cardID))
+		tags = append(tags, card.AvailabilityTag(cardID))
 	}
 	return tags
 }
@@ -50,8 +50,8 @@ type SetCardCountsState struct {
 	Lifecycle Lifecycle
 	// 枚数が 0 のカードは持たない（DeckQuantity は 1 以上）
 	Cards map[card.ID]card.DeckQuantity
-	// 枚数を決めるカードのライフサイクルの状態（読むタグで読む）。登録されていないカードは card.Unregistered
-	CardLifecycles map[card.ID]card.Lifecycle
+	// 枚数を決めるカードの使用可否（読むタグで読む）。登録されていないカードは空
+	CardAvailabilities map[card.ID]domain.Availability
 }
 
 func (s SetCardCountsState) TotalCount() int {
@@ -67,27 +67,27 @@ func (c SetCardCountsCommand) Evolve(events []domain.RecordedEvent) (SetCardCoun
 	if err != nil {
 		return SetCardCountsState{}, err
 	}
-	cards, cardsErr := evolveCards(c.PresetDeckID, events)
+	cards, cardsErr := EvolveCards(c.PresetDeckID, events)
 	if cardsErr != nil {
 		return SetCardCountsState{}, cardsErr
 	}
-	cardLifecycles := make(map[card.ID]card.Lifecycle, len(c.Set))
+	cardAvailabilities := make(map[card.ID]domain.Availability, len(c.Set))
 	for _, cardID := range c.setCardIDs() {
-		cardLifecycle, cardErr := card.EvolveLifecycle(cardID, events)
+		cardAvailability, cardErr := card.EvolveAvailability(cardID, events)
 		if cardErr != nil {
 			return SetCardCountsState{}, cardErr
 		}
-		cardLifecycles[cardID] = cardLifecycle
+		cardAvailabilities[cardID] = cardAvailability
 	}
-	return SetCardCountsState{Lifecycle: lifecycle, Cards: cards, CardLifecycles: cardLifecycles}, nil
+	return SetCardCountsState{Lifecycle: lifecycle, Cards: cards, CardAvailabilities: cardAvailabilities}, nil
 }
 
 // ライフサイクルの状態によらず変えられ、プリセットデッキの状態を見ない（状態をほかの情報と依存させないため。合計がちょうど決まりの枚数かは、
-// 使うもの・選ぶものを決めるときに、その場のルールで確かめる。2026-12-11 オーナー。core#223）。
-// 新しく入れるカード（今入っていないカード）は公開中だけ（2026-12-14 オーナー。core#228）。今入っているカードは、使用不可になっていても
+// 公開のときに確かめる。core#231）。
+// 新しく入れるカード（今入っていないカード）は使用可だけで、公開したことが無くてもよい（公開のときに確かめる。2026-12-19 オーナー。core#231）。今入っているカードは、使用不可になっていても
 // そのまま残せ、枚数も変えられる（外さずに、ほかのカードだけを変えられるように）
 func (c SetCardCountsCommand) Decide(state SetCardCountsState, now time.Time) ([]domain.Event, error) {
-	if _, err := requireRegistered(state.Lifecycle); err != nil {
+	if err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
 	}
 	changes, err := cardCountChanges(state.Cards, c.Set, c.Remove)
@@ -113,15 +113,14 @@ func (c SetCardCountsCommand) Decide(state SetCardCountsState, now time.Time) ([
 	return []domain.Event{event}, nil
 }
 
-// 新しく入れるカードのうち、公開中でないもの（カードの ID の順）
+// 新しく入れるカードのうち、使用可でないもの（カードの ID の順）
 func unavailableCards(state SetCardCountsState, set map[card.ID]card.DeckQuantity) []card.ID {
 	var unavailable []card.ID
 	for cardID := range set {
 		if _, ok := state.Cards[cardID]; ok {
 			continue
 		}
-		registered, ok := state.CardLifecycles[cardID].(card.Registered)
-		if !ok || registered.Status != card.StatusPublished {
+		if state.CardAvailabilities[cardID] != domain.AvailabilityAvailable {
 			unavailable = append(unavailable, cardID)
 		}
 	}

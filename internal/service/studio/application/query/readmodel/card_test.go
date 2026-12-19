@@ -17,7 +17,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 )
 
-func TestCard_RegisteredMakesDraftRowOfTheKindWithTheName(t *testing.T) {
+func TestCard_RegisteredMakesAvailableUnpublishedRowOfTheKindWithTheName(t *testing.T) {
 	at := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	unregistered := card.Unregistered{}
 	tests := map[string]struct {
@@ -59,15 +59,15 @@ func TestCard_RegisteredMakesDraftRowOfTheKindWithTheName(t *testing.T) {
 			state := readmodel.Card{}.Evolve(6, registered[0])
 
 			metadata := readmodel.CardMetadata{
-				ID: publicID, Name: "Ｄragon", Status: readmodel.CardStatusDraft, Cost: 10, Rarity: "normal",
+				ID: publicID, Name: "Ｄragon", Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished, Cost: 10, Rarity: "normal",
 				Creature: tt.creature, Item: tt.item, Spell: tt.spell,
 				Revision:     6,
 				RegisteredAt: at, UpdatedAt: at,
 			}
 			require.Equal(t, readmodel.Card{
-				CardID:   publicID,
-				CardType: tt.cardType,
-				Status:   readmodel.CardStatusDraft,
+				CardID:       publicID,
+				CardType:     tt.cardType,
+				Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished,
 				// 並べ替え・検索は正規化した名前、表示は入力どおりの名前
 				SortName: "dragon",
 				Metadata: metadata,
@@ -87,27 +87,29 @@ func TestCard_IgnoresEventsOfOtherKinds(t *testing.T) {
 }
 
 // 公開・使用不可のイベントは、状態の列と metadata の状態・revision・最後に変更した日時と人を変える（登録した日時と人は変えない）
-func TestCard_EvolvesStatusFromPublishedAndRetired(t *testing.T) {
+func TestCard_EvolvesPublicationAndAvailability(t *testing.T) {
 	registeredAt := time.Date(2026, 12, 9, 9, 0, 0, 0, time.UTC)
 	publishedAt := registeredAt.Add(time.Hour)
-	retiredAt := publishedAt.Add(time.Hour)
+	unavailableAt := publishedAt.Add(time.Hour)
 	registered := registeredCreatureRow(t, registeredAt)
 
-	afterPublished := registered.Evolve(7, &card.PublishedEvent{EventMeta: domain.NewEventMeta(publishedAt), CardID: cardtest.ID(t, 1), PublishedByOperatorID: mustOperatorID(t, 11)})
-	afterRetired := afterPublished.Evolve(9, &card.RetiredEvent{EventMeta: domain.NewEventMeta(retiredAt), CardID: cardtest.ID(t, 1), RetiredByOperatorID: mustOperatorID(t, 12)})
+	afterPublished := registered.Evolve(7, &card.CreaturePublishedEvent{EventMeta: domain.NewEventMeta(publishedAt), CardID: cardtest.ID(t, 1), PublishedByOperatorID: mustOperatorID(t, 11)})
+	afterUnavailable := afterPublished.Evolve(9, &card.AvailabilityChangedEvent{EventMeta: domain.NewEventMeta(unavailableAt), CardID: cardtest.ID(t, 1), Availability: domain.AvailabilityUnavailable, ChangedByOperatorID: mustOperatorID(t, 12)})
 
-	require.Equal(t, readmodel.CardStatusPublished, afterPublished.Status)
-	require.Equal(t, readmodel.CardStatusPublished, afterPublished.Metadata.Status)
+	require.Equal(t, readmodel.PublicationPublished, afterPublished.Publication)
+	require.Equal(t, readmodel.PublicationPublished, afterPublished.Metadata.Publication)
 	require.Equal(t, int64(7), afterPublished.Metadata.Revision)
 	require.Equal(t, publishedAt, afterPublished.Metadata.UpdatedAt)
 	require.Equal(t, mustOperatorID(t, 11), afterPublished.UpdatedBy)
-	require.Equal(t, readmodel.CardStatusRetired, afterRetired.Status)
-	require.Equal(t, readmodel.CardStatusRetired, afterRetired.Metadata.Status)
-	require.Equal(t, int64(9), afterRetired.Metadata.Revision)
-	require.Equal(t, retiredAt, afterRetired.Metadata.UpdatedAt)
-	require.Equal(t, mustOperatorID(t, 12), afterRetired.UpdatedBy)
-	require.Equal(t, registeredAt, afterRetired.Metadata.RegisteredAt)
-	require.Equal(t, mustOperatorID(t, 10), afterRetired.RegisteredBy)
+	require.Equal(t, readmodel.AvailabilityUnavailable, afterUnavailable.Availability)
+	require.Equal(t, readmodel.PublicationChanged, afterUnavailable.Publication)
+	require.Equal(t, readmodel.AvailabilityUnavailable, afterUnavailable.Metadata.Availability)
+	require.Equal(t, readmodel.PublicationChanged, afterUnavailable.Metadata.Publication)
+	require.Equal(t, int64(9), afterUnavailable.Metadata.Revision)
+	require.Equal(t, unavailableAt, afterUnavailable.Metadata.UpdatedAt)
+	require.Equal(t, mustOperatorID(t, 12), afterUnavailable.UpdatedBy)
+	require.Equal(t, registeredAt, afterUnavailable.Metadata.RegisteredAt)
+	require.Equal(t, mustOperatorID(t, 10), afterUnavailable.RegisteredBy)
 }
 
 func TestCard_EvolvesSpecFromCostAndRarityChanged(t *testing.T) {
@@ -234,12 +236,6 @@ func TestCard_EvolvesSpellEffectFromEffectChanged(t *testing.T) {
 	require.Equal(t, mustOperatorID(t, 11), after.UpdatedBy)
 	// 前の状態の値を書き換えない（投影が途中の状態を持ち回るため）
 	require.Equal(t, &readmodel.SpellMetadata{}, registered.Metadata.Spell)
-}
-
-func TestNewCardStatus_RejectsUnknownValue(t *testing.T) {
-	_, err := readmodel.NewCardStatus("archived")
-
-	require.Error(t, err)
 }
 
 // 効果の JSON は domain の effect.SpellEffect と同じ形（game が読む約束。効果なしは {}）

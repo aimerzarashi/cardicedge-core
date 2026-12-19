@@ -95,7 +95,7 @@ func (r *mutationResolver) RegisterItem(ctx context.Context, input model.Registe
 		return nil, err
 	}
 	return &model.RegisterItemSuccess{Item: &model.Item{
-		ID: registered.ID, Name: registered.Name, Status: model.CardStatusDraft, Cost: registered.Cost, Rarity: rarity,
+		ID: registered.ID, Name: registered.Name, Availability: model.AvailabilityAvailable, Publication: model.PublicationUnpublished, Cost: registered.Cost, Rarity: rarity,
 		Category: category, Effects: effects, AllowedEffectKinds: allowed,
 		Revision:     registered.Revision,
 		RegisteredAt: registered.RegisteredAt, UpdatedAt: registered.UpdatedAt,

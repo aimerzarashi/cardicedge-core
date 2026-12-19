@@ -4,8 +4,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/effect"
 )
 
-// ライフサイクル（登録・公開・使用不可）の状態。状態ごとの型の和で、Decide が型で「無い」を見分ける（有るかを bool で
-// 持つと、無いときの Status が意味の無い値になるため）。カードは削除が無いので、終わりの状態は無い
+// ライフサイクル（システムの中にあるか）の状態。変えるのは登録だけで、使用可否と、公開したことがあるかは別に持つ（core#231）。状態ごとの型の和で、Decide が型で「無い」を見分ける。カードは削除が無いので、終わりの状態は無い
 type Lifecycle interface {
 	IsTerminal() bool
 }
@@ -17,9 +16,7 @@ func (Unregistered) IsTerminal() bool {
 	return false
 }
 
-type Registered struct {
-	Status Status
-}
+type Registered struct{}
 
 func (Registered) IsTerminal() bool {
 	return false

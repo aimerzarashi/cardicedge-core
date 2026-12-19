@@ -39,17 +39,16 @@ func (r *NPCAvatarReader) List(ctx context.Context, condition query.ListNPCAvata
 	if condition.After != nil {
 		where = append(where, fmt.Sprintf("(sort_name, npc_avatar_id) > (%s, %s)", arg(condition.After.SortName), arg(condition.After.NPCAvatarID)))
 	}
-	if len(condition.Statuses) > 0 {
-		statuses := make([]string, len(condition.Statuses))
-		for i, status := range condition.Statuses {
-			statuses[i] = string(status)
-		}
-		where = append(where, fmt.Sprintf("status = ANY(%s)", arg(pq.Array(statuses))))
+	if len(condition.Availabilities) > 0 {
+		where = append(where, fmt.Sprintf("availability = ANY(%s)", arg(pq.Array(condition.Availabilities))))
+	}
+	if len(condition.Publications) > 0 {
+		where = append(where, fmt.Sprintf("publication = ANY(%s)", arg(pq.Array(condition.Publications))))
 	}
 	if condition.NameContains != "" {
 		where = append(where, fmt.Sprintf(`sort_name LIKE '%%' || %s || '%%' ESCAPE '\'`, arg(likeEscaper.Replace(condition.NameContains))))
 	}
-	statement := "SELECT npc_avatar_id, sort_name, status, metadata FROM npc_avatars"
+	statement := "SELECT npc_avatar_id, sort_name, availability, publication, metadata FROM npc_avatars"
 	if len(where) > 0 {
 		statement += " WHERE " + strings.Join(where, " AND ")
 	}
@@ -63,7 +62,7 @@ func (r *NPCAvatarReader) List(ctx context.Context, condition query.ListNPCAvata
 	var result []query.NPCAvatarListRow
 	for rows.Next() {
 		var row models.NPCAvatar
-		if err := rows.Scan(&row.NPCAvatarID, &row.SortName, &row.Status, &row.Metadata); err != nil {
+		if err := rows.Scan(&row.NPCAvatarID, &row.SortName, &row.Availability, &row.Publication, &row.Metadata); err != nil {
 			return nil, err
 		}
 		npcAvatar, err := toNPCAvatar(&row)
@@ -92,7 +91,7 @@ func (r *NPCAvatarReader) Get(ctx context.Context, id uuid.UUID) (query.NPCAvata
 	return toNPCAvatar(row)
 }
 
-// 状態は列から読む（絞り込みに使う値と表示する値を同じにするため）。割り当ての一覧が無い行は空にせず誤りにする
+// 使用可否と公開の状態は列から読む（絞り込みに使う値と表示する値を同じにするため）。割り当ての一覧が無い行は空にせず誤りにする
 func toNPCAvatar(row *models.NPCAvatar) (query.NPCAvatar, error) {
 	var metadata readmodel.NPCAvatarMetadata
 	if err := json.Unmarshal(row.Metadata, &metadata); err != nil {
@@ -101,12 +100,16 @@ func toNPCAvatar(row *models.NPCAvatar) (query.NPCAvatar, error) {
 	if metadata.Decks == nil || metadata.Mindsets == nil {
 		return query.NPCAvatar{}, fmt.Errorf("npc_avatars.metadata of %s: no decks or mindsets", row.NPCAvatarID)
 	}
-	status, err := readmodel.NewNPCAvatarStatus(row.Status)
+	availability, err := readmodel.NewAvailability(row.Availability)
+	if err != nil {
+		return query.NPCAvatar{}, err
+	}
+	publication, err := readmodel.NewPublication(row.Publication)
 	if err != nil {
 		return query.NPCAvatar{}, err
 	}
 	return query.NPCAvatar{
-		ID: metadata.ID, Name: metadata.Name, Status: status, Decks: metadata.Decks, Mindsets: metadata.Mindsets,
+		ID: metadata.ID, Name: metadata.Name, Availability: availability, Publication: publication, Decks: metadata.Decks, Mindsets: metadata.Mindsets,
 		Revision: metadata.Revision, RegisteredAt: metadata.RegisteredAt, UpdatedAt: metadata.UpdatedAt,
 		RegisteredBy: metadata.RegisteredBy, UpdatedBy: metadata.UpdatedBy,
 	}, nil

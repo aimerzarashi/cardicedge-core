@@ -8,15 +8,15 @@ import (
 )
 
 var (
-	registeredEventName        = domain.NewEventName("PresetDeckRegisteredEvent")
-	cardCountsChangedEventName = domain.NewEventName("PresetDeckCardCountsChangedEvent")
-	publishedEventName         = domain.NewEventName("PresetDeckPublishedEvent")
-	retiredEventName           = domain.NewEventName("PresetDeckRetiredEvent")
-	deletedEventName           = domain.NewEventName("PresetDeckDeletedEvent")
-	nameChangedEventName       = domain.NewEventName("PresetDeckNameChangedEvent")
+	registeredEventName          = domain.NewEventName("PresetDeckRegisteredEvent")
+	cardCountsChangedEventName   = domain.NewEventName("PresetDeckCardCountsChangedEvent")
+	publishedEventName           = domain.NewEventName("PresetDeckPublishedEvent")
+	availabilityChangedEventName = domain.NewEventName("PresetDeckAvailabilityChangedEvent")
+	deletedEventName             = domain.NewEventName("PresetDeckDeletedEvent")
+	nameChangedEventName         = domain.NewEventName("PresetDeckNameChangedEvent")
 )
 
-// プリセットデッキのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、枚数の変更は性能、公開・使用不可はライフサイクルの状態、
+// プリセットデッキのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、枚数の変更は性能、使用可否の変更は使用可否、公開は公開のタグ、
 // 削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）
 type Event interface {
 	domain.Event
@@ -40,6 +40,7 @@ func (e *RegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
 		SpecTag(e.PresetDeckID),
 		LifecycleTag(e.PresetDeckID),
+		AvailabilityTag(e.PresetDeckID),
 		NameTag(e.Name),
 		NameOwnerTag(e.PresetDeckID),
 	}
@@ -97,16 +98,21 @@ func decodePresetDeckCardCountsChangedEvent(meta domain.EventMeta, _ int, payloa
 	return event, nil
 }
 
+// 公開した時点の姿をまるごと持つ（Snapshot）。公開するたびに出し、game に渡すものはこのイベントだけから作る（core#231）。
+// 参照先は ID だけを持ち、参照先の中身は参照先の公開のイベントから読む
 type PublishedEvent struct {
 	domain.EventMeta
 	PresetDeckID          ID
+	Name                  Name
+	Availability          domain.Availability
+	Cards                 []DeckCard
 	PublishedByOperatorID operator.ID
 }
 
 func (*PublishedEvent) isPresetDeckEvent() {}
 
 func (e *PublishedEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.PresetDeckID)}
+	return []domain.Tag{PublicationTag(e.PresetDeckID)}
 }
 
 func (*PublishedEvent) EventType() domain.EventName {
@@ -125,28 +131,35 @@ func decodePresetDeckPublishedEvent(meta domain.EventMeta, _ int, payload []byte
 	return event, nil
 }
 
-type RetiredEvent struct {
+type DeckCard struct {
+	CardID   card.ID
+	Quantity card.DeckQuantity
+}
+
+// 変えた後の使用可否を持つ。使用不可と使用可でイベントを分けないのは、持つ項目が同じで、値を変えるほかのイベントとそろうため（core#231）
+type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	PresetDeckID        ID
-	RetiredByOperatorID operator.ID
+	Availability        domain.Availability
+	ChangedByOperatorID operator.ID
 }
 
-func (*RetiredEvent) isPresetDeckEvent() {}
+func (*AvailabilityChangedEvent) isPresetDeckEvent() {}
 
-func (e *RetiredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.PresetDeckID)}
+func (e *AvailabilityChangedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{AvailabilityTag(e.PresetDeckID)}
 }
 
-func (*RetiredEvent) EventType() domain.EventName {
-	return retiredEventName
+func (*AvailabilityChangedEvent) EventType() domain.EventName {
+	return availabilityChangedEventName
 }
 
-func (*RetiredEvent) SchemaVersion() int {
+func (*AvailabilityChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodePresetDeckRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &RetiredEvent{EventMeta: meta}
+func decodePresetDeckAvailabilityChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &AvailabilityChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

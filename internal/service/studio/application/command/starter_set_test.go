@@ -10,15 +10,9 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb/rdbtest"
@@ -26,7 +20,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
-func TestStarterSetHandler_RegisterMakesADraftWithoutAssignmentsUnderTheName(t *testing.T) {
+func TestStarterSetHandler_RegisterMakesAnAvailableSetWithoutAssignmentsUnderTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
 	name := uniqueRulesName()
@@ -38,7 +32,7 @@ func TestStarterSetHandler_RegisterMakesADraftWithoutAssignmentsUnderTheName(t *
 	require.Empty(t, s.loadPresetDecks(t, ctx, starterSetID).PresetDeckIDs)
 	require.Empty(t, s.loadUnlockBoards(t, ctx, starterSetID).BoardIDs)
 	require.Empty(t, s.loadUnlockNPCAvatars(t, ctx, starterSetID).NPCAvatarIDs)
-	require.Equal(t, starterset.StatusDraft, s.loadStatus(t, ctx, starterSetID))
+	require.Equal(t, domain.PublishReference{Available: true}, s.loadReference(t, ctx, registered.ID))
 	nameState := s.loadName(t, ctx, starterSetID, name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -142,8 +136,10 @@ func TestStarterSetHandler_SetUnlockPresetDecksRejectsInvalidInput(t *testing.T)
 	registered, err := s.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	published := s.publishedPresetDeck(t, ctx)
-	draft, err := s.presetDecks.Register(ctx, uniqueRulesName())
+	unavailable, err := s.presetDecks.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
+	_, unavailableErr := s.presetDecks.ChangeAvailability(ctx, unavailable.ID, unavailable.Revision, "unavailable")
+	require.NoError(t, unavailableErr)
 	deleted, err := s.presetDecks.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	require.NoError(t, s.presetDecks.Delete(ctx, deleted.ID, deleted.Revision))
@@ -152,11 +148,11 @@ func TestStarterSetHandler_SetUnlockPresetDecksRejectsInvalidInput(t *testing.T)
 		presetDeckIDs []uuid.UUID
 		want          []input.Error
 	}{
-		"duplicated": {presetDeckIDs: []uuid.UUID{published, published}, want: []input.Error{&input.Duplicated{Field: "unlockPresetDeckIds.1"}}},
-		"unknown":    {presetDeckIDs: []uuid.UUID{published, uuid.New()}, want: []input.Error{&input.NotFound{Field: "unlockPresetDeckIds.1"}}},
-		"board":      {presetDeckIDs: []uuid.UUID{boardID}, want: []input.Error{&input.NotFound{Field: "unlockPresetDeckIds.0"}}},
-		"deleted":    {presetDeckIDs: []uuid.UUID{published, deleted.ID}, want: []input.Error{&input.NotFound{Field: "unlockPresetDeckIds.1"}}},
-		"draft":      {presetDeckIDs: []uuid.UUID{draft.ID, published}, want: []input.Error{&input.Unavailable{Field: "unlockPresetDeckIds.0"}}},
+		"duplicated":  {presetDeckIDs: []uuid.UUID{published, published}, want: []input.Error{&input.Duplicated{Field: "unlockPresetDeckIds.1"}}},
+		"unknown":     {presetDeckIDs: []uuid.UUID{published, uuid.New()}, want: []input.Error{&input.NotFound{Field: "unlockPresetDeckIds.1"}}},
+		"board":       {presetDeckIDs: []uuid.UUID{boardID}, want: []input.Error{&input.NotFound{Field: "unlockPresetDeckIds.0"}}},
+		"deleted":     {presetDeckIDs: []uuid.UUID{published, deleted.ID}, want: []input.Error{&input.NotFound{Field: "unlockPresetDeckIds.1"}}},
+		"unavailable": {presetDeckIDs: []uuid.UUID{unavailable.ID, published}, want: []input.Error{&input.Unavailable{Field: "unlockPresetDeckIds.0"}}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -169,38 +165,41 @@ func TestStarterSetHandler_SetUnlockPresetDecksRejectsInvalidInput(t *testing.T)
 	}
 }
 
-// ボード・NPC のアバターも、準備中のものを新しく割り当てられない（項目名はそれぞれの入力の名前）
-func TestStarterSetHandler_SetUnlockBoardsAndNPCAvatarsRejectDraft(t *testing.T) {
+// ボード・NPC のアバターも、使用不可のものを新しく割り当てられない（項目名はそれぞれの入力の名前）
+func TestStarterSetHandler_SetUnlockBoardsAndNPCAvatarsRejectUnavailable(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
 	registered, err := s.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
-	draftBoard, err := s.boards.Register(ctx, uniqueRulesName())
+	unavailableBoard, err := s.boards.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
-	draftNPCAvatar, err := s.npcAvatars.Register(ctx, uniqueRulesName())
+	_, boardErr := s.boards.handler.ChangeAvailability(ctx, unavailableBoard.ID, unavailableBoard.Revision, "unavailable")
+	require.NoError(t, boardErr)
+	unavailableNPCAvatar, err := s.npcAvatars.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
+	_, npcAvatarErr := s.npcAvatars.handler.ChangeAvailability(ctx, unavailableNPCAvatar.ID, unavailableNPCAvatar.Revision, "unavailable")
+	require.NoError(t, npcAvatarErr)
 
-	_, boardsErr := s.handler.SetUnlockBoards(ctx, registered.ID, registered.Revision, []uuid.UUID{draftBoard.ID})
-	_, npcAvatarsErr := s.handler.SetUnlockNPCAvatars(ctx, registered.ID, registered.Revision, []uuid.UUID{draftNPCAvatar.ID})
+	_, boardsErr := s.handler.SetUnlockBoards(ctx, registered.ID, registered.Revision, []uuid.UUID{unavailableBoard.ID})
+	_, npcAvatarsErr := s.handler.SetUnlockNPCAvatars(ctx, registered.ID, registered.Revision, []uuid.UUID{unavailableNPCAvatar.ID})
 
 	require.Equal(t, input.Errors{&input.Unavailable{Field: "unlockBoardIds.0"}}, boardsErr)
 	require.Equal(t, input.Errors{&input.Unavailable{Field: "unlockNpcAvatarIds.0"}}, npcAvatarsErr)
 }
 
-// 割り当て済みのものは、その後に使用不可にしても外さずにほかを変えられる（確かめるのは新しく割り当てるものだけ）
-func TestStarterSetHandler_SetUnlockPresetDecksKeepsARetiredDeckAlreadyAssigned(t *testing.T) {
+// 公開していないものも割り当てられる。割り当て済みのものは、その後に使用不可にしても外さずにほかを変えられる
+// （使用可かを確かめるのは、新しく割り当てるものだけ）
+func TestStarterSetHandler_SetUnlockPresetDecksAcceptsUnpublishedAndKeepsAnUnavailableDeckAlreadyAssigned(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
 	registered, err := s.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	kept, err := s.presetDecks.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
-	keptPublished, err := s.presetDecks.Publish(ctx, kept.ID, kept.Revision)
-	require.NoError(t, err)
 	assigned, err := s.handler.SetUnlockPresetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{kept.ID})
 	require.NoError(t, err)
-	_, err = s.presetDecks.Retire(ctx, kept.ID, keptPublished.Revision)
-	require.NoError(t, err)
+	_, unavailableErr := s.presetDecks.ChangeAvailability(ctx, kept.ID, kept.Revision, "unavailable")
+	require.NoError(t, unavailableErr)
 	added := s.publishedPresetDeck(t, ctx)
 
 	_, setErr := s.handler.SetUnlockPresetDecks(ctx, assigned.ID, assigned.Revision, []uuid.UUID{kept.ID, added})
@@ -209,7 +208,8 @@ func TestStarterSetHandler_SetUnlockPresetDecksKeepsARetiredDeckAlreadyAssigned(
 	require.Equal(t, s.presetDeckIDs(t, ctx, kept.ID, added), s.loadPresetDecks(t, ctx, s.resolve(t, ctx, registered.ID)).PresetDeckIDs)
 }
 
-// 3 つの割り当てと名前は別のタグなので、互いの書き込みで画面の revision を古くしない。公開はどれのタグも読まないので、最後でも通る
+// 3 つの割り当てと名前は別のタグなので、互いの書き込みで画面の revision を古くしない。公開は今の姿をまるごと出すので、
+// どれかが変わった後の古い revision では断る
 func TestStarterSetHandler_AssignmentsAndNameDoNotConflict(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
@@ -227,11 +227,11 @@ func TestStarterSetHandler_AssignmentsAndNameDoNotConflict(t *testing.T) {
 	require.NoError(t, boardsErr)
 	require.NoError(t, npcAvatarsErr)
 	require.NoError(t, renameErr)
-	require.NoError(t, publishErr)
+	require.ErrorIs(t, publishErr, command.ErrRevisionConflict)
 }
 
 // 新しく割り当てるプリセットデッキが、読んでから保存するまでの間に使用不可になれば衝突し、読み直して使えないものとして断る
-func TestStarterSetHandler_SetUnlockPresetDecksConflictsWithTheNewDeckRetiredBeforeSaving(t *testing.T) {
+func TestStarterSetHandler_SetUnlockPresetDecksConflictsWithTheNewDeckMadeUnavailableBeforeSaving(t *testing.T) {
 	db, _ := rdbtest.NewDatabase(t)
 	ctx := operatorContext(t, rdb.WithDB(t.Context(), db))
 	s := newStarterSetTest(t, ctx)
@@ -240,17 +240,15 @@ func TestStarterSetHandler_SetUnlockPresetDecksConflictsWithTheNewDeckRetiredBef
 	starterSetID := s.resolve(t, ctx, registered.ID)
 	presetDeck, err := s.presetDecks.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
-	presetDeckPublished, err := s.presetDecks.Publish(ctx, presetDeck.ID, presetDeck.Revision)
-	require.NoError(t, err)
 	presetDeckIDs := s.presetDeckIDs(t, ctx, presetDeck.ID)
 	cmd := starterset.SetUnlockPresetDecksCommand{StarterSetID: starterSetID, PresetDeckIDs: presetDeckIDs}
 
-	retireFirst := retireBeforeDecidingStarterSet{SetUnlockPresetDecksCommand: cmd, retire: func() {
-		_, retireErr := s.presetDecks.Retire(ctx, presetDeck.ID, presetDeckPublished.Revision)
-		require.NoError(t, retireErr)
+	interrupted := interruptedSetUnlockPresetDecks{SetUnlockPresetDecksCommand: cmd, interrupt: func() {
+		_, unavailableErr := s.presetDecks.ChangeAvailability(ctx, presetDeck.ID, presetDeck.Revision, "unavailable")
+		require.NoError(t, unavailableErr)
 	}}
 
-	_, saveErr := domain.ExecuteOnce(ctx, s.store, retireFirst, time.Now())
+	_, saveErr := domain.ExecuteOnce(ctx, s.store, interrupted, time.Now())
 	_, retried := s.handler.SetUnlockPresetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{presetDeck.ID})
 
 	require.ErrorIs(t, saveErr, domain.ErrConflict)
@@ -260,14 +258,11 @@ func TestStarterSetHandler_SetUnlockPresetDecksConflictsWithTheNewDeckRetiredBef
 	require.Equal(t, []input.Error{&input.Unavailable{Field: "unlockPresetDeckIds.0"}}, []input.Error(invalid))
 }
 
-// 名前・割り当ては状態によらず変えられ、状態は公開中のまま（core#227 の決定 D）
+// 名前・割り当ては公開した後も変えられる（core#227 の決定 D）
 func TestStarterSetHandler_SetUnlockPresetDecksAndRenameChangeThePublishedStarterSet(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
-	registered, err := s.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	published, err := s.handler.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
+	published := s.published(t, ctx)
 	presetDeck := s.publishedPresetDeck(t, ctx)
 	name := uniqueRulesName()
 
@@ -276,81 +271,92 @@ func TestStarterSetHandler_SetUnlockPresetDecksAndRenameChangeThePublishedStarte
 
 	require.NoError(t, setErr)
 	require.NoError(t, renameErr)
-	starterSetID := s.resolve(t, ctx, registered.ID)
+	starterSetID := s.resolve(t, ctx, published.ID)
 	require.Equal(t, s.presetDeckIDs(t, ctx, presetDeck), s.loadPresetDecks(t, ctx, starterSetID).PresetDeckIDs)
 	require.Equal(t, name, s.loadName(t, ctx, starterSetID, name).Current.String())
-	require.Equal(t, starterset.StatusPublished, s.loadStatus(t, ctx, starterSetID))
+	require.Equal(t, domain.PublishReference{Available: true, Published: true}, s.loadReference(t, ctx, published.ID))
 }
 
-// 公開に満たす中身の条件は無く、解放するプリセットデッキが無くても公開できる（core#227 の決定 H）
-func TestStarterSetHandler_PublishAndRetireMoveTheStatusWithoutAssignments(t *testing.T) {
+// 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
+func TestStarterSetHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailability(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
-	registered, err := s.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	published, err := s.handler.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
+	published := s.published(t, ctx)
 
 	again, err := s.handler.Publish(ctx, published.ID, published.Revision)
 	require.NoError(t, err)
-	retired, err := s.handler.Retire(ctx, published.ID, again.Revision)
+	unavailable, err := s.handler.ChangeAvailability(ctx, published.ID, again.Revision, "unavailable")
+	require.NoError(t, err)
+	same, err := s.handler.ChangeAvailability(ctx, published.ID, unavailable.Revision, "unavailable")
 	require.NoError(t, err)
 
-	require.Equal(t, published, again)
-	require.Greater(t, retired.Revision, published.Revision)
-	require.Equal(t, starterset.StatusRetired, s.loadStatus(t, ctx, s.resolve(t, ctx, registered.ID)))
+	require.Greater(t, again.Revision, published.Revision)
+	require.Greater(t, unavailable.Revision, again.Revision)
+	require.Equal(t, unavailable, same)
+	require.Equal(t, domain.PublishReference{Published: true}, s.loadReference(t, ctx, published.ID))
 }
 
-// 公開中は同時に 1 つまでで、2 つ目は上限の値つきで断る。今のものを使用不可にすれば、ほかのものを公開できる（core#227 の決定 J）
-func TestStarterSetHandler_PublishAllowsOnlyOnePublishedStarterSet(t *testing.T) {
+// 満たしていない条件は、相手の名前と公開 ID を添えて、すべてまとめて返す
+func TestStarterSetHandler_PublishReturnsEveryUnmetCondition(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
-	first, err := s.handler.Register(ctx, uniqueRulesName())
+	presetDeckName, boardName, npcAvatarName := uniqueRulesName(), uniqueRulesName(), uniqueRulesName()
+	presetDeck, err := s.presetDecks.Register(ctx, presetDeckName)
 	require.NoError(t, err)
-	second, err := s.handler.Register(ctx, uniqueRulesName())
+	unpublishedBoard, err := s.boards.handler.Register(ctx, boardName)
 	require.NoError(t, err)
-	firstPublished, err := s.handler.Publish(ctx, first.ID, first.Revision)
+	npcAvatar, err := s.npcAvatars.handler.Register(ctx, npcAvatarName)
 	require.NoError(t, err)
-
-	_, limitErr := s.handler.Publish(ctx, second.ID, second.Revision)
-	_, err = s.handler.Retire(ctx, first.ID, firstPublished.Revision)
-	require.NoError(t, err)
-	_, republishErr := s.handler.Publish(ctx, second.ID, second.Revision)
-
-	require.ErrorIs(t, limitErr, command.ErrStarterSetLimitReached)
-	var limitReached *command.LimitReachedError
-	require.ErrorAs(t, limitErr, &limitReached)
-	require.Equal(t, starterset.MaxPublished, limitReached.Max)
-	require.NoError(t, republishErr)
-}
-
-// 比べる位置はこのセットのライフサイクルの状態だけで、ほかのセットの公開・使用不可では画面の revision が古くならない
-func TestStarterSetHandler_PublishIgnoresOtherStarterSetsForTheRevision(t *testing.T) {
-	ctx := operatorContext(t, rdbtest.Tx(t))
-	s := newStarterSetTest(t, ctx)
-	other, err := s.handler.Register(ctx, uniqueRulesName())
+	empty, err := s.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	registered, err := s.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
-	otherPublished, err := s.handler.Publish(ctx, other.ID, other.Revision)
+	_, presetDecksErr := s.handler.SetUnlockPresetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{presetDeck.ID})
+	require.NoError(t, presetDecksErr)
+	_, boardsErr := s.handler.SetUnlockBoards(ctx, registered.ID, registered.Revision, []uuid.UUID{unpublishedBoard.ID})
+	require.NoError(t, boardsErr)
+	assigned, err := s.handler.SetUnlockNPCAvatars(ctx, registered.ID, registered.Revision, []uuid.UUID{npcAvatar.ID})
 	require.NoError(t, err)
-	_, err = s.handler.Retire(ctx, other.ID, otherPublished.Revision)
-	require.NoError(t, err)
+	_, unavailableErr := s.presetDecks.ChangeAvailability(ctx, presetDeck.ID, presetDeck.Revision, "unavailable")
+	require.NoError(t, unavailableErr)
 
-	_, publishErr := s.handler.Publish(ctx, registered.ID, registered.Revision)
+	_, emptyErr := s.handler.Publish(ctx, empty.ID, empty.Revision)
+	_, publishErr := s.handler.Publish(ctx, registered.ID, assigned.Revision)
 
-	require.NoError(t, publishErr)
+	requireNotPublishable(t, emptyErr, command.AssignmentMissing{Kind: command.MasterKindPresetDeck})
+	presetDeckReferences := []command.MasterReference{{Kind: command.MasterKindPresetDeck, ID: presetDeck.ID, Name: presetDeckName}}
+	var refused *command.NotPublishableError
+	require.ErrorAs(t, publishErr, &refused)
+	require.ElementsMatch(t, []command.PublishProblem{
+		command.ReferencesUnavailable{References: presetDeckReferences},
+		command.ReferencesUnpublished{References: presetDeckReferences},
+		command.ReferencesUnpublished{References: []command.MasterReference{
+			{Kind: command.MasterKindBoard, ID: unpublishedBoard.ID, Name: boardName},
+		}},
+		command.ReferencesUnpublished{References: []command.MasterReference{
+			{Kind: command.MasterKindNPCAvatar, ID: npcAvatar.ID, Name: npcAvatarName},
+		}},
+	}, refused.Problems)
 }
 
-func TestStarterSetHandler_RetireRejectsDraft(t *testing.T) {
+// 公開しているスターターセットの数に上限は無い（どれを配るかは game が最新の Snapshot から決める。core#231）
+func TestStarterSetHandler_PublishAllowsMoreThanOneStarterSet(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
-	registered, err := s.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
 
-	_, retireErr := s.handler.Retire(ctx, registered.ID, registered.Revision)
+	first, second := s.published(t, ctx), s.published(t, ctx)
 
-	require.ErrorIs(t, retireErr, command.ErrInvalidStarterSetStatusTransition)
+	require.Equal(t, domain.PublishReference{Available: true, Published: true}, s.loadReference(t, ctx, first.ID))
+	require.Equal(t, domain.PublishReference{Available: true, Published: true}, s.loadReference(t, ctx, second.ID))
+}
+
+func TestStarterSetHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
+	ctx := operatorContext(t, rdbtest.Tx(t))
+	s := newStarterSetTest(t, ctx)
+
+	_, err := s.handler.ChangeAvailability(ctx, uuid.New(), 0, "retired")
+
+	require.Equal(t, input.Errors{&input.InvalidFormat{Field: "availability"}}, err)
 }
 
 // 削除すると以後の操作は、画面が削除の前に見た revision でも削除済みになり、名前はほかのスターターセットが使える
@@ -380,30 +386,27 @@ func TestStarterSetHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testi
 }
 
 // 削除は 3 つの割り当て・状態・名簿のすべての境界で比べる（どれかを変えた後に古い revision で消さない）
-func TestStarterSetHandler_DeleteRejectsStaleRevisionAndNotDraft(t *testing.T) {
+func TestStarterSetHandler_DeleteRejectsStaleRevisionAndPublished(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
 	registered, err := s.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	_, err = s.handler.SetUnlockNPCAvatars(ctx, registered.ID, registered.Revision, []uuid.UUID{s.publishedNPCAvatar(t, ctx)})
 	require.NoError(t, err)
-	other, err := s.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	published, err := s.handler.Publish(ctx, other.ID, other.Revision)
-	require.NoError(t, err)
+	published := s.published(t, ctx)
 
 	staleErr := s.handler.Delete(ctx, registered.ID, registered.Revision)
-	notDraftErr := s.handler.Delete(ctx, published.ID, published.Revision)
+	publishedErr := s.handler.Delete(ctx, published.ID, published.Revision)
 
 	require.ErrorIs(t, staleErr, command.ErrRevisionConflict)
-	require.ErrorIs(t, notDraftErr, command.ErrStarterSetNotDraft)
+	require.ErrorIs(t, publishedErr, command.ErrStarterSetAlreadyPublished)
 }
 
 func TestStarterSetHandler_RejectsUnknownStarterSet(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	s := newStarterSetTest(t, ctx)
 
-	_, err := s.handler.Retire(ctx, uuid.New(), 0)
+	_, err := s.handler.ChangeAvailability(ctx, uuid.New(), 0, "unavailable")
 
 	require.ErrorIs(t, err, command.ErrStarterSetNotFound)
 }
@@ -417,21 +420,19 @@ type starterSetTest struct {
 	npcAvatarIdentifier  domain.Identifier[npcavatar.ID]
 	handler              *command.StarterSetHandler
 	presetDecks          *command.PresetDeckHandler
-	boards               *command.BoardHandler
-	npcAvatars           *command.NPCAvatarHandler
+	boards               boardTest
+	npcAvatars           npcAvatarTest
 }
 
 func newStarterSetTest(t *testing.T, ctx context.Context) starterSetTest {
 	t.Helper()
 	registry := loadRegistry(t, ctx)
-	store, err := eventstore.New(registry, starterset.Types(), presetdeck.Types(), board.Types(), npcavatar.Types())
-	require.NoError(t, err)
+	store := newMasterStore(t, registry)
 	starterSetIdentifier := identifier.New(registry, starterset.NewID)
 	presetDeckIdentifier := identifier.New(registry, presetdeck.NewID)
 	boardIdentifier := identifier.New(registry, board.NewID)
 	npcAvatarIdentifier := identifier.New(registry, npcavatar.NewID)
-	getMatchSpec := func(context.Context) (gamerule.MatchSpec, error) { return gamerule.DefaultMatchSpec(), nil }
-	getBoardSpec := func(context.Context) (studiorule.BoardSpec, error) { return studiorule.DefaultBoardSpec(), nil }
+	npcAvatars := newNPCAvatarTest(t, ctx)
 	return starterSetTest{
 		store:                store,
 		identifier:           starterSetIdentifier,
@@ -439,42 +440,37 @@ func newStarterSetTest(t *testing.T, ctx context.Context) starterSetTest {
 		boardIdentifier:      boardIdentifier,
 		npcAvatarIdentifier:  npcAvatarIdentifier,
 		handler:              command.NewStarterSetHandler(store, starterSetIdentifier, presetDeckIdentifier, boardIdentifier, npcAvatarIdentifier, time.Now),
-		presetDecks:          command.NewPresetDeckHandler(store, presetDeckIdentifier, identifier.New(registry, card.NewID), getMatchSpec, time.Now),
-		boards:               command.NewBoardHandler(store, boardIdentifier, getBoardSpec, time.Now),
-		npcAvatars: command.NewNPCAvatarHandler(
-			store, npcAvatarIdentifier, identifier.New(registry, npcdeck.NewID), identifier.New(registry, npcmindset.NewID), time.Now,
-		),
+		presetDecks:          npcAvatars.decks.presetDecks,
+		boards:               newBoardTest(t, ctx, 1, 32),
+		npcAvatars:           npcAvatars,
 	}
 }
 
-// 公開中のプリセットデッキ（中身は空。公開に条件は無い）を作り、公開 ID を返す
 func (s starterSetTest) publishedPresetDeck(t *testing.T, ctx context.Context) uuid.UUID {
 	t.Helper()
-	registered, err := s.presetDecks.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	_, err = s.presetDecks.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
-	return registered.ID
+	return s.npcAvatars.decks.publishedPresetDeck(t, ctx, s.npcAvatars.cards[0], s.npcAvatars.cards[1]).ID
 }
 
-// 公開中のボード（登録したときのレイアウトのまま。公開に条件は無い）を作り、公開 ID を返す
 func (s starterSetTest) publishedBoard(t *testing.T, ctx context.Context) uuid.UUID {
 	t.Helper()
-	registered, err := s.boards.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	_, err = s.boards.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
-	return registered.ID
+	return s.boards.published(t, ctx).ID
 }
 
-// 公開中の NPC のアバター（割り当ては空。公開に条件は無い）を作り、公開 ID を返す
 func (s starterSetTest) publishedNPCAvatar(t *testing.T, ctx context.Context) uuid.UUID {
 	t.Helper()
-	registered, err := s.npcAvatars.Register(ctx, uniqueRulesName())
+	return s.npcAvatars.published(t, ctx).ID
+}
+
+// 公開したプリセットデッキを 1 つ割り当てて公開したスターターセット
+func (s starterSetTest) published(t *testing.T, ctx context.Context) command.ChangedStarterSet {
+	t.Helper()
+	registered, err := s.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
-	_, err = s.npcAvatars.Publish(ctx, registered.ID, registered.Revision)
+	assigned, err := s.handler.SetUnlockPresetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{s.publishedPresetDeck(t, ctx)})
 	require.NoError(t, err)
-	return registered.ID
+	published, err := s.handler.Publish(ctx, registered.ID, assigned.Revision)
+	require.NoError(t, err)
+	return published
 }
 
 func (s starterSetTest) resolve(t *testing.T, ctx context.Context, publicID uuid.UUID) starterset.ID {
@@ -510,14 +506,14 @@ func resolveAll[I domain.ID](t *testing.T, ctx context.Context, ids domain.Ident
 	return resolved
 }
 
-// 読んだ後・判断の前にプリセットデッキを使用不可にする解放するプリセットデッキの割り当て（読んでから保存するまでの間の変更を作る）
-type retireBeforeDecidingStarterSet struct {
+// 読んだ後・判断の前に割り込まれる、解放するプリセットデッキの割り当て（読んでから保存するまでの間の変更を作る）
+type interruptedSetUnlockPresetDecks struct {
 	starterset.SetUnlockPresetDecksCommand
-	retire func()
+	interrupt func()
 }
 
-func (c retireBeforeDecidingStarterSet) Decide(state starterset.SetUnlockPresetDecksState, now time.Time) ([]domain.Event, error) {
-	c.retire()
+func (c interruptedSetUnlockPresetDecks) Decide(state starterset.SetUnlockPresetDecksState, now time.Time) ([]domain.Event, error) {
+	c.interrupt()
 	return c.SetUnlockPresetDecksCommand.Decide(state, now)
 }
 
@@ -551,12 +547,17 @@ func (s starterSetTest) loadUnlockNPCAvatars(
 	return state
 }
 
-func (s starterSetTest) loadStatus(t *testing.T, ctx context.Context, starterSetID starterset.ID) starterset.Status {
+// スターターセットを参照するマスタは無いので、公開の判断に使う形はほかのリソースと違って自分では持たない
+func (s starterSetTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
 	t.Helper()
-	state, _ := loadStarterSetState(t, ctx, s.store, starterset.PublishCommand{StarterSetID: starterSetID})
-	registered, ok := state.Lifecycle.(starterset.Registered)
-	require.True(t, ok)
-	return registered.Status
+	starterSetID := s.resolve(t, ctx, publicID)
+	loaded, err := s.store.Load(ctx, starterset.AvailabilityTag(starterSetID), starterset.PublicationTag(starterSetID))
+	require.NoError(t, err)
+	availability, err := starterset.EvolveAvailability(starterSetID, loaded)
+	require.NoError(t, err)
+	published, err := starterset.EvolvePublished(starterSetID, loaded)
+	require.NoError(t, err)
+	return domain.PublishReference{Available: availability == domain.AvailabilityAvailable, Published: published}
 }
 
 type loadedStarterSetName struct {

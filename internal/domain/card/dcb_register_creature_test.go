@@ -23,13 +23,14 @@ func TestRegisterCreatureCommand_ReadsTheCardTagsAndTheNameTagAtItsVersion(t *te
 	condition := domain.NewSaveCondition(readTags, load(command, history...), nil)
 
 	require.False(t, evolve(t, command, history...).NameUsed)
-	require.ElementsMatch(t, []domain.Tag{card.SpecTag(f.id), card.LifecycleTag(f.id), card.NameOwnerTag(f.id)}, command.RevisionTags())
+	require.ElementsMatch(t, []domain.Tag{card.SpecTag(f.id), card.LifecycleTag(f.id), card.AvailabilityTag(f.id), card.NameOwnerTag(f.id)}, command.RevisionTags())
 	require.Equal(t, []domain.Tag{card.NameTag(name)}, command.ReferenceTags())
 	for tag, version := range map[domain.Tag]int64{
-		card.SpecTag(f.id):      0,
-		card.LifecycleTag(f.id): 0,
-		card.NameTag(name):      2,
-		card.NameOwnerTag(f.id): 0,
+		card.SpecTag(f.id):         0,
+		card.LifecycleTag(f.id):    0,
+		card.AvailabilityTag(f.id): 0,
+		card.NameTag(name):         2,
+		card.NameOwnerTag(f.id):    0,
 	} {
 		require.Contains(t, condition.Write, tag)
 		require.Equal(t, version, condition.Write[tag])

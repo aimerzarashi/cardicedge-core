@@ -11,20 +11,18 @@ import (
 )
 
 func TestEvolveLifecycle_FollowsTheEvents(t *testing.T) {
-	notRegistered := board.Unregistered{}
-	draft := board.Registered{Status: board.StatusDraft}
-	published := board.Registered{Status: board.StatusPublished}
-	retired := board.Registered{Status: board.StatusRetired}
-	deleted := board.Deleted{}
+	unregisteredState := board.Unregistered{}
+	registeredState := board.Registered{}
+	deletedState := board.Deleted{}
 	tests := map[string]struct {
 		history func(f fixture, t *testing.T) []domain.Event
 		want    board.Lifecycle
 	}{
-		"unregistered": {history: unregistered, want: notRegistered},
-		"draft":        {history: fixture.draft, want: draft},
-		"published":    {history: fixture.published, want: published},
-		"retired":      {history: fixture.retired, want: retired},
-		"deleted":      {history: fixture.deleted, want: deleted},
+		"unregistered": {history: unregistered, want: unregisteredState},
+		"registered":   {history: fixture.draft, want: registeredState},
+		// 公開はライフサイクルを変えない
+		"published": {history: fixture.published, want: registeredState},
+		"deleted":   {history: fixture.deleted, want: deletedState},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -40,28 +38,69 @@ func TestEvolveLifecycle_FollowsTheEvents(t *testing.T) {
 
 func TestLifecycle_OnlyDeletedIsTerminal(t *testing.T) {
 	require.False(t, board.Unregistered{}.IsTerminal())
-	require.False(t, board.Registered{Status: board.StatusDraft}.IsTerminal())
+	require.False(t, board.Registered{}.IsTerminal())
 	require.True(t, board.Deleted{}.IsTerminal())
 }
 
 // 1 回の Load にほかの面・リソースのイベントが並んでも、それぞれのタグを持つイベントだけを当てる
 func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
+	registered := board.Registered{}
 	f := newFixture(t)
-	history := f.draft(t)
-	history = then(history, f.changeLayout(t, lineLayout(t), history...))
-	rules := boardtest.DefaultRules(t, 5000, 0, 200, 50, 12, 2, 8, 100, 40)
-	history = then(history, f.changeDefaultRules(t, rules, history...))
-	history = then(history, f.publish(t, history...))
-	recorded := recordedEvents(history...)
+	other := f.other(t, 31)
+	history := f.published(t)
+	otherHistory := other.register(t, "砂漠")
+	otherHistory = then(otherHistory, other.changeAvailability(t, domain.AvailabilityUnavailable, otherHistory...))
+	otherHistory = then(otherHistory, other.changeLayout(t, lineLayout(t), otherHistory...))
+	recorded := recordedEvents(then(history, otherHistory)...)
 
 	layout, layoutErr := f.changeLayoutCommand(lineLayout(t)).Evolve(recorded)
-	defaultRules, rulesErr := f.changeDefaultRulesCommand(rules).Evolve(recorded)
+	defaultRules, rulesErr := f.changeDefaultRulesCommand(initialDefaultRules(t)).Evolve(recorded)
 	published, publishedErr := f.publishCommand().Evolve(recorded)
 
 	require.NoError(t, layoutErr)
 	require.NoError(t, rulesErr)
 	require.NoError(t, publishedErr)
-	require.Equal(t, lineLayout(t), layout.Layout)
-	require.Equal(t, rules, defaultRules.DefaultRules)
-	require.Equal(t, board.Registered{Status: board.StatusPublished}, published.Lifecycle)
+	require.Equal(t, richLayout(t), layout.Layout)
+	require.Equal(t, publishedRules(t), defaultRules.DefaultRules)
+	require.Equal(t, board.PublishState{
+		Lifecycle:    registered,
+		Availability: domain.AvailabilityAvailable,
+		Name:         boardtest.Name(t, "草原"),
+		Layout:       richLayout(t),
+		DefaultRules: publishedRules(t),
+	}, published)
+}
+
+// 参照する側の公開から見た状態。削除したものは使用可と見ない
+func TestEvolvePublishReference_FollowsTheEvents(t *testing.T) {
+	neither := domain.PublishReference{}
+	availableOnly := domain.PublishReference{Available: true}
+	publishedOnly := domain.PublishReference{Published: true}
+	both := domain.PublishReference{Available: true, Published: true}
+	tests := map[string]struct {
+		history func(f fixture, t *testing.T) []domain.Event
+		want    domain.PublishReference
+	}{
+		"unregistered": {history: unregistered, want: neither},
+		"registered":   {history: fixture.draft, want: availableOnly},
+		"published":    {history: fixture.published, want: both},
+		"unavailable": {
+			history: func(f fixture, t *testing.T) []domain.Event {
+				history := f.published(t)
+				return then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+			},
+			want: publishedOnly,
+		},
+		"deleted": {history: fixture.deleted, want: neither},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+
+			reference, err := board.EvolvePublishReference(f.id, recordedEvents(tt.history(f, t)...))
+
+			require.NoError(t, err)
+			require.Equal(t, tt.want, reference)
+		})
+	}
 }

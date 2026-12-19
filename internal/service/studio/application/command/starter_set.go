@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -52,8 +53,8 @@ type ChangedStarterSet struct {
 	Revision int64
 }
 
-// 準備中のスターターセットを、解放するプリセットデッキ・解放するボード・解放する NPC のアバターが空のまま作る。操作した人は context のオペレーター。
-// 入力の誤りは input.Errors、使われている名前（状態によらず、すべてのスターターセットの中で）なら ErrStarterSetNameAlreadyInUse。
+// 使用可・未公開のスターターセットを、解放するプリセットデッキ・解放するボード・解放する NPC のアバターが空のまま作る。操作した人は context のオペレーター。
+// 入力の誤りは input.Errors、使われている名前（公開・使用可否によらず、すべてのスターターセットの中で）なら ErrStarterSetNameAlreadyInUse。
 // revision は名前も持つ登録のイベントの位置
 func (c *StarterSetHandler) Register(ctx context.Context, nameValue string) (ChangedStarterSet, error) {
 	operatorID, ok := authentication.Operator(ctx)
@@ -124,8 +125,8 @@ func (c *StarterSetHandler) Rename(
 // 解放するプリセットデッキの一覧を presetDeckIDs（プリセットデッキの公開 ID）に置き換える。一覧は 0 件でもよく
 // （要るかは配布の流れが使うときに確かめる。core#227 の決定 H）、件数の上限は持たない（NPCAvatarHandler.SetDecks と同じ）。
 // 入力の誤りはまとめて input.Errors で返す。項目名は unlockPresetDeckIds.<番号>（同じデッキの 2 つ目以降は input.Duplicated、
-// 無い・削除した・プリセットデッキでないものは input.NotFound、新しく割り当てるもので公開中でないものは input.Unavailable）。同じデッキの集まりなら（順番だけ違っても）変えずに成功する。
-// 新しく割り当てるデッキのライフサイクルのタグを読むタグで読み、保存までに使用不可になれば衝突して読み直す（2026-12-14 オーナー。core#228）。
+// 無い・削除した・プリセットデッキでないものは input.NotFound、新しく割り当てるもので使用不可のものは input.Unavailable）。同じデッキの集まりなら（順番だけ違っても）変えずに成功する。
+// 新しく割り当てるデッキのライフサイクルのタグを読むタグで読み、保存までに使用不可になれば衝突して読み直す（core#231）。
 // 書くのは解放するプリセットデッキのタグだけなので、ほかの割り当て・名前・状態の変更とは衝突しない
 func (c *StarterSetHandler) SetUnlockPresetDecks(
 	ctx context.Context, id uuid.UUID, revision int64, presetDeckIDs []uuid.UUID,
@@ -214,23 +215,45 @@ func (c *StarterSetHandler) SetUnlockNPCAvatars(
 	return ChangedStarterSet{ID: id, Revision: next}, nil
 }
 
-// 公開中にする（使用不可からの公開し直しも）。公開に満たす中身の条件は無い（core#227 の決定 H）。公開中は同時に
-// starterset.MaxPublished までで、ほかのセットが公開中なら ErrStarterSetLimitReached（上限の値は LimitReachedError）。
-// 入れ替えは今のセットを使用不可にしてから（古いセットを自動で使用不可にすると、1 つの操作で 2 つのセットを変えるため）。
-// すでに公開中なら変えずに成功する。公開の枠のタグも書くので、ほかのセットの公開・使用不可と衝突し、読み直して判断し直す。
-// 比べる位置はこのセットのライフサイクルの状態だけ（ほかのセットの公開で画面の revision を古くしないため）
+// 公開する（今の姿の Snapshot を出す）。使用可なら、満たしていない条件のすべてを *NotPublishableError で返す。
+// 公開する中身が画面の見た時点より後に変わっていれば断る
 func (c *StarterSetHandler) Publish(ctx context.Context, id uuid.UUID, revision int64) (ChangedStarterSet, error) {
 	operatorID, starterSetID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
+	// 先に読む理由は PresetDeckHandler.Publish と同じ
+	loaded, err := c.store.Load(
+		ctx,
+		starterset.UnlockPresetDecksSpecTag(starterSetID),
+		starterset.UnlockBoardsSpecTag(starterSetID),
+		starterset.UnlockNPCAvatarsSpecTag(starterSetID),
+	)
+	if err != nil {
+		return ChangedStarterSet{}, err
+	}
+	presetDeckIDs, err := starterset.EvolveUnlockPresetDecks(starterSetID, loaded)
+	if err != nil {
+		return ChangedStarterSet{}, err
+	}
+	boardIDs, err := starterset.EvolveUnlockBoards(starterSetID, loaded)
+	if err != nil {
+		return ChangedStarterSet{}, err
+	}
+	npcAvatarIDs, err := starterset.EvolveUnlockNPCAvatars(starterSetID, loaded)
+	if err != nil {
+		return ChangedStarterSet{}, err
+	}
 	command := starterset.PublishCommand{
 		StarterSetID:          starterSetID,
+		PresetDeckIDs:         presetDeckIDs,
+		BoardIDs:              boardIDs,
+		NPCAvatarIDs:          npcAvatarIDs,
 		PublishedByOperatorID: operatorID,
 	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
-	if errors.Is(err, starterset.ErrLimitReached) {
-		return ChangedStarterSet{}, &LimitReachedError{reason: ErrStarterSetLimitReached, Max: starterset.MaxPublished}
+	if refused, ok := errors.AsType[*starterset.NotPublishableError](err); ok {
+		return ChangedStarterSet{}, c.notPublishable(ctx, refused.Problems)
 	}
 	if err != nil {
 		return ChangedStarterSet{}, starterSetError(err)
@@ -238,16 +261,22 @@ func (c *StarterSetHandler) Publish(ctx context.Context, id uuid.UUID, revision 
 	return ChangedStarterSet{ID: id, Revision: next}, nil
 }
 
-// 使用不可にする。すでに使用不可なら変えずに成功する。準備中なら ErrInvalidStarterSetStatusTransition。
-// 公開の枠のタグも書く理由と比べる位置は Publish と同じ
-func (c *StarterSetHandler) Retire(ctx context.Context, id uuid.UUID, revision int64) (ChangedStarterSet, error) {
+// 使用可否を変える。同じ値なら変えずに成功する。参照しているマスタがあっても断らない（参照する側が、公開するときに確かめるため。core#231）
+func (c *StarterSetHandler) ChangeAvailability(
+	ctx context.Context, id uuid.UUID, revision int64, availabilityValue string,
+) (ChangedStarterSet, error) {
+	availability, err := domain.NewAvailability(availabilityValue)
+	if err != nil {
+		return ChangedStarterSet{}, input.Errors{&input.InvalidFormat{Field: "availability"}}
+	}
 	operatorID, starterSetID, err := c.prepare(ctx, id)
 	if err != nil {
 		return ChangedStarterSet{}, err
 	}
-	command := starterset.RetireCommand{
+	command := starterset.ChangeAvailabilityCommand{
 		StarterSetID:        starterSetID,
-		RetiredByOperatorID: operatorID,
+		Availability:        availability,
+		ChangedByOperatorID: operatorID,
 	}
 	next, err := domain.ExecuteSince(ctx, c.store, command, revision, c.now())
 	if err != nil {
@@ -256,10 +285,9 @@ func (c *StarterSetHandler) Retire(ctx context.Context, id uuid.UUID, revision i
 	return ChangedStarterSet{ID: id, Revision: next}, nil
 }
 
-// 準備中のものだけ消せる（公開したものは game に写して配っているため）。準備中でなければ ErrStarterSetNotDraft。
+// 公開したことが無いものだけ消せる（公開したものは game に写して配っているため）。公開したことがあれば ErrStarterSetAlreadyPublished。
 // 名前も手放す（後でほかのスターターセットが使える）。識別子の行は残す（イベントが ID を指し続けるため。core#223 の決定 E）。
 // 3 つの割り当て・ライフサイクル・名前のどれかが画面の見た時点より後に変わっていれば断る（削除はすべての面を終えるため）。
-// 公開の枠は読まない（消せるのは準備中だけで、公開の枠のタグを持つイベントを出さないため）
 func (c *StarterSetHandler) Delete(ctx context.Context, id uuid.UUID, revision int64) error {
 	operatorID, starterSetID, err := c.prepare(ctx, id)
 	if err != nil {
@@ -303,10 +331,8 @@ func starterSetError(err error) error {
 		return ErrStarterSetDeleted
 	case errors.Is(err, starterset.ErrNameAlreadyRegistered):
 		return ErrStarterSetNameAlreadyInUse
-	case errors.Is(err, starterset.ErrNotDraft):
-		return ErrStarterSetNotDraft
-	case errors.Is(err, starterset.ErrInvalidStatusTransition):
-		return ErrInvalidStarterSetStatusTransition
+	case errors.Is(err, starterset.ErrAlreadyPublished):
+		return ErrStarterSetAlreadyPublished
 	default:
 		return err
 	}
@@ -324,4 +350,53 @@ func newStarterSetName(field, value string) (starterset.Name, input.Error) {
 		return "", &input.InvalidFormat{Field: field}
 	}
 	return name, nil
+}
+
+func (c *StarterSetHandler) notPublishable(ctx context.Context, refused []starterset.PublishProblem) error {
+	problems := make([]PublishProblem, 0, len(refused))
+	for _, problem := range refused {
+		switch found := problem.(type) {
+		case starterset.PresetDeckMissing:
+			problems = append(problems, AssignmentMissing{Kind: MasterKindPresetDeck})
+		case starterset.PresetDecksUnavailable:
+			references, err := presetDeckReferences(ctx, c.store, c.presetDecks, found.PresetDeckIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnavailable{References: references})
+		case starterset.PresetDecksUnpublished:
+			references, err := presetDeckReferences(ctx, c.store, c.presetDecks, found.PresetDeckIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnpublished{References: references})
+		case starterset.BoardsUnavailable:
+			references, err := boardReferences(ctx, c.store, c.boards, found.BoardIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnavailable{References: references})
+		case starterset.BoardsUnpublished:
+			references, err := boardReferences(ctx, c.store, c.boards, found.BoardIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnpublished{References: references})
+		case starterset.NPCAvatarsUnavailable:
+			references, err := npcAvatarReferences(ctx, c.store, c.npcAvatars, found.NPCAvatarIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnavailable{References: references})
+		case starterset.NPCAvatarsUnpublished:
+			references, err := npcAvatarReferences(ctx, c.store, c.npcAvatars, found.NPCAvatarIDs)
+			if err != nil {
+				return err
+			}
+			problems = append(problems, ReferencesUnpublished{References: references})
+		default:
+			return fmt.Errorf("command: unknown publish problem: %T", problem)
+		}
+	}
+	return &NotPublishableError{Problems: problems}
 }

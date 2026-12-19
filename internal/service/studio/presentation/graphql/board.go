@@ -12,7 +12,11 @@ import (
 )
 
 func fromQueryBoard(board query.Board) (*model.Board, error) {
-	status, err := fromBoardStatus(board.Status)
+	availability, err := fromAvailability(board.Availability)
+	if err != nil {
+		return nil, err
+	}
+	publication, err := fromPublication(board.Publication)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +51,7 @@ func fromQueryBoard(board query.Board) (*model.Board, error) {
 		})
 	}
 	return &model.Board{
-		ID: board.ID, Name: board.Name, Status: status, Width: board.Width, Height: board.Height,
+		ID: board.ID, Name: board.Name, Availability: availability, Publication: publication, Width: board.Width, Height: board.Height,
 		Tiles: tiles, Connections: connections, Pairs: pairs, DefaultRules: fromBoardDefaultRules(board.DefaultRules), TileCounts: fromBoardTileCounts(board.TileCounts), PublishProblems: problems, Revision: board.Revision,
 		RegisteredAt: board.RegisteredAt, UpdatedAt: board.UpdatedAt,
 	}, nil
@@ -80,23 +84,19 @@ func toBoardsConnection(connection pagination.Connection[query.Board]) (*model.B
 	return &model.BoardsConnection{Edges: edges, PageInfo: toPageInfo(connection.PageInfo)}, nil
 }
 
-// statuses の null（絞り込まない）と空のリスト（入力の誤り）は、application 層が見分けるため区別して渡す
 func toBoardFilter(filter *model.BoardFilter) (query.BoardFilter, error) {
 	if filter == nil {
 		return query.BoardFilter{}, nil
 	}
-	var statuses []readmodel.BoardStatus
-	if filter.Statuses != nil {
-		statuses = make([]readmodel.BoardStatus, 0, len(filter.Statuses))
-		for _, status := range filter.Statuses {
-			converted, err := toBoardStatus(status)
-			if err != nil {
-				return query.BoardFilter{}, err
-			}
-			statuses = append(statuses, converted)
-		}
+	availabilities, err := toAvailabilities(filter.Availabilities)
+	if err != nil {
+		return query.BoardFilter{}, err
 	}
-	return query.BoardFilter{NameContains: filter.NameContains, Statuses: statuses}, nil
+	publications, err := toPublications(filter.Publications)
+	if err != nil {
+		return query.BoardFilter{}, err
+	}
+	return query.BoardFilter{NameContains: filter.NameContains, Availabilities: availabilities, Publications: publications}, nil
 }
 
 // 保存（changeBoardLayout）と判定（checkBoardLayout）の入力は、レイアウトの 5 項目が同じ。写し方を共有する
@@ -181,35 +181,10 @@ func fromBoardPublishProblem(kind string, positions []*model.BoardPosition) (mod
 		return &model.UnreachableTilesProblem{Message: "board has tiles that cannot be reached from the base", Positions: positions}, nil
 	case string(readmodel.BoardPublishProblemUnpairedTiles):
 		return &model.UnpairedTilesProblem{Message: "board has warps or bridges without a pair", Positions: positions}, nil
+	case string(command.BoardPublishProblemSizeOutOfRange):
+		return &model.BoardSizeOutOfRangeProblem{Message: "board size is out of range"}, nil
 	}
 	return nil, fmt.Errorf("unknown board publish problem: %q", kind)
-}
-
-// enum の値と状態の対応を明示する（toCardStatus と同じ）
-func toBoardStatus(status model.BoardStatus) (readmodel.BoardStatus, error) {
-	switch status {
-	case model.BoardStatusDraft:
-		return readmodel.BoardStatusDraft, nil
-	case model.BoardStatusPublished:
-		return readmodel.BoardStatusPublished, nil
-	case model.BoardStatusRetired:
-		return readmodel.BoardStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown board status: %s", status)
-	}
-}
-
-func fromBoardStatus(status readmodel.BoardStatus) (model.BoardStatus, error) {
-	switch status {
-	case readmodel.BoardStatusDraft:
-		return model.BoardStatusDraft, nil
-	case readmodel.BoardStatusPublished:
-		return model.BoardStatusPublished, nil
-	case readmodel.BoardStatusRetired:
-		return model.BoardStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown board status: %q", status)
-	}
 }
 
 // 種類の対応を明示する（read model の kind が増えて写し忘れたら、黙って落とさずエラーにする）

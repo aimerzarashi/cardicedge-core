@@ -11,6 +11,7 @@ var (
 	unlockBoardsSpecTagType      = domain.NewTagType("StarterSetUnlockBoardsSpecTag")
 	unlockNPCAvatarsSpecTagType  = domain.NewTagType("StarterSetUnlockNPCAvatarsSpecTag")
 	lifecycleTagType             = domain.NewTagType("StarterSetLifecycleTag")
+	availabilityTagType          = domain.NewTagType("StarterSetAvailabilityTag")
 	publicationTagType           = domain.NewTagType("StarterSetPublicationTag")
 	nameTagType                  = domain.NewTagType("StarterSetNameTag")
 	nameOwnerTagType             = domain.NewTagType("StarterSetNameOwnerTag")
@@ -32,18 +33,19 @@ func UnlockNPCAvatarsSpecTag(starterSetID ID) domain.Tag {
 	return domain.NewTag(unlockNPCAvatarsSpecTagType, domain.NewTagValue(strconv.FormatInt(starterSetID.Int64(), 10)))
 }
 
-// スターターセット 1 つのライフサイクルの状態（準備中・公開中・使用不可）のタグ
+// スターターセット 1 つのライフサイクルの状態（登録・削除）のタグ
 func LifecycleTag(starterSetID ID) domain.Tag {
 	return domain.NewTag(lifecycleTagType, domain.NewTagValue(strconv.FormatInt(starterSetID.Int64(), 10)))
 }
 
-var publicationTagValue = domain.NewTagValue("published")
+// スターターセット 1 つの使用可否のタグ。ライフサイクルと分けるのは、使用可否を変えても編集の画面を古くしないため（core#231）
+func AvailabilityTag(starterSetID ID) domain.Tag {
+	return domain.NewTag(availabilityTagType, domain.NewTagValue(strconv.FormatInt(starterSetID.Int64(), 10)))
+}
 
-// すべてのスターターセットのうち、どれが公開中かの枠のタグ（公開中は同時に MaxPublished まで。core#227 の決定 J）。
-// 値を 1 つに決めるのは、公開どうしが同じタグの版を取り合い、同時の公開で上限を超えないようにするため。
-// 名前・割り当ての操作は読まないので、公開と使用不可の操作だけが互いに待つ
-func PublicationTag() domain.Tag {
-	return domain.NewTag(publicationTagType, publicationTagValue)
+// スターターセット 1 つの公開のタグ。書くのは公開だけ。ほかの面と分けるのは、公開は何度もするので、そのたびに編集の画面を古くしないため（core#231）
+func PublicationTag(starterSetID ID) domain.Tag {
+	return domain.NewTag(publicationTagType, domain.NewTagValue(strconv.FormatInt(starterSetID.Int64(), 10)))
 }
 
 // 名前の名簿のうち、1 つの名前のタグ。比べ方をそろえた名前を値にする（card.NameTag と同じ理由）

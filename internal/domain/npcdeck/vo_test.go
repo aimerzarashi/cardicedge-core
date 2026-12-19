@@ -33,34 +33,3 @@ func TestNewName_RejectsInvalidValue(t *testing.T) {
 		})
 	}
 }
-
-func TestStatus_Transitions(t *testing.T) {
-	tests := map[string]struct {
-		from        npcdeck.Status
-		retire      bool
-		want        npcdeck.Status
-		wantChanged bool
-		wantErr     error
-	}{
-		"publish_draft":     {from: npcdeck.StatusDraft, want: npcdeck.StatusPublished, wantChanged: true},
-		"publish_retired":   {from: npcdeck.StatusRetired, want: npcdeck.StatusPublished, wantChanged: true},
-		"publish_published": {from: npcdeck.StatusPublished, want: npcdeck.StatusPublished},
-		"retire_published":  {from: npcdeck.StatusPublished, retire: true, want: npcdeck.StatusRetired, wantChanged: true},
-		"retire_retired":    {from: npcdeck.StatusRetired, retire: true, want: npcdeck.StatusRetired},
-		"retire_draft":      {from: npcdeck.StatusDraft, retire: true, want: npcdeck.StatusDraft, wantErr: npcdeck.ErrInvalidStatusTransition},
-	}
-	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
-			move := tt.from.Publish
-			if tt.retire {
-				move = tt.from.Retire
-			}
-
-			status, changed, err := move()
-
-			require.ErrorIs(t, err, tt.wantErr)
-			require.Equal(t, tt.want, status)
-			require.Equal(t, tt.wantChanged, changed)
-		})
-	}
-}

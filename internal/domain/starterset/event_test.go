@@ -14,7 +14,7 @@ import (
 func TestEvents_PayloadRoundTrips(t *testing.T) {
 	f := newFixture(t)
 	draft := f.draft(t)
-	published := f.published(t)
+	publishable := f.publishable(t)
 	withUnlockPresetDecks := then(draft, publishedPresetDecks(t, 1, 2))
 	withBoards := then(draft, publishedBoards(t, 1, 2))
 	withNPCAvatars := then(draft, publishedNPCAvatars(t, 1, 2))
@@ -31,8 +31,8 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 		f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 2), assignedBoards...),
 		f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), withNPCAvatars...),
 		f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 2), assignedNPCAvatars...),
-		f.publish(t, draft...),
-		f.retire(t, published...),
+		f.publish(t, publishable...),
+		f.changeAvailability(t, domain.AvailabilityUnavailable, draft...),
 		f.rename(t, "別のセット", draft...),
 		f.delete(t, draft...),
 	)

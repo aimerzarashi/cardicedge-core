@@ -8,29 +8,22 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card/cardtest"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck/npcdecktest"
 )
 
 func TestEvolveLifecycle_FollowsTheEvents(t *testing.T) {
 	unregistered := npcdeck.Unregistered{}
-	draft := npcdeck.Registered{Status: npcdeck.StatusDraft}
-	published := npcdeck.Registered{Status: npcdeck.StatusPublished}
-	retired := npcdeck.Registered{Status: npcdeck.StatusRetired}
+	registered := npcdeck.Registered{}
 	deleted := npcdeck.Deleted{}
 	tests := map[string]struct {
 		history func(f fixture, t *testing.T) []domain.Event
 		want    npcdeck.Lifecycle
 	}{
 		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: unregistered},
-		"draft":        {history: fixture.draft, want: draft},
-		"published":    {history: fixture.published, want: published},
-		"retired": {
-			history: func(f fixture, t *testing.T) []domain.Event {
-				history := f.published(t)
-				return then(history, f.retire(t, history...))
-			},
-			want: retired,
-		},
-		"deleted": {history: fixture.deleted, want: deleted},
+		"registered":   {history: fixture.draft, want: registered},
+		// 公開はライフサイクルを変えない
+		"published": {history: fixture.published, want: registered},
+		"deleted":   {history: fixture.deleted, want: deleted},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -46,23 +39,64 @@ func TestEvolveLifecycle_FollowsTheEvents(t *testing.T) {
 
 func TestLifecycle_OnlyDeletedIsTerminal(t *testing.T) {
 	require.False(t, npcdeck.Unregistered{}.IsTerminal())
-	require.False(t, npcdeck.Registered{Status: npcdeck.StatusDraft}.IsTerminal())
+	require.False(t, npcdeck.Registered{}.IsTerminal())
 	require.True(t, npcdeck.Deleted{}.IsTerminal())
 }
 
 // 1 回の Load にほかの面・リソースのイベントが並んでも、それぞれのタグを持つイベントだけを当てる
 func TestEvolve_AppliesOnlyEventsWithItsTag(t *testing.T) {
+	registered := npcdeck.Registered{}
 	f := newFixture(t)
-	history := then(f.draft(t), publishedCards(t, 1))
-	history = then(history, f.setCounts(t, f.setCountsCommand(t, map[int64]int{1: 2}), history...))
-	history = then(history, f.publish(t, history...))
-	recorded := recordedEvents(history...)
+	history := f.published(t)
+	history = then(history, f.other(t, 21).changeAvailability(t, domain.AvailabilityUnavailable, f.other(t, 21).register(t, "水のデッキ")...))
+	history = then(history, unavailableCards(t, 1))
 
-	cards, cardsErr := f.setCountsCommand(t, map[int64]int{1: 2}).Evolve(recorded)
-	published, publishedErr := f.publishCommand().Evolve(recorded)
+	state, err := f.publishCommand(t, 1, 2).Evolve(recordedEvents(history...))
 
-	require.NoError(t, cardsErr)
-	require.NoError(t, publishedErr)
-	require.Equal(t, map[card.ID]card.DeckQuantity{cardtest.ID(t, 1): f.quantity(t, 2)}, cards.Cards)
-	require.Equal(t, npcdeck.Registered{Status: npcdeck.StatusPublished}, published.Lifecycle)
+	require.NoError(t, err)
+	require.Equal(t, npcdeck.PublishState{
+		Lifecycle:    registered,
+		Availability: domain.AvailabilityAvailable,
+		Name:         npcdecktest.Name(t, "火のデッキ"),
+		Cards:        map[card.ID]card.DeckQuantity{cardtest.ID(t, 1): f.quantity(t, 3), cardtest.ID(t, 2): f.quantity(t, 2)},
+		MatchSpec:    f.matchSpec,
+		CardReferences: map[card.ID]domain.PublishReference{
+			cardtest.ID(t, 1): {Available: false, Published: true},
+			cardtest.ID(t, 2): {Available: true, Published: true},
+		},
+	}, state)
+}
+
+// 参照する側の公開から見た状態。削除したものは使用可と見ない
+func TestEvolvePublishReference_FollowsTheEvents(t *testing.T) {
+	neither := domain.PublishReference{}
+	availableOnly := domain.PublishReference{Available: true}
+	publishedOnly := domain.PublishReference{Published: true}
+	both := domain.PublishReference{Available: true, Published: true}
+	tests := map[string]struct {
+		history func(f fixture, t *testing.T) []domain.Event
+		want    domain.PublishReference
+	}{
+		"unregistered": {history: func(fixture, *testing.T) []domain.Event { return nil }, want: neither},
+		"registered":   {history: fixture.draft, want: availableOnly},
+		"published":    {history: fixture.published, want: both},
+		"unavailable": {
+			history: func(f fixture, t *testing.T) []domain.Event {
+				history := f.published(t)
+				return then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+			},
+			want: publishedOnly,
+		},
+		"deleted": {history: fixture.deleted, want: neither},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+
+			reference, err := npcdeck.EvolvePublishReference(f.id, recordedEvents(tt.history(f, t)...))
+
+			require.NoError(t, err)
+			require.Equal(t, tt.want, reference)
+		})
+	}
 }

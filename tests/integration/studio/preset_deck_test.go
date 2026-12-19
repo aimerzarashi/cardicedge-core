@@ -1,7 +1,6 @@
 package studio_test
 
 import (
-	"fmt"
 	"net/http"
 	"testing"
 
@@ -13,7 +12,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/tests/testhelper"
 )
 
-const presetDeckFields = `id name status totalCount revision registeredAt updatedAt
+const presetDeckFields = `id name availability publication totalCount revision registeredAt updatedAt
 	cards { count card { __typename id name } }`
 
 const presetDeckQuery = `query ($id: UUID!) {
@@ -67,17 +66,10 @@ const deletePresetDeckMutation = `mutation ($input: DeletePresetDeckInput!) {
 	}
 }`
 
-const publishPresetDeckMutation = `mutation ($input: PublishPresetDeckInput!) {
-	publishPresetDeck(input: $input) {
+const changePresetDeckAvailabilityMutation = `mutation ($input: ChangePresetDeckAvailabilityInput!) {
+	changePresetDeckAvailability(input: $input) {
 		__typename
-		... on PublishPresetDeckSuccess { id revision }
-	}
-}`
-
-const retirePresetDeckMutation = `mutation ($input: RetirePresetDeckInput!) {
-	retirePresetDeck(input: $input) {
-		__typename
-		... on RetirePresetDeckSuccess { id revision }
+		... on ChangePresetDeckAvailabilitySuccess { id revision }
 	}
 }`
 
@@ -111,14 +103,9 @@ func setPresetDeckCardCounts(t *testing.T, token string, presetDeck map[string]a
 	return presetDeckOperation(t, token, setPresetDeckCardCountsMutation, "setPresetDeckCardCounts", presetDeckInput(presetDeck, map[string]any{"cards": cards}))
 }
 
-func publishPresetDeck(t *testing.T, token string, presetDeck map[string]any) map[string]any {
+func changePresetDeckAvailability(t *testing.T, token string, presetDeck map[string]any, availability string) map[string]any {
 	t.Helper()
-	return presetDeckOperation(t, token, publishPresetDeckMutation, "publishPresetDeck", presetDeckInput(presetDeck, nil))
-}
-
-func retirePresetDeck(t *testing.T, token string, presetDeck map[string]any) map[string]any {
-	t.Helper()
-	return presetDeckOperation(t, token, retirePresetDeckMutation, "retirePresetDeck", presetDeckInput(presetDeck, nil))
+	return presetDeckOperation(t, token, changePresetDeckAvailabilityMutation, "changePresetDeckAvailability", presetDeckInput(presetDeck, map[string]any{"availability": availability}))
 }
 
 func deletePresetDeck(t *testing.T, token string, presetDeck map[string]any) map[string]any {
@@ -141,17 +128,11 @@ func waitPresetDeck(t *testing.T, token string, id, revision any) map[string]any
 	return presetDeck
 }
 
-// 合計がちょうど 40 枚のプリセットデッキ（4 枚ずつ 10 種類のクリーチャー。準備中）を作り、{id, revision} と入れたカードの {id, revision} を返す
+// 合計がちょうど 40 枚のプリセットデッキ（4 枚ずつ 10 種類のクリーチャー。未公開）を作り、{id, revision} と入れたカードの {id, revision} を返す
 func fullPresetDeck(t *testing.T, token, name string) (map[string]any, []map[string]any) {
 	t.Helper()
 	presetDeck := registerPresetDeck(t, token, name)
-	creatures := []map[string]any{}
-	cards := []map[string]any{}
-	for i := range 10 {
-		creature := registerPublishedCreature(t, token, fmt.Sprintf("c%d-%s", i, name))
-		creatures = append(creatures, creature)
-		cards = append(cards, cardCount(creature["id"], 4))
-	}
+	creatures, cards := fullCards(t, token, name)
 	filled := setPresetDeckCardCounts(t, token, presetDeck, cards...)
 	require.Equal(t, "SetPresetDeckCardCountsSuccess", filled["__typename"])
 	return ref(filled), creatures
@@ -161,12 +142,10 @@ func fullPresetDeck(t *testing.T, token, name string) (map[string]any, []map[str
 func publishedPresetDeck(t *testing.T, token, name string) (map[string]any, []map[string]any) {
 	t.Helper()
 	presetDeck, creatures := fullPresetDeck(t, token, name)
-	published := publishPresetDeck(t, token, presetDeck)
-	require.Equal(t, "PublishPresetDeckSuccess", published["__typename"])
-	return ref(published), creatures
+	return requirePublished(t, token, "PRESET_DECK", presetDeck), creatures
 }
 
-func TestRegisterPresetDeck_ListsDraftPresetDeck(t *testing.T) {
+func TestRegisterPresetDeck_ListsUnpublishedPresetDeck(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
@@ -184,7 +163,8 @@ func TestRegisterPresetDeck_ListsDraftPresetDeck(t *testing.T) {
 	node := edgeNodes(connection)[0]
 	require.Equal(t, registered["id"], node["id"])
 	require.Equal(t, "初心者-"+id, node["name"])
-	require.Equal(t, "DRAFT", node["status"])
+	require.Equal(t, "AVAILABLE", node["availability"])
+	require.Equal(t, "UNPUBLISHED", node["publication"])
 	require.EqualValues(t, 0, node["totalCount"])
 	require.Empty(t, node["cards"])
 	require.Equal(t, node["registeredAt"], node["updatedAt"])
@@ -193,43 +173,46 @@ func TestRegisterPresetDeck_ListsDraftPresetDeck(t *testing.T) {
 	require.Equal(t, node, detail)
 }
 
-func TestPresetDecks_FiltersByStatusAndRejectsEmptyStatuses(t *testing.T) {
+func TestPresetDecks_FiltersByPublicationAndAvailability(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
 	registered := registerPresetDeck(t, token, "初心者-"+id)
 	waitPresetDeck(t, token, registered["id"], registered["revision"])
 
-	draft := client.Data(t, token, presetDecksListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "statuses": []any{"DRAFT"}}}, "presetDecks")
-	published := client.Data(t, token, presetDecksListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "statuses": []any{"PUBLISHED", "RETIRED"}}}, "presetDecks")
-	empty := client.Data(t, token, presetDecksListQuery, map[string]any{"filter": map[string]any{"statuses": []any{}}}, "presetDecks")
+	unpublished := client.Data(t, token, presetDecksListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "publications": []any{"UNPUBLISHED"}, "availabilities": []any{"AVAILABLE"}}}, "presetDecks")
+	published := client.Data(t, token, presetDecksListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "publications": []any{"PUBLISHED", "CHANGED"}}}, "presetDecks")
+	unavailable := client.Data(t, token, presetDecksListQuery, map[string]any{"filter": map[string]any{"nameContains": id, "availabilities": []any{"UNAVAILABLE"}}}, "presetDecks")
+	empty := client.Data(t, token, presetDecksListQuery, map[string]any{"filter": map[string]any{"availabilities": []any{}, "publications": []any{}}}, "presetDecks")
 
-	require.Len(t, draft["edges"], 1)
+	require.Len(t, unpublished["edges"], 1)
 	require.Empty(t, published["edges"])
+	require.Empty(t, unavailable["edges"])
 	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{
-		map[string]any{"__typename": "FieldRequired", "field": "filter.statuses"},
+		map[string]any{"__typename": "FieldRequired", "field": "filter.availabilities"},
+		map[string]any{"__typename": "FieldRequired", "field": "filter.publications"},
 	}}, empty)
 }
 
-// 名前は状態によらず、すべてのプリセットデッキの中で一意。削除すると使えるようになる
-func TestPresetDeckName_IsUniqueAmongAllPresetDecksRegardlessOfStatus(t *testing.T) {
+// 名前は公開・使用可否によらず、すべてのプリセットデッキの中で一意。削除すると使えるようになる
+func TestPresetDeckName_IsUniqueAmongAllPresetDecksRegardlessOfStates(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
 	published, _ := publishedPresetDeck(t, token, "公開-"+id)
-	draft := registerPresetDeck(t, token, "準備中-"+id)
+	unpublished := registerPresetDeck(t, token, "未公開-"+id)
 
 	sameAsPublished := presetDeckOperation(t, token, registerPresetDeckMutation, "registerPresetDeck", map[string]any{"name": " 公開-" + id})
-	renameToPublished := renamePresetDeck(t, token, draft, "公開-"+id)
-	retired := retirePresetDeck(t, token, published)
-	sameAsRetired := presetDeckOperation(t, token, registerPresetDeckMutation, "registerPresetDeck", map[string]any{"name": "公開-" + id})
-	deleted := deletePresetDeck(t, token, draft)
-	reused := presetDeckOperation(t, token, registerPresetDeckMutation, "registerPresetDeck", map[string]any{"name": "準備中-" + id})
+	renameToPublished := renamePresetDeck(t, token, unpublished, "公開-"+id)
+	unavailable := changePresetDeckAvailability(t, token, published, "UNAVAILABLE")
+	sameAsUnavailable := presetDeckOperation(t, token, registerPresetDeckMutation, "registerPresetDeck", map[string]any{"name": "公開-" + id})
+	deleted := deletePresetDeck(t, token, unpublished)
+	reused := presetDeckOperation(t, token, registerPresetDeckMutation, "registerPresetDeck", map[string]any{"name": "未公開-" + id})
 
 	require.Equal(t, "PresetDeckNameAlreadyInUseError", sameAsPublished["__typename"])
 	require.Equal(t, "PresetDeckNameAlreadyInUseError", renameToPublished["__typename"])
-	require.Equal(t, "RetirePresetDeckSuccess", retired["__typename"])
-	require.Equal(t, "PresetDeckNameAlreadyInUseError", sameAsRetired["__typename"])
+	require.Equal(t, "ChangePresetDeckAvailabilitySuccess", unavailable["__typename"])
+	require.Equal(t, "PresetDeckNameAlreadyInUseError", sameAsUnavailable["__typename"])
 	require.Equal(t, "DeletePresetDeckSuccess", deleted["__typename"])
 	require.Equal(t, "RegisterPresetDeckSuccess", reused["__typename"])
 }
@@ -272,29 +255,32 @@ func TestSetPresetDeckCardCounts_ReturnsFieldErrorPerCard(t *testing.T) {
 	}}, result)
 }
 
-// 新しく入れるカードは公開中だけ（2026-12-14 オーナー。core#228）
-func TestSetPresetDeckCardCounts_RejectsNewCardNotPublished(t *testing.T) {
+// 新しく入れるカードは使用可だけで、公開していなくてもよい（公開していないものは、デッキを公開するときに断る）
+func TestSetPresetDeckCardCounts_AcceptsUnpublishedAndRejectsUnavailableNewCard(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
-	draftCard := registerCreature(t, token, "下書き-"+id)["creature"].(map[string]any)["id"]
+	unpublishedCard := registerCreature(t, token, "未公開-"+id)["creature"].(map[string]any)
+	unavailableCard := changeCardAvailability(t, token, registerCreature(t, token, "使用不可-"+id)["creature"].(map[string]any), "UNAVAILABLE")
 	presetDeck := registerPresetDeck(t, token, "初心者-"+id)
 
-	result := setPresetDeckCardCounts(t, token, presetDeck, cardCount(draftCard, 1))
+	rejected := setPresetDeckCardCounts(t, token, presetDeck, cardCount(unpublishedCard["id"], 1), cardCount(unavailableCard["id"], 1))
+	accepted := setPresetDeckCardCounts(t, token, presetDeck, cardCount(unpublishedCard["id"], 1))
 
 	require.Equal(t, map[string]any{"__typename": "ValidationErrors", "errors": []any{
-		map[string]any{"__typename": "FieldUnavailable", "field": "cards.0.cardId"},
-	}}, result)
+		map[string]any{"__typename": "FieldUnavailable", "field": "cards.1.cardId"},
+	}}, rejected)
+	require.Equal(t, "SetPresetDeckCardCountsSuccess", accepted["__typename"])
 }
 
-// 名前と枚数は状態によらず変えられ、変えた後に決まりの合計でなくてもよい（合計は選ぶときに確かめる）
-func TestPresetDeckEditing_IsAllowedInAnyStatus(t *testing.T) {
+// 名前と枚数は公開した後も使用不可でも変えられ、変えた後に決まりの合計でなくてもよい（合計は次に公開するときに確かめる）
+func TestPresetDeckEditing_IsAllowedWhenPublishedOrUnavailable(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
 	published, publishedCards := publishedPresetDeck(t, token, "公開-"+id)
-	retired, retiredCards := publishedPresetDeck(t, token, "使用不可-"+id)
-	retired = ref(retirePresetDeck(t, token, retired))
+	unavailable, unavailableCards := publishedPresetDeck(t, token, "使用不可-"+id)
+	unavailable = ref(changePresetDeckAvailability(t, token, unavailable, "UNAVAILABLE"))
 	replacement := registerPublishedCreature(t, token, "ドラゴン-"+id)["id"]
 	tests := []struct {
 		name       string
@@ -304,98 +290,87 @@ func TestPresetDeckEditing_IsAllowedInAnyStatus(t *testing.T) {
 	}{
 		// 1 種類目の 4 枚を外して別のカードを 1 枚入れ、合計を 37 枚にする
 		{name: "published", presetDeck: published, cards: []map[string]any{cardCount(publishedCards[0]["id"], 0), cardCount(replacement, 1)}, wantTotal: 37},
-		{name: "retired", presetDeck: retired, cards: []map[string]any{cardCount(retiredCards[0]["id"], 3)}, wantTotal: 39},
+		{name: "unavailable", presetDeck: unavailable, cards: []map[string]any{cardCount(unavailableCards[0]["id"], 3)}, wantTotal: 39},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			renamed := renamePresetDeck(t, token, tt.presetDeck, "別名-"+tt.name+"-"+id)
+			renamed := renamePresetDeck(t, token, tt.presetDeck, "別名-"+tt.name[:3]+"-"+id)
 			require.Equal(t, "RenamePresetDeckSuccess", renamed["__typename"])
 
 			changed := setPresetDeckCardCounts(t, token, ref(renamed), tt.cards...)
 
 			require.Equal(t, "SetPresetDeckCardCountsSuccess", changed["__typename"])
 			changedDetail := waitPresetDeck(t, token, tt.presetDeck["id"], changed["revision"])
-			require.Equal(t, "別名-"+tt.name+"-"+id, changedDetail["name"])
+			require.Equal(t, "別名-"+tt.name[:3]+"-"+id, changedDetail["name"])
+			require.Equal(t, "CHANGED", changedDetail["publication"])
 			require.EqualValues(t, tt.wantTotal, changedDetail["totalCount"])
 		})
 	}
 }
 
-// 消せるのは準備中だけ（公開したものはスターターセットから使われうるため）
-func TestDeletePresetDeck_IsRejectedUnlessDraft(t *testing.T) {
+// 公開したことがあるものは、使用不可にしても消せない（スターターセットから使われうるため）
+func TestDeletePresetDeck_IsRejectedOncePublished(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
 	published, _ := publishedPresetDeck(t, token, "公開-"+id)
-	retired, _ := publishedPresetDeck(t, token, "使用不可-"+id)
-	retired = ref(retirePresetDeck(t, token, retired))
-	tests := []struct {
-		name       string
-		presetDeck map[string]any
-	}{
-		{name: "published", presetDeck: published},
-		{name: "retired", presetDeck: retired},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := deletePresetDeck(t, token, tt.presetDeck)
 
-			require.Equal(t, "PresetDeckNotDraftError", result["__typename"])
-		})
-	}
+	whenPublished := deletePresetDeck(t, token, published)
+	unavailable := changePresetDeckAvailability(t, token, published, "UNAVAILABLE")
+	whenUnavailable := deletePresetDeck(t, token, ref(unavailable))
+
+	require.Equal(t, "PresetDeckAlreadyPublishedError", whenPublished["__typename"])
+	require.Equal(t, "PresetDeckAlreadyPublishedError", whenUnavailable["__typename"])
 }
 
-// 公開はカードの構成を見ない。合計が 40 枚に届かないデッキも、使用不可のカードが入ったデッキも公開できる
-func TestPublishPresetDeck_DoesNotCheckTheCards(t *testing.T) {
+// 使用可なら、満たしていない条件を、カードの名前を添えてすべて返す。使用不可なら確かめずに公開できる
+func TestPublishPresetDeck_RefusesUnmetConditionsOnlyWhenAvailable(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
-	short := registerPresetDeck(t, token, "少ない-"+id)
-	shortFilled := setPresetDeckCardCounts(t, token, short, cardCount(registerPublishedCreature(t, token, "ドラゴン-"+id)["id"], 3))
-	full, creatures := fullPresetDeck(t, token, "満杯-"+id)
-	retiredCard := retireCard(t, token, creatures[0]["id"], creatures[0]["revision"])
-	require.Equal(t, "RetireCardSuccess", retiredCard["__typename"])
+	card := registerCreature(t, token, "ドラゴン-"+id)["creature"].(map[string]any)
+	presetDeck := registerPresetDeck(t, token, "少ない-"+id)
+	filled := setPresetDeckCardCounts(t, token, presetDeck, cardCount(card["id"], 3))
+	require.Equal(t, "ChangeCardAvailabilitySuccess", changeCardAvailability(t, token, card, "UNAVAILABLE")["__typename"])
 
-	shortResult := publishPresetDeck(t, token, ref(shortFilled))
-	fullResult := publishPresetDeck(t, token, full)
+	refused := publishMaster(t, token, "PRESET_DECK", filled)
+	unavailable := changePresetDeckAvailability(t, token, ref(filled), "UNAVAILABLE")
+	published := publishMaster(t, token, "PRESET_DECK", unavailable)
 
-	require.Equal(t, "PublishPresetDeckSuccess", shortResult["__typename"])
-	require.Equal(t, "PublishPresetDeckSuccess", fullResult["__typename"])
+	references := []any{map[string]any{"kind": "CARD", "id": card["id"], "name": "ドラゴン-" + id}}
+	require.Equal(t, map[string]any{"__typename": "MasterPublishRefused", "problems": []any{
+		map[string]any{"__typename": "DeckTotalCardCountMismatchedProblem", "totalCount": float64(3), "requiredCount": float64(40)},
+		map[string]any{"__typename": "ReferencesUnavailableProblem", "references": references},
+		map[string]any{"__typename": "ReferencesUnpublishedProblem", "references": references},
+	}}, refused)
+	require.Equal(t, "MasterPublished", published["__typename"])
 }
 
-// 公開中の数に上限は無い。同じ状態への操作は変わらず、revision も進まない
-func TestPublishPresetDeck_HasNoLimitAndSameStatusOperationsKeepRevision(t *testing.T) {
+// 公開は中身が同じでも何度でもでき、使用可否の同じ値への変更は revision を進めない
+func TestPublishPresetDeck_CanBeRepeatedAndShowsChangedUntilRepublished(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
-	id := testhelper.UniqueID(t)
-	first, _ := fullPresetDeck(t, token, "一-"+id)
-	second, _ := fullPresetDeck(t, token, "二-"+id)
-	third, _ := fullPresetDeck(t, token, "三-"+id)
-	draftRetire := retirePresetDeck(t, token, first)
-	require.Equal(t, "InvalidPresetDeckStatusTransitionError", draftRetire["__typename"])
+	published, _ := publishedPresetDeck(t, token, "初心者-"+testhelper.UniqueID(t))
 
-	firstPublished := publishPresetDeck(t, token, first)
-	secondPublished := publishPresetDeck(t, token, second)
-	thirdPublished := publishPresetDeck(t, token, third)
-	samePublished := publishPresetDeck(t, token, ref(firstPublished))
-	retired := retirePresetDeck(t, token, ref(firstPublished))
-	sameRetired := retirePresetDeck(t, token, ref(retired))
-	republished := publishPresetDeck(t, token, ref(retired))
+	again := requirePublished(t, token, "PRESET_DECK", published)
+	againDetail := waitPresetDeck(t, token, published["id"], again["revision"])
+	unavailable := changePresetDeckAvailability(t, token, again, "UNAVAILABLE")
+	same := changePresetDeckAvailability(t, token, ref(unavailable), "UNAVAILABLE")
+	unavailableDetail := waitPresetDeck(t, token, published["id"], unavailable["revision"])
+	republished := requirePublished(t, token, "PRESET_DECK", unavailable)
+	republishedDetail := waitPresetDeck(t, token, published["id"], republished["revision"])
 
-	require.Equal(t, "PublishPresetDeckSuccess", firstPublished["__typename"])
-	require.Equal(t, "PublishPresetDeckSuccess", secondPublished["__typename"])
-	require.Equal(t, "PublishPresetDeckSuccess", thirdPublished["__typename"])
-	require.Equal(t, firstPublished, samePublished)
-	require.Equal(t, "RetirePresetDeckSuccess", retired["__typename"])
-	require.NotEqual(t, firstPublished["revision"], retired["revision"])
-	require.Equal(t, retired, sameRetired)
-	require.Equal(t, "PublishPresetDeckSuccess", republished["__typename"])
-	detail := waitPresetDeck(t, token, first["id"], republished["revision"])
-	require.Equal(t, "PUBLISHED", detail["status"])
+	require.NotEqual(t, published["revision"], again["revision"])
+	require.Equal(t, "PUBLISHED", againDetail["publication"])
+	require.Equal(t, "ChangePresetDeckAvailabilitySuccess", unavailable["__typename"])
+	require.Equal(t, unavailable, same)
+	require.Equal(t, "UNAVAILABLE", unavailableDetail["availability"])
+	require.Equal(t, "CHANGED", unavailableDetail["publication"])
+	require.Equal(t, "UNAVAILABLE", republishedDetail["availability"])
+	require.Equal(t, "PUBLISHED", republishedDetail["publication"])
 }
 
-// 比べるのは操作の revision のタグだけ。枚数の変更は枚数と削除の操作の、状態の変更は状態と枚数の操作の revision を古くする
-// （削除は今の状態から決まる「準備中でない」を先に返すので、公開の後の削除はここに入れない）
+// 比べるのは操作の revision のタグだけ。枚数の変更は枚数と削除の操作の、使用可否の変更は使用可否と削除の操作の revision を古くする
 func TestPresetDeckMutations_ReturnRevisionConflictWhenPresetDeckChangedAfterRevision(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
@@ -403,8 +378,8 @@ func TestPresetDeckMutations_ReturnRevisionConflictWhenPresetDeckChangedAfterRev
 	cardID := registerPublishedCreature(t, token, "ドラゴン-"+id)["id"]
 	countsChanged := registerPresetDeck(t, token, "枚数-"+id)
 	require.Equal(t, "SetPresetDeckCardCountsSuccess", setPresetDeckCardCounts(t, token, countsChanged, cardCount(cardID, 1))["__typename"])
-	statusChanged := registerPresetDeck(t, token, "状態-"+id)
-	require.Equal(t, "PublishPresetDeckSuccess", publishPresetDeck(t, token, statusChanged)["__typename"])
+	availabilityChanged := registerPresetDeck(t, token, "使用可否-"+id)
+	require.Equal(t, "ChangePresetDeckAvailabilitySuccess", changePresetDeckAvailability(t, token, availabilityChanged, "UNAVAILABLE")["__typename"])
 	tests := []struct {
 		name     string
 		stale    map[string]any
@@ -414,9 +389,8 @@ func TestPresetDeckMutations_ReturnRevisionConflictWhenPresetDeckChangedAfterRev
 	}{
 		{name: "set_card_counts_after_counts", stale: countsChanged, mutation: setPresetDeckCardCountsMutation, field: "setPresetDeckCardCounts", extra: map[string]any{"cards": []any{cardCount(cardID, 2)}}},
 		{name: "delete_after_counts", stale: countsChanged, mutation: deletePresetDeckMutation, field: "deletePresetDeck"},
-		{name: "publish_after_status", stale: statusChanged, mutation: publishPresetDeckMutation, field: "publishPresetDeck"},
-		{name: "retire_after_status", stale: statusChanged, mutation: retirePresetDeckMutation, field: "retirePresetDeck"},
-		{name: "set_card_counts_after_status", stale: statusChanged, mutation: setPresetDeckCardCountsMutation, field: "setPresetDeckCardCounts", extra: map[string]any{"cards": []any{cardCount(cardID, 1)}}},
+		{name: "change_availability_after_availability", stale: availabilityChanged, mutation: changePresetDeckAvailabilityMutation, field: "changePresetDeckAvailability", extra: map[string]any{"availability": "AVAILABLE"}},
+		{name: "delete_after_availability", stale: availabilityChanged, mutation: deletePresetDeckMutation, field: "deletePresetDeck"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -427,19 +401,26 @@ func TestPresetDeckMutations_ReturnRevisionConflictWhenPresetDeckChangedAfterRev
 	}
 }
 
-// 公開は枚数のタグを読まないので、枚数の変更で revision を古くしない
-func TestPresetDeckMutations_CountsChangeDoesNotStalePublish(t *testing.T) {
+// 使用可否の操作は枚数を読まないので、枚数の変更で revision を古くしない。公開は今の姿をまるごと出すので断る
+func TestPresetDeckMutations_CountsChangeStalesPublishButNotAvailability(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	id := testhelper.UniqueID(t)
-	cardID := registerPublishedCreature(t, token, "ドラゴン-"+id)["id"]
-	presetDeck := registerPresetDeck(t, token, "初心者-"+id)
+	// 公開の条件の誤りが先に返らないよう、枚数を変えた後も条件を満たす形にする
+	published, _ := publishedPresetDeck(t, token, "初心者-"+id)
+	_, replacement := fullCards(t, token, "入れ替え-"+id)
+	removed := waitPresetDeck(t, token, published["id"], published["revision"])["cards"].([]any)
+	for _, card := range removed {
+		replacement = append(replacement, cardCount(card.(map[string]any)["card"].(map[string]any)["id"], 0))
+	}
 
-	counted := setPresetDeckCardCounts(t, token, presetDeck, cardCount(cardID, 1))
-	published := publishPresetDeck(t, token, presetDeck)
+	counted := setPresetDeckCardCounts(t, token, published, replacement...)
+	availability := changePresetDeckAvailability(t, token, published, "AVAILABLE")
+	stale := publishMaster(t, token, "PRESET_DECK", published)
 
 	require.Equal(t, "SetPresetDeckCardCountsSuccess", counted["__typename"])
-	require.Equal(t, "PublishPresetDeckSuccess", published["__typename"])
+	require.Equal(t, "ChangePresetDeckAvailabilitySuccess", availability["__typename"])
+	require.Equal(t, "RevisionConflictError", stale["__typename"])
 }
 
 // 名前の変更は、名前を変える操作と削除の revision を古くする
@@ -481,7 +462,7 @@ func TestRenamePresetDeck_DoesNotMakeTheRevisionStaleForCardCounts(t *testing.T)
 	require.Equal(t, "SetPresetDeckCardCountsSuccess", changed["__typename"])
 }
 
-func TestDeletePresetDeck_RemovesDraftPresetDeck(t *testing.T) {
+func TestDeletePresetDeck_RemovesUnpublishedPresetDeck(t *testing.T) {
 	t.Parallel()
 	token := operators.Token(t)
 	presetDeck := registerPresetDeck(t, token, "初心者-"+testhelper.UniqueID(t))
@@ -507,10 +488,10 @@ func TestPresetDeckMutations_ReturnDeletedErrorAfterDeletion(t *testing.T) {
 	require.Equal(t, "DeletePresetDeckSuccess", deletePresetDeck(t, token, presetDeck)["__typename"])
 
 	renamed := renamePresetDeck(t, token, presetDeck, "中級者-"+id)
-	published := publishPresetDeck(t, token, presetDeck)
+	published := publishMaster(t, token, "PRESET_DECK", presetDeck)
 
 	require.Equal(t, "PresetDeckDeletedError", renamed["__typename"])
-	require.Equal(t, "PresetDeckDeletedError", published["__typename"])
+	require.Equal(t, "MasterNotFoundError", published["__typename"])
 }
 
 func TestPresetDeckOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testing.T) {
@@ -536,18 +517,14 @@ func TestPresetDeckOperations_ReturnResultTypeWhenNotFoundOrNotOperator(t *testi
 			variables: map[string]any{"input": withExtra(map[string]any{"cards": []any{}})}, want: "PresetDeckNotFoundError"},
 		{name: "delete_unknown", token: operators.Token(t), operation: deletePresetDeckMutation, field: "deletePresetDeck",
 			variables: map[string]any{"input": unknown}, want: "PresetDeckNotFoundError"},
-		{name: "publish_unknown", token: operators.Token(t), operation: publishPresetDeckMutation, field: "publishPresetDeck",
-			variables: map[string]any{"input": unknown}, want: "PresetDeckNotFoundError"},
-		{name: "retire_unknown", token: operators.Token(t), operation: retirePresetDeckMutation, field: "retirePresetDeck",
-			variables: map[string]any{"input": unknown}, want: "PresetDeckNotFoundError"},
+		{name: "change_availability_unknown", token: operators.Token(t), operation: changePresetDeckAvailabilityMutation, field: "changePresetDeckAvailability",
+			variables: map[string]any{"input": withExtra(map[string]any{"availability": "AVAILABLE"})}, want: "PresetDeckNotFoundError"},
 		{name: "list_by_not_operator", token: notOperator, operation: presetDecksListQuery, field: "presetDecks",
 			variables: map[string]any{}, want: "ForbiddenError"},
 		{name: "register_by_not_operator", token: notOperator, operation: registerPresetDeckMutation, field: "registerPresetDeck",
 			variables: map[string]any{"input": map[string]any{"name": "初心者-" + testhelper.UniqueID(t)}}, want: "ForbiddenError"},
-		{name: "publish_by_not_operator", token: notOperator, operation: publishPresetDeckMutation, field: "publishPresetDeck",
-			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
-		{name: "retire_by_not_operator", token: notOperator, operation: retirePresetDeckMutation, field: "retirePresetDeck",
-			variables: map[string]any{"input": unknown}, want: "ForbiddenError"},
+		{name: "change_availability_by_not_operator", token: notOperator, operation: changePresetDeckAvailabilityMutation, field: "changePresetDeckAvailability",
+			variables: map[string]any{"input": withExtra(map[string]any{"availability": "AVAILABLE"})}, want: "ForbiddenError"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -16,7 +16,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
-func TestPresetDeckHandler_RegisterMakesAnEmptyDraftUnderTheName(t *testing.T) {
+func TestPresetDeckHandler_RegisterMakesAnEmptyAvailableDeckUnderTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	name := uniqueCardName()
@@ -24,7 +24,7 @@ func TestPresetDeckHandler_RegisterMakesAnEmptyDraftUnderTheName(t *testing.T) {
 	registered, err := d.presetDecks.Register(ctx, " "+name+" ")
 
 	require.NoError(t, err)
-	require.Equal(t, presetdeck.StatusDraft, d.loadPresetDeckStatus(t, ctx, registered.ID))
+	require.Equal(t, domain.PublishReference{Available: true}, d.loadPresetDeckReference(t, ctx, registered.ID))
 	require.Empty(t, d.loadPresetDeckCards(t, ctx, registered.ID).Cards)
 	nameState, namePosition := d.loadPresetDeckName(t, ctx, registered.ID, name)
 	require.Equal(t, name, nameState.Current.String())
@@ -149,37 +149,35 @@ func TestPresetDeckHandler_SetCardCountsRejectsInvalidInput(t *testing.T) {
 	}
 }
 
-// 新しく入れるカードは公開中だけ（準備中・使用不可は入力の誤り）。今入っているカードは、使用不可になっても残せ、枚数も変えられる
-// （2026-12-14 オーナー。core#228）
-func TestPresetDeckHandler_SetCardCountsAcceptsOnlyPublishedNewCards(t *testing.T) {
+// 新しく入れるカードは使用可だけ（公開していなくてもよい）。今入っているカードは、使用不可になっても残せ、枚数も変えられる
+// （2026-12-19 オーナー。core#231）
+func TestPresetDeckHandler_SetCardCountsAcceptsOnlyAvailableNewCards(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	cards := d.publishedCards(t, ctx, 2)
-	kept, retiredCard := cards[0], cards[1]
-	draftCard, err := d.cards.RegisterCreature(ctx, uniqueCardName())
+	kept, unavailableCard := cards[0], cards[1]
+	unpublishedCard, err := d.cards.RegisterCreature(ctx, uniqueCardName())
 	require.NoError(t, err)
 	registered, err := d.presetDecks.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
 	counted, err := d.presetDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: kept, Count: 1}})
 	require.NoError(t, err)
-	for _, publicID := range []uuid.UUID{kept, retiredCard} {
-		_, retireErr := d.cards.Retire(ctx, publicID, d.cardPosition(t, ctx, publicID))
-		require.NoError(t, retireErr)
-	}
+	d.makeCardUnavailable(t, ctx, kept)
+	d.makeCardUnavailable(t, ctx, unavailableCard)
 
-	_, rejected := d.presetDecks.SetCardCounts(ctx, registered.ID, counted.Revision, []command.CardCountInput{{CardID: kept, Count: 2}, {CardID: retiredCard, Count: 1}, {CardID: draftCard.ID, Count: 1}})
-	_, keptErr := d.presetDecks.SetCardCounts(ctx, registered.ID, counted.Revision, []command.CardCountInput{{CardID: kept, Count: 2}})
+	_, rejected := d.presetDecks.SetCardCounts(ctx, registered.ID, counted.Revision, []command.CardCountInput{{CardID: kept, Count: 2}, {CardID: unavailableCard, Count: 1}})
+	_, acceptedErr := d.presetDecks.SetCardCounts(ctx, registered.ID, counted.Revision, []command.CardCountInput{{CardID: kept, Count: 2}, {CardID: unpublishedCard.ID, Count: 1}})
 
 	invalid, ok := input.AsErrors(rejected)
 	require.True(t, ok)
-	require.ElementsMatch(t, []input.Error{&input.Unavailable{Field: "cards.1.cardId"}, &input.Unavailable{Field: "cards.2.cardId"}}, []input.Error(invalid))
-	require.NoError(t, keptErr)
-	require.Equal(t, 2, d.loadPresetDeckCards(t, ctx, registered.ID).TotalCount())
+	require.Equal(t, []input.Error{&input.Unavailable{Field: "cards.1.cardId"}}, []input.Error(invalid))
+	require.NoError(t, acceptedErr)
+	require.Equal(t, 3, d.loadPresetDeckCards(t, ctx, registered.ID).TotalCount())
 }
 
-// 読んでから保存するまでの間に新しく入れるカードが使用不可にされたら、カードのライフサイクルのタグ（読むタグ）で保存が衝突する。
-// 読み直すと公開中でないので断る。カードの側はプリセットデッキのタグを読まないので、使用不可は待たずに通る
-func TestPresetDeckHandler_SetCardCountsConflictsWithTheNewCardRetiredBeforeSaving(t *testing.T) {
+// 読んでから保存するまでの間に新しく入れるカードが使用不可にされたら、カードの使用可否のタグ（読むタグ）で保存が衝突する。
+// 読み直すと使用可でないので断る。カードの側はプリセットデッキのタグを読まないので、使用不可は待たずに通る
+func TestPresetDeckHandler_SetCardCountsConflictsWithTheNewCardMadeUnavailableBeforeSaving(t *testing.T) {
 	db, _ := rdbtest.NewDatabase(t)
 	ctx := operatorContext(t, rdb.WithDB(t.Context(), db))
 	d := newDeckTest(t, ctx)
@@ -190,12 +188,11 @@ func TestPresetDeckHandler_SetCardCountsConflictsWithTheNewCardRetiredBeforeSavi
 	presetDeckID := d.presetDeckID(t, ctx, registered.ID)
 	cmd := presetdeck.SetCardCountsCommand{PresetDeckID: presetDeckID, Set: map[card.ID]card.DeckQuantity{cardID: d.quantity(t, 1)}, MatchSpec: d.rules}
 
-	retireFirst := retireBeforeDeciding{SetCardCountsCommand: cmd, retire: func() {
-		_, retireErr := d.cards.Retire(ctx, cardPublicID, d.cardPosition(t, ctx, cardPublicID))
-		require.NoError(t, retireErr)
+	interrupted := interruptedSetCardCounts{SetCardCountsCommand: cmd, interrupt: func() {
+		d.makeCardUnavailable(t, ctx, cardPublicID)
 	}}
 
-	_, saveErr := domain.ExecuteOnce(ctx, d.store, retireFirst, time.Now())
+	_, saveErr := domain.ExecuteOnce(ctx, d.store, interrupted, time.Now())
 	_, retried := d.presetDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cardPublicID, Count: 1}})
 
 	require.ErrorIs(t, saveErr, domain.ErrConflict)
@@ -205,7 +202,7 @@ func TestPresetDeckHandler_SetCardCountsConflictsWithTheNewCardRetiredBeforeSavi
 	require.Equal(t, []input.Error{&input.Unavailable{Field: "cards.0.cardId"}}, []input.Error(invalid))
 }
 
-// 公開中のプリセットデッキも、合計によらず枚数を変えられ、状態は公開中のまま
+// 公開した後も、合計によらず枚数を変えられる（公開の条件は次に公開するときに確かめる）
 func TestPresetDeckHandler_SetCardCountsChangesThePublishedDeck(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
@@ -217,53 +214,87 @@ func TestPresetDeckHandler_SetCardCountsChangesThePublishedDeck(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, reduced.Revision, published.Revision)
 	require.Equal(t, 4, d.loadPresetDeckCards(t, ctx, published.ID).TotalCount())
-	require.Equal(t, presetdeck.StatusPublished, d.loadPresetDeckStatus(t, ctx, published.ID))
+	require.Equal(t, domain.PublishReference{Available: true, Published: true}, d.loadPresetDeckReference(t, ctx, published.ID))
 }
 
-// 公開はカードの構成を見ないので、決まりの合計に届かないデッキも公開できる
-func TestPresetDeckHandler_PublishDoesNotCheckTheCards(t *testing.T) {
+// 満たしていない条件は、カードの名前と公開 ID を添えて、すべてまとめて返す
+func TestPresetDeckHandler_PublishReturnsEveryUnmetCondition(t *testing.T) {
+	ctx := operatorContext(t, rdbtest.Tx(t))
+	d := newDeckTest(t, ctx)
+	unpublishedCard, err := d.cards.RegisterCreature(ctx, uniqueCardName())
+	require.NoError(t, err)
+	unavailableCard := d.publishedCards(t, ctx, 1)[0]
+	registered, err := d.presetDecks.Register(ctx, uniqueCardName())
+	require.NoError(t, err)
+	counted, err := d.presetDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: unpublishedCard.ID, Count: 1}, {CardID: unavailableCard, Count: 1}})
+	require.NoError(t, err)
+	unavailableCardName := uniqueCardName()
+	_, renameErr := d.cards.Rename(ctx, unavailableCard, d.cardPosition(t, ctx, unavailableCard), unavailableCardName)
+	require.NoError(t, renameErr)
+	d.makeCardUnavailable(t, ctx, unavailableCard)
+
+	_, publishErr := d.presetDecks.Publish(ctx, registered.ID, counted.Revision)
+
+	requireNotPublishable(t, publishErr,
+		command.DeckTotalCardCountMismatched{TotalCount: 2, RequiredCount: 5},
+		command.ReferencesUnavailable{References: []command.MasterReference{
+			{Kind: command.MasterKindCard, ID: unavailableCard, Name: unavailableCardName},
+		}},
+		command.ReferencesUnpublished{References: []command.MasterReference{
+			{Kind: command.MasterKindCard, ID: unpublishedCard.ID, Name: unpublishedCard.Name},
+		}},
+	)
+	require.Equal(t, domain.PublishReference{Available: true}, d.loadPresetDeckReference(t, ctx, registered.ID))
+}
+
+// 使用不可なら中身を確かめずに公開できる（使用不可にしたことを game に伝えるため）
+func TestPresetDeckHandler_PublishDoesNotCheckTheCardsWhenUnavailable(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	registered, err := d.presetDecks.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
+	unavailable, err := d.presetDecks.ChangeAvailability(ctx, registered.ID, registered.Revision, "unavailable")
+	require.NoError(t, err)
 
-	_, publishErr := d.presetDecks.Publish(ctx, registered.ID, registered.Revision)
+	_, publishErr := d.presetDecks.Publish(ctx, registered.ID, unavailable.Revision)
 
 	require.NoError(t, publishErr)
-	require.Equal(t, presetdeck.StatusPublished, d.loadPresetDeckStatus(t, ctx, registered.ID))
+	require.Equal(t, domain.PublishReference{Published: true}, d.loadPresetDeckReference(t, ctx, registered.ID))
 }
 
-// 公開・使用不可は性能のタグを読まないので、枚数の変更で画面の revision を古くしない
-func TestPresetDeckHandler_CardCountsChangeDoesNotStaleLifecycleOperations(t *testing.T) {
+// 公開は今の姿をまるごと出すので、画面が見た後に枚数が変わっていれば断る。使用可否の変更は枚数を見ないので通る
+func TestPresetDeckHandler_CardCountsChangeStalesPublishButNotAvailability(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
-	cards := d.publishedCards(t, ctx, 1)
+	cards := d.publishedCards(t, ctx, 2)
 	registered, err := d.presetDecks.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
 
-	_, countErr := d.presetDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cards[0], Count: 1}})
+	_, countErr := d.presetDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cards[0], Count: 3}, {CardID: cards[1], Count: 2}})
 	_, publishErr := d.presetDecks.Publish(ctx, registered.ID, registered.Revision)
+	_, availabilityErr := d.presetDecks.ChangeAvailability(ctx, registered.ID, registered.Revision, "unavailable")
 
 	require.NoError(t, countErr)
-	require.NoError(t, publishErr)
+	require.ErrorIs(t, publishErr, command.ErrRevisionConflict)
+	require.NoError(t, availabilityErr)
 }
 
-// 枚数の変更は自分のライフサイクルのタグも revision と比べるので、公開の後の古い revision では断る
-func TestPresetDeckHandler_LifecycleChangeStalesCardCountsChanges(t *testing.T) {
+// 公開は中身を変えないので、公開の前に見た revision のままでも枚数を変えられる
+func TestPresetDeckHandler_PublishDoesNotStaleCardCountsChanges(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
-	cards := d.publishedCards(t, ctx, 1)
-	registered, err := d.presetDecks.Register(ctx, uniqueCardName())
-	require.NoError(t, err)
+	cards := d.publishedCards(t, ctx, 2)
+	published := d.publishedPresetDeck(t, ctx, cards[0], cards[1])
+	counted := d.loadPresetDeckCardsPosition(t, ctx, published.ID)
 
-	_, publishErr := d.presetDecks.Publish(ctx, registered.ID, registered.Revision)
-	_, countErr := d.presetDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cards[0], Count: 1}})
+	_, countErr := d.presetDecks.SetCardCounts(ctx, published.ID, counted, []command.CardCountInput{{CardID: cards[0], Count: 1}})
 
-	require.NoError(t, publishErr)
-	require.ErrorIs(t, countErr, command.ErrRevisionConflict)
+	require.Less(t, counted, published.Revision)
+	require.NoError(t, countErr)
 }
 
-func TestPresetDeckHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
+// 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
+func TestPresetDeckHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailability(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	cards := d.publishedCards(t, ctx, 2)
@@ -271,23 +302,28 @@ func TestPresetDeckHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
 
 	again, err := d.presetDecks.Publish(ctx, published.ID, published.Revision)
 	require.NoError(t, err)
-	retired, err := d.presetDecks.Retire(ctx, published.ID, again.Revision)
+	unavailable, err := d.presetDecks.ChangeAvailability(ctx, published.ID, again.Revision, "unavailable")
 	require.NoError(t, err)
+	whileUnavailable := d.loadPresetDeckReference(t, ctx, published.ID)
+	same, err := d.presetDecks.ChangeAvailability(ctx, published.ID, unavailable.Revision, "unavailable")
+	require.NoError(t, err)
+	_, availableErr := d.presetDecks.ChangeAvailability(ctx, published.ID, same.Revision, "available")
+	require.NoError(t, availableErr)
 
-	require.Equal(t, published, again)
-	require.Greater(t, retired.Revision, published.Revision)
-	require.Equal(t, presetdeck.StatusRetired, d.loadPresetDeckStatus(t, ctx, published.ID))
+	require.Greater(t, again.Revision, published.Revision)
+	require.Greater(t, unavailable.Revision, again.Revision)
+	require.Equal(t, unavailable, same)
+	require.Equal(t, domain.PublishReference{Published: true}, whileUnavailable)
+	require.Equal(t, domain.PublishReference{Available: true, Published: true}, d.loadPresetDeckReference(t, ctx, published.ID))
 }
 
-func TestPresetDeckHandler_RetireRejectsDraft(t *testing.T) {
+func TestPresetDeckHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
-	registered, err := d.presetDecks.Register(ctx, uniqueCardName())
-	require.NoError(t, err)
 
-	_, retireErr := d.presetDecks.Retire(ctx, registered.ID, registered.Revision)
+	_, err := d.presetDecks.ChangeAvailability(ctx, uuid.New(), 0, "retired")
 
-	require.ErrorIs(t, retireErr, command.ErrInvalidPresetDeckStatusTransition)
+	require.Equal(t, input.Errors{&input.InvalidFormat{Field: "availability"}}, err)
 }
 
 // 削除すると以後の操作は、画面が削除の前に見た revision でも削除済みになり、名前はほかのプリセットデッキが使える
@@ -311,7 +347,7 @@ func TestPresetDeckHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testi
 }
 
 // 削除はプリセットデッキと名簿の両方の境界で比べる（名前の変更の後に古い revision で消さない）
-func TestPresetDeckHandler_DeleteRejectsStaleRevisionAndNotDraft(t *testing.T) {
+func TestPresetDeckHandler_DeleteRejectsStaleRevisionAndPublished(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	cards := d.publishedCards(t, ctx, 2)
@@ -322,28 +358,28 @@ func TestPresetDeckHandler_DeleteRejectsStaleRevisionAndNotDraft(t *testing.T) {
 	published := d.publishedPresetDeck(t, ctx, cards[0], cards[1])
 
 	staleErr := d.presetDecks.Delete(ctx, registered.ID, registered.Revision)
-	notDraftErr := d.presetDecks.Delete(ctx, published.ID, published.Revision)
+	publishedErr := d.presetDecks.Delete(ctx, published.ID, published.Revision)
 
 	require.ErrorIs(t, staleErr, command.ErrRevisionConflict)
-	require.ErrorIs(t, notDraftErr, command.ErrPresetDeckNotDraft)
+	require.ErrorIs(t, publishedErr, command.ErrPresetDeckAlreadyPublished)
 }
 
 func TestPresetDeckHandler_RejectsUnknownPresetDeck(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 
-	_, err := d.presetDecks.Retire(ctx, uuid.New(), 0)
+	_, err := d.presetDecks.ChangeAvailability(ctx, uuid.New(), 0, "unavailable")
 
 	require.ErrorIs(t, err, command.ErrPresetDeckNotFound)
 }
 
-// 読んだ後・判断の前にカードを使用不可にする枚数の変更（読んでから保存するまでの間の変更を作る）
-type retireBeforeDeciding struct {
+// 読んだ後・判断の前に割り込まれる枚数の変更（読んでから保存するまでの間の変更を作る）
+type interruptedSetCardCounts struct {
 	presetdeck.SetCardCountsCommand
-	retire func()
+	interrupt func()
 }
 
-func (c retireBeforeDeciding) Decide(state presetdeck.SetCardCountsState, now time.Time) ([]domain.Event, error) {
-	c.retire()
+func (c interruptedSetCardCounts) Decide(state presetdeck.SetCardCountsState, now time.Time) ([]domain.Event, error) {
+	c.interrupt()
 	return c.SetCardCountsCommand.Decide(state, now)
 }

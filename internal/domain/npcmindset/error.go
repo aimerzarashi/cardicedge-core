@@ -12,11 +12,8 @@ var (
 	ErrNPCMindsetDeleted = errors.New("npc mindset: deleted")
 	ErrNameEmpty         = errors.New("npc mindset: name is empty")
 	ErrNameTooLong       = errors.New("npc mindset: name is too long")
-	ErrStatusUnknown     = errors.New("npc mindset: unknown status")
-	// 準備中の思考パターンを使用不可にしようとした
-	ErrInvalidStatusTransition = errors.New("npc mindset: invalid status transition")
-	// 準備中でない思考パターンを削除しようとした
-	ErrNotDraft = errors.New("npc mindset: not draft")
+	// 公開したことがある思考パターンを削除しようとした
+	ErrAlreadyPublished = errors.New("npc mindset: already published")
 	// 重みが 0〜100 の範囲にない
 	ErrWeightOutOfRange = errors.New("npc mindset: weight is out of range")
 	ErrCriterionUnknown = errors.New("npc mindset: unknown criterion")

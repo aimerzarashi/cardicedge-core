@@ -11,13 +11,13 @@ var (
 	actionWeightsChangedEventName    = domain.NewEventName("NPCMindsetActionWeightsChangedEvent")
 	criterionWeightsChangedEventName = domain.NewEventName("NPCMindsetCriterionWeightsChangedEvent")
 	publishedEventName               = domain.NewEventName("NPCMindsetPublishedEvent")
-	retiredEventName                 = domain.NewEventName("NPCMindsetRetiredEvent")
+	availabilityChangedEventName     = domain.NewEventName("NPCMindsetAvailabilityChangedEvent")
 	deletedEventName                 = domain.NewEventName("NPCMindsetDeletedEvent")
 	nameChangedEventName             = domain.NewEventName("NPCMindsetNameChangedEvent")
 )
 
 // 思考パターンのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、重みの変更はそれぞれの重み、
-// 公開・使用不可はライフサイクルの状態、削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）
+// 使用可否の変更は使用可否、公開は公開のタグ、削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）
 type Event interface {
 	domain.Event
 	isNPCMindsetEvent()
@@ -44,6 +44,7 @@ func (e *RegisteredEvent) WriteTags() []domain.Tag {
 		ActionWeightsSpecTag(e.NPCMindsetID),
 		CriterionWeightsSpecTag(e.NPCMindsetID),
 		LifecycleTag(e.NPCMindsetID),
+		AvailabilityTag(e.NPCMindsetID),
 		NameTag(e.Name),
 		NameOwnerTag(e.NPCMindsetID),
 	}
@@ -125,16 +126,22 @@ func decodeNPCMindsetCriterionWeightsChangedEvent(meta domain.EventMeta, _ int, 
 	return event, nil
 }
 
+// 公開した時点の姿をまるごと持つ（Snapshot）。公開するたびに出し、game に渡すものはこのイベントだけから作る（core#231）。
+// 参照先は ID だけを持ち、参照先の中身は参照先の公開のイベントから読む
 type PublishedEvent struct {
 	domain.EventMeta
 	NPCMindsetID          ID
+	Name                  Name
+	Availability          domain.Availability
+	ActionWeights         ActionWeights
+	CriterionWeights      CriterionWeights
 	PublishedByOperatorID operator.ID
 }
 
 func (*PublishedEvent) isNPCMindsetEvent() {}
 
 func (e *PublishedEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.NPCMindsetID)}
+	return []domain.Tag{PublicationTag(e.NPCMindsetID)}
 }
 
 func (*PublishedEvent) EventType() domain.EventName {
@@ -153,28 +160,30 @@ func decodeNPCMindsetPublishedEvent(meta domain.EventMeta, _ int, payload []byte
 	return event, nil
 }
 
-type RetiredEvent struct {
+// 変えた後の使用可否を持つ。使用不可と使用可でイベントを分けないのは、持つ項目が同じで、値を変えるほかのイベントとそろうため（core#231）
+type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	NPCMindsetID        ID
-	RetiredByOperatorID operator.ID
+	Availability        domain.Availability
+	ChangedByOperatorID operator.ID
 }
 
-func (*RetiredEvent) isNPCMindsetEvent() {}
+func (*AvailabilityChangedEvent) isNPCMindsetEvent() {}
 
-func (e *RetiredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.NPCMindsetID)}
+func (e *AvailabilityChangedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{AvailabilityTag(e.NPCMindsetID)}
 }
 
-func (*RetiredEvent) EventType() domain.EventName {
-	return retiredEventName
+func (*AvailabilityChangedEvent) EventType() domain.EventName {
+	return availabilityChangedEventName
 }
 
-func (*RetiredEvent) SchemaVersion() int {
+func (*AvailabilityChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeNPCMindsetRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &RetiredEvent{EventMeta: meta}
+func decodeNPCMindsetAvailabilityChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &AvailabilityChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

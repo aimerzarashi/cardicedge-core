@@ -173,7 +173,7 @@ func (e *NotFound) InputField() string {
 	return e.Field
 }
 
-// 入力の ID が指すものが、使えない状態（準備中・使用不可のカード等）。無い（NotFound）のとは違い、あるが今は使えない
+// 入力の ID が指すものが、使えない状態（使用不可のカード等）。無い（NotFound）のとは違い、あるが今は使えない
 type Unavailable struct{ Field string }
 
 func (e *Unavailable) Error() string {

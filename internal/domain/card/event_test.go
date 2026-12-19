@@ -32,8 +32,10 @@ func TestEvents_PayloadRoundTrips(t *testing.T) {
 		require.Len(t, emitted, 1)
 		events = append(events, emitted...)
 	}
-	collect(f.publish(t, f.draft(t)...))
-	collect(f.retire(t, f.published(t)...))
+	collect(f.publish(t, creature...))
+	collect(f.publish(t, item...))
+	collect(f.publish(t, then(spell, decide(t, card.ChangeSpellEffectCommand{CardID: f.id, Effect: drawCards(t, 2)}, spell...))...))
+	collect(f.changeAvailability(t, domain.AvailabilityUnavailable, creature...))
 	collect(decide(t, card.ChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID}, creature...))
 	collect(decide(t, card.ChangeRarityCommand{CardID: f.id, Rarity: card.RarityStrange, ChangedByOperatorID: f.operatorID}, creature...))
 	collect(decide(t, card.ChangeCreatureElementsCommand{CardID: f.id, Elements: cardtest.CreatureElements(t, "wind", "fire"), ChangedByOperatorID: f.operatorID}, creature...))

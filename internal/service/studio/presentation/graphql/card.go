@@ -28,45 +28,15 @@ func toCardFilter(filter *model.CardFilter) (query.CardFilter, error) {
 			types = append(types, converted)
 		}
 	}
-	var statuses []readmodel.CardStatus
-	if filter.Statuses != nil {
-		statuses = make([]readmodel.CardStatus, 0, len(filter.Statuses))
-		for _, status := range filter.Statuses {
-			converted, err := toCardStatus(status)
-			if err != nil {
-				return query.CardFilter{}, err
-			}
-			statuses = append(statuses, converted)
-		}
+	availabilities, err := toAvailabilities(filter.Availabilities)
+	if err != nil {
+		return query.CardFilter{}, err
 	}
-	return query.CardFilter{NameContains: filter.NameContains, Types: types, Statuses: statuses}, nil
-}
-
-// toCardType と同じく、enum の値と状態の対応を明示する
-func toCardStatus(status model.CardStatus) (readmodel.CardStatus, error) {
-	switch status {
-	case model.CardStatusDraft:
-		return readmodel.CardStatusDraft, nil
-	case model.CardStatusPublished:
-		return readmodel.CardStatusPublished, nil
-	case model.CardStatusRetired:
-		return readmodel.CardStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown card status: %s", status)
+	publications, err := toPublications(filter.Publications)
+	if err != nil {
+		return query.CardFilter{}, err
 	}
-}
-
-func fromCardStatus(status readmodel.CardStatus) (model.CardStatus, error) {
-	switch status {
-	case readmodel.CardStatusDraft:
-		return model.CardStatusDraft, nil
-	case readmodel.CardStatusPublished:
-		return model.CardStatusPublished, nil
-	case readmodel.CardStatusRetired:
-		return model.CardStatusRetired, nil
-	default:
-		return "", fmt.Errorf("graphql: unknown card status: %q", status)
-	}
+	return query.CardFilter{NameContains: filter.NameContains, Types: types, Availabilities: availabilities, Publications: publications}, nil
 }
 
 // enum の値と種類の対応を明示する（文字列から型を変換すると、対応が名前の一致に隠れるため）
@@ -104,7 +74,11 @@ func toCardConnection(connection pagination.Connection[query.Card]) (*model.Card
 // 3 種類すべてに GraphQL の型があるが、CardType は整数で、switch の漏れをコンパイラが見つけない。
 // default を黙って nil にすると、種類を足したときの足し忘れが一覧から消えるだけで気づけないため、エラーにする
 func toCard(card query.Card) (model.Card, error) {
-	status, err := fromCardStatus(card.Status)
+	availability, err := fromAvailability(card.Availability)
+	if err != nil {
+		return nil, err
+	}
+	publication, err := fromPublication(card.Publication)
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +113,7 @@ func toCard(card query.Card) (model.Card, error) {
 			return nil, err
 		}
 		return &model.Creature{
-			ID: card.ID, Name: card.Name, Status: status, Cost: card.Cost, Rarity: rarity,
+			ID: card.ID, Name: card.Name, Availability: availability, Publication: publication, Cost: card.Cost, Rarity: rarity,
 			Elements: elements, Attack: card.Creature.Attack, HitPoints: card.Creature.HitPoints, ItemRestrictions: itemRestrictions, PlacementRestrictions: placementRestrictions, Effects: effects, AllowedEffectKinds: allowed, Revision: card.Revision,
 			RegisteredAt: card.RegisteredAt, UpdatedAt: card.UpdatedAt,
 		}, nil
@@ -161,7 +135,7 @@ func toCard(card query.Card) (model.Card, error) {
 			return nil, err
 		}
 		return &model.Item{
-			ID: card.ID, Name: card.Name, Status: status, Cost: card.Cost, Rarity: rarity, Revision: card.Revision,
+			ID: card.ID, Name: card.Name, Availability: availability, Publication: publication, Cost: card.Cost, Rarity: rarity, Revision: card.Revision,
 			Category: category, Effects: effects, AllowedEffectKinds: allowed,
 			RegisteredAt: card.RegisteredAt, UpdatedAt: card.UpdatedAt,
 		}, nil
@@ -171,7 +145,7 @@ func toCard(card query.Card) (model.Card, error) {
 			return nil, fmt.Errorf("graphql: spell %s has no spell spec", card.ID)
 		}
 		return &model.Spell{
-			ID: card.ID, Name: card.Name, Status: status, Cost: card.Cost, Rarity: rarity, Revision: card.Revision,
+			ID: card.ID, Name: card.Name, Availability: availability, Publication: publication, Cost: card.Cost, Rarity: rarity, Revision: card.Revision,
 			Effect:       fromSpellEffectMetadata(card.Spell.Effect),
 			RegisteredAt: card.RegisteredAt, UpdatedAt: card.UpdatedAt,
 		}, nil

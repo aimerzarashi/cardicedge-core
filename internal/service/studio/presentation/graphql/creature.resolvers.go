@@ -141,7 +141,7 @@ func (r *mutationResolver) RegisterCreature(ctx context.Context, input model.Reg
 		return nil, err
 	}
 	return &model.RegisterCreatureSuccess{Creature: &model.Creature{
-		ID: registered.ID, Name: registered.Name, Status: model.CardStatusDraft, Cost: registered.Cost, Rarity: rarity,
+		ID: registered.ID, Name: registered.Name, Availability: model.AvailabilityAvailable, Publication: model.PublicationUnpublished, Cost: registered.Cost, Rarity: rarity,
 		Elements: elements, Attack: registered.Attack, HitPoints: registered.HitPoints, ItemRestrictions: itemRestrictions, PlacementRestrictions: placementRestrictions, Effects: effects, AllowedEffectKinds: allowed,
 		Revision:     registered.Revision,
 		RegisteredAt: registered.RegisteredAt, UpdatedAt: registered.UpdatedAt,

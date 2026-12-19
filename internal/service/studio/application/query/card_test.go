@@ -58,14 +58,16 @@ func TestCardHandler_PassesNormalizedConditionToReader(t *testing.T) {
 	}, reader.condition)
 }
 
-func TestCardHandler_PassesStatusesToReader(t *testing.T) {
+func TestCardHandler_PassesAvailabilitiesAndPublicationsToReader(t *testing.T) {
 	reader := &fakeCardReader{}
-	statuses := []readmodel.CardStatus{readmodel.CardStatusPublished}
+	availabilities := []readmodel.Availability{readmodel.AvailabilityAvailable}
+	publications := []readmodel.Publication{readmodel.PublicationChanged}
 
-	_, err := query.NewCardHandler(reader.list, nil).List(t.Context(), query.CardFilter{Statuses: statuses}, nil, nil)
+	_, err := query.NewCardHandler(reader.list, nil).List(t.Context(), query.CardFilter{Availabilities: availabilities, Publications: publications}, nil, nil)
 
 	require.NoError(t, err)
-	require.Equal(t, statuses, reader.condition.Statuses)
+	require.Equal(t, availabilities, reader.condition.Availabilities)
+	require.Equal(t, publications, reader.condition.Publications)
 }
 
 func TestCardHandler_PassesDecodedAfterCursorToReader(t *testing.T) {
@@ -104,11 +106,18 @@ func TestCardHandler_RejectsInvalidInput(t *testing.T) {
 			want: &input.TooLong{Field: "filter.nameContains", Max: 50},
 		},
 		{
-			name: "empty_statuses",
+			name: "empty_availabilities",
 			filter: func() query.CardFilter {
-				return query.CardFilter{Statuses: []readmodel.CardStatus{}}
+				return query.CardFilter{Availabilities: []readmodel.Availability{}}
 			},
-			want: &input.Required{Field: "filter.statuses"},
+			want: &input.Required{Field: "filter.availabilities"},
+		},
+		{
+			name: "empty_publications",
+			filter: func() query.CardFilter {
+				return query.CardFilter{Publications: []readmodel.Publication{}}
+			},
+			want: &input.Required{Field: "filter.publications"},
 		},
 		{
 			name: "empty_types",

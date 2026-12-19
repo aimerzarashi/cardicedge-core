@@ -29,11 +29,11 @@ func TestDecideRegister_MakesAnEmptyDraftOfTheDefaultSizeWithTheName(t *testing.
 	}, events)
 	require.Equal(t, board.EmptyLayout(boardtest.Size(t, 8, 8)), f.layout(t, events...))
 	require.Equal(t, initialDefaultRules(t), f.defaultRules(t, events...))
-	require.Equal(t, board.StatusDraft, f.status(t, events...))
+	require.Equal(t, domain.AvailabilityAvailable, f.availability(t, events...))
 }
 
-// 登録のイベントは、レイアウト・既定のルール・ライフサイクルの状態のタグと、名簿のタグを書く
-func TestDecideRegister_WritesTheSpecLifecycleAndNameTags(t *testing.T) {
+// 登録のイベントは、レイアウト・既定のルール・ライフサイクルの状態・使用可否のタグと、名簿のタグを書く
+func TestDecideRegister_WritesTheSpecLifecycleAvailabilityAndNameTags(t *testing.T) {
 	f := newFixture(t)
 
 	events := f.draft(t)
@@ -42,6 +42,7 @@ func TestDecideRegister_WritesTheSpecLifecycleAndNameTags(t *testing.T) {
 		board.LayoutSpecTag(f.id),
 		board.DefaultRulesSpecTag(f.id),
 		board.LifecycleTag(f.id),
+		board.AvailabilityTag(f.id),
 		board.NameTag(boardtest.Name(t, "草原")),
 		board.NameOwnerTag(f.id),
 	}, events[0].WriteTags())

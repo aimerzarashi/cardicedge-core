@@ -19,11 +19,12 @@ import (
 
 // presentation 層に read model の作りを見せず、表示に要る値だけを返す。presentation 層が Type で Creature・Item・Spell の型に振り分ける
 type Card struct {
-	ID     uuid.UUID
-	Type   readmodel.CardType
-	Name   string
-	Status readmodel.CardStatus
-	Cost   int
+	ID           uuid.UUID
+	Type         readmodel.CardType
+	Name         string
+	Availability readmodel.Availability
+	Publication  readmodel.Publication
+	Cost         int
 	// 希少度（readmodel.CardMetadata.Rarity の値）
 	Rarity string
 	// クリーチャーだけの性能（クリーチャー以外は nil）
@@ -76,11 +77,12 @@ func CompareCards(a, b Card) int {
 	)
 }
 
-// Types・Statuses が nil なら絞り込まない。空のリストは入力の誤り（何も選ばないのは、0 件を返すより選び忘れと考える）
+// Types・Availabilities・Publications が nil なら絞り込まない。空のリストは入力の誤り（何も選ばないのは、0 件を返すより選び忘れと考える）
 type CardFilter struct {
-	NameContains *string
-	Types        []readmodel.CardType
-	Statuses     []readmodel.CardStatus
+	NameContains   *string
+	Types          []readmodel.CardType
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
 }
 
 // 並び順（種類 → 正規化した名前 → 公開 ID）の位置。項目名を 1 文字にするのは、URL に載ったときに短くするため
@@ -102,11 +104,12 @@ func (c CardListCursor) Validate() error {
 
 // 読み出しの関数に渡す条件。値は application 層で確かめ・正規化した後のもの（LIKE の記号のエスケープは SQL の都合なので読み出しの関数がする）
 type ListCardsCondition struct {
-	Types        []readmodel.CardType
-	Statuses     []readmodel.CardStatus
-	NameContains string
-	After        *CardListCursor
-	Limit        int
+	Types          []readmodel.CardType
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
+	NameContains   string
+	After          *CardListCursor
+	Limit          int
 }
 
 type CardListRow struct {
@@ -181,13 +184,17 @@ func (q *CardHandler) condition(filter CardFilter, first *int, after *string) (c
 	if filter.Types != nil && len(filter.Types) == 0 {
 		invalid = append(invalid, &input.Required{Field: "filter.types"})
 	}
-	if filter.Statuses != nil && len(filter.Statuses) == 0 {
-		invalid = append(invalid, &input.Required{Field: "filter.statuses"})
+	if filter.Availabilities != nil && len(filter.Availabilities) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.availabilities"})
+	}
+	if filter.Publications != nil && len(filter.Publications) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.publications"})
 	}
 	if len(invalid) > 0 {
 		return cardListCondition{}, invalid
 	}
-	list := ListCardsCondition{Types: filter.Types, Statuses: filter.Statuses, NameContains: nameContains, After: page.After, Limit: page.FetchLimit()}
+	list := ListCardsCondition{Types: filter.Types, Availabilities: filter.Availabilities, Publications: filter.Publications,
+		NameContains: nameContains, After: page.After, Limit: page.FetchLimit()}
 	return cardListCondition{page: page, list: list}, nil
 }
 

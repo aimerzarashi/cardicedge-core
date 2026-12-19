@@ -121,36 +121,53 @@ func (f fixture) draft(t *testing.T) []domain.Event {
 	return f.register(t, "スターターセット")
 }
 
-// 公開した後の記録。history の後に公開する（公開の枠も読むので、ほかのスターターセットの記録を history に含めてよい）
+// 使用可で公開できる記録（公開済みのプリセットデッキ 1・2、ボード 1、NPC のアバター 1 を割り当てた。最後のイベントは NPC のアバターの割り当て）
+func (f fixture) publishable(t *testing.T) []domain.Event {
+	t.Helper()
+	history := then(f.draft(t), publishedPresetDecks(t, 1, 2))
+	history = then(history, publishedBoards(t, 1))
+	history = then(history, publishedNPCAvatars(t, 1))
+	history = then(history, f.setUnlockPresetDecks(t, f.setUnlockPresetDecksCommand(t, 1, 2), history...))
+	history = then(history, f.setUnlockBoards(t, f.setUnlockBoardsCommand(t, 1), history...))
+	return then(history, f.setUnlockNPCAvatars(t, f.setUnlockNPCAvatarsCommand(t, 1), history...))
+}
+
+// publishable の割り当てを、呼ぶ側が先に読んだものとして渡す。ほかのスターターセットの記録を history に含めてよい
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, f.publishCommand(), history...)
+	return decide(t, f.publishCommand(t, []int64{1, 2}, []int64{1}, []int64{1}), history...)
 }
 
-func (f fixture) publishCommand() starterset.PublishCommand {
-	return starterset.PublishCommand{StarterSetID: f.id, PublishedByOperatorID: f.operatorID}
-}
-
-func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
+// presetDeckValues・boardValues・npcAvatarValues は、呼ぶ側が先に読んだ、割り当てているもの
+func (f fixture) publishCommand(
+	t *testing.T, presetDeckValues, boardValues, npcAvatarValues []int64,
+) starterset.PublishCommand {
 	t.Helper()
-	return decide(t, f.retireCommand(), history...)
+	return starterset.PublishCommand{
+		StarterSetID:          f.id,
+		PresetDeckIDs:         presetDeckIDs(t, presetDeckValues...),
+		BoardIDs:              boardIDs(t, boardValues...),
+		NPCAvatarIDs:          npcAvatarIDs(t, npcAvatarValues...),
+		PublishedByOperatorID: f.operatorID,
+	}
 }
 
-func (f fixture) retireCommand() starterset.RetireCommand {
-	return starterset.RetireCommand{StarterSetID: f.id, RetiredByOperatorID: f.operatorID}
+func (f fixture) changeAvailability(t *testing.T, availability domain.Availability, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, f.changeAvailabilityCommand(availability), history...)
 }
 
-// 準備中の登録から公開した記録
+func (f fixture) changeAvailabilityCommand(availability domain.Availability) starterset.ChangeAvailabilityCommand {
+	return starterset.ChangeAvailabilityCommand{
+		StarterSetID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID,
+	}
+}
+
+// 公開した記録
 func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
-	history := f.draft(t)
+	history := f.publishable(t)
 	return then(history, f.publish(t, history...))
-}
-
-func (f fixture) retired(t *testing.T) []domain.Event {
-	t.Helper()
-	history := f.published(t)
-	return then(history, f.retire(t, history...))
 }
 
 // 削除した後の記録
@@ -181,13 +198,11 @@ func (f fixture) renameCommand(t *testing.T, name string) starterset.RenameComma
 	}
 }
 
-func (f fixture) status(t *testing.T, history ...domain.Event) starterset.Status {
+func (f fixture) availability(t *testing.T, history ...domain.Event) domain.Availability {
 	t.Helper()
-	lifecycle, err := starterset.EvolveLifecycle(f.id, recordedEvents(history...))
+	availability, err := starterset.EvolveAvailability(f.id, recordedEvents(history...))
 	require.NoError(t, err)
-	registered, ok := lifecycle.(starterset.Registered)
-	require.True(t, ok)
-	return registered.Status
+	return availability
 }
 
 func (f fixture) setUnlockPresetDecksCommand(t *testing.T, values ...int64) starterset.SetUnlockPresetDecksCommand {
@@ -274,7 +289,7 @@ func npcAvatarIDs(t *testing.T, values ...int64) []npcavatar.ID {
 	return ids
 }
 
-// プリセットデッキの記録（ライフサイクルのタグに書く登録と公開・使用不可）。スターターセットの判断はライフサイクルの状態だけを読む
+// プリセットデッキの記録（登録・公開・使用可否・削除）。スターターセットの判断はライフサイクルと使用可否と公開のタグを読む
 func registeredPresetDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
@@ -293,11 +308,24 @@ func publishedPresetDecks(t *testing.T, values ...int64) []domain.Event {
 	return events
 }
 
-func retiredPresetDecks(t *testing.T, values ...int64) []domain.Event {
+func unavailablePresetDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &presetdeck.RetiredEvent{PresetDeckID: presetdecktest.ID(t, value)})
+		events = append(events, &presetdeck.AvailabilityChangedEvent{
+			PresetDeckID: presetdecktest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+		})
+	}
+	return events
+}
+
+func availablePresetDecks(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &presetdeck.AvailabilityChangedEvent{
+			PresetDeckID: presetdecktest.ID(t, value), Availability: domain.AvailabilityAvailable,
+		})
 	}
 	return events
 }
@@ -331,11 +359,24 @@ func publishedBoards(t *testing.T, values ...int64) []domain.Event {
 	return events
 }
 
-func retiredBoards(t *testing.T, values ...int64) []domain.Event {
+func unavailableBoards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &board.RetiredEvent{BoardID: boardtest.ID(t, value)})
+		events = append(events, &board.AvailabilityChangedEvent{
+			BoardID: boardtest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+		})
+	}
+	return events
+}
+
+func availableBoards(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &board.AvailabilityChangedEvent{
+			BoardID: boardtest.ID(t, value), Availability: domain.AvailabilityAvailable,
+		})
 	}
 	return events
 }
@@ -358,11 +399,44 @@ func publishedNPCAvatars(t *testing.T, values ...int64) []domain.Event {
 	return events
 }
 
-func retiredNPCAvatars(t *testing.T, values ...int64) []domain.Event {
+func unavailableNPCAvatars(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &npcavatar.RetiredEvent{NPCAvatarID: npcavatartest.ID(t, value)})
+		events = append(events, &npcavatar.AvailabilityChangedEvent{
+			NPCAvatarID: npcavatartest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+		})
+	}
+	return events
+}
+
+func availableNPCAvatars(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcavatar.AvailabilityChangedEvent{
+			NPCAvatarID: npcavatartest.ID(t, value), Availability: domain.AvailabilityAvailable,
+		})
+	}
+	return events
+}
+
+func deletedNPCAvatars(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcavatar.DeletedEvent{
+			NPCAvatarID: npcavatartest.ID(t, value), Name: npcavatartest.Name(t, "削除したアバター"),
+		})
+	}
+	return events
+}
+
+func deletedBoards(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &board.DeletedEvent{BoardID: boardtest.ID(t, value)})
 	}
 	return events
 }

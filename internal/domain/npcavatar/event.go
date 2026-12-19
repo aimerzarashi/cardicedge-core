@@ -10,20 +10,20 @@ import (
 )
 
 var (
-	registeredEventName         = domain.NewEventName("NPCAvatarRegisteredEvent")
-	decksUnassignedEventName    = domain.NewEventName("NPCAvatarDecksUnassignedEvent")
-	decksAssignedEventName      = domain.NewEventName("NPCAvatarDecksAssignedEvent")
-	mindsetsUnassignedEventName = domain.NewEventName("NPCAvatarMindsetsUnassignedEvent")
-	mindsetsAssignedEventName   = domain.NewEventName("NPCAvatarMindsetsAssignedEvent")
-	publishedEventName          = domain.NewEventName("NPCAvatarPublishedEvent")
-	retiredEventName            = domain.NewEventName("NPCAvatarRetiredEvent")
-	deletedEventName            = domain.NewEventName("NPCAvatarDeletedEvent")
-	nameChangedEventName        = domain.NewEventName("NPCAvatarNameChangedEvent")
+	registeredEventName          = domain.NewEventName("NPCAvatarRegisteredEvent")
+	decksUnassignedEventName     = domain.NewEventName("NPCAvatarDecksUnassignedEvent")
+	decksAssignedEventName       = domain.NewEventName("NPCAvatarDecksAssignedEvent")
+	mindsetsUnassignedEventName  = domain.NewEventName("NPCAvatarMindsetsUnassignedEvent")
+	mindsetsAssignedEventName    = domain.NewEventName("NPCAvatarMindsetsAssignedEvent")
+	publishedEventName           = domain.NewEventName("NPCAvatarPublishedEvent")
+	availabilityChangedEventName = domain.NewEventName("NPCAvatarAvailabilityChangedEvent")
+	deletedEventName             = domain.NewEventName("NPCAvatarDeletedEvent")
+	nameChangedEventName         = domain.NewEventName("NPCAvatarNameChangedEvent")
 )
 
 // NPC のアバターのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、割り当てはそれぞれの一覧、
-// 公開・使用不可はライフサイクルの状態、削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）。
-// 割り当てたデッキ・思考パターンのタグは付けない（相手の削除と衝突させる関係のタグは作らない。相手は公開中なら消せないため。core#226 の決定 G）
+// 使用可否の変更は使用可否、公開は公開のタグ、削除はライフサイクルの状態と名簿のタグ、名前の変更は名簿のタグ）。
+// 割り当てたデッキ・思考パターンのタグは付けない（相手の削除と衝突させる関係のタグは作らない。割り当てた相手が消えていれば、公開のときに断るため。core#226 の決定 G）
 type Event interface {
 	domain.Event
 	isNPCAvatarEvent()
@@ -47,6 +47,7 @@ func (e *RegisteredEvent) WriteTags() []domain.Tag {
 		DecksSpecTag(e.NPCAvatarID),
 		MindsetsSpecTag(e.NPCAvatarID),
 		LifecycleTag(e.NPCAvatarID),
+		AvailabilityTag(e.NPCAvatarID),
 		NameTag(e.Name),
 		NameOwnerTag(e.NPCAvatarID),
 	}
@@ -189,16 +190,22 @@ func decodeNPCAvatarMindsetsAssignedEvent(meta domain.EventMeta, _ int, payload 
 	return event, nil
 }
 
+// 公開した時点の姿をまるごと持つ（Snapshot）。公開するたびに出し、game に渡すものはこのイベントだけから作る（core#231）。
+// 参照先は ID だけを持ち、参照先の中身は参照先の公開のイベントから読む
 type PublishedEvent struct {
 	domain.EventMeta
 	NPCAvatarID           ID
+	Name                  Name
+	Availability          domain.Availability
+	NPCDeckIDs            []npcdeck.ID
+	NPCMindsetIDs         []npcmindset.ID
 	PublishedByOperatorID operator.ID
 }
 
 func (*PublishedEvent) isNPCAvatarEvent() {}
 
 func (e *PublishedEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.NPCAvatarID)}
+	return []domain.Tag{PublicationTag(e.NPCAvatarID)}
 }
 
 func (*PublishedEvent) EventType() domain.EventName {
@@ -217,28 +224,30 @@ func decodeNPCAvatarPublishedEvent(meta domain.EventMeta, _ int, payload []byte)
 	return event, nil
 }
 
-type RetiredEvent struct {
+// 変えた後の使用可否を持つ。使用不可と使用可でイベントを分けないのは、持つ項目が同じで、値を変えるほかのイベントとそろうため（core#231）
+type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	NPCAvatarID         ID
-	RetiredByOperatorID operator.ID
+	Availability        domain.Availability
+	ChangedByOperatorID operator.ID
 }
 
-func (*RetiredEvent) isNPCAvatarEvent() {}
+func (*AvailabilityChangedEvent) isNPCAvatarEvent() {}
 
-func (e *RetiredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.NPCAvatarID)}
+func (e *AvailabilityChangedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{AvailabilityTag(e.NPCAvatarID)}
 }
 
-func (*RetiredEvent) EventType() domain.EventName {
-	return retiredEventName
+func (*AvailabilityChangedEvent) EventType() domain.EventName {
+	return availabilityChangedEventName
 }
 
-func (*RetiredEvent) SchemaVersion() int {
+func (*AvailabilityChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeNPCAvatarRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &RetiredEvent{EventMeta: meta}
+func decodeNPCAvatarAvailabilityChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &AvailabilityChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

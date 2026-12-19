@@ -38,7 +38,7 @@ func (c RenameCommand) Evolve(events []domain.RecordedEvent) (RenameState, error
 	if err != nil {
 		return RenameState{}, err
 	}
-	current, currentErr := evolveCurrentName(c.NPCDeckID, events)
+	current, currentErr := EvolveCurrentName(c.NPCDeckID, events)
 	if currentErr != nil {
 		return RenameState{}, currentErr
 	}
@@ -46,10 +46,10 @@ func (c RenameCommand) Evolve(events []domain.RecordedEvent) (RenameState, error
 	return RenameState{Lifecycle: lifecycle, Current: current, NameUser: user, NameUsed: used}, useErr
 }
 
-// NPC のデッキの状態（準備中・公開中・使用不可）によらず変えられる。名前は状態によらずすべての NPC のデッキの中で一意。
+// NPC のデッキの使用可否・公開したことがあるかによらず変えられる。名前はすべての NPC のデッキの中で一意。
 // 比べ方をそろえると同じでも書き方が違えば変える。そのとき使っているのは自分なので、重なりにしない
 func (c RenameCommand) Decide(state RenameState, now time.Time) ([]domain.Event, error) {
-	if _, err := requireRegistered(state.Lifecycle); err != nil {
+	if err := requireRegistered(state.Lifecycle); err != nil {
 		return nil, err
 	}
 	if state.Current == c.Name {

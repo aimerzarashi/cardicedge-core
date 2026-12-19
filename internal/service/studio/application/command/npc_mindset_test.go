@@ -18,7 +18,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
-func TestNPCMindsetHandler_RegisterMakesADraftWithDefaultWeightsUnderTheName(t *testing.T) {
+func TestNPCMindsetHandler_RegisterMakesAnAvailableMindsetWithDefaultWeightsUnderTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	m := newNPCMindsetTest(t, ctx)
 	name := uniqueRulesName()
@@ -29,7 +29,7 @@ func TestNPCMindsetHandler_RegisterMakesADraftWithDefaultWeightsUnderTheName(t *
 	npcMindsetID := m.resolve(t, ctx, registered.ID)
 	require.Equal(t, npcmindset.DefaultActionWeights(), m.loadActionWeights(t, ctx, npcMindsetID).ActionWeights)
 	require.Equal(t, npcmindset.DefaultCriterionWeights(), m.loadCriterionWeights(t, ctx, npcMindsetID).CriterionWeights)
-	require.Equal(t, npcmindset.StatusDraft, m.loadStatus(t, ctx, npcMindsetID))
+	require.Equal(t, domain.PublishReference{Available: true}, m.loadReference(t, ctx, registered.ID))
 	nameState := m.loadName(t, ctx, npcMindsetID, name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -196,7 +196,8 @@ func TestNPCMindsetHandler_SetCriterionWeightsRejectsInvalidInput(t *testing.T) 
 	}
 }
 
-// 2 つの重みと名前は別のタグなので、互いの書き込みで画面の revision を古くしない。公開はどれのタグも読まないので、最後でも通る
+// 2 つの重みと名前は別のタグなので、互いの書き込みで画面の revision を古くしない。公開は今の姿をまるごと出すので、
+// どれかが変わった後の古い revision では断る
 func TestNPCMindsetHandler_WeightsAndNameDoNotConflict(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	m := newNPCMindsetTest(t, ctx)
@@ -211,54 +212,50 @@ func TestNPCMindsetHandler_WeightsAndNameDoNotConflict(t *testing.T) {
 	require.NoError(t, actionErr)
 	require.NoError(t, criterionErr)
 	require.NoError(t, renameErr)
-	require.NoError(t, publishErr)
+	require.ErrorIs(t, publishErr, command.ErrRevisionConflict)
 }
 
-// 重みは状態によらず変えられ、状態は公開中のまま（core#226）
+// 重みは公開した後も変えられる（core#226）
 func TestNPCMindsetHandler_SetWeightsChangesThePublishedMindset(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	m := newNPCMindsetTest(t, ctx)
-	registered, err := m.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	published, err := m.handler.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
+	published := m.published(t, ctx)
 
 	changed, err := m.handler.SetCriterionWeights(ctx, published.ID, published.Revision, criterionWeightInputs(map[npcmindset.Criterion]int{npcmindset.CriterionOwnTotalMagic: 2}))
 
 	require.NoError(t, err)
 	require.Greater(t, changed.Revision, published.Revision)
-	npcMindsetID := m.resolve(t, ctx, registered.ID)
+	npcMindsetID := m.resolve(t, ctx, published.ID)
 	require.Equal(t, 2, m.loadCriterionWeights(t, ctx, npcMindsetID).CriterionWeights[npcmindset.CriterionOwnTotalMagic].Int())
-	require.Equal(t, npcmindset.StatusPublished, m.loadStatus(t, ctx, npcMindsetID))
+	require.Equal(t, domain.PublishReference{Available: true, Published: true}, m.loadReference(t, ctx, published.ID))
 }
 
-func TestNPCMindsetHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
+// 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
+func TestNPCMindsetHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailability(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	m := newNPCMindsetTest(t, ctx)
-	registered, err := m.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	published, err := m.handler.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
+	published := m.published(t, ctx)
 
 	again, err := m.handler.Publish(ctx, published.ID, published.Revision)
 	require.NoError(t, err)
-	retired, err := m.handler.Retire(ctx, published.ID, again.Revision)
+	unavailable, err := m.handler.ChangeAvailability(ctx, published.ID, again.Revision, "unavailable")
+	require.NoError(t, err)
+	same, err := m.handler.ChangeAvailability(ctx, published.ID, unavailable.Revision, "unavailable")
 	require.NoError(t, err)
 
-	require.Equal(t, published, again)
-	require.Greater(t, retired.Revision, published.Revision)
-	require.Equal(t, npcmindset.StatusRetired, m.loadStatus(t, ctx, m.resolve(t, ctx, registered.ID)))
+	require.Greater(t, again.Revision, published.Revision)
+	require.Greater(t, unavailable.Revision, again.Revision)
+	require.Equal(t, unavailable, same)
+	require.Equal(t, domain.PublishReference{Published: true}, m.loadReference(t, ctx, published.ID))
 }
 
-func TestNPCMindsetHandler_RetireRejectsDraft(t *testing.T) {
+func TestNPCMindsetHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	m := newNPCMindsetTest(t, ctx)
-	registered, err := m.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
 
-	_, retireErr := m.handler.Retire(ctx, registered.ID, registered.Revision)
+	_, err := m.handler.ChangeAvailability(ctx, uuid.New(), 0, "retired")
 
-	require.ErrorIs(t, retireErr, command.ErrInvalidNPCMindsetStatusTransition)
+	require.Equal(t, input.Errors{&input.InvalidFormat{Field: "availability"}}, err)
 }
 
 // 削除すると以後の操作は、画面が削除の前に見た revision でも削除済みになり、名前はほかの思考パターンが使える
@@ -284,30 +281,27 @@ func TestNPCMindsetHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testi
 }
 
 // 削除は 2 つの重み・状態・名簿のすべての境界で比べる（どれかを変えた後に古い revision で消さない）
-func TestNPCMindsetHandler_DeleteRejectsStaleRevisionAndNotDraft(t *testing.T) {
+func TestNPCMindsetHandler_DeleteRejectsStaleRevisionAndPublished(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	m := newNPCMindsetTest(t, ctx)
 	registered, err := m.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	_, err = m.handler.SetCriterionWeights(ctx, registered.ID, registered.Revision, criterionWeightInputs(map[npcmindset.Criterion]int{npcmindset.CriterionOwnTotalMagic: 2}))
 	require.NoError(t, err)
-	other, err := m.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	published, err := m.handler.Publish(ctx, other.ID, other.Revision)
-	require.NoError(t, err)
+	published := m.published(t, ctx)
 
 	staleErr := m.handler.Delete(ctx, registered.ID, registered.Revision)
-	notDraftErr := m.handler.Delete(ctx, published.ID, published.Revision)
+	publishedErr := m.handler.Delete(ctx, published.ID, published.Revision)
 
 	require.ErrorIs(t, staleErr, command.ErrRevisionConflict)
-	require.ErrorIs(t, notDraftErr, command.ErrNPCMindsetNotDraft)
+	require.ErrorIs(t, publishedErr, command.ErrNPCMindsetAlreadyPublished)
 }
 
 func TestNPCMindsetHandler_RejectsUnknownNPCMindset(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	m := newNPCMindsetTest(t, ctx)
 
-	_, err := m.handler.Retire(ctx, uuid.New(), 0)
+	_, err := m.handler.ChangeAvailability(ctx, uuid.New(), 0, "unavailable")
 
 	require.ErrorIs(t, err, command.ErrNPCMindsetNotFound)
 }
@@ -351,13 +345,19 @@ func (m npcMindsetTest) loadCriterionWeights(
 	return state
 }
 
-// コマンドと同じく、ライフサイクルの状態のタグで読む
-func (m npcMindsetTest) loadStatus(t *testing.T, ctx context.Context, npcMindsetID npcmindset.ID) npcmindset.Status {
+func (m npcMindsetTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
 	t.Helper()
-	state, _ := loadNPCMindsetState(t, ctx, m, npcmindset.PublishCommand{NPCMindsetID: npcMindsetID})
-	registered, ok := state.Lifecycle.(npcmindset.Registered)
-	require.True(t, ok)
-	return registered.Status
+	npcMindsetID := m.resolve(t, ctx, publicID)
+	return loadPublishReference(t, ctx, m.store, npcMindsetID, npcmindset.PublishReferenceTags, npcmindset.EvolvePublishReference)
+}
+
+func (m npcMindsetTest) published(t *testing.T, ctx context.Context) command.ChangedNPCMindset {
+	t.Helper()
+	registered, err := m.handler.Register(ctx, uniqueRulesName())
+	require.NoError(t, err)
+	published, err := m.handler.Publish(ctx, registered.ID, registered.Revision)
+	require.NoError(t, err)
+	return published
 }
 
 func loadNPCMindsetState[S any](t *testing.T, ctx context.Context, m npcMindsetTest, command domain.Command[S]) (S, int64) {

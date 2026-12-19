@@ -1,0 +1,200 @@
+# 公開（studio の中での一貫性を確かめ、その時点の全体を Snapshot のイベントとして発行する。何度でもでき、game は Snapshot だけを使う。core#231）。
+# 使用可否・公開の状態は、どのマスタでも同じ意味なので、マスタごとに型を分けない
+
+"使用可否（新しく使ってよいか）。登録した直後は使用可。使用不可にしても、すでに割り当てているところからは外れない"
+enum Availability {
+  "使用可"
+  AVAILABLE
+  "使用不可"
+  UNAVAILABLE
+}
+
+"公開の状態"
+enum Publication {
+  "未公開（一度も公開していない）"
+  UNPUBLISHED
+  "公開済み（最後の公開の後に変更が無い）"
+  PUBLISHED
+  "変更あり（最後の公開の後に変更した。元の値に戻しても、公開し直すまでは変更ありのまま）"
+  CHANGED
+}
+
+"マスタの種類"
+enum MasterKind {
+  "カード（Creature・Item・Spell）"
+  CARD
+  "プリセットデッキ"
+  PRESET_DECK
+  "NPC のデッキ"
+  NPC_DECK
+  "ボード"
+  BOARD
+  "NPC の思考パターン"
+  NPC_MINDSET
+  "NPC のアバター"
+  NPC_AVATAR
+  "スターターセット"
+  STARTER_SET
+}
+
+"公開の候補（未公開か、変更ありのマスタ）"
+type PublishCandidate {
+  "種類"
+  kind: MasterKind!
+  "公開用の ID"
+  id: UUID!
+  "名前"
+  name: String!
+  "使用可否（使用不可のものは、中身を確かめずに公開できる）"
+  availability: Availability!
+  "公開の状態（未公開か変更あり）"
+  publication: Publication!
+  "更新の番号（画面が見ていた版。公開の入力にそのまま渡す。利用者には見せない）"
+  revision: BigInt!
+}
+
+"公開の候補の一覧"
+type PublishCandidates {
+  "候補のすべて（種類の順（MasterKind の並び）、同じ種類の中は名前の順）"
+  candidates: [PublishCandidate!]!
+}
+
+"公開の候補の一覧の結果"
+union PublishCandidatesResult = PublishCandidates | ForbiddenError
+
+extend type Query {
+  # ページに分けないのは、参照し合うマスタ（新しいカードと、それを使うデッキ等）を種類をまたいで一緒に選ぶため
+  "公開の候補の一覧（紐づいたオペレーターだけ）"
+  publishCandidates: PublishCandidatesResult!
+}
+
+"公開するマスタの 1 件"
+input PublishMasterInput {
+  "種類"
+  kind: MasterKind!
+  "公開用の ID"
+  id: UUID!
+  "画面が見ていた revision"
+  revision: BigInt!
+}
+
+"まとめて公開する入力"
+input PublishMastersInput {
+  "公開するマスタ（1 件以上。同じマスタは 2 回入れられない。並びは問わず、参照される側から先に公開する）"
+  masters: [PublishMasterInput!]!
+}
+
+"公開した"
+type MasterPublished {
+  "公開したマスタの revision（画面は一覧・詳細を読み直し、その revision を持つ）"
+  revision: BigInt!
+}
+
+"公開の条件を満たさず、断った（何も変わっていない）"
+type MasterPublishRefused {
+  "満たさない理由（1 件以上）"
+  problems: [PublishProblem!]!
+}
+
+"公開するマスタが無い（一覧を読んだ後に削除されたものを含む）"
+type MasterNotFoundError {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"1 件の公開の結果。RevisionConflictError は、一覧を読んだ後に変わっていた（何も変わっていない）"
+union PublishMasterOutcome = MasterPublished | MasterPublishRefused | RevisionConflictError | MasterNotFoundError
+
+"1 件の公開の結果と、その対象"
+type PublishMasterResult {
+  "種類"
+  kind: MasterKind!
+  "公開用の ID"
+  id: UUID!
+  "結果"
+  outcome: PublishMasterOutcome!
+}
+
+"まとめて公開する操作を終えた（1 件ずつ成功・失敗する。断ったものがあっても、ほかは公開する）"
+type PublishMastersSuccess {
+  "入力のすべての結果（公開した順）"
+  results: [PublishMasterResult!]!
+}
+
+"まとめて公開する操作の結果。入力の誤り（masters が空、masters.N.id の重複）のときは、どれも公開しない"
+union PublishMastersResult = PublishMastersSuccess | ValidationErrors | ForbiddenError
+
+extend type Mutation {
+  "マスタをまとめて公開する（紐づいたオペレーターだけ）"
+  publishMasters(
+    "公開するマスタ"
+    input: PublishMastersInput!
+  ): PublishMastersResult!
+}
+
+"公開できない理由の参照先"
+type MasterReference {
+  "種類"
+  kind: MasterKind!
+  "公開用の ID"
+  id: UUID!
+  "名前（削除したものは、最後の名前）"
+  name: String!
+}
+
+# 理由ごとの型に分ける理由は BoardPublishProblem と同じ
+"公開の条件を満たさない理由。理由は __typename で見分ける（ボードの理由は BoardPublishProblem）。使用不可のマスタは確かめないので、理由は無い"
+interface PublishProblem {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"スペルに効果が無い"
+type SpellEffectMissingProblem implements PublishProblem {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+}
+
+"デッキのカードの枚数の合計が、決まった枚数でない"
+type DeckTotalCardCountMismatchedProblem implements PublishProblem {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+  "今の合計"
+  totalCount: Int!
+  "決まった枚数"
+  requiredCount: Int!
+}
+
+"デッキに、同じカードが上限より多く入っている"
+type DeckCardDuplicatesExceededProblem implements PublishProblem {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+  "上限を超えているカード"
+  cards: [MasterReference!]!
+  "同じカードの枚数の上限"
+  maxCount: Int!
+}
+
+"1 件以上要る割り当てが 1 件も無い（NPC のアバターのデッキ・思考パターン、スターターセットのプリセットデッキ）"
+type AssignmentMissingProblem implements PublishProblem {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+  "割り当てが無い種類"
+  kind: MasterKind!
+}
+
+"参照先に、使用不可のものがある"
+type ReferencesUnavailableProblem implements PublishProblem {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+  "使用不可の参照先"
+  references: [MasterReference!]!
+}
+
+"参照先に、未公開のものがある（一緒に選んで公開すればよい。変更ありのものは、公開したことがあるので当たらない）"
+type ReferencesUnpublishedProblem implements PublishProblem {
+  "開発者向けの説明（画面にそのまま出す文言ではない）"
+  message: String!
+  "未公開の参照先"
+  references: [MasterReference!]!
+}

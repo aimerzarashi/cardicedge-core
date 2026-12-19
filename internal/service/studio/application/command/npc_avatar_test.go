@@ -9,12 +9,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb/rdbtest"
@@ -22,7 +19,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
-func TestNPCAvatarHandler_RegisterMakesADraftWithoutAssignmentsUnderTheName(t *testing.T) {
+func TestNPCAvatarHandler_RegisterMakesAnAvailableAvatarWithoutAssignmentsUnderTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
 	name := uniqueRulesName()
@@ -33,7 +30,7 @@ func TestNPCAvatarHandler_RegisterMakesADraftWithoutAssignmentsUnderTheName(t *t
 	npcAvatarID := a.resolve(t, ctx, registered.ID)
 	require.Empty(t, a.loadDecks(t, ctx, npcAvatarID).NPCDeckIDs)
 	require.Empty(t, a.loadMindsets(t, ctx, npcAvatarID).NPCMindsetIDs)
-	require.Equal(t, npcavatar.StatusDraft, a.loadStatus(t, ctx, npcAvatarID))
+	require.Equal(t, domain.PublishReference{Available: true}, a.loadReference(t, ctx, registered.ID))
 	nameState := a.loadName(t, ctx, npcAvatarID, name)
 	require.Equal(t, name, nameState.Current.String())
 	require.Equal(t, nameState.Position, registered.Revision)
@@ -133,8 +130,10 @@ func TestNPCAvatarHandler_SetDecksRejectsInvalidInput(t *testing.T) {
 	registered, err := a.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	published := a.publishedNPCDeck(t, ctx)
-	draft, err := a.npcDecks.Register(ctx, uniqueRulesName())
+	unavailable, err := a.npcDecks.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
+	_, unavailableErr := a.npcDecks.ChangeAvailability(ctx, unavailable.ID, unavailable.Revision, "unavailable")
+	require.NoError(t, unavailableErr)
 	deleted, err := a.npcDecks.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	require.NoError(t, a.npcDecks.Delete(ctx, deleted.ID, deleted.Revision))
@@ -143,11 +142,11 @@ func TestNPCAvatarHandler_SetDecksRejectsInvalidInput(t *testing.T) {
 		deckIDs []uuid.UUID
 		want    []input.Error
 	}{
-		"duplicated": {deckIDs: []uuid.UUID{published, published}, want: []input.Error{&input.Duplicated{Field: "deckIds.1"}}},
-		"unknown":    {deckIDs: []uuid.UUID{published, uuid.New()}, want: []input.Error{&input.NotFound{Field: "deckIds.1"}}},
-		"mindset":    {deckIDs: []uuid.UUID{mindset}, want: []input.Error{&input.NotFound{Field: "deckIds.0"}}},
-		"deleted":    {deckIDs: []uuid.UUID{published, deleted.ID}, want: []input.Error{&input.NotFound{Field: "deckIds.1"}}},
-		"draft":      {deckIDs: []uuid.UUID{draft.ID, published}, want: []input.Error{&input.Unavailable{Field: "deckIds.0"}}},
+		"duplicated":  {deckIDs: []uuid.UUID{published, published}, want: []input.Error{&input.Duplicated{Field: "deckIds.1"}}},
+		"unknown":     {deckIDs: []uuid.UUID{published, uuid.New()}, want: []input.Error{&input.NotFound{Field: "deckIds.1"}}},
+		"mindset":     {deckIDs: []uuid.UUID{mindset}, want: []input.Error{&input.NotFound{Field: "deckIds.0"}}},
+		"deleted":     {deckIDs: []uuid.UUID{published, deleted.ID}, want: []input.Error{&input.NotFound{Field: "deckIds.1"}}},
+		"unavailable": {deckIDs: []uuid.UUID{unavailable.ID, published}, want: []input.Error{&input.Unavailable{Field: "deckIds.0"}}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -166,15 +165,17 @@ func TestNPCAvatarHandler_SetMindsetsRejectsInvalidInput(t *testing.T) {
 	registered, err := a.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	published := a.publishedNPCMindset(t, ctx)
-	draft, err := a.npcMindsets.Register(ctx, uniqueRulesName())
+	unavailable, err := a.npcMindsets.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
+	_, unavailableErr := a.npcMindsets.ChangeAvailability(ctx, unavailable.ID, unavailable.Revision, "unavailable")
+	require.NoError(t, unavailableErr)
 	tests := map[string]struct {
 		mindsetIDs []uuid.UUID
 		want       []input.Error
 	}{
-		"duplicated": {mindsetIDs: []uuid.UUID{published, published}, want: []input.Error{&input.Duplicated{Field: "mindsetIds.1"}}},
-		"unknown":    {mindsetIDs: []uuid.UUID{uuid.New()}, want: []input.Error{&input.NotFound{Field: "mindsetIds.0"}}},
-		"draft":      {mindsetIDs: []uuid.UUID{published, draft.ID}, want: []input.Error{&input.Unavailable{Field: "mindsetIds.1"}}},
+		"duplicated":  {mindsetIDs: []uuid.UUID{published, published}, want: []input.Error{&input.Duplicated{Field: "mindsetIds.1"}}},
+		"unknown":     {mindsetIDs: []uuid.UUID{uuid.New()}, want: []input.Error{&input.NotFound{Field: "mindsetIds.0"}}},
+		"unavailable": {mindsetIDs: []uuid.UUID{published, unavailable.ID}, want: []input.Error{&input.Unavailable{Field: "mindsetIds.1"}}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -187,20 +188,19 @@ func TestNPCAvatarHandler_SetMindsetsRejectsInvalidInput(t *testing.T) {
 	}
 }
 
-// 割り当て済みのものは、その後に使用不可にしても外さずにほかを変えられる（確かめるのは新しく割り当てるものだけ）
-func TestNPCAvatarHandler_SetDecksKeepsARetiredDeckAlreadyAssigned(t *testing.T) {
+// 公開していないものも割り当てられる。割り当て済みのものは、その後に使用不可にしても外さずにほかを変えられる
+// （使用可かを確かめるのは、新しく割り当てるものだけ）
+func TestNPCAvatarHandler_SetDecksAcceptsUnpublishedAndKeepsAnUnavailableDeckAlreadyAssigned(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
 	registered, err := a.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	kept, err := a.npcDecks.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
-	keptPublished, err := a.npcDecks.Publish(ctx, kept.ID, kept.Revision)
-	require.NoError(t, err)
 	assigned, err := a.handler.SetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{kept.ID})
 	require.NoError(t, err)
-	_, err = a.npcDecks.Retire(ctx, kept.ID, keptPublished.Revision)
-	require.NoError(t, err)
+	_, unavailableErr := a.npcDecks.ChangeAvailability(ctx, kept.ID, kept.Revision, "unavailable")
+	require.NoError(t, unavailableErr)
 	added := a.publishedNPCDeck(t, ctx)
 
 	_, setErr := a.handler.SetDecks(ctx, assigned.ID, assigned.Revision, []uuid.UUID{kept.ID, added})
@@ -209,7 +209,8 @@ func TestNPCAvatarHandler_SetDecksKeepsARetiredDeckAlreadyAssigned(t *testing.T)
 	require.Equal(t, a.npcDeckIDs(t, ctx, kept.ID, added), a.loadDecks(t, ctx, a.resolve(t, ctx, registered.ID)).NPCDeckIDs)
 }
 
-// 使うデッキ・使う思考パターンと名前は別のタグなので、互いの書き込みで画面の revision を古くしない。公開はどれのタグも読まないので、最後でも通る
+// 使うデッキ・使う思考パターンと名前は別のタグなので、互いの書き込みで画面の revision を古くしない。公開は今の姿をまるごと出すので、
+// どれかが変わった後の古い revision では断る
 func TestNPCAvatarHandler_AssignmentsAndNameDoNotConflict(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
@@ -225,11 +226,11 @@ func TestNPCAvatarHandler_AssignmentsAndNameDoNotConflict(t *testing.T) {
 	require.NoError(t, decksErr)
 	require.NoError(t, mindsetsErr)
 	require.NoError(t, renameErr)
-	require.NoError(t, publishErr)
+	require.ErrorIs(t, publishErr, command.ErrRevisionConflict)
 }
 
 // 新しく割り当てるデッキが、読んでから保存するまでの間に使用不可になれば衝突し、読み直して使えないものとして断る
-func TestNPCAvatarHandler_SetDecksConflictsWithTheNewDeckRetiredBeforeSaving(t *testing.T) {
+func TestNPCAvatarHandler_SetDecksConflictsWithTheNewDeckMadeUnavailableBeforeSaving(t *testing.T) {
 	db, _ := rdbtest.NewDatabase(t)
 	ctx := operatorContext(t, rdb.WithDB(t.Context(), db))
 	a := newNPCAvatarTest(t, ctx)
@@ -238,17 +239,15 @@ func TestNPCAvatarHandler_SetDecksConflictsWithTheNewDeckRetiredBeforeSaving(t *
 	npcAvatarID := a.resolve(t, ctx, registered.ID)
 	deck, err := a.npcDecks.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
-	deckPublished, err := a.npcDecks.Publish(ctx, deck.ID, deck.Revision)
-	require.NoError(t, err)
 	deckIDs := a.npcDeckIDs(t, ctx, deck.ID)
 	cmd := npcavatar.SetDecksCommand{NPCAvatarID: npcAvatarID, NPCDeckIDs: deckIDs}
 
-	retireFirst := retireBeforeDecidingNPCAvatar{SetDecksCommand: cmd, retire: func() {
-		_, retireErr := a.npcDecks.Retire(ctx, deck.ID, deckPublished.Revision)
-		require.NoError(t, retireErr)
+	interrupted := interruptedSetNPCAvatarDecks{SetDecksCommand: cmd, interrupt: func() {
+		_, unavailableErr := a.npcDecks.ChangeAvailability(ctx, deck.ID, deck.Revision, "unavailable")
+		require.NoError(t, unavailableErr)
 	}}
 
-	_, saveErr := domain.ExecuteOnce(ctx, a.store, retireFirst, time.Now())
+	_, saveErr := domain.ExecuteOnce(ctx, a.store, interrupted, time.Now())
 	_, retried := a.handler.SetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{deck.ID})
 
 	require.ErrorIs(t, saveErr, domain.ErrConflict)
@@ -258,53 +257,85 @@ func TestNPCAvatarHandler_SetDecksConflictsWithTheNewDeckRetiredBeforeSaving(t *
 	require.Equal(t, []input.Error{&input.Unavailable{Field: "deckIds.0"}}, []input.Error(invalid))
 }
 
-// 割り当ては状態によらず変えられ、状態は公開中のまま（core#226 の決定 D）
+// 割り当ては公開した後も変えられる（core#226 の決定 D）
 func TestNPCAvatarHandler_SetDecksChangesThePublishedAvatar(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
-	registered, err := a.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	published, err := a.handler.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
+	published := a.published(t, ctx)
 	deck := a.publishedNPCDeck(t, ctx)
 
 	changed, err := a.handler.SetDecks(ctx, published.ID, published.Revision, []uuid.UUID{deck})
 
 	require.NoError(t, err)
 	require.Greater(t, changed.Revision, published.Revision)
-	npcAvatarID := a.resolve(t, ctx, registered.ID)
-	require.Equal(t, a.npcDeckIDs(t, ctx, deck), a.loadDecks(t, ctx, npcAvatarID).NPCDeckIDs)
-	require.Equal(t, npcavatar.StatusPublished, a.loadStatus(t, ctx, npcAvatarID))
+	require.Equal(t, a.npcDeckIDs(t, ctx, deck), a.loadDecks(t, ctx, a.resolve(t, ctx, published.ID)).NPCDeckIDs)
+	require.Equal(t, domain.PublishReference{Available: true, Published: true}, a.loadReference(t, ctx, published.ID))
 }
 
-// 公開に満たす条件は無く、割り当てが無くても公開できる（core#226 の決定 H）
-func TestNPCAvatarHandler_PublishAndRetireMoveTheStatusWithoutAssignments(t *testing.T) {
+// 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
+func TestNPCAvatarHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailability(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
-	registered, err := a.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	published, err := a.handler.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
+	published := a.published(t, ctx)
 
 	again, err := a.handler.Publish(ctx, published.ID, published.Revision)
 	require.NoError(t, err)
-	retired, err := a.handler.Retire(ctx, published.ID, again.Revision)
+	unavailable, err := a.handler.ChangeAvailability(ctx, published.ID, again.Revision, "unavailable")
+	require.NoError(t, err)
+	same, err := a.handler.ChangeAvailability(ctx, published.ID, unavailable.Revision, "unavailable")
 	require.NoError(t, err)
 
-	require.Equal(t, published, again)
-	require.Greater(t, retired.Revision, published.Revision)
-	require.Equal(t, npcavatar.StatusRetired, a.loadStatus(t, ctx, a.resolve(t, ctx, registered.ID)))
+	require.Greater(t, again.Revision, published.Revision)
+	require.Greater(t, unavailable.Revision, again.Revision)
+	require.Equal(t, unavailable, same)
+	require.Equal(t, domain.PublishReference{Published: true}, a.loadReference(t, ctx, published.ID))
 }
 
-func TestNPCAvatarHandler_RetireRejectsDraft(t *testing.T) {
+// 満たしていない条件は、相手の名前と公開 ID を添えて、すべてまとめて返す
+func TestNPCAvatarHandler_PublishReturnsEveryUnmetCondition(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
+	deckName, mindsetName := uniqueRulesName(), uniqueRulesName()
+	deck, err := a.npcDecks.Register(ctx, deckName)
+	require.NoError(t, err)
+	mindset, err := a.npcMindsets.Register(ctx, mindsetName)
+	require.NoError(t, err)
+	empty, err := a.handler.Register(ctx, uniqueRulesName())
+	require.NoError(t, err)
 	registered, err := a.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
+	_, decksErr := a.handler.SetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{deck.ID})
+	require.NoError(t, decksErr)
+	assigned, err := a.handler.SetMindsets(ctx, registered.ID, registered.Revision, []uuid.UUID{mindset.ID})
+	require.NoError(t, err)
+	_, unavailableErr := a.npcDecks.ChangeAvailability(ctx, deck.ID, deck.Revision, "unavailable")
+	require.NoError(t, unavailableErr)
 
-	_, retireErr := a.handler.Retire(ctx, registered.ID, registered.Revision)
+	_, emptyErr := a.handler.Publish(ctx, empty.ID, empty.Revision)
+	_, publishErr := a.handler.Publish(ctx, registered.ID, assigned.Revision)
 
-	require.ErrorIs(t, retireErr, command.ErrInvalidNPCAvatarStatusTransition)
+	requireNotPublishable(t, emptyErr,
+		command.AssignmentMissing{Kind: command.MasterKindNPCDeck},
+		command.AssignmentMissing{Kind: command.MasterKindNPCMindset},
+	)
+	deckReferences := []command.MasterReference{{Kind: command.MasterKindNPCDeck, ID: deck.ID, Name: deckName}}
+	mindsetReferences := []command.MasterReference{{Kind: command.MasterKindNPCMindset, ID: mindset.ID, Name: mindsetName}}
+	var refused *command.NotPublishableError
+	require.ErrorAs(t, publishErr, &refused)
+	require.ElementsMatch(t, []command.PublishProblem{
+		command.ReferencesUnavailable{References: deckReferences},
+		command.ReferencesUnpublished{References: deckReferences},
+		command.ReferencesUnpublished{References: mindsetReferences},
+	}, refused.Problems)
+}
+
+func TestNPCAvatarHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
+	ctx := operatorContext(t, rdbtest.Tx(t))
+	a := newNPCAvatarTest(t, ctx)
+
+	_, err := a.handler.ChangeAvailability(ctx, uuid.New(), 0, "retired")
+
+	require.Equal(t, input.Errors{&input.InvalidFormat{Field: "availability"}}, err)
 }
 
 // 削除すると以後の操作は見つからないになり、名前はほかの NPC のアバターが使える
@@ -332,36 +363,36 @@ func TestNPCAvatarHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testin
 }
 
 // 削除は使うデッキ・使う思考パターン・状態・名簿のすべての境界で比べる（どれかを変えた後に古い revision で消さない）
-func TestNPCAvatarHandler_DeleteRejectsStaleRevisionAndNotDraft(t *testing.T) {
+func TestNPCAvatarHandler_DeleteRejectsStaleRevisionAndPublished(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
 	registered, err := a.handler.Register(ctx, uniqueRulesName())
 	require.NoError(t, err)
 	_, err = a.handler.SetMindsets(ctx, registered.ID, registered.Revision, []uuid.UUID{a.publishedNPCMindset(t, ctx)})
 	require.NoError(t, err)
-	other, err := a.handler.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	published, err := a.handler.Publish(ctx, other.ID, other.Revision)
-	require.NoError(t, err)
+	published := a.published(t, ctx)
 
 	staleErr := a.handler.Delete(ctx, registered.ID, registered.Revision)
-	notDraftErr := a.handler.Delete(ctx, published.ID, published.Revision)
+	publishedErr := a.handler.Delete(ctx, published.ID, published.Revision)
 
 	require.ErrorIs(t, staleErr, command.ErrRevisionConflict)
-	require.ErrorIs(t, notDraftErr, command.ErrNPCAvatarNotDraft)
+	require.ErrorIs(t, publishedErr, command.ErrNPCAvatarAlreadyPublished)
 }
 
 func TestNPCAvatarHandler_RejectsUnknownNPCAvatar(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	a := newNPCAvatarTest(t, ctx)
 
-	_, err := a.handler.Retire(ctx, uuid.New(), 0)
+	_, err := a.handler.ChangeAvailability(ctx, uuid.New(), 0, "unavailable")
 
 	require.ErrorIs(t, err, command.ErrNPCAvatarNotFound)
 }
 
 // NPC のアバターのコマンドのテストの道具。割り当てる NPC のデッキ・思考パターンも、それぞれのコマンドで作る
 type npcAvatarTest struct {
+	decks deckTest
+	// 公開できるデッキに入れる、公開したカード
+	cards       []uuid.UUID
 	store       domain.EventStore
 	identifier  domain.Identifier[npcavatar.ID]
 	deckIDs     domain.Identifier[npcdeck.ID]
@@ -374,31 +405,27 @@ type npcAvatarTest struct {
 func newNPCAvatarTest(t *testing.T, ctx context.Context) npcAvatarTest {
 	t.Helper()
 	registry := loadRegistry(t, ctx)
-	store, err := eventstore.New(registry, npcavatar.Types(), npcdeck.Types(), npcmindset.Types())
-	require.NoError(t, err)
+	store := newMasterStore(t, registry)
+	decks := newDeckTest(t, ctx)
 	npcAvatarIdentifier := identifier.New(registry, npcavatar.NewID)
 	npcDeckIdentifier := identifier.New(registry, npcdeck.NewID)
 	npcMindsetIdentifier := identifier.New(registry, npcmindset.NewID)
-	getRules := func(context.Context) (gamerule.MatchSpec, error) { return gamerule.DefaultMatchSpec(), nil }
 	return npcAvatarTest{
+		decks:       decks,
+		cards:       decks.publishedCards(t, ctx, 2),
 		store:       store,
 		identifier:  npcAvatarIdentifier,
 		deckIDs:     npcDeckIdentifier,
 		mindsetIDs:  npcMindsetIdentifier,
 		handler:     command.NewNPCAvatarHandler(store, npcAvatarIdentifier, npcDeckIdentifier, npcMindsetIdentifier, time.Now),
-		npcDecks:    command.NewNPCDeckHandler(store, npcDeckIdentifier, identifier.New(registry, card.NewID), getRules, time.Now),
+		npcDecks:    decks.npcDecks,
 		npcMindsets: command.NewNPCMindsetHandler(store, npcMindsetIdentifier, time.Now),
 	}
 }
 
-// 公開中の NPC のデッキ（中身は空。公開に条件は無い）を作り、公開 ID を返す
 func (a npcAvatarTest) publishedNPCDeck(t *testing.T, ctx context.Context) uuid.UUID {
 	t.Helper()
-	registered, err := a.npcDecks.Register(ctx, uniqueRulesName())
-	require.NoError(t, err)
-	_, err = a.npcDecks.Publish(ctx, registered.ID, registered.Revision)
-	require.NoError(t, err)
-	return registered.ID
+	return a.decks.publishedNPCDeck(t, ctx, a.cards[0], a.cards[1]).ID
 }
 
 func (a npcAvatarTest) publishedNPCMindset(t *testing.T, ctx context.Context) uuid.UUID {
@@ -439,14 +466,14 @@ func (a npcAvatarTest) npcMindsetIDs(t *testing.T, ctx context.Context, publicID
 	return ids
 }
 
-// 読んだ後・判断の前にデッキを使用不可にするデッキの割り当て（読んでから保存するまでの間の変更を作る）
-type retireBeforeDecidingNPCAvatar struct {
+// 読んだ後・判断の前に割り込まれるデッキの割り当て（読んでから保存するまでの間の変更を作る）
+type interruptedSetNPCAvatarDecks struct {
 	npcavatar.SetDecksCommand
-	retire func()
+	interrupt func()
 }
 
-func (c retireBeforeDecidingNPCAvatar) Decide(state npcavatar.SetDecksState, now time.Time) ([]domain.Event, error) {
-	c.retire()
+func (c interruptedSetNPCAvatarDecks) Decide(state npcavatar.SetDecksState, now time.Time) ([]domain.Event, error) {
+	c.interrupt()
 	return c.SetDecksCommand.Decide(state, now)
 }
 
@@ -472,12 +499,24 @@ func (a npcAvatarTest) loadMindsets(t *testing.T, ctx context.Context, npcAvatar
 	return state
 }
 
-func (a npcAvatarTest) loadStatus(t *testing.T, ctx context.Context, npcAvatarID npcavatar.ID) npcavatar.Status {
+func (a npcAvatarTest) loadReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
 	t.Helper()
-	state, _ := loadNPCAvatarState(t, ctx, a.store, npcavatar.PublishCommand{NPCAvatarID: npcAvatarID})
-	registered, ok := state.Lifecycle.(npcavatar.Registered)
-	require.True(t, ok)
-	return registered.Status
+	npcAvatarID := a.resolve(t, ctx, publicID)
+	return loadPublishReference(t, ctx, a.store, npcAvatarID, npcavatar.PublishReferenceTags, npcavatar.EvolvePublishReference)
+}
+
+// 公開したデッキと思考パターンを 1 つずつ割り当てて公開したアバター
+func (a npcAvatarTest) published(t *testing.T, ctx context.Context) command.ChangedNPCAvatar {
+	t.Helper()
+	registered, err := a.handler.Register(ctx, uniqueRulesName())
+	require.NoError(t, err)
+	_, decksErr := a.handler.SetDecks(ctx, registered.ID, registered.Revision, []uuid.UUID{a.publishedNPCDeck(t, ctx)})
+	require.NoError(t, decksErr)
+	assigned, err := a.handler.SetMindsets(ctx, registered.ID, registered.Revision, []uuid.UUID{a.publishedNPCMindset(t, ctx)})
+	require.NoError(t, err)
+	published, err := a.handler.Publish(ctx, registered.ID, assigned.Revision)
+	require.NoError(t, err)
+	return published
 }
 
 type loadedNPCAvatarName struct {

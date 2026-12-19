@@ -57,17 +57,6 @@ func TestDecideRegister_RejectsWhenAlreadyRegistered(t *testing.T) {
 	require.ErrorIs(t, spell, card.ErrInvalidCardState)
 }
 
-// 変わらない操作は、イベントを作らない（版を進めず、画面の revision を古くしないため）
-func TestDecideStatus_EmitsNothingWhenStatusIsUnchanged(t *testing.T) {
-	f := newFixture(t)
-
-	published := f.publish(t, f.published(t)...)
-	retired := f.retire(t, f.retired(t)...)
-
-	require.Empty(t, published)
-	require.Empty(t, retired)
-}
-
 func TestDecideChange_CostAndRarityOfEveryKind(t *testing.T) {
 	f := newFixture(t)
 	costCommand := card.ChangeCostCommand{CardID: f.id, Cost: cardtest.Cost(t, 30), ChangedByOperatorID: f.operatorID}
@@ -109,8 +98,8 @@ func TestDecideChange_CreatureSpec(t *testing.T) {
 	history = then(history, decide(t, effectsCommand, history...))
 
 	require.Equal(t, cardtest.CreatureElements(t, "fire", "water"), evolve(t, elementsCommand, history...).Elements)
-	draft := card.Registered{Status: card.StatusDraft}
-	require.Equal(t, card.ChangeCreatureStatsState{Lifecycle: draft, Creature: true, Attack: cardtest.Attack(t, 0), HitPoints: cardtest.HitPoints(t, 60)}, evolve(t, statsCommand, history...))
+	registered := card.Registered{}
+	require.Equal(t, card.ChangeCreatureStatsState{Lifecycle: registered, Creature: true, Attack: cardtest.Attack(t, 0), HitPoints: cardtest.HitPoints(t, 60)}, evolve(t, statsCommand, history...))
 	restrictions := evolve(t, restrictionsCommand, history...)
 	require.Equal(t, cardtest.ItemRestrictions(t, "scroll"), restrictions.ItemRestrictions)
 	require.Equal(t, cardtest.PlacementRestrictions(t, "water"), restrictions.PlacementRestrictions)
@@ -187,8 +176,8 @@ func TestDecideChange_ItemSpec(t *testing.T) {
 	history = then(history, decide(t, categoryCommand, history...))
 	history = then(history, decide(t, effectsCommand, history...))
 
-	draft := card.Registered{Status: card.StatusDraft}
-	require.Equal(t, card.ChangeItemEffectsState{Lifecycle: draft, Item: true, Category: card.ItemCategoryArmor, Effects: effects}, evolve(t, effectsCommand, history...))
+	registered := card.Registered{}
+	require.Equal(t, card.ChangeItemEffectsState{Lifecycle: registered, Item: true, Category: card.ItemCategoryArmor, Effects: effects}, evolve(t, effectsCommand, history...))
 }
 
 // 分類で持てない効果に変える・今の効果を持てない分類に変えるのは、どちらも止める

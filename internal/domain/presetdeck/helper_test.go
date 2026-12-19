@@ -26,6 +26,7 @@ var (
 type fixture struct {
 	id         presetdeck.ID
 	operatorID operator.ID
+	gameRuleID gamerule.ID
 	// 合計 5 枚・同じカードは 3 枚まで（既定の 40 枚より小さくして確かめる）
 	matchSpec gamerule.MatchSpec
 }
@@ -40,7 +41,9 @@ func newFixture(t *testing.T) fixture {
 	require.NoError(t, err)
 	matchSpec := gamerule.DefaultMatchSpec()
 	matchSpec.TotalCardCount, matchSpec.MaxCardDuplicates = total, duplicates
-	return fixture{id: presetdecktest.ID(t, 20), operatorID: operatorID, matchSpec: matchSpec}
+	gameRuleID, err := gamerule.NewID(30)
+	require.NoError(t, err)
+	return fixture{id: presetdecktest.ID(t, 20), operatorID: operatorID, gameRuleID: gameRuleID, matchSpec: matchSpec}
 }
 
 // 同じオペレーター・ルールで操作する、ほかの ID のプリセットデッキ
@@ -127,10 +130,22 @@ func (f fixture) draft(t *testing.T) []domain.Event {
 	return f.register(t, "火のデッキ")
 }
 
+// 使用可で公開できる記録（公開済みのカードをちょうど 5 枚）
+func (f fixture) publishable(t *testing.T) []domain.Event {
+	t.Helper()
+	history := then(f.draft(t), f.gameRule())
+	history = then(history, publishedCards(t, 1, 2))
+	return then(history, f.setCounts(t, f.setCountsCommand(t, map[int64]int{1: 3, 2: 2}), history...))
+}
+
+func (f fixture) gameRule() []domain.Event {
+	return []domain.Event{&gamerule.RegisteredEvent{GameRuleID: f.gameRuleID, MatchSpec: f.matchSpec}}
+}
+
 func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
-	history := f.draft(t)
-	return then(history, f.publish(t, history...))
+	history := f.publishable(t)
+	return then(history, decide(t, f.publishCommand(t, 1, 2), history...))
 }
 
 // 削除した後の記録
@@ -140,22 +155,27 @@ func (f fixture) deleted(t *testing.T) []domain.Event {
 	return then(history, f.delete(t, history...))
 }
 
-func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
+// cardIDs は、呼ぶ側が先に読んだ、入っているカード
+func (f fixture) publishCommand(t *testing.T, cardIDs ...int64) presetdeck.PublishCommand {
 	t.Helper()
-	return decide(t, f.publishCommand(), history...)
+	var ids []card.ID
+	for _, cardID := range cardIDs {
+		ids = append(ids, cardtest.ID(t, cardID))
+	}
+	return presetdeck.PublishCommand{
+		PresetDeckID: f.id, CardIDs: ids, GameRuleID: f.gameRuleID, PublishedByOperatorID: f.operatorID,
+	}
 }
 
-func (f fixture) publishCommand() presetdeck.PublishCommand {
-	return presetdeck.PublishCommand{PresetDeckID: f.id, PublishedByOperatorID: f.operatorID}
-}
-
-func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
+func (f fixture) changeAvailability(t *testing.T, availability domain.Availability, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, f.retireCommand(), history...)
+	return decide(t, f.changeAvailabilityCommand(availability), history...)
 }
 
-func (f fixture) retireCommand() presetdeck.RetireCommand {
-	return presetdeck.RetireCommand{PresetDeckID: f.id, RetiredByOperatorID: f.operatorID}
+func (f fixture) changeAvailabilityCommand(availability domain.Availability) presetdeck.ChangeAvailabilityCommand {
+	return presetdeck.ChangeAvailabilityCommand{
+		PresetDeckID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID,
+	}
 }
 
 func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
@@ -175,15 +195,6 @@ func (f fixture) rename(t *testing.T, name string, history ...domain.Event) []do
 func (f fixture) renameCommand(t *testing.T, name string) presetdeck.RenameCommand {
 	t.Helper()
 	return presetdeck.RenameCommand{PresetDeckID: f.id, Name: presetdecktest.Name(t, name), ChangedByOperatorID: f.operatorID}
-}
-
-func (f fixture) status(t *testing.T, history ...domain.Event) presetdeck.Status {
-	t.Helper()
-	lifecycle, err := presetdeck.EvolveLifecycle(f.id, recordedEvents(history...))
-	require.NoError(t, err)
-	registered, ok := lifecycle.(presetdeck.Registered)
-	require.True(t, ok)
-	return registered.Status
 }
 
 // cards はカードの ID → 枚数
@@ -210,7 +221,7 @@ func (f fixture) cards(t *testing.T, history ...domain.Event) map[card.ID]card.D
 	return evolve(t, f.setCountsCommand(t, nil), history...).Cards
 }
 
-// カードの記録（ライフサイクルのタグに書く登録と公開・使用不可）。プリセットデッキの判断はライフサイクルの状態だけを読む
+// カードの記録（登録・公開・使用可否）。プリセットデッキの判断はカードの中身を読まないので、ID だけを入れる
 func registeredCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
@@ -224,16 +235,29 @@ func publishedCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	events := registeredCards(t, values...)
 	for _, value := range values {
-		events = append(events, &card.PublishedEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.CreaturePublishedEvent{CardID: cardtest.ID(t, value)})
 	}
 	return events
 }
 
-func retiredCards(t *testing.T, values ...int64) []domain.Event {
+func unavailableCards(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &card.RetiredEvent{CardID: cardtest.ID(t, value)})
+		events = append(events, &card.AvailabilityChangedEvent{
+			CardID: cardtest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+		})
+	}
+	return events
+}
+
+func availableCards(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &card.AvailabilityChangedEvent{
+			CardID: cardtest.ID(t, value), Availability: domain.AvailabilityAvailable,
+		})
 	}
 	return events
 }

@@ -113,9 +113,18 @@ func (f fixture) draft(t *testing.T) []domain.Event {
 	return f.register(t, "ゴリガン")
 }
 
+// 使用可で公開できる記録（公開済みのデッキ 1・2 と思考パターン 1 を割り当てた。最後のイベントは思考パターンの割り当て）
+func (f fixture) publishable(t *testing.T) []domain.Event {
+	t.Helper()
+	history := then(f.draft(t), publishedDecks(t, 1, 2))
+	history = then(history, publishedMindsets(t, 1))
+	history = then(history, f.setDecks(t, f.setDecksCommand(t, 1, 2), history...))
+	return then(history, f.setMindsets(t, f.setMindsetsCommand(t, 1), history...))
+}
+
 func (f fixture) published(t *testing.T) []domain.Event {
 	t.Helper()
-	history := f.draft(t)
+	history := f.publishable(t)
 	return then(history, f.publish(t, history...))
 }
 
@@ -126,22 +135,32 @@ func (f fixture) deleted(t *testing.T) []domain.Event {
 	return then(history, f.delete(t, history...))
 }
 
+// publishable の割り当てを、呼ぶ側が先に読んだものとして渡す
 func (f fixture) publish(t *testing.T, history ...domain.Event) []domain.Event {
 	t.Helper()
-	return decide(t, f.publishCommand(), history...)
+	return decide(t, f.publishCommand(t, []int64{1, 2}, []int64{1}), history...)
 }
 
-func (f fixture) publishCommand() npcavatar.PublishCommand {
-	return npcavatar.PublishCommand{NPCAvatarID: f.id, PublishedByOperatorID: f.operatorID}
-}
-
-func (f fixture) retire(t *testing.T, history ...domain.Event) []domain.Event {
+// deckValues・mindsetValues は、呼ぶ側が先に読んだ、割り当てているデッキ・思考パターン
+func (f fixture) publishCommand(t *testing.T, deckValues, mindsetValues []int64) npcavatar.PublishCommand {
 	t.Helper()
-	return decide(t, f.retireCommand(), history...)
+	return npcavatar.PublishCommand{
+		NPCAvatarID:           f.id,
+		NPCDeckIDs:            deckIDs(t, deckValues...),
+		NPCMindsetIDs:         mindsetIDs(t, mindsetValues...),
+		PublishedByOperatorID: f.operatorID,
+	}
 }
 
-func (f fixture) retireCommand() npcavatar.RetireCommand {
-	return npcavatar.RetireCommand{NPCAvatarID: f.id, RetiredByOperatorID: f.operatorID}
+func (f fixture) changeAvailability(t *testing.T, availability domain.Availability, history ...domain.Event) []domain.Event {
+	t.Helper()
+	return decide(t, f.changeAvailabilityCommand(availability), history...)
+}
+
+func (f fixture) changeAvailabilityCommand(availability domain.Availability) npcavatar.ChangeAvailabilityCommand {
+	return npcavatar.ChangeAvailabilityCommand{
+		NPCAvatarID: f.id, Availability: availability, ChangedByOperatorID: f.operatorID,
+	}
 }
 
 func (f fixture) delete(t *testing.T, history ...domain.Event) []domain.Event {
@@ -165,13 +184,11 @@ func (f fixture) renameCommand(t *testing.T, name string) npcavatar.RenameComman
 	}
 }
 
-func (f fixture) status(t *testing.T, history ...domain.Event) npcavatar.Status {
+func (f fixture) availability(t *testing.T, history ...domain.Event) domain.Availability {
 	t.Helper()
-	lifecycle, err := npcavatar.EvolveLifecycle(f.id, recordedEvents(history...))
+	availability, err := npcavatar.EvolveAvailability(f.id, recordedEvents(history...))
 	require.NoError(t, err)
-	registered, ok := lifecycle.(npcavatar.Registered)
-	require.True(t, ok)
-	return registered.Status
+	return availability
 }
 
 func (f fixture) setDecksCommand(t *testing.T, values ...int64) npcavatar.SetDecksCommand {
@@ -226,7 +243,7 @@ func mindsetIDs(t *testing.T, values ...int64) []npcmindset.ID {
 	return ids
 }
 
-// NPC のデッキの記録（ライフサイクルのタグに書く登録と公開・使用不可・削除）。NPC のアバターの判断はライフサイクルの状態だけを読む
+// NPC のデッキの記録（登録・公開・使用可否・削除）。NPC のアバターの判断はライフサイクルと使用可否と公開のタグを読む
 func registeredDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
@@ -245,11 +262,24 @@ func publishedDecks(t *testing.T, values ...int64) []domain.Event {
 	return events
 }
 
-func retiredDecks(t *testing.T, values ...int64) []domain.Event {
+func unavailableDecks(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &npcdeck.RetiredEvent{NPCDeckID: npcdecktest.ID(t, value)})
+		events = append(events, &npcdeck.AvailabilityChangedEvent{
+			NPCDeckID: npcdecktest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+		})
+	}
+	return events
+}
+
+func availableDecks(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcdeck.AvailabilityChangedEvent{
+			NPCDeckID: npcdecktest.ID(t, value), Availability: domain.AvailabilityAvailable,
+		})
 	}
 	return events
 }
@@ -281,11 +311,24 @@ func publishedMindsets(t *testing.T, values ...int64) []domain.Event {
 	return events
 }
 
-func retiredMindsets(t *testing.T, values ...int64) []domain.Event {
+func unavailableMindsets(t *testing.T, values ...int64) []domain.Event {
 	t.Helper()
 	var events []domain.Event
 	for _, value := range values {
-		events = append(events, &npcmindset.RetiredEvent{NPCMindsetID: npcmindsettest.ID(t, value)})
+		events = append(events, &npcmindset.AvailabilityChangedEvent{
+			NPCMindsetID: npcmindsettest.ID(t, value), Availability: domain.AvailabilityUnavailable,
+		})
+	}
+	return events
+}
+
+func availableMindsets(t *testing.T, values ...int64) []domain.Event {
+	t.Helper()
+	var events []domain.Event
+	for _, value := range values {
+		events = append(events, &npcmindset.AvailabilityChangedEvent{
+			NPCMindsetID: npcmindsettest.ID(t, value), Availability: domain.AvailabilityAvailable,
+		})
 	}
 	return events
 }

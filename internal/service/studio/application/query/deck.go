@@ -15,16 +15,17 @@ import (
 )
 
 // 公開 ID に当たるプリセットデッキが read model に無い（無い・削除した・まだ投影されていない）
-var ErrPresetDeckNotFound = errors.New("query: grant deck not found")
+var ErrPresetDeckNotFound = errors.New("query: preset deck not found")
 
 // 公開 ID に当たる NPC のデッキが read model に無い（ErrPresetDeckNotFound と同じ）
 var ErrNPCDeckNotFound = errors.New("query: npc deck not found")
 
 // プリセットデッキと NPC のデッキで共通。presentation 層に read model の作りを見せず、表示に要る値だけを返す
 type Deck struct {
-	ID     uuid.UUID
-	Name   string
-	Status readmodel.DeckStatus
+	ID           uuid.UUID
+	Name         string
+	Availability readmodel.Availability
+	Publication  readmodel.Publication
 	// 公開 ID の順。カード名・種類は持たない（presentation 層が CardHandler.Get で引く）
 	Cards      []DeckCard
 	TotalCount int
@@ -42,10 +43,11 @@ type DeckCard struct {
 	Count  int
 }
 
-// Statuses が nil なら絞り込まない。空のリストは入力の誤り（CardFilter と同じ）
+// Availabilities・Publications が nil なら絞り込まない。空のリストは入力の誤り（CardFilter と同じ）
 type DeckFilter struct {
-	NameContains *string
-	Statuses     []readmodel.DeckStatus
+	NameContains   *string
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
 }
 
 // 並び順（正規化した名前 → 公開 ID）の位置。項目名を 1 文字にする理由は CardListCursor と同じ
@@ -63,10 +65,11 @@ func (c DeckListCursor) Validate() error {
 
 // 読み出しの関数に渡す条件。値は application 層で確かめ・正規化した後のもの
 type ListDecksCondition struct {
-	NameContains string
-	Statuses     []readmodel.DeckStatus
-	After        *DeckListCursor
-	Limit        int
+	NameContains   string
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
+	After          *DeckListCursor
+	Limit          int
 }
 
 type DeckListRow struct {
@@ -135,13 +138,17 @@ func listDecks(
 	if nameErr != nil {
 		invalid = append(invalid, nameErr)
 	}
-	if filter.Statuses != nil && len(filter.Statuses) == 0 {
-		invalid = append(invalid, &input.Required{Field: "filter.statuses"})
+	if filter.Availabilities != nil && len(filter.Availabilities) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.availabilities"})
+	}
+	if filter.Publications != nil && len(filter.Publications) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.publications"})
 	}
 	if len(invalid) > 0 {
 		return pagination.Connection[Deck]{}, invalid
 	}
-	rows, err := list(ctx, ListDecksCondition{NameContains: nameContains, Statuses: filter.Statuses, After: page.After, Limit: page.FetchLimit()})
+	rows, err := list(ctx, ListDecksCondition{NameContains: nameContains, Availabilities: filter.Availabilities, Publications: filter.Publications,
+		After: page.After, Limit: page.FetchLimit()})
 	if err != nil {
 		return pagination.Connection[Deck]{}, err
 	}

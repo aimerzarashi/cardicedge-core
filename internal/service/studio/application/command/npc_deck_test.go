@@ -16,7 +16,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/input"
 )
 
-func TestNPCDeckHandler_RegisterMakesAnEmptyDraftUnderTheName(t *testing.T) {
+func TestNPCDeckHandler_RegisterMakesAnEmptyAvailableDeckUnderTheName(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	name := uniqueCardName()
@@ -24,7 +24,7 @@ func TestNPCDeckHandler_RegisterMakesAnEmptyDraftUnderTheName(t *testing.T) {
 	registered, err := d.npcDecks.Register(ctx, " "+name+" ")
 
 	require.NoError(t, err)
-	require.Equal(t, npcdeck.StatusDraft, d.loadNPCDeckStatus(t, ctx, registered.ID))
+	require.Equal(t, domain.PublishReference{Available: true}, d.loadNPCDeckReference(t, ctx, registered.ID))
 	require.Empty(t, d.loadNPCDeckCards(t, ctx, registered.ID).Cards)
 	nameState, namePosition := d.loadNPCDeckName(t, ctx, registered.ID, name)
 	require.Equal(t, name, nameState.Current.String())
@@ -149,37 +149,35 @@ func TestNPCDeckHandler_SetCardCountsRejectsInvalidInput(t *testing.T) {
 	}
 }
 
-// 新しく入れるカードは公開中だけ（準備中・使用不可は入力の誤り）。今入っているカードは、使用不可になっても残せ、枚数も変えられる
-// （2026-12-14 オーナー。core#228）
-func TestNPCDeckHandler_SetCardCountsAcceptsOnlyPublishedNewCards(t *testing.T) {
+// 新しく入れるカードは使用可だけ（公開していなくてもよい）。今入っているカードは、使用不可になっても残せ、枚数も変えられる
+// （2026-12-19 オーナー。core#231）
+func TestNPCDeckHandler_SetCardCountsAcceptsOnlyAvailableNewCards(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	cards := d.publishedCards(t, ctx, 2)
-	kept, retiredCard := cards[0], cards[1]
-	draftCard, err := d.cards.RegisterCreature(ctx, uniqueCardName())
+	kept, unavailableCard := cards[0], cards[1]
+	unpublishedCard, err := d.cards.RegisterCreature(ctx, uniqueCardName())
 	require.NoError(t, err)
 	registered, err := d.npcDecks.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
 	counted, err := d.npcDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: kept, Count: 1}})
 	require.NoError(t, err)
-	for _, publicID := range []uuid.UUID{kept, retiredCard} {
-		_, retireErr := d.cards.Retire(ctx, publicID, d.cardPosition(t, ctx, publicID))
-		require.NoError(t, retireErr)
-	}
+	d.makeCardUnavailable(t, ctx, kept)
+	d.makeCardUnavailable(t, ctx, unavailableCard)
 
-	_, rejected := d.npcDecks.SetCardCounts(ctx, registered.ID, counted.Revision, []command.CardCountInput{{CardID: kept, Count: 2}, {CardID: retiredCard, Count: 1}, {CardID: draftCard.ID, Count: 1}})
-	_, keptErr := d.npcDecks.SetCardCounts(ctx, registered.ID, counted.Revision, []command.CardCountInput{{CardID: kept, Count: 2}})
+	_, rejected := d.npcDecks.SetCardCounts(ctx, registered.ID, counted.Revision, []command.CardCountInput{{CardID: kept, Count: 2}, {CardID: unavailableCard, Count: 1}})
+	_, acceptedErr := d.npcDecks.SetCardCounts(ctx, registered.ID, counted.Revision, []command.CardCountInput{{CardID: kept, Count: 2}, {CardID: unpublishedCard.ID, Count: 1}})
 
 	invalid, ok := input.AsErrors(rejected)
 	require.True(t, ok)
-	require.ElementsMatch(t, []input.Error{&input.Unavailable{Field: "cards.1.cardId"}, &input.Unavailable{Field: "cards.2.cardId"}}, []input.Error(invalid))
-	require.NoError(t, keptErr)
-	require.Equal(t, 2, d.loadNPCDeckCards(t, ctx, registered.ID).TotalCount())
+	require.Equal(t, []input.Error{&input.Unavailable{Field: "cards.1.cardId"}}, []input.Error(invalid))
+	require.NoError(t, acceptedErr)
+	require.Equal(t, 3, d.loadNPCDeckCards(t, ctx, registered.ID).TotalCount())
 }
 
-// 読んでから保存するまでの間に新しく入れるカードが使用不可にされたら、カードのライフサイクルのタグ（読むタグ）で保存が衝突する。
-// 読み直すと公開中でないので断る。カードの側は NPC のデッキのタグを読まないので、使用不可は待たずに通る
-func TestNPCDeckHandler_SetCardCountsConflictsWithTheNewCardRetiredBeforeSaving(t *testing.T) {
+// 読んでから保存するまでの間に新しく入れるカードが使用不可にされたら、カードの使用可否のタグ（読むタグ）で保存が衝突する。
+// 読み直すと使用可でないので断る。カードの側は NPC のデッキのタグを読まないので、使用不可は待たずに通る
+func TestNPCDeckHandler_SetCardCountsConflictsWithTheNewCardMadeUnavailableBeforeSaving(t *testing.T) {
 	db, _ := rdbtest.NewDatabase(t)
 	ctx := operatorContext(t, rdb.WithDB(t.Context(), db))
 	d := newDeckTest(t, ctx)
@@ -190,12 +188,11 @@ func TestNPCDeckHandler_SetCardCountsConflictsWithTheNewCardRetiredBeforeSaving(
 	npcDeckID := d.npcDeckID(t, ctx, registered.ID)
 	cmd := npcdeck.SetCardCountsCommand{NPCDeckID: npcDeckID, Set: map[card.ID]card.DeckQuantity{cardID: d.quantity(t, 1)}, MatchSpec: d.rules}
 
-	retireFirst := retireBeforeDecidingNPCDeck{SetCardCountsCommand: cmd, retire: func() {
-		_, retireErr := d.cards.Retire(ctx, cardPublicID, d.cardPosition(t, ctx, cardPublicID))
-		require.NoError(t, retireErr)
+	interrupted := interruptedSetNPCDeckCardCounts{SetCardCountsCommand: cmd, interrupt: func() {
+		d.makeCardUnavailable(t, ctx, cardPublicID)
 	}}
 
-	_, saveErr := domain.ExecuteOnce(ctx, d.store, retireFirst, time.Now())
+	_, saveErr := domain.ExecuteOnce(ctx, d.store, interrupted, time.Now())
 	_, retried := d.npcDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cardPublicID, Count: 1}})
 
 	require.ErrorIs(t, saveErr, domain.ErrConflict)
@@ -205,7 +202,7 @@ func TestNPCDeckHandler_SetCardCountsConflictsWithTheNewCardRetiredBeforeSaving(
 	require.Equal(t, []input.Error{&input.Unavailable{Field: "cards.0.cardId"}}, []input.Error(invalid))
 }
 
-// 公開中の NPC のデッキも、合計によらず枚数を変えられ、状態は公開中のまま
+// 公開した後も、合計によらず枚数を変えられる（公開の条件は次に公開するときに確かめる）
 func TestNPCDeckHandler_SetCardCountsChangesThePublishedDeck(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
@@ -217,53 +214,87 @@ func TestNPCDeckHandler_SetCardCountsChangesThePublishedDeck(t *testing.T) {
 	require.NoError(t, err)
 	require.Greater(t, reduced.Revision, published.Revision)
 	require.Equal(t, 4, d.loadNPCDeckCards(t, ctx, published.ID).TotalCount())
-	require.Equal(t, npcdeck.StatusPublished, d.loadNPCDeckStatus(t, ctx, published.ID))
+	require.Equal(t, domain.PublishReference{Available: true, Published: true}, d.loadNPCDeckReference(t, ctx, published.ID))
 }
 
-// 公開はカードの構成を見ないので、決まりの合計に届かないデッキも公開できる
-func TestNPCDeckHandler_PublishDoesNotCheckTheCards(t *testing.T) {
+// 満たしていない条件は、カードの名前と公開 ID を添えて、すべてまとめて返す
+func TestNPCDeckHandler_PublishReturnsEveryUnmetCondition(t *testing.T) {
+	ctx := operatorContext(t, rdbtest.Tx(t))
+	d := newDeckTest(t, ctx)
+	unpublishedCard, err := d.cards.RegisterCreature(ctx, uniqueCardName())
+	require.NoError(t, err)
+	unavailableCard := d.publishedCards(t, ctx, 1)[0]
+	registered, err := d.npcDecks.Register(ctx, uniqueCardName())
+	require.NoError(t, err)
+	counted, err := d.npcDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: unpublishedCard.ID, Count: 1}, {CardID: unavailableCard, Count: 1}})
+	require.NoError(t, err)
+	unavailableCardName := uniqueCardName()
+	_, renameErr := d.cards.Rename(ctx, unavailableCard, d.cardPosition(t, ctx, unavailableCard), unavailableCardName)
+	require.NoError(t, renameErr)
+	d.makeCardUnavailable(t, ctx, unavailableCard)
+
+	_, publishErr := d.npcDecks.Publish(ctx, registered.ID, counted.Revision)
+
+	requireNotPublishable(t, publishErr,
+		command.DeckTotalCardCountMismatched{TotalCount: 2, RequiredCount: 5},
+		command.ReferencesUnavailable{References: []command.MasterReference{
+			{Kind: command.MasterKindCard, ID: unavailableCard, Name: unavailableCardName},
+		}},
+		command.ReferencesUnpublished{References: []command.MasterReference{
+			{Kind: command.MasterKindCard, ID: unpublishedCard.ID, Name: unpublishedCard.Name},
+		}},
+	)
+	require.Equal(t, domain.PublishReference{Available: true}, d.loadNPCDeckReference(t, ctx, registered.ID))
+}
+
+// 使用不可なら中身を確かめずに公開できる（使用不可にしたことを game に伝えるため）
+func TestNPCDeckHandler_PublishDoesNotCheckTheCardsWhenUnavailable(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	registered, err := d.npcDecks.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
+	unavailable, err := d.npcDecks.ChangeAvailability(ctx, registered.ID, registered.Revision, "unavailable")
+	require.NoError(t, err)
 
-	_, publishErr := d.npcDecks.Publish(ctx, registered.ID, registered.Revision)
+	_, publishErr := d.npcDecks.Publish(ctx, registered.ID, unavailable.Revision)
 
 	require.NoError(t, publishErr)
-	require.Equal(t, npcdeck.StatusPublished, d.loadNPCDeckStatus(t, ctx, registered.ID))
+	require.Equal(t, domain.PublishReference{Published: true}, d.loadNPCDeckReference(t, ctx, registered.ID))
 }
 
-// 公開・使用不可は性能のタグを読まないので、枚数の変更で画面の revision を古くしない
-func TestNPCDeckHandler_CardCountsChangeDoesNotStaleLifecycleOperations(t *testing.T) {
+// 公開は今の姿をまるごと出すので、画面が見た後に枚数が変わっていれば断る。使用可否の変更は枚数を見ないので通る
+func TestNPCDeckHandler_CardCountsChangeStalesPublishButNotAvailability(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
-	cards := d.publishedCards(t, ctx, 1)
+	cards := d.publishedCards(t, ctx, 2)
 	registered, err := d.npcDecks.Register(ctx, uniqueCardName())
 	require.NoError(t, err)
 
-	_, countErr := d.npcDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cards[0], Count: 1}})
+	_, countErr := d.npcDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cards[0], Count: 3}, {CardID: cards[1], Count: 2}})
 	_, publishErr := d.npcDecks.Publish(ctx, registered.ID, registered.Revision)
+	_, availabilityErr := d.npcDecks.ChangeAvailability(ctx, registered.ID, registered.Revision, "unavailable")
 
 	require.NoError(t, countErr)
-	require.NoError(t, publishErr)
+	require.ErrorIs(t, publishErr, command.ErrRevisionConflict)
+	require.NoError(t, availabilityErr)
 }
 
-// 枚数の変更は自分のライフサイクルのタグも revision と比べるので、公開の後の古い revision では断る
-func TestNPCDeckHandler_LifecycleChangeStalesCardCountsChanges(t *testing.T) {
+// 公開は中身を変えないので、公開の前に見た revision のままでも枚数を変えられる
+func TestNPCDeckHandler_PublishDoesNotStaleCardCountsChanges(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
-	cards := d.publishedCards(t, ctx, 1)
-	registered, err := d.npcDecks.Register(ctx, uniqueCardName())
-	require.NoError(t, err)
+	cards := d.publishedCards(t, ctx, 2)
+	published := d.publishedNPCDeck(t, ctx, cards[0], cards[1])
+	counted := d.loadNPCDeckCardsPosition(t, ctx, published.ID)
 
-	_, publishErr := d.npcDecks.Publish(ctx, registered.ID, registered.Revision)
-	_, countErr := d.npcDecks.SetCardCounts(ctx, registered.ID, registered.Revision, []command.CardCountInput{{CardID: cards[0], Count: 1}})
+	_, countErr := d.npcDecks.SetCardCounts(ctx, published.ID, counted, []command.CardCountInput{{CardID: cards[0], Count: 1}})
 
-	require.NoError(t, publishErr)
-	require.ErrorIs(t, countErr, command.ErrRevisionConflict)
+	require.Less(t, counted, published.Revision)
+	require.NoError(t, countErr)
 }
 
-func TestNPCDeckHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
+// 公開は何度でもでき、そのたびに Snapshot を出す。使用可否と公開は互いに変えない
+func TestNPCDeckHandler_PublishIssuesASnapshotEveryTimeAndKeepsTheAvailability(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	cards := d.publishedCards(t, ctx, 2)
@@ -271,23 +302,28 @@ func TestNPCDeckHandler_PublishAndRetireMoveTheStatus(t *testing.T) {
 
 	again, err := d.npcDecks.Publish(ctx, published.ID, published.Revision)
 	require.NoError(t, err)
-	retired, err := d.npcDecks.Retire(ctx, published.ID, again.Revision)
+	unavailable, err := d.npcDecks.ChangeAvailability(ctx, published.ID, again.Revision, "unavailable")
 	require.NoError(t, err)
+	whileUnavailable := d.loadNPCDeckReference(t, ctx, published.ID)
+	same, err := d.npcDecks.ChangeAvailability(ctx, published.ID, unavailable.Revision, "unavailable")
+	require.NoError(t, err)
+	_, availableErr := d.npcDecks.ChangeAvailability(ctx, published.ID, same.Revision, "available")
+	require.NoError(t, availableErr)
 
-	require.Equal(t, published, again)
-	require.Greater(t, retired.Revision, published.Revision)
-	require.Equal(t, npcdeck.StatusRetired, d.loadNPCDeckStatus(t, ctx, published.ID))
+	require.Greater(t, again.Revision, published.Revision)
+	require.Greater(t, unavailable.Revision, again.Revision)
+	require.Equal(t, unavailable, same)
+	require.Equal(t, domain.PublishReference{Published: true}, whileUnavailable)
+	require.Equal(t, domain.PublishReference{Available: true, Published: true}, d.loadNPCDeckReference(t, ctx, published.ID))
 }
 
-func TestNPCDeckHandler_RetireRejectsDraft(t *testing.T) {
+func TestNPCDeckHandler_ChangeAvailabilityRejectsUnknownValue(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
-	registered, err := d.npcDecks.Register(ctx, uniqueCardName())
-	require.NoError(t, err)
 
-	_, retireErr := d.npcDecks.Retire(ctx, registered.ID, registered.Revision)
+	_, err := d.npcDecks.ChangeAvailability(ctx, uuid.New(), 0, "retired")
 
-	require.ErrorIs(t, retireErr, command.ErrInvalidNPCDeckStatusTransition)
+	require.Equal(t, input.Errors{&input.InvalidFormat{Field: "availability"}}, err)
 }
 
 // 削除すると以後の操作は、画面が削除の前に見た revision でも削除済みになり、名前はほかの NPC のデッキが使える
@@ -311,7 +347,7 @@ func TestNPCDeckHandler_DeleteStopsLaterOperationsAndReleasesTheName(t *testing.
 }
 
 // 削除は NPC のデッキと名簿の両方の境界で比べる（名前の変更の後に古い revision で消さない）
-func TestNPCDeckHandler_DeleteRejectsStaleRevisionAndNotDraft(t *testing.T) {
+func TestNPCDeckHandler_DeleteRejectsStaleRevisionAndPublished(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 	cards := d.publishedCards(t, ctx, 2)
@@ -322,28 +358,28 @@ func TestNPCDeckHandler_DeleteRejectsStaleRevisionAndNotDraft(t *testing.T) {
 	published := d.publishedNPCDeck(t, ctx, cards[0], cards[1])
 
 	staleErr := d.npcDecks.Delete(ctx, registered.ID, registered.Revision)
-	notDraftErr := d.npcDecks.Delete(ctx, published.ID, published.Revision)
+	publishedErr := d.npcDecks.Delete(ctx, published.ID, published.Revision)
 
 	require.ErrorIs(t, staleErr, command.ErrRevisionConflict)
-	require.ErrorIs(t, notDraftErr, command.ErrNPCDeckNotDraft)
+	require.ErrorIs(t, publishedErr, command.ErrNPCDeckAlreadyPublished)
 }
 
 func TestNPCDeckHandler_RejectsUnknownNPCDeck(t *testing.T) {
 	ctx := operatorContext(t, rdbtest.Tx(t))
 	d := newDeckTest(t, ctx)
 
-	_, err := d.npcDecks.Retire(ctx, uuid.New(), 0)
+	_, err := d.npcDecks.ChangeAvailability(ctx, uuid.New(), 0, "unavailable")
 
 	require.ErrorIs(t, err, command.ErrNPCDeckNotFound)
 }
 
-// 読んだ後・判断の前にカードを使用不可にする枚数の変更（読んでから保存するまでの間の変更を作る）
-type retireBeforeDecidingNPCDeck struct {
+// 読んだ後・判断の前に割り込まれる枚数の変更（読んでから保存するまでの間の変更を作る）
+type interruptedSetNPCDeckCardCounts struct {
 	npcdeck.SetCardCountsCommand
-	retire func()
+	interrupt func()
 }
 
-func (c retireBeforeDecidingNPCDeck) Decide(state npcdeck.SetCardCountsState, now time.Time) ([]domain.Event, error) {
-	c.retire()
+func (c interruptedSetNPCDeckCardCounts) Decide(state npcdeck.SetCardCountsState, now time.Time) ([]domain.Event, error) {
+	c.interrupt()
 	return c.SetCardCountsCommand.Decide(state, now)
 }

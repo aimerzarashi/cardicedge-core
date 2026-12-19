@@ -1,14 +1,16 @@
-# NPC のデッキ（対戦の相手になる NPC が使うデッキ。core#62）。空から作り、名前・カードはどの状態でも変えられる（core#223）。
+# NPC のデッキ（対戦の相手になる NPC が使うデッキ。core#62）。空から作り、名前・カードは使用可否と公開の状態によらず変えられる（core#223）。
 # NPC のアバターが使うデッキとして選ぶ
 
 "NPC のデッキ"
 type NpcDeck {
   "公開用の ID"
   id: UUID!
-  "名前（登録・変更したときの表記。前後の空白は除く。状態によらず、すべての NPC のデッキの中で一意。プリセットデッキと同じ名前でもよい）"
+  "名前（登録・変更したときの表記。前後の空白は除く。すべての NPC のデッキの中で一意。プリセットデッキと同じ名前でもよい）"
   name: String!
-  "状態（準備中・公開中・使用不可）"
-  status: NpcDeckStatus!
+  "使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）"
+  availability: Availability!
+  "公開の状態（未公開・公開済み・変更あり）"
+  publication: Publication!
   # 名前・種類は read model に書き写さず、データローダーで引いてから並べる
   "入れたカードと枚数（カードの一覧と同じ並び: 種類の順（Creature → Item → Spell）、同じ種類の中は名前の順）"
   cards: [DeckCard!]!
@@ -22,22 +24,7 @@ type NpcDeck {
   updatedAt: DateTime!
 }
 
-# 準備中から使用不可へ直接は移れず、公開中から準備中へも戻れない。公開中にもう一度公開する・使用不可にもう一度使用不可にするのは、
-# 変わらない操作として成功する（カードの状態と同じ）
-"""
-NPC のデッキの状態。名前・カードはどの状態でも変えられ、決まり（40 枚等）は公開のときに確かめない（使うときに確かめる）。
-公開中の数に上限は無い。使用不可は新しい対戦に使わない
-"""
-enum NpcDeckStatus {
-  "準備中（登録したときの状態）"
-  DRAFT
-  "公開中"
-  PUBLISHED
-  "使用不可"
-  RETIRED
-}
-
-"名前が、ほかの NPC のデッキですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
+"名前が、ほかの NPC のデッキですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
 type NpcDeckNameAlreadyInUseError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
@@ -55,14 +42,8 @@ type NpcDeckDeletedError {
   message: String!
 }
 
-"準備中の NPC のデッキを使用不可にしようとした（準備中から移れるのは公開中だけ）"
-type InvalidNpcDeckStatusTransitionError {
-  "開発者向けの説明（画面にそのまま出す文言ではない）"
-  message: String!
-}
-
-"準備中でない NPC のデッキを削除しようとした（削除できるのは準備中のものだけ）"
-type NpcDeckNotDraftError {
+"公開したことのあるNPC のデッキを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）"
+type NpcDeckAlreadyPublishedError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
 }
@@ -71,8 +52,10 @@ type NpcDeckNotDraftError {
 input NpcDeckFilter {
   "名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）"
   nameContains: String
-  "状態（指定が無ければすべて。空のリストは入力の誤り）"
-  statuses: [NpcDeckStatus!]
+  "使用可否（指定が無ければすべて。空のリストは入力の誤り）"
+  availabilities: [Availability!]
+  "公開の状態（指定が無ければすべて。空のリストは入力の誤り）"
+  publications: [Publication!]
 }
 
 "NPC のデッキの一覧の 1 件と、その位置"
@@ -121,7 +104,7 @@ input RegisterNpcDeckInput {
 }
 
 # 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
-"NPC のデッキを登録した（準備中）"
+"NPC のデッキを登録した（使用可・未公開）"
 type RegisterNpcDeckSuccess {
   "登録した NPC のデッキの公開用の ID"
   id: UUID!
@@ -150,7 +133,7 @@ type RenameNpcDeckSuccess {
   revision: BigInt!
 }
 
-"NPC のデッキの名前の変更の結果（どの状態でも変えられる）"
+"NPC のデッキの名前の変更の結果"
 union RenameNpcDeckResult =
     RenameNpcDeckSuccess
   | ValidationErrors
@@ -166,7 +149,7 @@ input SetNpcDeckCardCountsInput {
   id: UUID!
   "画面が見ていた NPC のデッキの revision"
   revision: BigInt!
-  "変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れるカード（今入っていないカード）は公開中だけで、準備中・使用不可は cards.N.cardId の FieldUnavailable。今入っているカードは使用不可になっていても残せ、枚数も変えられる）"
+  "変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れるカード（今入っていないカード）は使用可だけで、使用不可は cards.N.cardId の FieldUnavailable。今入っているカードは使用不可になっていても残せ、枚数も変えられる）"
   cards: [DeckCardCountInput!]!
 }
 
@@ -178,7 +161,7 @@ type SetNpcDeckCardCountsSuccess {
   revision: BigInt!
 }
 
-"NPC のデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。どの状態でも変えられる）"
+"NPC のデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない）"
 union SetNpcDeckCardCountsResult =
     SetNpcDeckCardCountsSuccess
   | ValidationErrors
@@ -201,68 +184,43 @@ type DeleteNpcDeckSuccess {
   id: UUID!
 }
 
-"NPC のデッキの削除の結果（準備中のものだけ消せる）"
+"NPC のデッキの削除の結果（未公開のものだけ消せる）"
 union DeleteNpcDeckResult =
     DeleteNpcDeckSuccess
   | NpcDeckNotFoundError
   | NpcDeckDeletedError
-  | NpcDeckNotDraftError
+  | NpcDeckAlreadyPublishedError
   | RevisionConflictError
   | ForbiddenError
 
-"NPC のデッキを公開する入力"
-input PublishNpcDeckInput {
+"NPC のデッキの使用可否を変える入力"
+input ChangeNpcDeckAvailabilityInput {
   "NPC のデッキの公開用の ID"
   id: UUID!
-  "画面が見ていた NPC のデッキの revision"
+  "画面が見ていたNPC のデッキの revision"
   revision: BigInt!
+  "変えた後の使用可否"
+  availability: Availability!
 }
 
-"NPC のデッキを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
-type PublishNpcDeckSuccess {
-  "公開した NPC のデッキの公開用の ID"
+"NPC のデッキの使用可否を変えた（同じ値なら何も変えず、revision も進まない）"
+type ChangeNpcDeckAvailabilitySuccess {
+  "変えたNPC のデッキの公開用の ID"
   id: UUID!
-  "公開した NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  "変えたNPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
   revision: BigInt!
 }
 
-# カードの構成（合計・入っているカードが使えるか）は見ない。使えるかは、選ぶときに確かめる
-# （ライフサイクルの状態をほかの情報と依存させないため。core#223）
-"NPC のデッキの公開の結果（準備中・使用不可から公開中にできる）"
-union PublishNpcDeckResult =
-    PublishNpcDeckSuccess
+"NPC のデッキの使用可否の変更の結果（どのマスタから参照されていても変えられる）"
+union ChangeNpcDeckAvailabilityResult =
+    ChangeNpcDeckAvailabilitySuccess
   | NpcDeckNotFoundError
   | NpcDeckDeletedError
-  | RevisionConflictError
-  | ForbiddenError
-
-"NPC のデッキを使用不可にする入力"
-input RetireNpcDeckInput {
-  "NPC のデッキの公開用の ID"
-  id: UUID!
-  "画面が見ていた NPC のデッキの revision"
-  revision: BigInt!
-}
-
-"NPC のデッキを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）"
-type RetireNpcDeckSuccess {
-  "使用不可にした NPC のデッキの公開用の ID"
-  id: UUID!
-  "使用不可にした NPC のデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: BigInt!
-}
-
-"NPC のデッキの使用不可の結果"
-union RetireNpcDeckResult =
-    RetireNpcDeckSuccess
-  | NpcDeckNotFoundError
-  | NpcDeckDeletedError
-  | InvalidNpcDeckStatusTransitionError
   | RevisionConflictError
   | ForbiddenError
 
 extend type Mutation {
-  "NPC のデッキを空から登録する（準備中。紐づいたオペレーターだけ）"
+  "NPC のデッキを空から登録する（使用可・未公開。紐づいたオペレーターだけ）"
   registerNpcDeck(
     "登録する NPC のデッキ"
     input: RegisterNpcDeckInput!
@@ -277,19 +235,14 @@ extend type Mutation {
     "変える内容"
     input: SetNpcDeckCardCountsInput!
   ): SetNpcDeckCardCountsResult!
-  "NPC のデッキを削除する（準備中のものだけ。紐づいたオペレーターだけ）"
+  "NPC のデッキを削除する（未公開のものだけ。紐づいたオペレーターだけ）"
   deleteNpcDeck(
     "削除する NPC のデッキ"
     input: DeleteNpcDeckInput!
   ): DeleteNpcDeckResult!
-  "NPC のデッキを公開中にする（紐づいたオペレーターだけ）"
-  publishNpcDeck(
-    "公開する NPC のデッキ"
-    input: PublishNpcDeckInput!
-  ): PublishNpcDeckResult!
-  "NPC のデッキを使用不可にする（紐づいたオペレーターだけ）"
-  retireNpcDeck(
-    "使用不可にする NPC のデッキ"
-    input: RetireNpcDeckInput!
-  ): RetireNpcDeckResult!
+  "NPC のデッキの使用可否を変える（紐づいたオペレーターだけ）"
+  changeNpcDeckAvailability(
+    "変える内容"
+    input: ChangeNpcDeckAvailabilityInput!
+  ): ChangeNpcDeckAvailabilityResult!
 }

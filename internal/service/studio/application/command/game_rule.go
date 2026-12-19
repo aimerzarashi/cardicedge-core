@@ -174,36 +174,38 @@ func (c *GameRuleHandler) ChangeMatchSpec(
 }
 
 // コマンドが確かめに使うルールの読み方。どのルールを読むかを決めるまで、名前「デフォルト」のルールの対戦の spec を使う（core#223 の決定 F）
-type GetGameRuleFunc func(ctx context.Context) (gamerule.MatchSpec, error)
+type GetGameRuleFunc func(ctx context.Context) (gamerule.ID, gamerule.MatchSpec, error)
 
 // 名前「デフォルト」のルールの対戦の spec を、名簿の名前のタグと spec のタグで読む。read model を読まないのは、投影が遅れている間に
-// 古い値で判断しないため。読むだけで、使う側の Save の条件には入れない（ルールの変更とデッキの操作を衝突させないため）。
+// 古い値で判断しないため。読むだけで、使う側の Save の条件には入れない（ルールの変更とデッキの操作を衝突させないため。
+// 公開は、返した ID でルールのタグも読み、変わっていれば読み直す）。
 // 起動時に登録するので、無ければ ErrDefaultGameRuleNotFound（起動の順のコードの誤り）
-func (c *GameRuleHandler) GetDefault(ctx context.Context) (gamerule.MatchSpec, error) {
+func (c *GameRuleHandler) GetDefault(ctx context.Context) (gamerule.ID, gamerule.MatchSpec, error) {
 	name, err := gamerule.NewName(domain.DefaultName)
 	if err != nil {
-		return gamerule.MatchSpec{}, err
+		return 0, gamerule.MatchSpec{}, err
 	}
 	// 保存しない読み出しなのでコマンドを作らず、タグで読んで Evolve だけを当てる
 	// （読むタグは保存のときに確かめるタグで、ここで使うと意味がずれるため）。
 	// 名前から ID を引いてから spec を読むので、読みは 2 回に分かれる
 	nameLoaded, err := c.store.Load(ctx, gamerule.NameTag(name))
 	if err != nil {
-		return gamerule.MatchSpec{}, err
+		return 0, gamerule.MatchSpec{}, err
 	}
 	nameUser, err := gamerule.EvolveNameUser(name, nameLoaded)
 	if err != nil {
-		return gamerule.MatchSpec{}, err
+		return 0, gamerule.MatchSpec{}, err
 	}
 	if !nameUser.Used {
-		return gamerule.MatchSpec{}, ErrDefaultGameRuleNotFound
+		return 0, gamerule.MatchSpec{}, ErrDefaultGameRuleNotFound
 	}
 	specLoaded, err := c.store.Load(ctx, gamerule.MatchSpecTag(nameUser.GameRuleID))
 	if err != nil {
-		return gamerule.MatchSpec{}, err
+		return 0, gamerule.MatchSpec{}, err
 	}
 	// 名前を使っているルールは登録済み（名前は登録のイベントが持つ）なので、ライフサイクルは読まない
-	return gamerule.EvolveMatchSpec(nameUser.GameRuleID, specLoaded)
+	matchSpec, err := gamerule.EvolveMatchSpec(nameUser.GameRuleID, specLoaded)
+	return nameUser.GameRuleID, matchSpec, err
 }
 
 // 変える操作に共通の前処理（操作した人と、公開 ID の内部 ID）。各メソッドが domain.ExecuteSince を直接呼ぶ理由は PresetDeckHandler.prepare と同じ

@@ -12,13 +12,13 @@ var (
 	layoutChangedEventName       = domain.NewEventName("BoardLayoutChangedEvent")
 	defaultRulesChangedEventName = domain.NewEventName("BoardDefaultRulesChangedEvent")
 	publishedEventName           = domain.NewEventName("BoardPublishedEvent")
-	retiredEventName             = domain.NewEventName("BoardRetiredEvent")
+	availabilityChangedEventName = domain.NewEventName("BoardAvailabilityChangedEvent")
 	deletedEventName             = domain.NewEventName("BoardDeletedEvent")
 	nameChangedEventName         = domain.NewEventName("BoardNameChangedEvent")
 )
 
 // ボードのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、レイアウトの変更はレイアウト、
-// 既定のルールの変更は既定のルール、公開・使用不可はライフサイクルの状態、削除はライフサイクルの状態と名簿のタグ、
+// 既定のルールの変更は既定のルール、使用可否の変更は使用可否、公開は公開のタグ、削除はライフサイクルの状態と名簿のタグ、
 // 名前の変更は名簿のタグ）
 type Event interface {
 	domain.Event
@@ -46,6 +46,7 @@ func (e *RegisteredEvent) WriteTags() []domain.Tag {
 		LayoutSpecTag(e.BoardID),
 		DefaultRulesSpecTag(e.BoardID),
 		LifecycleTag(e.BoardID),
+		AvailabilityTag(e.BoardID),
 		NameTag(e.Name),
 		NameOwnerTag(e.BoardID),
 	}
@@ -138,16 +139,26 @@ func decodeBoardDefaultRulesChangedEvent(meta domain.EventMeta, _ int, payload [
 	return event, nil
 }
 
+// 公開した時点の姿をまるごと持つ（Snapshot）。公開するたびに出し、game に渡すものはこのイベントだけから作る（core#231）。
+// 参照先は ID だけを持ち、参照先の中身は参照先の公開のイベントから読む。
+// Layout のまま持たないのは、中の値を外に出さない型で payload に書けないため
 type PublishedEvent struct {
 	domain.EventMeta
 	BoardID               ID
+	Name                  Name
+	Availability          domain.Availability
+	Size                  Size
+	Tiles                 []Tile
+	Connections           []Connection
+	Pairs                 []Pair
+	DefaultRules          DefaultRules
 	PublishedByOperatorID operator.ID
 }
 
 func (*PublishedEvent) isBoardEvent() {}
 
 func (e *PublishedEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.BoardID)}
+	return []domain.Tag{PublicationTag(e.BoardID)}
 }
 
 func (*PublishedEvent) EventType() domain.EventName {
@@ -166,28 +177,30 @@ func decodeBoardPublishedEvent(meta domain.EventMeta, _ int, payload []byte) (do
 	return event, nil
 }
 
-type RetiredEvent struct {
+// 変えた後の使用可否を持つ。使用不可と使用可でイベントを分けないのは、持つ項目が同じで、値を変えるほかのイベントとそろうため（core#231）
+type AvailabilityChangedEvent struct {
 	domain.EventMeta
 	BoardID             ID
-	RetiredByOperatorID operator.ID
+	Availability        domain.Availability
+	ChangedByOperatorID operator.ID
 }
 
-func (*RetiredEvent) isBoardEvent() {}
+func (*AvailabilityChangedEvent) isBoardEvent() {}
 
-func (e *RetiredEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{LifecycleTag(e.BoardID)}
+func (e *AvailabilityChangedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{AvailabilityTag(e.BoardID)}
 }
 
-func (*RetiredEvent) EventType() domain.EventName {
-	return retiredEventName
+func (*AvailabilityChangedEvent) EventType() domain.EventName {
+	return availabilityChangedEventName
 }
 
-func (*RetiredEvent) SchemaVersion() int {
+func (*AvailabilityChangedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeBoardRetiredEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &RetiredEvent{EventMeta: meta}
+func decodeBoardAvailabilityChangedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
+	event := &AvailabilityChangedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}

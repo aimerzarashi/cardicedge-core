@@ -10,7 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
 )
 
-// 登録は空の割り当ての準備中で、名前を一緒に名簿へ載せる
+// 登録は空の割り当ての使用可で、名前を一緒に名簿へ載せる
 func TestDecideRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) {
 	f := newFixture(t)
 
@@ -29,10 +29,11 @@ func TestDecideRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) 
 		npcavatar.DecksSpecTag(f.id),
 		npcavatar.MindsetsSpecTag(f.id),
 		npcavatar.LifecycleTag(f.id),
+		npcavatar.AvailabilityTag(f.id),
 		npcavatar.NameTag(npcavatartest.Name(t, "ゴリガン")),
 		npcavatar.NameOwnerTag(f.id),
 	}, events[0].WriteTags())
-	require.Equal(t, npcavatar.StatusDraft, f.status(t, events...))
+	require.Equal(t, domain.AvailabilityAvailable, f.availability(t, events...))
 	require.Empty(t, f.decks(t, events...))
 	require.Empty(t, f.mindsets(t, events...))
 }

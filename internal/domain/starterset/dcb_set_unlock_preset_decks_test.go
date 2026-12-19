@@ -66,13 +66,14 @@ func TestDecideSetUnlockPresetDecks_EmitsNothingWhenNothingChanges(t *testing.T)
 	}
 }
 
-// 新しく割り当てるものは公開中だけ。無いもの（登録していない・削除した）と、準備中・使用不可のものを分けて、
-// 割り当てる一覧の順にまとめて返す（2026-12-14 オーナー）
-func TestDecideSetUnlockPresetDecks_RejectsNewPresetDecksNotPublished(t *testing.T) {
+// 新しく割り当てるものは使用可だけ。無いもの（登録していない・削除した）と使用不可のものを分けて、
+// 割り当てる一覧の順にまとめて返す。公開したことが無いものは入れられる（公開のときに確かめる。2026-12-19 オーナー。core#231）
+func TestDecideSetUnlockPresetDecks_RejectsNewPresetDecksNotAvailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), registeredPresetDecks(t, 1))
 	history = then(history, publishedPresetDecks(t, 2, 4))
-	history = then(history, retiredPresetDecks(t, 2))
+	history = then(history, unavailablePresetDecks(t, 2))
+	history = then(history, registeredPresetDecks(t, 5))
 	history = then(history, deletedPresetDecks(t, 5))
 
 	err := decideError(t, f.setUnlockPresetDecksCommand(t, 4, 3, 2, 1, 5), history...)
@@ -81,15 +82,27 @@ func TestDecideSetUnlockPresetDecks_RejectsNewPresetDecksNotPublished(t *testing
 	require.True(t, ok)
 	require.ErrorIs(t, err, starterset.ErrAssignmentUnavailable)
 	require.Equal(t, presetDeckIDs(t, 3, 5), unavailable.NotFoundIDs)
-	require.Equal(t, presetDeckIDs(t, 2, 1), unavailable.UnavailableIDs)
+	require.Equal(t, presetDeckIDs(t, 2), unavailable.UnavailableIDs)
+}
+
+func TestDecideSetUnlockPresetDecks_AcceptsNewPresetDecksNeverPublished(t *testing.T) {
+	f := newFixture(t)
+	history := then(f.draft(t), registeredPresetDecks(t, 1))
+
+	events := f.setUnlockPresetDecks(t, f.setUnlockPresetDecksCommand(t, 1), history...)
+
+	require.Equal(t, []domain.Event{&starterset.UnlockPresetDecksAssignedEvent{
+		EventMeta: domain.NewEventMeta(changedAt), StarterSetID: f.id, PresetDeckIDs: presetDeckIDs(t, 1),
+		AssignedByOperatorID: f.operatorID,
+	}}, events)
 }
 
 // 今の一覧のものは、使用不可になっていても残せる（外さずに、ほかのものだけを変えられるように）
-func TestDecideSetUnlockPresetDecks_KeepsPresetDecksAlreadyAssignedAfterTheyAreRetired(t *testing.T) {
+func TestDecideSetUnlockPresetDecks_KeepsPresetDecksAlreadyAssignedAfterTheyBecomeUnavailable(t *testing.T) {
 	f := newFixture(t)
 	history := then(f.draft(t), publishedPresetDecks(t, 1, 2))
 	history = then(history, f.setUnlockPresetDecks(t, f.setUnlockPresetDecksCommand(t, 1), history...))
-	history = then(history, retiredPresetDecks(t, 1))
+	history = then(history, unavailablePresetDecks(t, 1))
 
 	events := f.setUnlockPresetDecks(t, f.setUnlockPresetDecksCommand(t, 1, 2), history...)
 
@@ -118,21 +131,27 @@ func TestDecideSetUnlockPresetDecks_RejectsUnregisteredAndDeleted(t *testing.T) 
 	}
 }
 
-// 割り当てるもののライフサイクルのタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書かない。
+// 割り当てるもののライフサイクルと使用可否のタグは読むだけ。保存の条件では読んだ版が進んでいないことだけを確かめ、書かない。
 // 画面の revision と比べる位置も、このスターターセットのライフサイクルと割り当てのイベントだけ
-// （相手の公開・使用不可で、画面が見たセットを古くしない）
-func TestSetUnlockPresetDecksCommand_ReadsThePresetDeckLifecycleWithoutWritingOrComparingIt(t *testing.T) {
+// （相手の使用可否の変更で、画面が見たセットを古くしない）
+func TestSetUnlockPresetDecksCommand_ReadsThePresetDeckLifecycleAndAvailabilityWithoutWritingOrComparingThem(t *testing.T) {
 	f := newFixture(t)
-	history := then(f.draft(t), publishedPresetDecks(t, 1))
+	history := then(f.draft(t), registeredPresetDecks(t, 1))
+	history = then(history, unavailablePresetDecks(t, 1))
+	history = then(history, availablePresetDecks(t, 1))
 	command := f.setUnlockPresetDecksCommand(t, 1)
 	loaded := load(command, history...)
 	events := decide(t, command, history...)
 
 	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
 
-	presetDeckTag := presetdeck.LifecycleTag(presetdecktest.ID(t, 1))
-	require.Equal(t, domain.Versions{starterset.LifecycleTag(f.id): 1, presetDeckTag: 2}, condition.Read)
-	require.NotContains(t, events[0].WriteTags(), presetDeckTag)
+	presetDeckID := presetdecktest.ID(t, 1)
+	require.Equal(t, domain.Versions{
+		starterset.LifecycleTag(f.id):            1,
+		presetdeck.LifecycleTag(presetDeckID):    1,
+		presetdeck.AvailabilityTag(presetDeckID): 3,
+	}, condition.Read)
+	require.NotContains(t, events[0].WriteTags(), presetdeck.LifecycleTag(presetDeckID))
 	require.Equal(t, int64(1), domain.LastPositionOf(command.RevisionTags(), loaded))
 }
 

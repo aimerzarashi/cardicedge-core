@@ -1,15 +1,17 @@
-# NPC の思考パターン（NPC の考え方のマスタ。1 思考パターン 1 集約。core#188）。名前・状態と、行動の種類ごとの重み・採点基準ごとの重みを持つ。
+# NPC の思考パターン（NPC の考え方のマスタ。1 思考パターン 1 集約。core#188）。名前と、行動の種類ごとの重み・採点基準ごとの重みを持つ。
 # NPC のアバターに割り当て、部屋の NPC の席でアバターのデッキと一緒に 1 つ選ぶ。対戦を始めるときに重みの値が NPC の参加者へ写される。
-# 名前と重みは状態によらず変えられる（ライフサイクルの状態をほかと依存させない。core#226）。削除できるのは準備中だけ
+# 名前と重みは使用可否と公開の状態によらず変えられる（core#226）。削除できるのは未公開のものだけ（core#231）
 
 "NPC の思考パターン"
 type NpcMindset {
   "公開用の ID"
   id: UUID!
-  "名前（登録・変更したときの表記。前後の空白は除く。状態によらず、すべての NPC の思考パターンの中で一意）"
+  "名前（登録・変更したときの表記。前後の空白は除く。すべての NPC の思考パターンの中で一意）"
   name: String!
-  "状態（準備中・公開中・使用不可）"
-  status: NpcMindsetStatus!
+  "使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）"
+  availability: Availability!
+  "公開の状態（未公開・公開済み・変更あり）"
+  publication: Publication!
   "行動の種類ごとの重み（種類のすべてを持つ。並びは行動の種類の定義の順）。重みは 0〜100 の整数で、0 はその種類を選ばない。点の付かない段階（引く・捨てる・振る前・行き先を選ぶ）で効く"
   actionWeights: [NpcMindsetActionWeight!]!
   "採点基準ごとの重み（基準のすべてを持つ）。重みは 0〜100 の整数で、0 はその基準を見ない。点の付く段階（配置・侵略・攻める・守る・手放す・領地コマンド・ターンを終える）で効く"
@@ -22,22 +24,7 @@ type NpcMindset {
   updatedAt: DateTime!
 }
 
-# 準備中から使用不可へ直接は移れず、公開中から準備中へも戻れない。公開中にもう一度公開する・使用不可にもう一度使用不可にするのは、
-# 変わらない操作として成功する（ボードと同じ）
-"""
-NPC の思考パターンの状態。公開するかしないかだけを表し、名前と重みはどの状態でも変えられる。削除できるのは準備中だけ。公開中の数に上限は無い。公開中にするのに満たす条件は無い。
-使用不可は新しい対戦に使わない（すでに割り当てたアバターからは外すまで見える）
-"""
-enum NpcMindsetStatus {
-  "準備中（登録したときの状態）"
-  DRAFT
-  "公開中"
-  PUBLISHED
-  "使用不可"
-  RETIRED
-}
-
-"名前が、ほかの NPC の思考パターンですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
+"名前が、ほかの NPC の思考パターンですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
 type NpcMindsetNameAlreadyInUseError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
@@ -55,14 +42,8 @@ type NpcMindsetDeletedError {
   message: String!
 }
 
-"準備中の NPC の思考パターンを使用不可にしようとした（準備中から移れるのは公開中だけ）"
-type InvalidNpcMindsetStatusTransitionError {
-  "開発者向けの説明（画面にそのまま出す文言ではない）"
-  message: String!
-}
-
-"準備中でない NPC の思考パターンを削除しようとした（準備中のものだけ消せる）"
-type NpcMindsetNotDraftError {
+"公開したことのあるNPC の思考パターンを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）"
+type NpcMindsetAlreadyPublishedError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
 }
@@ -141,8 +122,10 @@ type NpcMindsetCriterionWeight {
 input NpcMindsetFilter {
   "名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。20 文字まで）"
   nameContains: String
-  "状態（指定が無ければすべて。空のリストは入力の誤り）"
-  statuses: [NpcMindsetStatus!]
+  "使用可否（指定が無ければすべて。空のリストは入力の誤り）"
+  availabilities: [Availability!]
+  "公開の状態（指定が無ければすべて。空のリストは入力の誤り）"
+  publications: [Publication!]
 }
 
 "NPC の思考パターンの一覧の 1 件と、その位置"
@@ -191,7 +174,7 @@ input RegisterNpcMindsetInput {
 }
 
 # 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
-"NPC の思考パターンを登録した（準備中）"
+"NPC の思考パターンを登録した（使用可・未公開）"
 type RegisterNpcMindsetSuccess {
   "登録した NPC の思考パターンの公開用の ID"
   id: UUID!
@@ -318,66 +301,43 @@ type DeleteNpcMindsetSuccess {
   id: UUID!
 }
 
-"NPC の思考パターンの削除の結果（準備中のものだけ消せる）"
+"NPC の思考パターンの削除の結果（未公開のものだけ消せる）"
 union DeleteNpcMindsetResult =
     DeleteNpcMindsetSuccess
   | NpcMindsetNotFoundError
   | NpcMindsetDeletedError
-  | NpcMindsetNotDraftError
+  | NpcMindsetAlreadyPublishedError
   | RevisionConflictError
   | ForbiddenError
 
-"NPC の思考パターンを公開する入力"
-input PublishNpcMindsetInput {
+"NPC の思考パターンの使用可否を変える入力"
+input ChangeNpcMindsetAvailabilityInput {
   "NPC の思考パターンの公開用の ID"
   id: UUID!
-  "画面が見ていた NPC の思考パターンの revision"
+  "画面が見ていたNPC の思考パターンの revision"
   revision: BigInt!
+  "変えた後の使用可否"
+  availability: Availability!
 }
 
-"NPC の思考パターンを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
-type PublishNpcMindsetSuccess {
-  "公開した NPC の思考パターンの公開用の ID"
+"NPC の思考パターンの使用可否を変えた（同じ値なら何も変えず、revision も進まない）"
+type ChangeNpcMindsetAvailabilitySuccess {
+  "変えたNPC の思考パターンの公開用の ID"
   id: UUID!
-  "公開した NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  "変えたNPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
   revision: BigInt!
 }
 
-"NPC の思考パターンの公開の結果（準備中・使用不可から公開中にできる。満たす条件は無い）"
-union PublishNpcMindsetResult =
-    PublishNpcMindsetSuccess
+"NPC の思考パターンの使用可否の変更の結果（どのマスタから参照されていても変えられる）"
+union ChangeNpcMindsetAvailabilityResult =
+    ChangeNpcMindsetAvailabilitySuccess
   | NpcMindsetNotFoundError
   | NpcMindsetDeletedError
-  | RevisionConflictError
-  | ForbiddenError
-
-"NPC の思考パターンを使用不可にする入力"
-input RetireNpcMindsetInput {
-  "NPC の思考パターンの公開用の ID"
-  id: UUID!
-  "画面が見ていた NPC の思考パターンの revision"
-  revision: BigInt!
-}
-
-"NPC の思考パターンを使用不可にした（すでに使用不可なら何も変えず、revision も進まない）"
-type RetireNpcMindsetSuccess {
-  "使用不可にした NPC の思考パターンの公開用の ID"
-  id: UUID!
-  "使用不可にした NPC の思考パターンの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: BigInt!
-}
-
-"NPC の思考パターンの使用不可の結果"
-union RetireNpcMindsetResult =
-    RetireNpcMindsetSuccess
-  | NpcMindsetNotFoundError
-  | NpcMindsetDeletedError
-  | InvalidNpcMindsetStatusTransitionError
   | RevisionConflictError
   | ForbiddenError
 
 extend type Mutation {
-  "NPC の思考パターンを登録する（準備中。紐づいたオペレーターだけ）"
+  "NPC の思考パターンを登録する（使用可・未公開。紐づいたオペレーターだけ）"
   registerNpcMindset(
     "登録する NPC の思考パターン"
     input: RegisterNpcMindsetInput!
@@ -397,19 +357,14 @@ extend type Mutation {
     "変える内容"
     input: SetNpcMindsetCriterionWeightsInput!
   ): SetNpcMindsetCriterionWeightsResult!
-  "NPC の思考パターンを削除する（準備中のものだけ。紐づいたオペレーターだけ）"
+  "NPC の思考パターンを削除する（未公開のものだけ。紐づいたオペレーターだけ）"
   deleteNpcMindset(
     "削除する NPC の思考パターン"
     input: DeleteNpcMindsetInput!
   ): DeleteNpcMindsetResult!
-  "NPC の思考パターンを公開中にする（紐づいたオペレーターだけ）"
-  publishNpcMindset(
-    "公開する NPC の思考パターン"
-    input: PublishNpcMindsetInput!
-  ): PublishNpcMindsetResult!
-  "NPC の思考パターンを使用不可にする（紐づいたオペレーターだけ）"
-  retireNpcMindset(
-    "使用不可にする NPC の思考パターン"
-    input: RetireNpcMindsetInput!
-  ): RetireNpcMindsetResult!
+  "NPC の思考パターンの使用可否を変える（紐づいたオペレーターだけ）"
+  changeNpcMindsetAvailability(
+    "変える内容"
+    input: ChangeNpcMindsetAvailabilityInput!
+  ): ChangeNpcMindsetAvailabilityResult!
 }

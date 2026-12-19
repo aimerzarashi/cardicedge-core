@@ -31,25 +31,27 @@ func TestNPCMindsetHandler_PassesNormalizedConditionToReader(t *testing.T) {
 	after := query.NPCMindsetListCursor{SortName: "balance", NPCMindsetID: uuid.New()}
 	encoded, err := pagination.EncodeCursor(after)
 	require.NoError(t, err)
-	statuses := []readmodel.NPCMindsetStatus{readmodel.NPCMindsetStatusPublished}
+	availabilities := []readmodel.Availability{readmodel.AvailabilityAvailable}
+	publications := []readmodel.Publication{readmodel.PublicationChanged}
 
-	_, listErr := query.NewNPCMindsetHandler(reader.list, nil).List(t.Context(), query.NPCMindsetFilter{NameContains: ptr("  Ｂa "), Statuses: statuses}, ptr(10), &encoded)
+	_, listErr := query.NewNPCMindsetHandler(reader.list, nil).List(t.Context(), query.NPCMindsetFilter{NameContains: ptr("  Ｂa "), Availabilities: availabilities, Publications: publications}, ptr(10), &encoded)
 
 	require.NoError(t, listErr)
-	require.Equal(t, query.ListNPCMindsetsCondition{NameContains: "ba", Statuses: statuses, After: &after, Limit: 11}, reader.condition)
+	require.Equal(t, query.ListNPCMindsetsCondition{NameContains: "ba", Availabilities: availabilities, Publications: publications, After: &after, Limit: 11}, reader.condition)
 }
 
 // 誤りはまとめて返し、読み出しは呼ばない。名前の長さの上限は思考パターンの名前のもの
 func TestNPCMindsetHandler_RejectsInvalidInput(t *testing.T) {
 	reader := &fakeNPCMindsetReader{}
-	filter := query.NPCMindsetFilter{NameContains: ptr(strings.Repeat("あ", 21)), Statuses: []readmodel.NPCMindsetStatus{}}
+	filter := query.NPCMindsetFilter{NameContains: ptr(strings.Repeat("あ", 21)), Availabilities: []readmodel.Availability{}, Publications: []readmodel.Publication{}}
 
 	_, err := query.NewNPCMindsetHandler(reader.list, nil).List(t.Context(), filter, ptr(0), nil)
 
 	invalid, ok := input.AsErrors(err)
 	require.True(t, ok)
 	require.Equal(t, []input.Error{
-		&input.OutOfRange{Field: "first", Min: 1, Max: 100}, &input.TooLong{Field: "filter.nameContains", Max: 20}, &input.Required{Field: "filter.statuses"},
+		&input.OutOfRange{Field: "first", Min: 1, Max: 100}, &input.TooLong{Field: "filter.nameContains", Max: 20},
+		&input.Required{Field: "filter.availabilities"}, &input.Required{Field: "filter.publications"},
 	}, []input.Error(invalid))
 	require.False(t, reader.called)
 }
@@ -72,7 +74,7 @@ func TestNPCMindsetHandler_ReturnsNPCMindsetsWithCursorsAndNextPage(t *testing.T
 
 func npcMindsetRow(name string) query.NPCMindsetListRow {
 	id := uuid.New()
-	npcMindset := query.NPCMindset{ID: id, Name: name, Status: readmodel.NPCMindsetStatusDraft}
+	npcMindset := query.NPCMindset{ID: id, Name: name, Availability: readmodel.AvailabilityAvailable, Publication: readmodel.PublicationUnpublished}
 	cursor := query.NPCMindsetListCursor{SortName: strings.ToLower(name), NPCMindsetID: id}
 	return query.NPCMindsetListRow{NPCMindset: npcMindset, Cursor: cursor}
 }

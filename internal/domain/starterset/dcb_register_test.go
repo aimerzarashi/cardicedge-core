@@ -10,7 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset/startersettest"
 )
 
-// 登録は空の割り当ての準備中で、名前を一緒に名簿へ載せる
+// 登録は空の割り当ての使用可で、名前を一緒に名簿へ載せる
 func TestDecideRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) {
 	f := newFixture(t)
 
@@ -30,10 +30,11 @@ func TestDecideRegister_MakesADraftWithoutAssignmentsUnderTheName(t *testing.T) 
 		starterset.UnlockBoardsSpecTag(f.id),
 		starterset.UnlockNPCAvatarsSpecTag(f.id),
 		starterset.LifecycleTag(f.id),
+		starterset.AvailabilityTag(f.id),
 		starterset.NameTag(startersettest.Name(t, "スターターセット")),
 		starterset.NameOwnerTag(f.id),
 	}, events[0].WriteTags())
-	require.Equal(t, starterset.StatusDraft, f.status(t, events...))
+	require.Equal(t, domain.AvailabilityAvailable, f.availability(t, events...))
 	require.Empty(t, f.unlockPresetDecks(t, events...))
 	require.Empty(t, f.unlockBoards(t, events...))
 	require.Empty(t, f.unlockNPCAvatars(t, events...))

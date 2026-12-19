@@ -79,11 +79,14 @@ func TestDeleteCommand_ComparesTheRevisionAgainstEachAssignment(t *testing.T) {
 	}
 }
 
-// 公開したものは game に写して配っているため、準備中だけ消せる
-func TestDecideDelete_RejectsNotDraft(t *testing.T) {
+// 公開したことがあるものは game に写して配っているため、使用不可にしても消せない
+func TestDecideDelete_RejectsAfterPublished(t *testing.T) {
 	tests := map[string]func(f fixture, t *testing.T) []domain.Event{
 		"published": fixture.published,
-		"retired":   fixture.retired,
+		"unavailable": func(f fixture, t *testing.T) []domain.Event {
+			history := f.published(t)
+			return then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+		},
 	}
 	for name, history := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -91,7 +94,7 @@ func TestDecideDelete_RejectsNotDraft(t *testing.T) {
 
 			err := decideError(t, f.deleteCommand(), history(f, t)...)
 
-			require.ErrorIs(t, err, starterset.ErrNotDraft)
+			require.ErrorIs(t, err, starterset.ErrAlreadyPublished)
 		})
 	}
 }

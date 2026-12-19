@@ -30,8 +30,10 @@ type Card struct {
 	CardType int16 `boil:"card_type" json:"card_type" toml:"card_type" yaml:"card_type"`
 	// 比べ方をそろえた名前。並べ替えと名前の部分一致に使う。名前の登録を当てる前は空
 	SortName string `boil:"sort_name" json:"sort_name" toml:"sort_name" yaml:"sort_name"`
-	// カードの状態。draft は準備中、published は公開中、retired は使用不可。make publish-master は準備中を写さない
-	Status string `boil:"status" json:"status" toml:"status" yaml:"status"`
+	// カードの使用可否。available は使用可、unavailable は使用不可
+	Availability string `boil:"availability" json:"availability" toml:"availability" yaml:"availability"`
+	// カードの公開の状態。unpublished は未公開、published は公開済み、changed は最後の公開より後に変更あり
+	Publication string `boil:"publication" json:"publication" toml:"publication" yaml:"publication"`
 	// 表示に使う値。項目と形は studio の readmodel.CardMetadata の json のタグが決める
 	Metadata types.JSON `boil:"metadata" json:"metadata" toml:"metadata" yaml:"metadata"`
 
@@ -40,31 +42,35 @@ type Card struct {
 }
 
 var CardColumns = struct {
-	CardID   string
-	CardType string
-	SortName string
-	Status   string
-	Metadata string
+	CardID       string
+	CardType     string
+	SortName     string
+	Availability string
+	Publication  string
+	Metadata     string
 }{
-	CardID:   "card_id",
-	CardType: "card_type",
-	SortName: "sort_name",
-	Status:   "status",
-	Metadata: "metadata",
+	CardID:       "card_id",
+	CardType:     "card_type",
+	SortName:     "sort_name",
+	Availability: "availability",
+	Publication:  "publication",
+	Metadata:     "metadata",
 }
 
 var CardTableColumns = struct {
-	CardID   string
-	CardType string
-	SortName string
-	Status   string
-	Metadata string
+	CardID       string
+	CardType     string
+	SortName     string
+	Availability string
+	Publication  string
+	Metadata     string
 }{
-	CardID:   "cards.card_id",
-	CardType: "cards.card_type",
-	SortName: "cards.sort_name",
-	Status:   "cards.status",
-	Metadata: "cards.metadata",
+	CardID:       "cards.card_id",
+	CardType:     "cards.card_type",
+	SortName:     "cards.sort_name",
+	Availability: "cards.availability",
+	Publication:  "cards.publication",
+	Metadata:     "cards.metadata",
 }
 
 // Generated where
@@ -93,17 +99,19 @@ func (w whereHelperint16) NIN(slice []int16) qm.QueryMod {
 }
 
 var CardWhere = struct {
-	CardID   whereHelperstring
-	CardType whereHelperint16
-	SortName whereHelperstring
-	Status   whereHelperstring
-	Metadata whereHelpertypes_JSON
+	CardID       whereHelperstring
+	CardType     whereHelperint16
+	SortName     whereHelperstring
+	Availability whereHelperstring
+	Publication  whereHelperstring
+	Metadata     whereHelpertypes_JSON
 }{
-	CardID:   whereHelperstring{field: "\"cards\".\"card_id\""},
-	CardType: whereHelperint16{field: "\"cards\".\"card_type\""},
-	SortName: whereHelperstring{field: "\"cards\".\"sort_name\""},
-	Status:   whereHelperstring{field: "\"cards\".\"status\""},
-	Metadata: whereHelpertypes_JSON{field: "\"cards\".\"metadata\""},
+	CardID:       whereHelperstring{field: "\"cards\".\"card_id\""},
+	CardType:     whereHelperint16{field: "\"cards\".\"card_type\""},
+	SortName:     whereHelperstring{field: "\"cards\".\"sort_name\""},
+	Availability: whereHelperstring{field: "\"cards\".\"availability\""},
+	Publication:  whereHelperstring{field: "\"cards\".\"publication\""},
+	Metadata:     whereHelpertypes_JSON{field: "\"cards\".\"metadata\""},
 }
 
 // CardRels is where relationship names are stored.
@@ -123,8 +131,8 @@ func (*cardR) NewStruct() *cardR {
 type cardL struct{}
 
 var (
-	cardAllColumns            = []string{"card_id", "card_type", "sort_name", "status", "metadata"}
-	cardColumnsWithoutDefault = []string{"card_id", "card_type", "sort_name", "status", "metadata"}
+	cardAllColumns            = []string{"card_id", "card_type", "sort_name", "availability", "publication", "metadata"}
+	cardColumnsWithoutDefault = []string{"card_id", "card_type", "sort_name", "availability", "publication", "metadata"}
 	cardColumnsWithDefault    = []string{}
 	cardPrimaryKeyColumns     = []string{"card_id"}
 	cardGeneratedColumns      = []string{}

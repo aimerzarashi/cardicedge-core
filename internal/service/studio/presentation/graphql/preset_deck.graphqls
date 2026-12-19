@@ -1,14 +1,16 @@
-# プリセットデッキ（game でプレイヤーに解放され、デッキを作るときの写し元になる。core#232）。空から作り、名前・カードはどの状態でも変えられる（core#223）。
-# 公開中のものだけを game に写し、解放されたプレイヤーがデッキを作るときの写し元にする
+# プリセットデッキ（game でプレイヤーに解放され、デッキを作るときの写し元になる。core#232）。空から作り、名前・カードは使用可否と公開の状態によらず変えられる（core#223）。
+# game は公開した Snapshot を使い、解放されたプレイヤーがデッキを作るときの写し元にする
 
 "プリセットデッキ"
 type PresetDeck {
   "公開用の ID"
   id: UUID!
-  "名前（登録・変更したときの表記。前後の空白は除く。状態によらず、すべてのプリセットデッキの中で一意）"
+  "名前（登録・変更したときの表記。前後の空白は除く。すべてのプリセットデッキの中で一意）"
   name: String!
-  "状態（準備中・公開中・使用不可）"
-  status: PresetDeckStatus!
+  "使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）"
+  availability: Availability!
+  "公開の状態（未公開・公開済み・変更あり）"
+  publication: Publication!
   # 名前・種類は read model に書き写さず、データローダーで引いてから並べる
   "入れたカードと枚数（カードの一覧と同じ並び: 種類の順（Creature → Item → Spell）、同じ種類の中は名前の順）"
   cards: [DeckCard!]!
@@ -22,22 +24,7 @@ type PresetDeck {
   updatedAt: DateTime!
 }
 
-# 準備中から使用不可へ直接は移れず、公開中から準備中へも戻れない。公開中にもう一度公開する・使用不可にもう一度使用不可にするのは、
-# 変わらない操作として成功する（カードの状態と同じ）
-"""
-プリセットデッキの状態。名前・カードはどの状態でも変えられ、決まり（40 枚等）は公開のときに確かめない（使うときに確かめる）。
-公開中は新しいプレイヤーに解放する。使用不可は解放しない（写して作ったデッキはプレイヤーの持ち物なので変わらない）
-"""
-enum PresetDeckStatus {
-  "準備中（登録したときの状態）"
-  DRAFT
-  "公開中"
-  PUBLISHED
-  "使用不可"
-  RETIRED
-}
-
-"名前が、ほかのプリセットデッキですでに使われている（状態によらない）。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
+"名前が、ほかのプリセットデッキですでに使われている。カード名と同じ比べ方（前後の空白を除き、全角・半角、大文字・小文字の違いを同じとみなす）"
 type PresetDeckNameAlreadyInUseError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
@@ -55,14 +42,8 @@ type PresetDeckDeletedError {
   message: String!
 }
 
-"準備中のプリセットデッキを使用不可にしようとした（準備中から移れるのは公開中だけ）"
-type InvalidPresetDeckStatusTransitionError {
-  "開発者向けの説明（画面にそのまま出す文言ではない）"
-  message: String!
-}
-
-"準備中でないプリセットデッキを削除しようとした（削除できるのは準備中のものだけ）"
-type PresetDeckNotDraftError {
+"公開したことのあるプリセットデッキを削除しようとした（公開した Snapshot を game が使うため、削除できるのは未公開のものだけ）"
+type PresetDeckAlreadyPublishedError {
   "開発者向けの説明（画面にそのまま出す文言ではない）"
   message: String!
 }
@@ -71,8 +52,10 @@ type PresetDeckNotDraftError {
 input PresetDeckFilter {
   "名前に含まれる文字（前後の空白を除き、全角・半角、大文字・小文字の違いは無視する。空・空白だけは入力の誤り。50 文字まで）"
   nameContains: String
-  "状態（指定が無ければすべて。空のリストは入力の誤り）"
-  statuses: [PresetDeckStatus!]
+  "使用可否（指定が無ければすべて。空のリストは入力の誤り）"
+  availabilities: [Availability!]
+  "公開の状態（指定が無ければすべて。空のリストは入力の誤り）"
+  publications: [Publication!]
 }
 
 "プリセットデッキの一覧の 1 件と、その位置"
@@ -121,7 +104,7 @@ input RegisterPresetDeckInput {
 }
 
 # 変える操作の結果は、公開 ID と新しい revision だけにする（カードと同じ）
-"プリセットデッキを登録した（準備中）"
+"プリセットデッキを登録した（使用可・未公開）"
 type RegisterPresetDeckSuccess {
   "登録したプリセットデッキの公開用の ID"
   id: UUID!
@@ -150,7 +133,7 @@ type RenamePresetDeckSuccess {
   revision: BigInt!
 }
 
-"プリセットデッキの名前の変更の結果（どの状態でも変えられる）"
+"プリセットデッキの名前の変更の結果"
 union RenamePresetDeckResult =
     RenamePresetDeckSuccess
   | ValidationErrors
@@ -166,7 +149,7 @@ input SetPresetDeckCardCountsInput {
   id: UUID!
   "画面が見ていたプリセットデッキの revision"
   revision: BigInt!
-  "変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れるカード（今入っていないカード）は公開中だけで、準備中・使用不可は cards.N.cardId の FieldUnavailable。今入っているカードは使用不可になっていても残せ、枚数も変えられる）"
+  "変えるカードだけの一覧（40 件まで。変えないカードは含めなくてよい。同じカードを 2 回入れると入力の誤り。空なら何も変えない。変えた後の枚数の合計が 40 を超えると入力の誤り。新しく入れるカード（今入っていないカード）は使用可だけで、使用不可は cards.N.cardId の FieldUnavailable。今入っているカードは使用不可になっていても残せ、枚数も変えられる）"
   cards: [DeckCardCountInput!]!
 }
 
@@ -178,7 +161,7 @@ type SetPresetDeckCardCountsSuccess {
   revision: BigInt!
 }
 
-"プリセットデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない。どの状態でも変えられる）"
+"プリセットデッキのカードの枚数の変更の結果（一覧のどれか 1 つでも誤りがあれば、何も変えない）"
 union SetPresetDeckCardCountsResult =
     SetPresetDeckCardCountsSuccess
   | ValidationErrors
@@ -201,68 +184,43 @@ type DeletePresetDeckSuccess {
   id: UUID!
 }
 
-"プリセットデッキの削除の結果（準備中のものだけ消せる）"
+"プリセットデッキの削除の結果（未公開のものだけ消せる）"
 union DeletePresetDeckResult =
     DeletePresetDeckSuccess
   | PresetDeckNotFoundError
   | PresetDeckDeletedError
-  | PresetDeckNotDraftError
+  | PresetDeckAlreadyPublishedError
   | RevisionConflictError
   | ForbiddenError
 
-"プリセットデッキを公開する入力"
-input PublishPresetDeckInput {
+"プリセットデッキの使用可否を変える入力"
+input ChangePresetDeckAvailabilityInput {
   "プリセットデッキの公開用の ID"
   id: UUID!
   "画面が見ていたプリセットデッキの revision"
   revision: BigInt!
+  "変えた後の使用可否"
+  availability: Availability!
 }
 
-"プリセットデッキを公開中にした（すでに公開中なら何も変えず、revision も進まない）"
-type PublishPresetDeckSuccess {
-  "公開したプリセットデッキの公開用の ID"
+"プリセットデッキの使用可否を変えた（同じ値なら何も変えず、revision も進まない）"
+type ChangePresetDeckAvailabilitySuccess {
+  "変えたプリセットデッキの公開用の ID"
   id: UUID!
-  "公開したプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
+  "変えたプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
   revision: BigInt!
 }
 
-# カードの構成（合計・入っているカードが使えるか）は見ない。使えるかは、選ぶときに確かめる
-# （ライフサイクルの状態をほかの情報と依存させないため。core#223）
-"プリセットデッキの公開の結果（準備中・使用不可から公開中にできる。公開中の数に上限は無い。どれを解放するかはスターターセットが決める）"
-union PublishPresetDeckResult =
-    PublishPresetDeckSuccess
+"プリセットデッキの使用可否の変更の結果（どのマスタから参照されていても変えられる）"
+union ChangePresetDeckAvailabilityResult =
+    ChangePresetDeckAvailabilitySuccess
   | PresetDeckNotFoundError
   | PresetDeckDeletedError
-  | RevisionConflictError
-  | ForbiddenError
-
-"プリセットデッキを使用不可にする入力"
-input RetirePresetDeckInput {
-  "プリセットデッキの公開用の ID"
-  id: UUID!
-  "画面が見ていたプリセットデッキの revision"
-  revision: BigInt!
-}
-
-"プリセットデッキを使用不可にした（すでに使用不可なら何も変えず、revision も進まない。新しいプレイヤーには配らない）"
-type RetirePresetDeckSuccess {
-  "使用不可にしたプリセットデッキの公開用の ID"
-  id: UUID!
-  "使用不可にしたプリセットデッキの revision（内容は返さない。画面は詳細を読み直し、詳細の revision を持つ）"
-  revision: BigInt!
-}
-
-"プリセットデッキの使用不可の結果"
-union RetirePresetDeckResult =
-    RetirePresetDeckSuccess
-  | PresetDeckNotFoundError
-  | PresetDeckDeletedError
-  | InvalidPresetDeckStatusTransitionError
   | RevisionConflictError
   | ForbiddenError
 
 extend type Mutation {
-  "プリセットデッキを空から登録する（準備中。紐づいたオペレーターだけ）"
+  "プリセットデッキを空から登録する（使用可・未公開。紐づいたオペレーターだけ）"
   registerPresetDeck(
     "登録するプリセットデッキ"
     input: RegisterPresetDeckInput!
@@ -277,19 +235,14 @@ extend type Mutation {
     "変える内容"
     input: SetPresetDeckCardCountsInput!
   ): SetPresetDeckCardCountsResult!
-  "プリセットデッキを削除する（準備中のものだけ。紐づいたオペレーターだけ）"
+  "プリセットデッキを削除する（未公開のものだけ。紐づいたオペレーターだけ）"
   deletePresetDeck(
     "削除するプリセットデッキ"
     input: DeletePresetDeckInput!
   ): DeletePresetDeckResult!
-  "プリセットデッキを公開中にする（紐づいたオペレーターだけ）"
-  publishPresetDeck(
-    "公開するプリセットデッキ"
-    input: PublishPresetDeckInput!
-  ): PublishPresetDeckResult!
-  "プリセットデッキを使用不可にする（紐づいたオペレーターだけ）"
-  retirePresetDeck(
-    "使用不可にするプリセットデッキ"
-    input: RetirePresetDeckInput!
-  ): RetirePresetDeckResult!
+  "プリセットデッキの使用可否を変える（紐づいたオペレーターだけ）"
+  changePresetDeckAvailability(
+    "変える内容"
+    input: ChangePresetDeckAvailabilityInput!
+  ): ChangePresetDeckAvailabilityResult!
 }

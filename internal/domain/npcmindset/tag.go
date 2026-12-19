@@ -10,6 +10,8 @@ var (
 	actionWeightsSpecTagType    = domain.NewTagType("NPCMindsetActionWeightsSpecTag")
 	criterionWeightsSpecTagType = domain.NewTagType("NPCMindsetCriterionWeightsSpecTag")
 	lifecycleTagType            = domain.NewTagType("NPCMindsetLifecycleTag")
+	availabilityTagType         = domain.NewTagType("NPCMindsetAvailabilityTag")
+	publicationTagType          = domain.NewTagType("NPCMindsetPublicationTag")
 	nameTagType                 = domain.NewTagType("NPCMindsetNameTag")
 	nameOwnerTagType            = domain.NewTagType("NPCMindsetNameOwnerTag")
 )
@@ -25,9 +27,19 @@ func CriterionWeightsSpecTag(npcMindsetID ID) domain.Tag {
 	return domain.NewTag(criterionWeightsSpecTagType, domain.NewTagValue(strconv.FormatInt(npcMindsetID.Int64(), 10)))
 }
 
-// 思考パターン 1 つのライフサイクルの状態（準備中・公開中・使用不可）の判断の境界
+// 思考パターン 1 つのライフサイクルの状態（登録・削除）のタグ
 func LifecycleTag(npcMindsetID ID) domain.Tag {
 	return domain.NewTag(lifecycleTagType, domain.NewTagValue(strconv.FormatInt(npcMindsetID.Int64(), 10)))
+}
+
+// 思考パターン 1 つの使用可否のタグ。ライフサイクルと分けるのは、使用可否を変えても編集の画面を古くしないため（core#231）
+func AvailabilityTag(npcMindsetID ID) domain.Tag {
+	return domain.NewTag(availabilityTagType, domain.NewTagValue(strconv.FormatInt(npcMindsetID.Int64(), 10)))
+}
+
+// 思考パターン 1 つの公開のタグ。書くのは公開だけ。ほかの面と分けるのは、公開は何度もするので、そのたびに編集の画面を古くしないため（core#231）
+func PublicationTag(npcMindsetID ID) domain.Tag {
+	return domain.NewTag(publicationTagType, domain.NewTagValue(strconv.FormatInt(npcMindsetID.Int64(), 10)))
 }
 
 // 名前の名簿のうち、1 つの名前の判断の境界。比べ方をそろえた名前を値にする（card.NameTag と同じ理由）

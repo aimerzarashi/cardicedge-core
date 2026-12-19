@@ -9,10 +9,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/eventstore"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/identifier"
@@ -33,14 +37,13 @@ func newDeckTest(t *testing.T, ctx context.Context) deckTest {
 	t.Helper()
 	registry, err := domaindef.Load(ctx)
 	require.NoError(t, err)
-	store, err := eventstore.New(registry, card.Types(), presetdeck.Types(), npcdeck.Types())
-	require.NoError(t, err)
+	store := newMasterStore(t, registry)
 	rules := gamerule.DefaultMatchSpec()
 	rules.TotalCardCount, err = card.NewDeckTotalCount(5)
 	require.NoError(t, err)
 	rules.MaxCardDuplicates, err = card.NewMaxDeckQuantity(3)
 	require.NoError(t, err)
-	getRules := func(context.Context) (gamerule.MatchSpec, error) { return rules, nil }
+	getRules := registerGameRule(t, ctx, registry, store, rules)
 	cardIdentifier := identifier.New(registry, card.NewID)
 	return deckTest{
 		store:       store,
@@ -52,7 +55,54 @@ func newDeckTest(t *testing.T, ctx context.Context) deckTest {
 	}
 }
 
-// 公開中のクリーチャーを n 枚作り、公開 ID を返す
+// 参照する側の公開は、参照先のイベントも読むので、すべてのマスタの種類を読める形にする
+func newMasterStore(t *testing.T, registry *domaindef.Registry) domain.EventStore {
+	t.Helper()
+	store, err := eventstore.New(
+		registry, gamerule.Types(), card.Types(), presetdeck.Types(), npcdeck.Types(),
+		board.Types(), npcmindset.Types(), npcavatar.Types(), starterset.Types(),
+	)
+	require.NoError(t, err)
+	return store
+}
+
+// 公開は選ばれているルールを自分でも読むので、決まりを変えたルールを実際に登録しておく
+func registerGameRule(
+	t *testing.T, ctx context.Context, registry *domaindef.Registry, store domain.EventStore, spec gamerule.MatchSpec,
+) command.GetGameRuleFunc {
+	t.Helper()
+	gameRules := identifier.New(registry, gamerule.NewID)
+	registered, err := command.NewGameRuleHandler(store, gameRules, time.Now).Register(ctx, uniqueRulesName())
+	require.NoError(t, err)
+	gameRuleID, err := gameRules.Resolve(ctx, registered.ID)
+	require.NoError(t, err)
+	change := gamerule.ChangeMatchSpecCommand{GameRuleID: gameRuleID, Spec: spec}
+	_, changeErr := domain.ExecuteOnce(ctx, store, change, time.Now())
+	require.NoError(t, changeErr)
+	return func(context.Context) (gamerule.ID, gamerule.MatchSpec, error) { return gameRuleID, spec, nil }
+}
+
+// 参照する側の公開が見る、使用可否と公開したことがあるか
+func loadPublishReference[I any](
+	t *testing.T, ctx context.Context, store domain.EventStore, id I,
+	tags func(I) []domain.Tag, evolve func(I, []domain.RecordedEvent) (domain.PublishReference, error),
+) domain.PublishReference {
+	t.Helper()
+	loaded, err := store.Load(ctx, tags(id)...)
+	require.NoError(t, err)
+	reference, err := evolve(id, loaded)
+	require.NoError(t, err)
+	return reference
+}
+
+func requireNotPublishable(t *testing.T, err error, want ...command.PublishProblem) {
+	t.Helper()
+	var refused *command.NotPublishableError
+	require.ErrorAs(t, err, &refused)
+	require.Equal(t, want, refused.Problems)
+}
+
+// 公開したクリーチャーを n 枚作り、公開 ID を返す
 func (d deckTest) publishedCards(t *testing.T, ctx context.Context, n int) []uuid.UUID {
 	t.Helper()
 	ids := make([]uuid.UUID, n)
@@ -90,6 +140,12 @@ func (d deckTest) cardPosition(t *testing.T, ctx context.Context, publicID uuid.
 	return loadCardPosition(t, ctx, d.store, publicID)
 }
 
+func (d deckTest) makeCardUnavailable(t *testing.T, ctx context.Context, publicID uuid.UUID) {
+	t.Helper()
+	_, err := d.cards.ChangeAvailability(ctx, publicID, d.cardPosition(t, ctx, publicID), "unavailable")
+	require.NoError(t, err)
+}
+
 func (d deckTest) quantity(t *testing.T, value int) card.DeckQuantity {
 	t.Helper()
 	quantity, err := card.NewDeckQuantity(value, d.rules.MaxCardDuplicates)
@@ -121,12 +177,18 @@ func (d deckTest) loadPresetDeckCards(t *testing.T, ctx context.Context, publicI
 	return state
 }
 
-func (d deckTest) loadPresetDeckStatus(t *testing.T, ctx context.Context, publicID uuid.UUID) presetdeck.Status {
+// 中身を最後に変えたときの位置（公開では進まない）
+func (d deckTest) loadPresetDeckCardsPosition(t *testing.T, ctx context.Context, publicID uuid.UUID) int64 {
 	t.Helper()
-	state, _ := loadPresetDeckState(t, ctx, d, presetdeck.PublishCommand{PresetDeckID: d.presetDeckID(t, ctx, publicID)})
-	registered, ok := state.Lifecycle.(presetdeck.Registered)
-	require.True(t, ok)
-	return registered.Status
+	command := presetdeck.SetCardCountsCommand{PresetDeckID: d.presetDeckID(t, ctx, publicID)}
+	_, position := loadPresetDeckState(t, ctx, d, command)
+	return position
+}
+
+func (d deckTest) loadPresetDeckReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
+	t.Helper()
+	presetDeckID := d.presetDeckID(t, ctx, publicID)
+	return loadPublishReference(t, ctx, d.store, presetDeckID, presetdeck.PublishReferenceTags, presetdeck.EvolvePublishReference)
 }
 
 // 名前の変更のコマンドで読んだ今の名前と、名前のイベントの位置
@@ -173,12 +235,18 @@ func (d deckTest) loadNPCDeckCards(t *testing.T, ctx context.Context, publicID u
 	return state
 }
 
-func (d deckTest) loadNPCDeckStatus(t *testing.T, ctx context.Context, publicID uuid.UUID) npcdeck.Status {
+// 中身を最後に変えたときの位置（公開では進まない）
+func (d deckTest) loadNPCDeckCardsPosition(t *testing.T, ctx context.Context, publicID uuid.UUID) int64 {
 	t.Helper()
-	state, _ := loadNPCDeckState(t, ctx, d, npcdeck.PublishCommand{NPCDeckID: d.npcDeckID(t, ctx, publicID)})
-	registered, ok := state.Lifecycle.(npcdeck.Registered)
-	require.True(t, ok)
-	return registered.Status
+	command := npcdeck.SetCardCountsCommand{NPCDeckID: d.npcDeckID(t, ctx, publicID)}
+	_, position := loadNPCDeckState(t, ctx, d, command)
+	return position
+}
+
+func (d deckTest) loadNPCDeckReference(t *testing.T, ctx context.Context, publicID uuid.UUID) domain.PublishReference {
+	t.Helper()
+	npcDeckID := d.npcDeckID(t, ctx, publicID)
+	return loadPublishReference(t, ctx, d.store, npcDeckID, npcdeck.PublishReferenceTags, npcdeck.EvolvePublishReference)
 }
 
 // 名前の変更のコマンドで読んだ今の名前と、名前のイベントの位置

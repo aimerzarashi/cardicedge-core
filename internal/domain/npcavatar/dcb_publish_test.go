@@ -1,44 +1,139 @@
 package npcavatar_test
 
 import (
+	"errors"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar/npcavatartest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck/npcdecktest"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
 )
 
-// 公開に満たす条件は持たない（割り当てが無くても公開できる。core#226 の決定 H）
-func TestDecidePublish_PublishesWithoutAssignments(t *testing.T) {
-	f := newFixture(t)
-
-	events := f.publish(t, f.draft(t)...)
-
-	require.Equal(t, []domain.Event{
-		&npcavatar.PublishedEvent{EventMeta: domain.NewEventMeta(changedAt), NPCAvatarID: f.id, PublishedByOperatorID: f.operatorID},
-	}, events)
-	require.Equal(t, []domain.Tag{npcavatar.LifecycleTag(f.id)}, events[0].WriteTags())
+func (f fixture) snapshot(
+	t *testing.T, availability domain.Availability, deckValues, mindsetValues []int64,
+) *npcavatar.PublishedEvent {
+	t.Helper()
+	return &npcavatar.PublishedEvent{
+		EventMeta:             domain.NewEventMeta(changedAt),
+		NPCAvatarID:           f.id,
+		Name:                  npcavatartest.Name(t, "ゴリガン"),
+		Availability:          availability,
+		NPCDeckIDs:            deckIDs(t, deckValues...),
+		NPCMindsetIDs:         mindsetIDs(t, mindsetValues...),
+		PublishedByOperatorID: f.operatorID,
+	}
 }
 
-// 使用不可から公開中に戻せる
-func TestDecidePublish_RepublishesARetiredNPCAvatar(t *testing.T) {
+// 公開した時点の姿をまるごと持ち、公開のタグだけを書く。中身が同じでも、公開するたびに出す
+func TestDecidePublish_EmitsTheSnapshotEveryTime(t *testing.T) {
 	f := newFixture(t)
-	published := f.published(t)
-	retired := then(published, f.retire(t, published...))
+	history := f.publishable(t)
 
-	republished := then(retired, f.publish(t, retired...))
+	first := f.publish(t, history...)
+	second := f.publish(t, then(history, first)...)
 
-	require.Equal(t, npcavatar.StatusPublished, f.status(t, republished...))
+	want := []domain.Event{f.snapshot(t, domain.AvailabilityAvailable, []int64{1, 2}, []int64{1})}
+	require.Equal(t, want, first)
+	require.Equal(t, want, second)
+	require.Equal(t, []domain.Tag{npcavatar.PublicationTag(f.id)}, first[0].WriteTags())
 }
 
-// 画面の revision を古くしないため
-func TestDecidePublish_EmitsNothingWhenAlreadyPublished(t *testing.T) {
+// 使用不可なら、割り当てが空でも公開できる（使用不可になったことを game に伝えるため）
+func TestDecidePublish_PublishesUnavailableWithoutCheckingTheAssignments(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+	history = then(history, f.changeAvailability(t, domain.AvailabilityUnavailable, history...))
+
+	events := decide(t, f.publishCommand(t, nil, nil), history...)
+
+	require.Equal(t, []domain.Event{f.snapshot(t, domain.AvailabilityUnavailable, nil, nil)}, events)
+}
+
+// 使用可で割り当てが空なら、デッキと思考パターンの両方の理由を返す
+func TestDecidePublish_RejectsEmptyAssignmentsWhenAvailable(t *testing.T) {
 	f := newFixture(t)
 
-	events := f.publish(t, f.published(t)...)
+	err := decideError(t, f.publishCommand(t, nil, nil), f.draft(t)...)
 
-	require.Empty(t, events)
+	notPublishable, ok := errors.AsType[*npcavatar.NotPublishableError](err)
+	require.True(t, ok)
+	require.ErrorIs(t, err, npcavatar.ErrNotPublishable)
+	require.Equal(t, []npcavatar.PublishProblem{
+		npcavatar.NPCDeckMissing{}, npcavatar.NPCMindsetMissing{},
+	}, notPublishable.Problems)
+}
+
+// 理由は 1 つ目で止めずにすべて返す。使用可でないものと公開したことが無いものは、どちらにも当たれば両方に入れる
+func TestDecidePublish_RejectsWithEveryProblem(t *testing.T) {
+	f := newFixture(t)
+	history := f.draft(t)
+	history = then(history, registeredDecks(t, 1))
+	history = then(history, publishedDecks(t, 2))
+	history = then(history, registeredDecks(t, 3))
+	history = then(history, registeredMindsets(t, 1))
+	history = then(history, publishedMindsets(t, 2))
+	history = then(history, f.setDecks(t, f.setDecksCommand(t, 1, 2, 3), history...))
+	history = then(history, f.setMindsets(t, f.setMindsetsCommand(t, 1, 2), history...))
+	history = then(history, unavailableDecks(t, 2, 3))
+	history = then(history, unavailableMindsets(t, 2))
+
+	err := decideError(t, f.publishCommand(t, []int64{1, 2, 3}, []int64{1, 2}), history...)
+
+	notPublishable, ok := errors.AsType[*npcavatar.NotPublishableError](err)
+	require.True(t, ok)
+	require.ErrorIs(t, err, npcavatar.ErrNotPublishable)
+	require.Equal(t, []npcavatar.PublishProblem{
+		npcavatar.NPCDecksUnavailable{NPCDeckIDs: deckIDs(t, 2, 3)},
+		npcavatar.NPCDecksUnpublished{NPCDeckIDs: deckIDs(t, 1, 3)},
+		npcavatar.NPCMindsetsUnavailable{NPCMindsetIDs: mindsetIDs(t, 2)},
+		npcavatar.NPCMindsetsUnpublished{NPCMindsetIDs: mindsetIDs(t, 1)},
+	}, notPublishable.Problems)
+}
+
+// 呼ぶ側が読んだ後に割り当てが変わっていれば、読んでいない参照先を確かめずに通さないよう、先に変えられたとして断る
+func TestDecidePublish_RejectsWhenTheAssignmentsChangedAfterTheCallerReadThem(t *testing.T) {
+	f := newFixture(t)
+	tests := map[string]struct {
+		decks    []int64
+		mindsets []int64
+	}{
+		"decks":    {decks: []int64{1}, mindsets: []int64{1}},
+		"mindsets": {decks: []int64{1, 2}, mindsets: []int64{1, 2}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			err := decideError(t, f.publishCommand(t, tt.decks, tt.mindsets), f.publishable(t)...)
+
+			require.ErrorIs(t, err, domain.ErrRevisionConflict)
+		})
+	}
+}
+
+// 参照先のタグは読むだけで、画面の revision と比べない。公開のタグは書くが、比べない（公開で画面を古くしないため）
+func TestPublishCommand_ReadsReferencesWithoutComparingThem(t *testing.T) {
+	f := newFixture(t)
+	history := f.published(t)
+	command := f.publishCommand(t, []int64{1, 2}, []int64{1})
+	loaded := load(command, history...)
+	events := decide(t, command, history...)
+
+	condition := domain.NewSaveCondition(slices.Concat(command.RevisionTags(), command.ReferenceTags()), loaded, events)
+
+	require.Equal(t, int64(1), condition.Write[npcavatar.PublicationTag(f.id)])
+	require.NotContains(t, condition.Read, npcavatar.PublicationTag(f.id))
+	require.Equal(t, int64(1), condition.Read[npcdeck.AvailabilityTag(npcdecktest.ID(t, 1))])
+	require.Equal(t, int64(1), condition.Read[npcdeck.PublicationTag(npcdecktest.ID(t, 1))])
+	require.Equal(t, int64(1), condition.Read[npcmindset.AvailabilityTag(npcmindsettest.ID(t, 1))])
+	require.Equal(t, int64(1), condition.Read[npcmindset.PublicationTag(npcmindsettest.ID(t, 1))])
+	// 最後に中身を変えた（思考パターンを割り当てた）イベントの位置。その後の公開は数えない
+	require.Equal(t, int64(len(history)-1), domain.LastPositionOf(command.RevisionTags(), loaded))
 }
 
 func TestDecidePublish_RejectsUnregisteredAndDeleted(t *testing.T) {
@@ -53,7 +148,7 @@ func TestDecidePublish_RejectsUnregisteredAndDeleted(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			f := newFixture(t)
 
-			err := decideError(t, f.publishCommand(), tt.history(f, t)...)
+			err := decideError(t, f.publishCommand(t, nil, nil), tt.history(f, t)...)
 
 			require.ErrorIs(t, err, tt.want)
 		})

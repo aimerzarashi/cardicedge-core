@@ -14,8 +14,10 @@ type Item implements Card {
   id: UUID!
   "カード名（登録したときの表記。前後の空白は除く）"
   name: String!
-  "状態（準備中・公開中・使用不可）"
-  status: CardStatus!
+  "使用可否（新しく使ってよいか。公開したことがあるか・中身とは独立に変わる）"
+  availability: Availability!
+  "公開の状態（未公開・公開済み・変更あり）"
+  publication: Publication!
   "使うのに払う魔力（0 以上）"
   cost: Int!
   "希少度"
@@ -26,7 +28,7 @@ type Item implements Card {
   effects: [Effect!]!
   "今の分類で持てる効果の種類（画面が選べるものだけを出すため。分類ごとの決まりは core が持つ）"
   allowedEffectKinds: [EffectKind!]!
-  "更新の番号（画面が見ていた版。公開する・使用不可にする操作の入力にそのまま渡す。利用者には見せない）"
+  "更新の番号（画面が見ていた版。変える操作の入力にそのまま渡す。利用者には見せない）"
   revision: BigInt!
   "登録した日時"
   registeredAt: DateTime!

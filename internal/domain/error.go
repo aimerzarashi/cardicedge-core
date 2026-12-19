@@ -10,5 +10,6 @@ var (
 	// 読んでいないタグのイベントを書こうとした。コードの誤りでだけ起きるので、呼ぶ側は分岐せずにそのまま返す
 	ErrUnreadTag = errors.New("unread tag")
 	// 公開 ID・内部 ID に当たる識別子が無い
-	ErrEntityNotFound = errors.New("entity not found")
+	ErrEntityNotFound      = errors.New("entity not found")
+	ErrAvailabilityUnknown = errors.New("unknown availability")
 )

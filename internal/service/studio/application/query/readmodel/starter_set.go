@@ -1,7 +1,6 @@
 package readmodel
 
 import (
-	"fmt"
 	"slices"
 	"time"
 
@@ -15,31 +14,12 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 )
 
-// starter_sets.status の値。domain の starterset.Status を使わない理由は CardStatus と同じ
-type StarterSetStatus string
-
-const (
-	StarterSetStatusDraft     StarterSetStatus = "draft"
-	StarterSetStatusPublished StarterSetStatus = "published"
-	StarterSetStatusRetired   StarterSetStatus = "retired"
-)
-
-// DB の status など、外から来た値を状態にする
-func NewStarterSetStatus(value string) (StarterSetStatus, error) {
-	status := StarterSetStatus(value)
-	switch status {
-	case StarterSetStatusDraft, StarterSetStatusPublished, StarterSetStatusRetired:
-		return status, nil
-	default:
-		return "", fmt.Errorf("readmodel: unknown starter set status: %q", value)
-	}
-}
-
-// starter_sets の 1 行。個別の列（SortName・Status）は並べ替え・絞り込み用、Metadata は表示用
+// starter_sets の 1 行。個別の列（SortName・Availability・Publication）は並べ替え・絞り込み用、Metadata は表示用
 type StarterSet struct {
 	StarterSetID uuid.UUID
 	SortName     string
-	Status       StarterSetStatus
+	Availability Availability
+	Publication  Publication
 	Metadata     StarterSetMetadata
 	// イベントはオペレーターを内部 ID で持つため、内部 ID で持ち、書くときに公開 ID に引き直す
 	RegisteredBy operator.ID
@@ -54,9 +34,10 @@ type StarterSet struct {
 
 // 日時はイベントの発生時刻から作る（DB の現在時刻は使わない）
 type StarterSetMetadata struct {
-	ID     uuid.UUID        `json:"id"`
-	Name   string           `json:"name"`
-	Status StarterSetStatus `json:"status"`
+	ID           uuid.UUID    `json:"id"`
+	Name         string       `json:"name"`
+	Availability Availability `json:"availability"`
+	Publication  Publication  `json:"publication"`
 	// 画面が変える操作に渡す値。スターターセットのタグか、その名前の名簿のイベントの最後の位置（domain_events.id）。
 	// コマンドは操作ごとに違うタグを読んで比べるので、どのイベントでも進める
 	Revision     int64     `json:"revision"`
@@ -73,7 +54,6 @@ type StarterSetMetadata struct {
 }
 
 // スターターセットのイベントだけを扱い、ほかは状態をそのまま返す。登録は空の状態に当てて行を作る。position はイベントの位置。
-// 公開・使用不可は公開の枠のタグも持つが、行はそのイベントが指すセットのものだけを変える
 func (state StarterSet) Evolve(position int64, event domain.Event) StarterSet {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
@@ -102,9 +82,9 @@ func (state StarterSet) Evolve(position int64, event domain.Event) StarterSet {
 		state.NPCAvatarIDs = append(slices.Clone(state.NPCAvatarIDs), e.NPCAvatarIDs...)
 		state = state.changed(position, occurredAt, e.AssignedByOperatorID)
 	case *starterset.PublishedEvent:
-		state = state.changeStatus(StarterSetStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *starterset.RetiredEvent:
-		state = state.changeStatus(StarterSetStatusRetired, position, occurredAt, e.RetiredByOperatorID)
+		state = state.published(position, occurredAt, e.PublishedByOperatorID)
+	case *starterset.AvailabilityChangedEvent:
+		state = state.availabilityChanged(Availability(e.Availability), position, occurredAt, e.ChangedByOperatorID)
 	case *starterset.DeletedEvent:
 		state.Deleted = true
 	}
@@ -116,9 +96,11 @@ func registeredStarterSet(e *starterset.RegisteredEvent, position int64, occurre
 	return StarterSet{
 		StarterSetID: e.PublicID,
 		SortName:     domain.NormalizeName(e.Name.String()),
-		Status:       StarterSetStatusDraft,
+		Availability: AvailabilityAvailable,
+		Publication:  PublicationUnpublished,
 		Metadata: StarterSetMetadata{
-			ID: e.PublicID, Name: e.Name.String(), Status: StarterSetStatusDraft, Revision: position,
+			ID: e.PublicID, Name: e.Name.String(), Availability: AvailabilityAvailable, Publication: PublicationUnpublished,
+			Revision:     position,
 			RegisteredAt: occurredAt, UpdatedAt: occurredAt,
 		},
 		RegisteredBy: e.RegisteredByOperatorID,
@@ -126,14 +108,24 @@ func registeredStarterSet(e *starterset.RegisteredEvent, position int64, occurre
 	}
 }
 
-func (state StarterSet) changeStatus(status StarterSetStatus, position int64, occurredAt time.Time, by operator.ID) StarterSet {
-	state.Status = status
-	state.Metadata.Status = status
+func (state StarterSet) availabilityChanged(availability Availability, position int64, occurredAt time.Time, by operator.ID) StarterSet {
+	state.Availability = availability
+	state.Metadata.Availability = availability
 	return state.changed(position, occurredAt, by)
+}
+
+// 公開も revision を進める（画面は、操作が返した revision まで投影が追いつくのを待つため）
+func (state StarterSet) published(position int64, occurredAt time.Time, by operator.ID) StarterSet {
+	state = state.changed(position, occurredAt, by)
+	state.Publication = PublicationPublished
+	state.Metadata.Publication = PublicationPublished
+	return state
 }
 
 // 変えた操作の位置・日時・人を残す
 func (state StarterSet) changed(position int64, occurredAt time.Time, by operator.ID) StarterSet {
+	state.Publication = state.Publication.afterChange()
+	state.Metadata.Publication = state.Publication
 	state.Metadata.Revision = position
 	state.Metadata.UpdatedAt = occurredAt
 	state.UpdatedBy = by

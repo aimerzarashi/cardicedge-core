@@ -106,7 +106,7 @@ type FieldNotFound implements FieldError {
   field: String!
 }
 
-"入力の ID が指すものが、使えない状態（準備中・使用不可のカード等）。あるが、今の状態では使えない"
+"入力の ID が指すものが、使用不可（使用不可のカード等。新しく使えるのは使用可のものだけ）"
 type FieldUnavailable implements FieldError {
   "誤りのある入力の項目（一覧の中の位置を含む。例: cards.2.cardId）"
   field: String!

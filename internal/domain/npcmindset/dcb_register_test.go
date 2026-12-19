@@ -9,7 +9,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset/npcmindsettest"
 )
 
-// 登録のイベントは既定の重みを明示して持ち、2 つの重みとライフサイクルと名簿のタグを書く
+// 登録のイベントは既定の重みを明示して持ち、2 つの重みとライフサイクルと使用可否と名簿のタグを書く
 func TestDecideRegister_MakesADraftWithTheDefaultWeightsAndTheName(t *testing.T) {
 	f := newFixture(t)
 
@@ -30,12 +30,13 @@ func TestDecideRegister_MakesADraftWithTheDefaultWeightsAndTheName(t *testing.T)
 		npcmindset.ActionWeightsSpecTag(f.id),
 		npcmindset.CriterionWeightsSpecTag(f.id),
 		npcmindset.LifecycleTag(f.id),
+		npcmindset.AvailabilityTag(f.id),
 		npcmindset.NameTag(npcmindsettest.Name(t, "バランス")),
 		npcmindset.NameOwnerTag(f.id),
 	}, events[0].WriteTags())
 	require.Equal(t, npcmindset.DefaultActionWeights(), f.actionWeights(t, events...))
 	require.Equal(t, npcmindset.DefaultCriterionWeights(), f.criterionWeights(t, events...))
-	require.Equal(t, npcmindset.StatusDraft, f.status(t, events...))
+	require.Equal(t, domain.AvailabilityAvailable, f.availability(t, events...))
 }
 
 // 発行した ID の思考パターンがもう登録されている・削除されているのは、ID の使い回し（コードの誤り）

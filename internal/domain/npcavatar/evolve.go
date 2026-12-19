@@ -8,8 +8,8 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 )
 
-// ライフサイクルの状態。ほかのパッケージの Evolve も、NPC のアバターが使えるかを読むのに使う（スターターセットに新しく割り当てる等）。
-// 保存済みのイベントを信じて当てるだけで、並び（登録の前の公開・削除の後のイベント）は確かめない（壊れたイベントを出させないのは Decide。
+// ライフサイクルの状態。ほかのパッケージの Evolve も、NPC のアバターがあるかを読むのに使う（スターターセットに新しく割り当てる等）。
+// 保存済みのイベントを信じて当てるだけで、並び（削除の後のイベント）は確かめない（壊れたイベントを出させないのは Decide。
 // presetdeck.EvolveLifecycle と同じ）。エラーにするのは、ライフサイクルのタグに来るはずのない種類のイベント（コードの誤り）だけ
 func EvolveLifecycle(npcAvatarID ID, events []domain.RecordedEvent) (Lifecycle, error) {
 	var lifecycle Lifecycle = Unregistered{}
@@ -20,11 +20,7 @@ func EvolveLifecycle(npcAvatarID ID, events []domain.RecordedEvent) (Lifecycle, 
 		}
 		switch recorded.Event.(type) {
 		case *RegisteredEvent:
-			lifecycle = Registered{Status: StatusDraft}
-		case *PublishedEvent:
-			lifecycle = Registered{Status: StatusPublished}
-		case *RetiredEvent:
-			lifecycle = Registered{Status: StatusRetired}
+			lifecycle = Registered{}
 		case *DeletedEvent:
 			lifecycle = Deleted{}
 		default:
@@ -34,9 +30,69 @@ func EvolveLifecycle(npcAvatarID ID, events []domain.RecordedEvent) (Lifecycle, 
 	return lifecycle, nil
 }
 
+// 使用可否。登録していなければ使用不可（有るかはライフサイクルで見る）。参照する側の判断も読む
+func EvolveAvailability(npcAvatarID ID, events []domain.RecordedEvent) (domain.Availability, error) {
+	availability := domain.AvailabilityUnavailable
+	tag := AvailabilityTag(npcAvatarID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch e := recorded.Event.(type) {
+		case *RegisteredEvent:
+			availability = domain.AvailabilityAvailable
+		case *AvailabilityChangedEvent:
+			availability = e.Availability
+		default:
+			return "", ErrInvalidNPCAvatarState
+		}
+	}
+	return availability, nil
+}
+
+// 公開したことがあるか。参照する側の判断も読む
+func EvolvePublished(npcAvatarID ID, events []domain.RecordedEvent) (bool, error) {
+	published := false
+	tag := PublicationTag(npcAvatarID)
+	for _, recorded := range events {
+		if !recorded.HasTag(tag) {
+			continue
+		}
+		switch recorded.Event.(type) {
+		case *PublishedEvent:
+			published = true
+		default:
+			return false, ErrInvalidNPCAvatarState
+		}
+	}
+	return published, nil
+}
+
+// 参照する側の公開が読むタグ（EvolvePublishReference が使う）
+func PublishReferenceTags(npcAvatarID ID) []domain.Tag {
+	return []domain.Tag{LifecycleTag(npcAvatarID), AvailabilityTag(npcAvatarID), PublicationTag(npcAvatarID)}
+}
+
+func EvolvePublishReference(npcAvatarID ID, events []domain.RecordedEvent) (domain.PublishReference, error) {
+	lifecycle, err := EvolveLifecycle(npcAvatarID, events)
+	if err != nil {
+		return domain.PublishReference{}, err
+	}
+	availability, availabilityErr := EvolveAvailability(npcAvatarID, events)
+	if availabilityErr != nil {
+		return domain.PublishReference{}, availabilityErr
+	}
+	published, publishedErr := EvolvePublished(npcAvatarID, events)
+	_, registered := lifecycle.(Registered)
+	return domain.PublishReference{
+		Available: registered && availability == domain.AvailabilityAvailable,
+		Published: published,
+	}, publishedErr
+}
+
 // 使うデッキのタグを持つイベントを順に当てて、今の一覧を作る。登録していなければ空（有るかはライフサイクルで見る）。
 // 一覧は写して持つ（イベントのスライスと同じ配列を持つと、片方を書き換えたときにもう片方も変わるため）
-func evolveDecks(npcAvatarID ID, events []domain.RecordedEvent) ([]npcdeck.ID, error) {
+func EvolveDecks(npcAvatarID ID, events []domain.RecordedEvent) ([]npcdeck.ID, error) {
 	var assigned []npcdeck.ID
 	tag := DecksSpecTag(npcAvatarID)
 	for _, recorded := range events {
@@ -60,8 +116,8 @@ func evolveDecks(npcAvatarID ID, events []domain.RecordedEvent) ([]npcdeck.ID, e
 	return assigned, nil
 }
 
-// 使う思考パターンのタグを持つイベントを順に当てる。持ち方は evolveDecks と同じ
-func evolveMindsets(npcAvatarID ID, events []domain.RecordedEvent) ([]npcmindset.ID, error) {
+// 使う思考パターンのタグを持つイベントを順に当てる。持ち方は EvolveDecks と同じ
+func EvolveMindsets(npcAvatarID ID, events []domain.RecordedEvent) ([]npcmindset.ID, error) {
 	var assigned []npcmindset.ID
 	tag := MindsetsSpecTag(npcAvatarID)
 	for _, recorded := range events {
@@ -87,7 +143,7 @@ func evolveMindsets(npcAvatarID ID, events []domain.RecordedEvent) ([]npcmindset
 
 // 1 つの NPC のアバターの今の名前。持ち主のタグを持つイベントだけを当てる。登録していなければ空（有るかはライフサイクルで見る）。
 // 削除した後も、手放した名前のまま返す
-func evolveCurrentName(npcAvatarID ID, events []domain.RecordedEvent) (Name, error) {
+func EvolveCurrentName(npcAvatarID ID, events []domain.RecordedEvent) (Name, error) {
 	var current Name
 	tag := NameOwnerTag(npcAvatarID)
 	for _, recorded := range events {

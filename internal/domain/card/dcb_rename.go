@@ -45,7 +45,7 @@ func (c RenameCommand) Evolve(events []domain.RecordedEvent) (RenameState, error
 	return RenameState{Lifecycle: lifecycle, Current: roster.current, NameUser: roster.user, NameUsed: roster.used}, nil
 }
 
-// カードの状態（準備中・公開中・使用不可）によらず変えられる。名簿は種類をまたいで 1 つなので、クリーチャーが使う名前はアイテム・スペルにも使えない。
+// カードの使用可否・公開したことがあるかによらず変えられる。名簿は種類をまたいで 1 つなので、クリーチャーが使う名前はアイテム・スペルにも使えない。
 // 比べ方をそろえると同じでも書き方が違えば変える（全角を半角に直す等）。そのとき使っているのは自分なので、重なりにしない
 func (c RenameCommand) Decide(state RenameState, now time.Time) ([]domain.Event, error) {
 	if _, ok := state.Lifecycle.(Registered); !ok {

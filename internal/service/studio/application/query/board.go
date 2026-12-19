@@ -20,11 +20,12 @@ var ErrBoardNotFound = errors.New("query: board not found")
 // presentation 層に read model の作りを見せず、表示に要る値だけを返す。マスは y → x、つながりと対は a → b の順。
 // 一覧の要素にもマスとつながりを持たせる（最大 32×32 でも 1 ページ 100 件までなので、別に引き直す仕組みは作らない）
 type Board struct {
-	ID     uuid.UUID
-	Name   string
-	Status readmodel.BoardStatus
-	Width  int
-	Height int
+	ID           uuid.UUID
+	Name         string
+	Availability readmodel.Availability
+	Publication  readmodel.Publication
+	Width        int
+	Height       int
 	// 置いてあるマスだけ（置いていない座標は含まない）
 	Tiles        []readmodel.BoardTile
 	Connections  []readmodel.BoardConnection
@@ -48,10 +49,11 @@ type BoardSizeRange struct {
 	Max int
 }
 
-// Statuses が nil なら絞り込まない。空のリストは入力の誤り（CardFilter と同じ）
+// Availabilities・Publications が nil なら絞り込まない。空のリストは入力の誤り（CardFilter と同じ）
 type BoardFilter struct {
-	NameContains *string
-	Statuses     []readmodel.BoardStatus
+	NameContains   *string
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
 }
 
 // 並び順（正規化した名前 → 公開 ID）の位置。項目名を 1 文字にする理由は CardListCursor と同じ
@@ -69,10 +71,11 @@ func (c BoardListCursor) Validate() error {
 
 // 読み出しの関数に渡す条件。値は application 層で確かめ・正規化した後のもの
 type ListBoardsCondition struct {
-	NameContains string
-	Statuses     []readmodel.BoardStatus
-	After        *BoardListCursor
-	Limit        int
+	NameContains   string
+	Availabilities []readmodel.Availability
+	Publications   []readmodel.Publication
+	After          *BoardListCursor
+	Limit          int
 }
 
 type BoardListRow struct {
@@ -116,13 +119,17 @@ func (q *BoardHandler) List(ctx context.Context, filter BoardFilter, first *int,
 	if nameErr != nil {
 		invalid = append(invalid, nameErr)
 	}
-	if filter.Statuses != nil && len(filter.Statuses) == 0 {
-		invalid = append(invalid, &input.Required{Field: "filter.statuses"})
+	if filter.Availabilities != nil && len(filter.Availabilities) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.availabilities"})
+	}
+	if filter.Publications != nil && len(filter.Publications) == 0 {
+		invalid = append(invalid, &input.Required{Field: "filter.publications"})
 	}
 	if len(invalid) > 0 {
 		return pagination.Connection[Board]{}, invalid
 	}
-	rows, err := q.listBoards(ctx, ListBoardsCondition{NameContains: nameContains, Statuses: filter.Statuses, After: page.After, Limit: page.FetchLimit()})
+	rows, err := q.listBoards(ctx, ListBoardsCondition{NameContains: nameContains, Availabilities: filter.Availabilities, Publications: filter.Publications,
+		After: page.After, Limit: page.FetchLimit()})
 	if err != nil {
 		return pagination.Connection[Board]{}, err
 	}

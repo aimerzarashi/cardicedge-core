@@ -27,15 +27,16 @@ func TestDecideDelete_DeletesTheDraftAndReleasesItsName(t *testing.T) {
 	f.other(t, 31).register(t, "草原", then(history, events)...)
 }
 
-// 削除は、レイアウト・既定のルールのタグも読んで、画面が見た後に変わっていれば断る
-func TestDeleteCommand_ReadsTheSpecTagsToo(t *testing.T) {
+// 削除は、使用可否・レイアウト・既定のルールのタグも読んで、画面が見た後に変わっていれば断る。公開のタグは読むだけで、画面の revision と比べない
+func TestDeleteCommand_ReadsTheSpecAndAvailabilityTagsToo(t *testing.T) {
 	f := newFixture(t)
-
-	tags := f.deleteCommand().RevisionTags()
+	command := f.deleteCommand()
 
 	require.ElementsMatch(t, []domain.Tag{
-		board.LifecycleTag(f.id), board.NameOwnerTag(f.id), board.LayoutSpecTag(f.id), board.DefaultRulesSpecTag(f.id),
-	}, tags)
+		board.LifecycleTag(f.id), board.AvailabilityTag(f.id), board.NameOwnerTag(f.id),
+		board.LayoutSpecTag(f.id), board.DefaultRulesSpecTag(f.id),
+	}, command.RevisionTags())
+	require.Equal(t, []domain.Tag{board.PublicationTag(f.id)}, command.ReferenceTags())
 }
 
 // 今の名前のタグは読む前に分からないが、持ち主のタグで読んだ名前のイベントに付いた版で書く
@@ -61,18 +62,19 @@ func TestDecideDelete_WritesTheCurrentNameTagAtItsVersion(t *testing.T) {
 	require.Equal(t, int64(1), condition.Read[board.DefaultRulesSpecTag(f.id)])
 }
 
-// 公開したものはスターターセット・部屋から使われうるため、準備中だけ消せる
-func TestDecideDelete_RejectsNotDraft(t *testing.T) {
+// 公開したことがあるものはスターターセット・部屋から使われうるため、使用不可にしても消せない
+func TestDecideDelete_RejectsAfterPublished(t *testing.T) {
 	f := newFixture(t)
+	published := f.published(t)
 	tests := map[string][]domain.Event{
-		"published": f.published(t),
-		"retired":   f.retired(t),
+		"published":                   published,
+		"unavailable_after_published": then(published, f.changeAvailability(t, domain.AvailabilityUnavailable, published...)),
 	}
 	for name, history := range tests {
 		t.Run(name, func(t *testing.T) {
 			err := decideError(t, f.deleteCommand(), history...)
 
-			require.ErrorIs(t, err, board.ErrNotDraft)
+			require.ErrorIs(t, err, board.ErrAlreadyPublished)
 		})
 	}
 }

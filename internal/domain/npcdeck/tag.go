@@ -7,10 +7,12 @@ import (
 )
 
 var (
-	specTagType      = domain.NewTagType("NPCDeckSpecTag")
-	lifecycleTagType = domain.NewTagType("NPCDeckLifecycleTag")
-	nameTagType      = domain.NewTagType("NPCDeckNameTag")
-	nameOwnerTagType = domain.NewTagType("NPCDeckNameOwnerTag")
+	specTagType         = domain.NewTagType("NPCDeckSpecTag")
+	lifecycleTagType    = domain.NewTagType("NPCDeckLifecycleTag")
+	availabilityTagType = domain.NewTagType("NPCDeckAvailabilityTag")
+	publicationTagType  = domain.NewTagType("NPCDeckPublicationTag")
+	nameTagType         = domain.NewTagType("NPCDeckNameTag")
+	nameOwnerTagType    = domain.NewTagType("NPCDeckNameOwnerTag")
 )
 
 // NPC のデッキ 1 つの性能（カードの構成）の判断の境界。ライフサイクルの状態と分ける理由は card.SpecTag と同じ
@@ -18,9 +20,19 @@ func SpecTag(npcDeckID ID) domain.Tag {
 	return domain.NewTag(specTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
 }
 
-// NPC のデッキ 1 つのライフサイクルの状態（準備中・公開中・使用不可）の判断の境界
+// NPC のデッキ 1 つのライフサイクルの状態（登録・削除）のタグ
 func LifecycleTag(npcDeckID ID) domain.Tag {
 	return domain.NewTag(lifecycleTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
+}
+
+// NPC のデッキ 1 つの使用可否のタグ。ライフサイクルと分けるのは、使用可否を変えても編集の画面を古くしないため（core#231）
+func AvailabilityTag(npcDeckID ID) domain.Tag {
+	return domain.NewTag(availabilityTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
+}
+
+// NPC のデッキ 1 つの公開のタグ。書くのは公開だけ。ほかの面と分けるのは、公開は何度もするので、そのたびに編集の画面を古くしないため（core#231）
+func PublicationTag(npcDeckID ID) domain.Tag {
+	return domain.NewTag(publicationTagType, domain.NewTagValue(strconv.FormatInt(npcDeckID.Int64(), 10)))
 }
 
 // 名前の名簿のうち、1 つの名前の判断の境界。比べ方をそろえた名前を値にする（card.NameTag と同じ理由）
