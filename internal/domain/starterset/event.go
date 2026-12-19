@@ -5,23 +5,23 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 )
 
 var (
-	registeredEventName                 = domain.NewEventName("StarterSetRegisteredEvent")
-	grantDecksUnassignedEventName       = domain.NewEventName("StarterSetGrantDecksUnassignedEvent")
-	grantDecksAssignedEventName         = domain.NewEventName("StarterSetGrantDecksAssignedEvent")
-	unlockBoardsUnassignedEventName     = domain.NewEventName("StarterSetUnlockBoardsUnassignedEvent")
-	unlockBoardsAssignedEventName       = domain.NewEventName("StarterSetUnlockBoardsAssignedEvent")
-	unlockNPCAvatarsUnassignedEventName = domain.NewEventName("StarterSetUnlockNPCAvatarsUnassignedEvent")
-	unlockNPCAvatarsAssignedEventName   = domain.NewEventName("StarterSetUnlockNPCAvatarsAssignedEvent")
-	publishedEventName                  = domain.NewEventName("StarterSetPublishedEvent")
-	retiredEventName                    = domain.NewEventName("StarterSetRetiredEvent")
-	deletedEventName                    = domain.NewEventName("StarterSetDeletedEvent")
-	nameChangedEventName                = domain.NewEventName("StarterSetNameChangedEvent")
+	registeredEventName                  = domain.NewEventName("StarterSetRegisteredEvent")
+	unlockPresetDecksUnassignedEventName = domain.NewEventName("StarterSetUnlockPresetDecksUnassignedEvent")
+	unlockPresetDecksAssignedEventName   = domain.NewEventName("StarterSetUnlockPresetDecksAssignedEvent")
+	unlockBoardsUnassignedEventName      = domain.NewEventName("StarterSetUnlockBoardsUnassignedEvent")
+	unlockBoardsAssignedEventName        = domain.NewEventName("StarterSetUnlockBoardsAssignedEvent")
+	unlockNPCAvatarsUnassignedEventName  = domain.NewEventName("StarterSetUnlockNPCAvatarsUnassignedEvent")
+	unlockNPCAvatarsAssignedEventName    = domain.NewEventName("StarterSetUnlockNPCAvatarsAssignedEvent")
+	publishedEventName                   = domain.NewEventName("StarterSetPublishedEvent")
+	retiredEventName                     = domain.NewEventName("StarterSetRetiredEvent")
+	deletedEventName                     = domain.NewEventName("StarterSetDeletedEvent")
+	nameChangedEventName                 = domain.NewEventName("StarterSetNameChangedEvent")
 )
 
 // スターターセットのイベントは、変える面のタグを付ける（登録はすべての面と名簿のタグ、割り当てはそれぞれの一覧、
@@ -32,7 +32,7 @@ type Event interface {
 	isStarterSetEvent()
 }
 
-// 配るデッキ・解放するボード・解放する NPC のアバターは空で始まる（既定の値が空なので、明示して持つ値が無い）。
+// 解放するプリセットデッキ・解放するボード・解放する NPC のアバターは空で始まる（既定の値が空なので、明示して持つ値が無い）。
 // 名前の登録を別のイベントにしないのは、1 回の登録は 1 つの事実で、分けると投影が 2 つのイベントの順に頼り、
 // 名前のイベントでも revision を進める決まりが要ったため（core#230）
 type RegisteredEvent struct {
@@ -47,7 +47,7 @@ func (*RegisteredEvent) isStarterSetEvent() {}
 
 func (e *RegisteredEvent) WriteTags() []domain.Tag {
 	return []domain.Tag{
-		GrantDecksSpecTag(e.StarterSetID),
+		UnlockPresetDecksSpecTag(e.StarterSetID),
 		UnlockBoardsSpecTag(e.StarterSetID),
 		UnlockNPCAvatarsSpecTag(e.StarterSetID),
 		LifecycleTag(e.StarterSetID),
@@ -72,68 +72,72 @@ func decodeStarterSetRegisteredEvent(meta domain.EventMeta, _ int, payload []byt
 	return event, nil
 }
 
-// 割り当てを外した配るデッキ（今の一覧にあったもの）。割り当てと外すことをイベントに分けるのは、起きたことをそのまま残し、
+// 割り当てを外した解放するプリセットデッキ（今の一覧にあったもの）。割り当てと外すことをイベントに分けるのは、起きたことをそのまま残し、
 // 前後の一覧を見比べずに読めるようにするため（コマンド・イベントの名前の決まり。core#87）
-type GrantDecksUnassignedEvent struct {
+type UnlockPresetDecksUnassignedEvent struct {
 	domain.EventMeta
 	StarterSetID           ID
-	GrantDeckIDs           []grantdeck.ID
+	PresetDeckIDs          []presetdeck.ID
 	UnassignedByOperatorID operator.ID
 }
 
-func (*GrantDecksUnassignedEvent) isStarterSetEvent() {}
+func (*UnlockPresetDecksUnassignedEvent) isStarterSetEvent() {}
 
-func (e *GrantDecksUnassignedEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{GrantDecksSpecTag(e.StarterSetID)}
+func (e *UnlockPresetDecksUnassignedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{UnlockPresetDecksSpecTag(e.StarterSetID)}
 }
 
-func (*GrantDecksUnassignedEvent) EventType() domain.EventName {
-	return grantDecksUnassignedEventName
+func (*UnlockPresetDecksUnassignedEvent) EventType() domain.EventName {
+	return unlockPresetDecksUnassignedEventName
 }
 
-func (*GrantDecksUnassignedEvent) SchemaVersion() int {
+func (*UnlockPresetDecksUnassignedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeStarterSetGrantDecksUnassignedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &GrantDecksUnassignedEvent{EventMeta: meta}
+func decodeStarterSetUnlockPresetDecksUnassignedEvent(
+	meta domain.EventMeta, _ int, payload []byte,
+) (domain.Event, error) {
+	event := &UnlockPresetDecksUnassignedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-// 割り当てた配るデッキ（今の一覧に無かったもの）。一覧の後ろに足す（一覧の順は割り当てた順）
-type GrantDecksAssignedEvent struct {
+// 割り当てた解放するプリセットデッキ（今の一覧に無かったもの）。一覧の後ろに足す（一覧の順は割り当てた順）
+type UnlockPresetDecksAssignedEvent struct {
 	domain.EventMeta
 	StarterSetID         ID
-	GrantDeckIDs         []grantdeck.ID
+	PresetDeckIDs        []presetdeck.ID
 	AssignedByOperatorID operator.ID
 }
 
-func (*GrantDecksAssignedEvent) isStarterSetEvent() {}
+func (*UnlockPresetDecksAssignedEvent) isStarterSetEvent() {}
 
-func (e *GrantDecksAssignedEvent) WriteTags() []domain.Tag {
-	return []domain.Tag{GrantDecksSpecTag(e.StarterSetID)}
+func (e *UnlockPresetDecksAssignedEvent) WriteTags() []domain.Tag {
+	return []domain.Tag{UnlockPresetDecksSpecTag(e.StarterSetID)}
 }
 
-func (*GrantDecksAssignedEvent) EventType() domain.EventName {
-	return grantDecksAssignedEventName
+func (*UnlockPresetDecksAssignedEvent) EventType() domain.EventName {
+	return unlockPresetDecksAssignedEventName
 }
 
-func (*GrantDecksAssignedEvent) SchemaVersion() int {
+func (*UnlockPresetDecksAssignedEvent) SchemaVersion() int {
 	return 1
 }
 
-func decodeStarterSetGrantDecksAssignedEvent(meta domain.EventMeta, _ int, payload []byte) (domain.Event, error) {
-	event := &GrantDecksAssignedEvent{EventMeta: meta}
+func decodeStarterSetUnlockPresetDecksAssignedEvent(
+	meta domain.EventMeta, _ int, payload []byte,
+) (domain.Event, error) {
+	event := &UnlockPresetDecksAssignedEvent{EventMeta: meta}
 	if err := domain.UnmarshalPayload(payload, event); err != nil {
 		return nil, err
 	}
 	return event, nil
 }
 
-// 割り当てを外した解放するボード。持ち方は GrantDecksUnassignedEvent と同じ
+// 割り当てを外した解放するボード。持ち方は UnlockPresetDecksUnassignedEvent と同じ
 type UnlockBoardsUnassignedEvent struct {
 	domain.EventMeta
 	StarterSetID           ID
@@ -163,7 +167,7 @@ func decodeStarterSetUnlockBoardsUnassignedEvent(meta domain.EventMeta, _ int, p
 	return event, nil
 }
 
-// 割り当てた解放するボード。持ち方は GrantDecksAssignedEvent と同じ
+// 割り当てた解放するボード。持ち方は UnlockPresetDecksAssignedEvent と同じ
 type UnlockBoardsAssignedEvent struct {
 	domain.EventMeta
 	StarterSetID         ID
@@ -193,7 +197,7 @@ func decodeStarterSetUnlockBoardsAssignedEvent(meta domain.EventMeta, _ int, pay
 	return event, nil
 }
 
-// 割り当てを外した解放する NPC のアバター。持ち方は GrantDecksUnassignedEvent と同じ
+// 割り当てを外した解放する NPC のアバター。持ち方は UnlockPresetDecksUnassignedEvent と同じ
 type UnlockNPCAvatarsUnassignedEvent struct {
 	domain.EventMeta
 	StarterSetID           ID
@@ -225,7 +229,7 @@ func decodeStarterSetUnlockNPCAvatarsUnassignedEvent(
 	return event, nil
 }
 
-// 割り当てた解放する NPC のアバター。持ち方は GrantDecksAssignedEvent と同じ
+// 割り当てた解放する NPC のアバター。持ち方は UnlockPresetDecksAssignedEvent と同じ
 type UnlockNPCAvatarsAssignedEvent struct {
 	domain.EventMeta
 	StarterSetID         ID

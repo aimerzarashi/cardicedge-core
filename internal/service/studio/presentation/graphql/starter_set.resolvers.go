@@ -57,12 +57,12 @@ func (r *mutationResolver) RenameStarterSet(ctx context.Context, input model.Ren
 	return &model.RenameStarterSetSuccess{ID: renamed.ID, Revision: renamed.Revision}, nil
 }
 
-// SetStarterSetGrantDecks is the resolver for the setStarterSetGrantDecks field.
-func (r *mutationResolver) SetStarterSetGrantDecks(ctx context.Context, input model.SetStarterSetGrantDecksInput) (model.SetStarterSetGrantDecksResult, error) {
+// SetStarterSetUnlockPresetDecks is the resolver for the setStarterSetUnlockPresetDecks field.
+func (r *mutationResolver) SetStarterSetUnlockPresetDecks(ctx context.Context, input model.SetStarterSetUnlockPresetDecksInput) (model.SetStarterSetUnlockPresetDecksResult, error) {
 	if forbidden := requireOperator(ctx); forbidden != nil {
 		return forbidden, nil
 	}
-	changed, err := r.starterSets.SetGrantDecks(ctx, input.ID, input.Revision, input.GrantDeckIds)
+	changed, err := r.starterSets.SetUnlockPresetDecks(ctx, input.ID, input.Revision, input.UnlockPresetDeckIds)
 	if invalid := validationErrors(err); invalid != nil {
 		return invalid, nil
 	}
@@ -76,7 +76,7 @@ func (r *mutationResolver) SetStarterSetGrantDecks(ctx context.Context, input mo
 	case err != nil:
 		return nil, err
 	}
-	return &model.SetStarterSetGrantDecksSuccess{ID: changed.ID, Revision: changed.Revision}, nil
+	return &model.SetStarterSetUnlockPresetDecksSuccess{ID: changed.ID, Revision: changed.Revision}, nil
 }
 
 // SetStarterSetUnlockBoards is the resolver for the setStarterSetUnlockBoards field.
@@ -221,25 +221,25 @@ func (r *queryResolver) StarterSet(ctx context.Context, id uuid.UUID) (model.Sta
 	return fromQueryStarterSet(starterSet)
 }
 
-// GrantDecks is the resolver for the grantDecks field.
-func (r *starterSetResolver) GrantDecks(ctx context.Context, obj *model.StarterSet) ([]*model.GrantDeck, error) {
-	grantDecks := make([]*model.GrantDeck, 0, len(obj.GrantDeckIDs))
-	for _, id := range obj.GrantDeckIDs {
-		grantDeck, err := r.grantDecksReader.Get(ctx, id)
+// UnlockPresetDecks is the resolver for the unlockPresetDecks field.
+func (r *starterSetResolver) UnlockPresetDecks(ctx context.Context, obj *model.StarterSet) ([]*model.PresetDeck, error) {
+	unlockPresetDecks := make([]*model.PresetDeck, 0, len(obj.UnlockPresetDeckIDs))
+	for _, id := range obj.UnlockPresetDeckIDs {
+		presetDeck, err := r.presetDecksReader.Get(ctx, id)
 		// 割り当てたデッキは公開中で、公開したデッキは消せないため、無いのは投影が遅れているときだけ。画面を止めずに飛ばす
-		if errors.Is(err, query.ErrGrantDeckNotFound) {
+		if errors.Is(err, query.ErrPresetDeckNotFound) {
 			continue
 		}
 		if err != nil {
 			return nil, err
 		}
-		converted, err := fromQueryGrantDeck(grantDeck)
+		converted, err := fromQueryPresetDeck(presetDeck)
 		if err != nil {
 			return nil, err
 		}
-		grantDecks = append(grantDecks, converted)
+		unlockPresetDecks = append(unlockPresetDecks, converted)
 	}
-	return grantDecks, nil
+	return unlockPresetDecks, nil
 }
 
 // UnlockBoards is the resolver for the unlockBoards field.
@@ -247,7 +247,7 @@ func (r *starterSetResolver) UnlockBoards(ctx context.Context, obj *model.Starte
 	boards := make([]*model.Board, 0, len(obj.UnlockBoardIDs))
 	for _, id := range obj.UnlockBoardIDs {
 		board, err := r.boardsReader.Get(ctx, id)
-		// 理由は GrantDecks と同じ
+		// 理由は UnlockPresetDecks と同じ
 		if errors.Is(err, query.ErrBoardNotFound) {
 			continue
 		}
@@ -268,7 +268,7 @@ func (r *starterSetResolver) UnlockNpcAvatars(ctx context.Context, obj *model.St
 	npcAvatars := make([]*model.NpcAvatar, 0, len(obj.UnlockNPCAvatarIDs))
 	for _, id := range obj.UnlockNPCAvatarIDs {
 		npcAvatar, err := r.npcAvatarsReader.Get(ctx, id)
-		// 理由は GrantDecks と同じ
+		// 理由は UnlockPresetDecks と同じ
 		if errors.Is(err, query.ErrNPCAvatarNotFound) {
 			continue
 		}

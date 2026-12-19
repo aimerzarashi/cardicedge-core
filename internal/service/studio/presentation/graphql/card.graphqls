@@ -52,7 +52,7 @@ enum CardStatus {
   RETIRED
 }
 
-# デッキ（配布デッキ・NPC のデッキ）の中身はどれも同じ形なので、型を 1 つにする（core#25）
+# デッキ（プリセットデッキ・NPC のデッキ）の中身はどれも同じ形なので、型を 1 つにする（core#25）
 "デッキに入れたカードと枚数"
 type DeckCard {
   "カード"
@@ -61,7 +61,7 @@ type DeckCard {
   count: Int!
 }
 
-# デッキ（配布デッキ・NPC のデッキ）の枚数を変える入力の 1 件も同じ形なので、型を 1 つにする（core#42）
+# デッキ（プリセットデッキ・NPC のデッキ）の枚数を変える入力の 1 件も同じ形なので、型を 1 つにする（core#42）
 "変えるカードと、その枚数"
 input DeckCardCountInput {
   "カード（Creature・Item・Spell）の公開用の ID"

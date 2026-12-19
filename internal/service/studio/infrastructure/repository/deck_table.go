@@ -8,7 +8,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/orm/sqlboiler/models"
 )
 
-// grant_decks・npc_decks の 1 行。2 つの表は列が同じなので、書き方と読み方をこの形で共有し、表ごとの違い（表の名前・鍵の列・
+// preset_decks・npc_decks の 1 行。2 つの表は列が同じなので、書き方と読み方をこの形で共有し、表ごとの違い（表の名前・鍵の列・
 // sqlboiler の型）だけを deckTable に持たせる
 type deckRow struct {
 	DeckID     string
@@ -28,26 +28,26 @@ type deckTable struct {
 	delete func(ctx context.Context, exec boil.ContextExecutor, deckID string) error
 }
 
-var grantDeckTable = deckTable{
-	name:     models.TableNames.GrantDecks,
-	idColumn: models.GrantDeckColumns.GrantDeckID,
+var presetDeckTable = deckTable{
+	name:     models.TableNames.PresetDecks,
+	idColumn: models.PresetDeckColumns.PresetDeckID,
 	find: func(ctx context.Context, exec boil.ContextExecutor, deckID string) (deckRow, error) {
-		row, err := models.FindGrantDeck(ctx, exec, deckID)
+		row, err := models.FindPresetDeck(ctx, exec, deckID)
 		if err != nil {
 			return deckRow{}, err
 		}
-		return deckRow{DeckID: row.GrantDeckID, SortName: row.SortName, Status: row.Status, TotalCount: row.TotalCount, Metadata: row.Metadata}, nil
+		return deckRow{DeckID: row.PresetDeckID, SortName: row.SortName, Status: row.Status, TotalCount: row.TotalCount, Metadata: row.Metadata}, nil
 	},
 	upsert: func(ctx context.Context, exec boil.ContextExecutor, row deckRow) error {
-		model := &models.GrantDeck{GrantDeckID: row.DeckID, SortName: row.SortName, Status: row.Status, TotalCount: row.TotalCount, Metadata: row.Metadata}
+		model := &models.PresetDeck{PresetDeckID: row.DeckID, SortName: row.SortName, Status: row.Status, TotalCount: row.TotalCount, Metadata: row.Metadata}
 		return model.Upsert(ctx, exec, true,
-			[]string{models.GrantDeckColumns.GrantDeckID},
-			boil.Whitelist(models.GrantDeckColumns.SortName, models.GrantDeckColumns.Status, models.GrantDeckColumns.TotalCount, models.GrantDeckColumns.Metadata),
+			[]string{models.PresetDeckColumns.PresetDeckID},
+			boil.Whitelist(models.PresetDeckColumns.SortName, models.PresetDeckColumns.Status, models.PresetDeckColumns.TotalCount, models.PresetDeckColumns.Metadata),
 			boil.Infer(),
 		)
 	},
 	delete: func(ctx context.Context, exec boil.ContextExecutor, deckID string) error {
-		_, err := models.GrantDecks(models.GrantDeckWhere.GrantDeckID.EQ(deckID)).DeleteAll(ctx, exec)
+		_, err := models.PresetDecks(models.PresetDeckWhere.PresetDeckID.EQ(deckID)).DeleteAll(ctx, exec)
 		return err
 	},
 }

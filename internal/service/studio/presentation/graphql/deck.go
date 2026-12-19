@@ -73,7 +73,7 @@ func toPageInfo(pageInfo pagination.PageInfo) *model.PageInfo {
 }
 
 // statuses の null（絞り込まない）と空のリスト（入力の誤り）は、application 層が見分けるため区別して渡す。
-// 配布デッキと NPC のデッキで enum の型が違うので、値ごとの写し方を受け取る
+// プリセットデッキと NPC のデッキで enum の型が違うので、値ごとの写し方を受け取る
 func toDeckFilter[S any](nameContains *string, statuses []S, toStatus func(S) (readmodel.DeckStatus, error)) (query.DeckFilter, error) {
 	var converted []readmodel.DeckStatus
 	if statuses != nil {
@@ -89,58 +89,58 @@ func toDeckFilter[S any](nameContains *string, statuses []S, toStatus func(S) (r
 	return query.DeckFilter{NameContains: nameContains, Statuses: converted}, nil
 }
 
-func fromQueryGrantDeck(deck query.Deck) (*model.GrantDeck, error) {
-	status, err := fromGrantDeckStatus(deck.Status)
+func fromQueryPresetDeck(deck query.Deck) (*model.PresetDeck, error) {
+	status, err := fromPresetDeckStatus(deck.Status)
 	if err != nil {
 		return nil, err
 	}
-	return &model.GrantDeck{
+	return &model.PresetDeck{
 		ID: deck.ID, Name: deck.Name, Status: status, TotalCount: deck.TotalCount, Revision: deck.Revision,
 		RegisteredAt: deck.RegisteredAt, UpdatedAt: deck.UpdatedAt, CardCounts: toDeckCardCounts(deck.Cards),
 	}, nil
 }
 
-func toGrantDeckConnection(connection pagination.Connection[query.Deck]) (*model.GrantDeckConnection, error) {
-	edges := make([]*model.GrantDeckEdge, 0, len(connection.Edges))
+func toPresetDeckConnection(connection pagination.Connection[query.Deck]) (*model.PresetDeckConnection, error) {
+	edges := make([]*model.PresetDeckEdge, 0, len(connection.Edges))
 	for _, edge := range connection.Edges {
-		node, err := fromQueryGrantDeck(edge.Node)
+		node, err := fromQueryPresetDeck(edge.Node)
 		if err != nil {
 			return nil, err
 		}
-		edges = append(edges, &model.GrantDeckEdge{Cursor: edge.Cursor, Node: node})
+		edges = append(edges, &model.PresetDeckEdge{Cursor: edge.Cursor, Node: node})
 	}
-	return &model.GrantDeckConnection{Edges: edges, PageInfo: toPageInfo(connection.PageInfo)}, nil
+	return &model.PresetDeckConnection{Edges: edges, PageInfo: toPageInfo(connection.PageInfo)}, nil
 }
 
-func toGrantDeckFilter(filter *model.GrantDeckFilter) (query.DeckFilter, error) {
+func toPresetDeckFilter(filter *model.PresetDeckFilter) (query.DeckFilter, error) {
 	if filter == nil {
 		return query.DeckFilter{}, nil
 	}
-	return toDeckFilter(filter.NameContains, filter.Statuses, toGrantDeckStatus)
+	return toDeckFilter(filter.NameContains, filter.Statuses, toPresetDeckStatus)
 }
 
 // enum の値と状態の対応を明示する（toCardStatus と同じ）
-func toGrantDeckStatus(status model.GrantDeckStatus) (readmodel.DeckStatus, error) {
+func toPresetDeckStatus(status model.PresetDeckStatus) (readmodel.DeckStatus, error) {
 	switch status {
-	case model.GrantDeckStatusDraft:
+	case model.PresetDeckStatusDraft:
 		return readmodel.DeckStatusDraft, nil
-	case model.GrantDeckStatusPublished:
+	case model.PresetDeckStatusPublished:
 		return readmodel.DeckStatusPublished, nil
-	case model.GrantDeckStatusRetired:
+	case model.PresetDeckStatusRetired:
 		return readmodel.DeckStatusRetired, nil
 	default:
 		return "", fmt.Errorf("graphql: unknown grant deck status: %s", status)
 	}
 }
 
-func fromGrantDeckStatus(status readmodel.DeckStatus) (model.GrantDeckStatus, error) {
+func fromPresetDeckStatus(status readmodel.DeckStatus) (model.PresetDeckStatus, error) {
 	switch status {
 	case readmodel.DeckStatusDraft:
-		return model.GrantDeckStatusDraft, nil
+		return model.PresetDeckStatusDraft, nil
 	case readmodel.DeckStatusPublished:
-		return model.GrantDeckStatusPublished, nil
+		return model.PresetDeckStatusPublished, nil
 	case readmodel.DeckStatusRetired:
-		return model.GrantDeckStatusRetired, nil
+		return model.PresetDeckStatusRetired, nil
 	default:
 		return "", fmt.Errorf("graphql: unknown grant deck status: %q", status)
 	}

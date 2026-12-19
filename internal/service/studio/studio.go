@@ -17,11 +17,11 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/gamerule"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcavatar"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcmindset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/studiorule"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domaindef"
@@ -57,9 +57,9 @@ type Studio struct {
 	cards           *command.CardHandler
 	cardQuery       *query.CardHandler
 	cardIDs         domain.Identifier[card.ID]
-	grantDecks      *command.GrantDeckHandler
-	grantDeckQuery  *query.GrantDeckHandler
-	grantDeckIDs    domain.Identifier[grantdeck.ID]
+	presetDecks     *command.PresetDeckHandler
+	presetDeckQuery *query.PresetDeckHandler
+	presetDeckIDs   domain.Identifier[presetdeck.ID]
 	npcDecks        *command.NPCDeckHandler
 	npcDeckQuery    *query.NPCDeckHandler
 	npcDeckIDs      domain.Identifier[npcdeck.ID]
@@ -83,7 +83,7 @@ type Subscribers struct {
 	GameRule    eventdriven.Subscriber
 	StudioRule  eventdriven.Subscriber
 	Cards       eventdriven.Subscriber
-	GrantDecks  eventdriven.Subscriber
+	PresetDecks eventdriven.Subscriber
 	NPCDecks    eventdriven.Subscriber
 	Boards      eventdriven.Subscriber
 	NPCMindsets eventdriven.Subscriber
@@ -93,7 +93,7 @@ type Subscribers struct {
 
 // registry は studio の DB で種別を合わせて照合したもの
 func New(config Config, registry *domaindef.Registry) (*Studio, error) {
-	store, err := eventstore.New(registry, operator.Types(), gamerule.Types(), studiorule.Types(), card.Types(), grantdeck.Types(), npcdeck.Types(), board.Types(), npcmindset.Types(), npcavatar.Types(), starterset.Types())
+	store, err := eventstore.New(registry, operator.Types(), gamerule.Types(), studiorule.Types(), card.Types(), presetdeck.Types(), npcdeck.Types(), board.Types(), npcmindset.Types(), npcavatar.Types(), starterset.Types())
 	if err != nil {
 		return nil, err
 	}
@@ -110,9 +110,9 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 	studioRuleIDs := identifier.New(registry, studiorule.NewID)
 	cardIDs := identifier.New(registry, card.NewID)
 	cardReader := repository.NewCardReader()
-	grantDeckReader := repository.NewGrantDeckReader()
+	presetDeckReader := repository.NewPresetDeckReader()
 	npcDeckReader := repository.NewNPCDeckReader()
-	grantDeckIDs := identifier.New(registry, grantdeck.NewID)
+	presetDeckIDs := identifier.New(registry, presetdeck.NewID)
 	npcDeckIDs := identifier.New(registry, npcdeck.NewID)
 	gameRule := command.NewGameRuleHandler(store, gameRuleIDs, now)
 	gameRuleReader := repository.NewGameRuleReader()
@@ -140,9 +140,9 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		cards:           command.NewCardHandler(store, cardIDs, now),
 		cardQuery:       query.NewCardHandler(cardReader.List, cardReader.Get),
 		cardIDs:         cardIDs,
-		grantDecks:      command.NewGrantDeckHandler(store, grantDeckIDs, cardIDs, gameRule.GetDefault, now),
-		grantDeckQuery:  query.NewGrantDeckHandler(grantDeckReader.List, grantDeckReader.Get),
-		grantDeckIDs:    grantDeckIDs,
+		presetDecks:     command.NewPresetDeckHandler(store, presetDeckIDs, cardIDs, gameRule.GetDefault, now),
+		presetDeckQuery: query.NewPresetDeckHandler(presetDeckReader.List, presetDeckReader.Get),
+		presetDeckIDs:   presetDeckIDs,
 		npcDecks:        command.NewNPCDeckHandler(store, npcDeckIDs, cardIDs, gameRule.GetDefault, now),
 		npcDeckQuery:    query.NewNPCDeckHandler(npcDeckReader.List, npcDeckReader.Get),
 		npcDeckIDs:      npcDeckIDs,
@@ -155,7 +155,7 @@ func New(config Config, registry *domaindef.Registry) (*Studio, error) {
 		npcAvatars:      command.NewNPCAvatarHandler(store, npcAvatarIDs, npcDeckIDs, npcMindsetIDs, now),
 		npcAvatarQuery:  query.NewNPCAvatarHandler(npcAvatarReader.List, npcAvatarReader.Get),
 		npcAvatarIDs:    npcAvatarIDs,
-		starterSets:     command.NewStarterSetHandler(store, starterSetIDs, grantDeckIDs, boardIDs, npcAvatarIDs, now),
+		starterSets:     command.NewStarterSetHandler(store, starterSetIDs, presetDeckIDs, boardIDs, npcAvatarIDs, now),
 		starterSetQuery: query.NewStarterSetHandler(starterSetReader.List, starterSetReader.Get),
 		starterSetIDs:   starterSetIDs,
 	}, nil
@@ -166,12 +166,12 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 	gameRule := repository.NewGameRuleWriter(c.gameRuleIDs)
 	studioRule := repository.NewStudioRuleWriter(c.studioRuleIDs)
 	cards := repository.NewCardWriter(c.cardIDs, c.operatorIDs)
-	grantDecks := repository.NewGrantDeckWriter(c.grantDeckIDs, c.cardIDs, c.operatorIDs)
+	presetDecks := repository.NewPresetDeckWriter(c.presetDeckIDs, c.cardIDs, c.operatorIDs)
 	npcDecks := repository.NewNPCDeckWriter(c.npcDeckIDs, c.cardIDs, c.operatorIDs)
 	boards := repository.NewBoardWriter(c.boardIDs, c.operatorIDs)
 	npcMindsets := repository.NewNPCMindsetWriter(c.npcMindsetIDs, c.operatorIDs)
 	npcAvatars := repository.NewNPCAvatarWriter(c.npcAvatarIDs, c.npcDeckIDs, c.npcMindsetIDs, c.operatorIDs)
-	starterSets := repository.NewStarterSetWriter(c.starterSetIDs, c.grantDeckIDs, c.boardIDs, c.npcAvatarIDs, c.operatorIDs)
+	starterSets := repository.NewStarterSetWriter(c.starterSetIDs, c.presetDeckIDs, c.boardIDs, c.npcAvatarIDs, c.operatorIDs)
 	return errors.Join(
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.Operators,
@@ -216,32 +216,32 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			},
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
-			Subscriber: subscribers.GrantDecks,
+			Subscriber: subscribers.PresetDecks,
 			// 単位はデッキ。同じ単位で id の順に当たり、登録が必ず先になる
 			Subscriptions: []eventdriven.Subscription{
-				eventdriven.On(func(e *grantdeck.RegisteredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.NameChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.CardCountsChangedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.PublishedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.RetiredEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
-				eventdriven.On(func(e *grantdeck.DeletedEvent) eventdriven.Unit { return idUnit(e.GrantDeckID) }),
+				eventdriven.On(func(e *presetdeck.RegisteredEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
+				eventdriven.On(func(e *presetdeck.NameChangedEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
+				eventdriven.On(func(e *presetdeck.CardCountsChangedEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
+				eventdriven.On(func(e *presetdeck.PublishedEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
+				eventdriven.On(func(e *presetdeck.RetiredEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
+				eventdriven.On(func(e *presetdeck.DeletedEvent) eventdriven.Unit { return idUnit(e.PresetDeckID) }),
 			},
 			Apply: func(ctx context.Context, position int64, event domain.Event) error {
-				if _, ok := event.(*grantdeck.RegisteredEvent); ok {
-					return grantDecks.Upsert(ctx, readmodel.Deck{}.EvolveGrantDeck(position, event))
+				if _, ok := event.(*presetdeck.RegisteredEvent); ok {
+					return presetDecks.Upsert(ctx, readmodel.Deck{}.EvolvePresetDeck(position, event))
 				}
-				grantDeckID, ok := grantDeckIDOf(event)
+				presetDeckID, ok := presetDeckIDOf(event)
 				if !ok {
-					return fmt.Errorf("studio: grant_decks does not apply %s", event.EventType())
+					return fmt.Errorf("studio: preset_decks does not apply %s", event.EventType())
 				}
-				return evolveDeck(ctx, grantDecks, grantDeckID, func(state readmodel.Deck) readmodel.Deck {
-					return state.EvolveGrantDeck(position, event)
+				return evolveDeck(ctx, presetDecks, presetDeckID, func(state readmodel.Deck) readmodel.Deck {
+					return state.EvolvePresetDeck(position, event)
 				})
 			},
 		}),
 		hub.RegisterProjection(eventdriven.Projection{
 			Subscriber: subscribers.NPCDecks,
-			// 単位の決め方は grant_decks と同じ
+			// 単位の決め方は preset_decks と同じ
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *npcdeck.RegisteredEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
 				eventdriven.On(func(e *npcdeck.NameChangedEvent) eventdriven.Unit { return idUnit(e.NPCDeckID) }),
@@ -325,10 +325,10 @@ func (c *Studio) RegisterProjections(hub *eventdriven.Hub, subscribers Subscribe
 			Subscriptions: []eventdriven.Subscription{
 				eventdriven.On(func(e *starterset.RegisteredEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
 				eventdriven.On(func(e *starterset.NameChangedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
-				eventdriven.On(func(e *starterset.GrantDecksUnassignedEvent) eventdriven.Unit {
+				eventdriven.On(func(e *starterset.UnlockPresetDecksUnassignedEvent) eventdriven.Unit {
 					return idUnit(e.StarterSetID)
 				}),
-				eventdriven.On(func(e *starterset.GrantDecksAssignedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
+				eventdriven.On(func(e *starterset.UnlockPresetDecksAssignedEvent) eventdriven.Unit { return idUnit(e.StarterSetID) }),
 				eventdriven.On(func(e *starterset.UnlockBoardsUnassignedEvent) eventdriven.Unit {
 					return idUnit(e.StarterSetID)
 				}),
@@ -377,9 +377,9 @@ func starterSetIDOf(event domain.Event) (starterset.ID, bool) {
 	switch e := event.(type) {
 	case *starterset.NameChangedEvent:
 		return e.StarterSetID, true
-	case *starterset.GrantDecksUnassignedEvent:
+	case *starterset.UnlockPresetDecksUnassignedEvent:
 		return e.StarterSetID, true
-	case *starterset.GrantDecksAssignedEvent:
+	case *starterset.UnlockPresetDecksAssignedEvent:
 		return e.StarterSetID, true
 	case *starterset.UnlockBoardsUnassignedEvent:
 		return e.StarterSetID, true
@@ -534,19 +534,19 @@ func evolveDeck[I domain.ID](ctx context.Context, decks *repository.DeckWriter[I
 	return decks.Upsert(ctx, next)
 }
 
-// 登録より後の配布デッキのイベントが指すデッキ（共通の口を持たせない理由は cardIDOf と同じ）
-func grantDeckIDOf(event domain.Event) (grantdeck.ID, bool) {
+// 登録より後のプリセットデッキのイベントが指すデッキ（共通の口を持たせない理由は cardIDOf と同じ）
+func presetDeckIDOf(event domain.Event) (presetdeck.ID, bool) {
 	switch e := event.(type) {
-	case *grantdeck.NameChangedEvent:
-		return e.GrantDeckID, true
-	case *grantdeck.CardCountsChangedEvent:
-		return e.GrantDeckID, true
-	case *grantdeck.PublishedEvent:
-		return e.GrantDeckID, true
-	case *grantdeck.RetiredEvent:
-		return e.GrantDeckID, true
-	case *grantdeck.DeletedEvent:
-		return e.GrantDeckID, true
+	case *presetdeck.NameChangedEvent:
+		return e.PresetDeckID, true
+	case *presetdeck.CardCountsChangedEvent:
+		return e.PresetDeckID, true
+	case *presetdeck.PublishedEvent:
+		return e.PresetDeckID, true
+	case *presetdeck.RetiredEvent:
+		return e.PresetDeckID, true
+	case *presetdeck.DeletedEvent:
+		return e.PresetDeckID, true
 	}
 	return 0, false
 }
@@ -743,7 +743,7 @@ func (c *Studio) RegisterInitialRules(ctx context.Context) error {
 
 func (c *Studio) Mount(mux chi.Router, db *sql.DB) {
 	resolver := graphql.NewResolver(c.operatorList, c.gameRule, c.gameRuleQuery, c.studioRule, c.studioRuleQuery, c.cards, c.cardQuery,
-		c.grantDecks, c.grantDeckQuery, c.npcDecks, c.npcDeckQuery, c.boards, c.boardQuery, c.npcMindsets, c.npcMindsetQuery,
+		c.presetDecks, c.presetDeckQuery, c.npcDecks, c.npcDeckQuery, c.boards, c.boardQuery, c.npcMindsets, c.npcMindsetQuery,
 		c.npcAvatars, c.npcAvatarQuery, c.starterSets, c.starterSetQuery)
 	graphql.NewHandler(mux, resolver, db, c.config.Verifier, c.config.Issuer, c.operators)
 }

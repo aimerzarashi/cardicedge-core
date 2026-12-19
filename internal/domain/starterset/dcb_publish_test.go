@@ -10,7 +10,7 @@ import (
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/starterset"
 )
 
-// 公開に満たす中身の条件は持たない（配るデッキが無くても公開できる。core#227 の決定 H）。公開は公開の枠のタグも書く
+// 公開に満たす中身の条件は持たない（解放するプリセットデッキが無くても公開できる。core#227 の決定 H）。公開は公開の枠のタグも書く
 func TestDecidePublish_PublishesTheDraftWithoutAssignments(t *testing.T) {
 	f := newFixture(t)
 

@@ -14,9 +14,9 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/service/studio/application/query/readmodel"
 )
@@ -24,7 +24,7 @@ import (
 // 登録より前に、そのデッキのほかのイベントを当てようとした（ErrCardNotProjected と同じく、ふだんは起きない）
 var ErrDeckNotProjected = errors.New("repository: deck is not projected before its later events")
 
-// grant_decks・npc_decks を書く。イベントはデッキ・カード・オペレーターを内部 ID で持ち、行は公開 ID で持つため、3 つの引き方を持つ
+// preset_decks・npc_decks を書く。イベントはデッキ・カード・オペレーターを内部 ID で持ち、行は公開 ID で持つため、3 つの引き方を持つ
 type DeckWriter[I domain.ID] struct {
 	table     deckTable
 	decks     domain.Identifier[I]
@@ -32,10 +32,10 @@ type DeckWriter[I domain.ID] struct {
 	operators domain.Identifier[operator.ID]
 }
 
-func NewGrantDeckWriter(
-	decks domain.Identifier[grantdeck.ID], cards domain.Identifier[card.ID], operators domain.Identifier[operator.ID],
-) *DeckWriter[grantdeck.ID] {
-	return &DeckWriter[grantdeck.ID]{table: grantDeckTable, decks: decks, cards: cards, operators: operators}
+func NewPresetDeckWriter(
+	decks domain.Identifier[presetdeck.ID], cards domain.Identifier[card.ID], operators domain.Identifier[operator.ID],
+) *DeckWriter[presetdeck.ID] {
+	return &DeckWriter[presetdeck.ID]{table: presetDeckTable, decks: decks, cards: cards, operators: operators}
 }
 
 func NewNPCDeckWriter(

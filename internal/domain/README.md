@@ -32,17 +32,16 @@ core/internal/domain の全パッケージ（集約と語彙）の関係（core#
 | 2 | `creature`・`item`・`spell` | 集約 | studio | カードの種類ごとの集約と、その種類だけの性能・持てる効果の表 |
 | 2 | `presetdeck` | 集約 | studio | プリセットデッキ |
 | 2 | `studiorule` | 集約 | studio | studio でマスタを作るときの決まり |
-| 3 | `grantdeck` | 集約 | studio | 配布デッキ |
-| 3 | `npcdeck` | 集約 | studio | NPC のデッキ |
-| 4 | `npcavatar` | 集約 | studio | NPC のアバター（使う NPC のデッキと思考パターンを持つ） |
-| 5 | `starterset` | 集約 | studio | スターターセット（配るデッキ・解放するボードと NPC） |
-| 5 | `startergrant` | 集約 | game | スターターの配布の流れ（プロセスマネージャー） |
-| 5 | `unlock` | 集約 | game | プレイヤーの解放（ボード・NPC） |
-| 6 | `deck` | 集約 | game | プレイヤーのデッキ |
-| 7 | `match` | 集約 | game | 対戦。効果の当て方（戦闘・通行料・侵略と移動）、選べる行動の種類の一覧（`ActionChoices`）、NPC の参加者に写した思考パターン（`NPCMindset`） |
-| 8 | `room` | 集約 | game | 部屋 |
-| 8 | `collection` | 集約 | game | プレイヤーの所持品（カード） |
-| 8 | `npcdecision` | ドメインサービス | game | NPC の判断（`Choose`。採点基準 `Criterion` で候補に点を付けて選ぶ。core#190）。重みは NPC の参加者に写した思考パターンから読む |
+| 2 | `npcdeck` | 集約 | studio | NPC のデッキ |
+| 3 | `npcavatar` | 集約 | studio | NPC のアバター（使う NPC のデッキと思考パターンを持つ） |
+| 4 | `starterset` | 集約 | studio | スターターセット（解放するプリセットデッキ・解放するボードと NPC） |
+| 4 | `startergrant` | 集約 | game | スターターの配布の流れ（プロセスマネージャー） |
+| 4 | `unlock` | 集約 | game | プレイヤーの解放（ボード・NPC） |
+| 5 | `deck` | 集約 | game | プレイヤーのデッキ |
+| 6 | `match` | 集約 | game | 対戦。効果の当て方（戦闘・通行料・侵略と移動）、選べる行動の種類の一覧（`ActionChoices`）、NPC の参加者に写した思考パターン（`NPCMindset`） |
+| 7 | `room` | 集約 | game | 部屋 |
+| 7 | `collection` | 集約 | game | プレイヤーの所持品（カード） |
+| 7 | `npcdecision` | ドメインサービス | game | NPC の判断（`Choose`。採点基準 `Criterion` で候補に点を付けて選ぶ。core#190）。重みは NPC の参加者に写した思考パターンから読む |
 
 ## 語彙を使う線
 
@@ -73,12 +72,8 @@ graph TD
   gamerule --> player
   presetdeck --> card
   presetdeck --> gamerule
-  grantdeck --> card
-  grantdeck --> gamerule
-  grantdeck --> presetdeck
   npcdeck --> card
   npcdeck --> gamerule
-  npcdeck --> presetdeck
   deck --> card
   collection --> card
   startergrant --> card
@@ -87,7 +82,6 @@ graph TD
 - `creature / item / spell` → `element` は `creature` だけ（クリーチャー自身の属性と配置制限）。`item`・`spell` は `element` を読まない
 - `match` は語彙の大半を読む（カードの性能・効果・ボードの形・全体のルールを、対戦を始めるときに写して使うため）
 - `match` → `npcmindset` は、NPC の参加者に写す重みの型。写すのは対戦を始めるとき（記録したイベントだけで同じ対戦を再生できるようにするため）で、データの集約（`npcmindset`）がやり方（`npcdecision`）を読む逆向きにはしない
-- `grantdeck`・`npcdeck` → `presetdeck` は、写した元の記録（`Source`。ID と revision と名前の型）
 - `gamerule` → `card`・`player` は、ルールの値の型（デッキの枚数・持てる数）が持ち主の側にあるため（`deck` に置かないのは、`deck` が依存する基礎側のパッケージが `gamerule` を読み循環するため）
 
 ## ID で指すだけの線
@@ -118,16 +112,16 @@ graph TD
   startergrant -.-> npcavatar
   startergrant -.-> player
   starterset -.-> board
-  starterset -.-> grantdeck
+  starterset -.-> presetdeck
   starterset -.-> npcavatar
   npcavatar -.-> npcdeck
   npcavatar -.-> npcmindset
   avatar -.-> player
-  studio_masters["board / creature / item / spell / presetdeck / grantdeck / npcdeck / npcmindset / npcavatar / starterset"] -.->|作った人| operator
+  studio_masters["board / creature / item / spell / presetdeck / npcdeck / npcmindset / npcavatar / starterset"] -.->|作った人| operator
 ```
 
 - 作った人（`registered_by` 等）として、studio のマスタのほとんどが `operator.ID` を指す（図では 1 本にまとめた）
-- `deck` → `startergrant`・`collection` → `startergrant` は、配布の流れが作り終えたことを知る目印（最初の中身をどこから得たか）。このため `match` → `deck` → `startergrant` → `npcavatar` → `npcdeck` → `presetdeck` と、ID の線を通って依存の鎖が深くなっている
+- `deck` → `startergrant`・`collection` → `startergrant` は、配布の流れが作り終えたことを知る目印（最初の中身をどこから得たか）。このため `match` → `deck` → `startergrant` → `npcavatar` → `npcdeck` と、ID の線を通って依存の鎖が深くなっている
 - `collection` → `match` は、戦利品の出どころ（`MatchRewardSource`）
 - `room` → `match` は、部屋で始めた対戦。対戦は部屋を指さない（循環するため。対戦から部屋は read model で引く）
 
@@ -150,7 +144,7 @@ DCB で作り直したパッケージは、コマンドごとに 1 ファイル�
 | `vo.go`・`tag.go`・`error.go`・`module.go` | 値オブジェクト・タグ・エラー・種別の宣言（今までどおり） |
 | `dcb_<コマンド>_test.go` | そのコマンドのテスト。共通の部品のテストは `evolve_test.go`・`decide_test.go`・`vo_test.go` 等の対のファイル、イベントの payload の往復は `event_test.go`、道具は `helper_test.go` |
 
-Go の名前にもパッケージのリソースの頭を付けない（`grantdeck.PublishCommand`・`grantdeck.RegisteredEvent`・`grantdeck.SpecTag`。使う側はパッケージ名と合わせて読むので、頭を付けると `grantdeck.GrantDeck...` と重なるため。名前の名簿も `grantdeck.NameChangedEvent`・`NameTag`）。DB とログに出る文字列の名前（イベントの種別名 `"GrantDeckRegisteredEvent"`・タグの種類名 `"GrantDeckSpecTag"`）は、全体で一意にするため頭を付けたまま宣言する（2026-12-16 オーナー。core#229。2026-12-07 の「Go の名前にもリソースの名前を含める」から変えた。1 つのパッケージに複数のリソースが入る前提だったが、ファイルをコマンドごとにまとめてリソースで分けなくなったため）。
+Go の名前にもパッケージのリソースの頭を付けない（`presetdeck.PublishCommand`・`presetdeck.RegisteredEvent`・`presetdeck.SpecTag`。使う側はパッケージ名と合わせて読むので、頭を付けると `presetdeck.PresetDeck...` と重なるため。名前の名簿も `presetdeck.NameChangedEvent`・`NameTag`）。DB とログに出る文字列の名前（イベントの種別名 `"PresetDeckRegisteredEvent"`・タグの種類名 `"PresetDeckSpecTag"`）は、全体で一意にするため頭を付けたまま宣言する（2026-12-16 オーナー。core#229。2026-12-07 の「Go の名前にもリソースの名前を含める」から変えた。1 つのパッケージに複数のリソースが入る前提だったが、ファイルをコマンドごとにまとめてリソースで分けなくなったため）。
 
 どのコマンドにも共通の書き方（各ファイルに書き写さない）:
 

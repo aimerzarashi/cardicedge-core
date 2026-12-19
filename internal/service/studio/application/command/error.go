@@ -24,13 +24,13 @@ var (
 	ErrCardNotFound                = errors.New("command: card not found")
 	ErrInvalidCardStatusTransition = errors.New("command: invalid card status transition")
 	ErrItemEffectNotAllowed        = errors.New("command: item effect not allowed in the category")
-	// 無い（登録していない）配布デッキ
-	ErrGrantDeckNotFound = errors.New("command: grant deck not found")
-	// 削除した配布デッキ
-	ErrGrantDeckDeleted                 = errors.New("command: grant deck deleted")
-	ErrGrantDeckNameAlreadyInUse        = errors.New("command: grant deck name already in use")
-	ErrGrantDeckNotDraft                = errors.New("command: grant deck is not draft")
-	ErrInvalidGrantDeckStatusTransition = errors.New("command: invalid grant deck status transition")
+	// 無い（登録していない）プリセットデッキ
+	ErrPresetDeckNotFound = errors.New("command: grant deck not found")
+	// 削除したプリセットデッキ
+	ErrPresetDeckDeleted                 = errors.New("command: grant deck deleted")
+	ErrPresetDeckNameAlreadyInUse        = errors.New("command: grant deck name already in use")
+	ErrPresetDeckNotDraft                = errors.New("command: grant deck is not draft")
+	ErrInvalidPresetDeckStatusTransition = errors.New("command: invalid grant deck status transition")
 	// 無い・削除した NPC のデッキ
 	ErrNPCDeckNotFound                = errors.New("command: npc deck not found")
 	ErrNPCDeckDeleted                 = errors.New("command: npc deck deleted")

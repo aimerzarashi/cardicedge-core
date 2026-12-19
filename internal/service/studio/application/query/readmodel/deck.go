@@ -9,13 +9,13 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/card"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/grantdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/npcdeck"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
+	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/presetdeck"
 )
 
-// grant_decks.status・npc_decks.status の値。domain の Status を使わない理由は CardStatus と同じ。
-// 配布デッキと NPC のデッキで型を分けないのは、read model では表の形も値も同じで、分けても画面に見せる違いが無いため
+// preset_decks.status・npc_decks.status の値。domain の Status を使わない理由は CardStatus と同じ。
+// プリセットデッキと NPC のデッキで型を分けないのは、read model では表の形も値も同じで、分けても画面に見せる違いが無いため
 type DeckStatus string
 
 const (
@@ -35,7 +35,7 @@ func NewDeckStatus(value string) (DeckStatus, error) {
 	}
 }
 
-// grant_decks・npc_decks の 1 行。個別の列（SortName・Status・TotalCount）は並べ替え・絞り込み用、Metadata は表示用
+// preset_decks・npc_decks の 1 行。個別の列（SortName・Status・TotalCount）は並べ替え・絞り込み用、Metadata は表示用
 type Deck struct {
 	DeckID   uuid.UUID
 	SortName string
@@ -81,31 +81,31 @@ func (state Deck) TotalCount() int {
 	return total
 }
 
-// 配布デッキのイベントだけを扱い、ほかは状態をそのまま返す。登録は空の状態に当てて行を作る。position はイベントの位置
-func (state Deck) EvolveGrantDeck(position int64, event domain.Event) Deck {
+// プリセットデッキのイベントだけを扱い、ほかは状態をそのまま返す。登録は空の状態に当てて行を作る。position はイベントの位置
+func (state Deck) EvolvePresetDeck(position int64, event domain.Event) Deck {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
-	case *grantdeck.RegisteredEvent:
+	case *presetdeck.RegisteredEvent:
 		state = registeredDeck(e.PublicID, e.Name.String(), position, occurredAt, e.RegisteredByOperatorID)
-	case *grantdeck.NameChangedEvent:
+	case *presetdeck.NameChangedEvent:
 		state = state.nameChanged(e.Name.String(), position, occurredAt, e.ChangedByOperatorID)
-	case *grantdeck.CardCountsChangedEvent:
+	case *presetdeck.CardCountsChangedEvent:
 		deltas := make(map[card.ID]int, len(e.Changes))
 		for _, change := range e.Changes {
 			deltas[change.CardID] += change.Delta
 		}
 		state = state.cardCountsChanged(deltas, position, occurredAt, e.ChangedByOperatorID)
-	case *grantdeck.PublishedEvent:
+	case *presetdeck.PublishedEvent:
 		state = state.changeStatus(DeckStatusPublished, position, occurredAt, e.PublishedByOperatorID)
-	case *grantdeck.RetiredEvent:
+	case *presetdeck.RetiredEvent:
 		state = state.changeStatus(DeckStatusRetired, position, occurredAt, e.RetiredByOperatorID)
-	case *grantdeck.DeletedEvent:
+	case *presetdeck.DeletedEvent:
 		state.Deleted = true
 	}
 	return state
 }
 
-// 当て方は EvolveGrantDeck と同じ
+// 当て方は EvolvePresetDeck と同じ
 func (state Deck) EvolveNPCDeck(position int64, event domain.Event) Deck {
 	occurredAt := event.GetMeta().OccurredAt
 	switch e := event.(type) {
