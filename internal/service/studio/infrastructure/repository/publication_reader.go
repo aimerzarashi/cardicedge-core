@@ -3,6 +3,7 @@ package repository
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/lib/pq"
 
@@ -35,23 +36,30 @@ FROM (
   SELECT 6, 'npc_avatar', npc_avatar_id, sort_name, availability, publication, metadata FROM npc_avatars
   UNION ALL
   SELECT 7, 'starter_set', starter_set_id, sort_name, availability, publication, metadata FROM starter_sets
-) AS masters
-WHERE publication IN ('unpublished', 'changed')`
+) AS masters`
 
 func (r *PublicationReader) List(ctx context.Context, condition query.ListPublishCandidatesCondition) ([]query.PublishCandidate, error) {
 	exec, err := rdb.GetExecutor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	statement := publishCandidatesStatement
+	var where []string
 	var args []any
 	if len(condition.Kinds) > 0 {
 		args = append(args, pq.Array(condition.Kinds))
-		statement += fmt.Sprintf(" AND kind = ANY($%d)", len(args))
+		where = append(where, fmt.Sprintf("kind = ANY($%d)", len(args)))
+	}
+	if len(condition.Publications) > 0 {
+		args = append(args, pq.Array(condition.Publications))
+		where = append(where, fmt.Sprintf("publication = ANY($%d)", len(args)))
 	}
 	if condition.NameContains != "" {
 		args = append(args, likeEscaper.Replace(condition.NameContains))
-		statement += fmt.Sprintf(` AND sort_name LIKE '%%' || $%d || '%%' ESCAPE '\'`, len(args))
+		where = append(where, fmt.Sprintf(`sort_name LIKE '%%' || $%d || '%%' ESCAPE '\'`, len(args)))
+	}
+	statement := publishCandidatesStatement
+	if len(where) > 0 {
+		statement += " WHERE " + strings.Join(where, " AND ")
 	}
 	statement += " ORDER BY kind_order, sort_name, master_id"
 	rows, err := exec.QueryContext(ctx, statement, args...)
