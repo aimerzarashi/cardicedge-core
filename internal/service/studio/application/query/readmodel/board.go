@@ -29,7 +29,7 @@ const (
 	BoardTileKindCardShop     BoardTileKind = "card_shop"
 )
 
-// 土地の属性。値は domain の element.Land と同じ
+// 土地の属性。値は domain の board.LandElement と同じ
 type BoardTileElement string
 
 const (

@@ -213,15 +213,36 @@ func (h HitPoints) Int() int {
 	return int(h)
 }
 
-// 配置制限。クリーチャーは、制限の属性の土地では活動できない（配置・侵略・交換・移動で入れず、いる土地の属性をその属性に変えられない）。
-// 活動できない土地の属性を 0〜4 個（火・地・水・風。無・複は土地の属性としてあるが制限の値に無いので持てない。
-// 重複なし）。並びは火・地・水・風に固定する。値は土地の属性（クリーチャーの属性ではない。2026-11-15 オーナー。core#178）。
-// 制限が無いときも nil でなく空にする（理由は ItemRestrictions と同じ）
-type PlacementRestrictions []element.Land
+// 配置制限 1 つ。クリーチャーが活動できない土地の属性。マスの属性（board.LandElement）には無・複もあるが、制限には選べないので、
+// 型を分ける（カードとボードは互いを読まない。比べるのは match。2026-12-19 オーナー）
+type PlacementRestriction string
+
+const (
+	PlacementRestrictionFire  PlacementRestriction = "fire"
+	PlacementRestrictionEarth PlacementRestriction = "earth"
+	PlacementRestrictionWater PlacementRestriction = "water"
+	PlacementRestrictionWind  PlacementRestriction = "wind"
+)
+
+func NewPlacementRestriction(value string) (PlacementRestriction, error) {
+	switch restriction := PlacementRestriction(value); restriction {
+	case PlacementRestrictionFire, PlacementRestrictionEarth, PlacementRestrictionWater, PlacementRestrictionWind:
+		return restriction, nil
+	}
+	return "", fmt.Errorf("%w: %q", ErrPlacementRestrictionUnknown, value)
+}
+
+func (r PlacementRestriction) String() string {
+	return string(r)
+}
+
+// 配置制限の集合。クリーチャーは、制限の属性の土地では活動できない（配置・侵略・交換・移動で入れず、いる土地の属性をその属性に変えられない）。
+// 0〜4 個（重複なし）で、並びは火・地・水・風に固定する。制限が無いときも nil でなく空にする（理由は ItemRestrictions と同じ）
+type PlacementRestrictions []PlacementRestriction
 
 // 配置制限の保存の並び
-var canonicalPlacementRestrictions = []element.Land{
-	element.LandFire, element.LandEarth, element.LandWater, element.LandWind,
+var canonicalPlacementRestrictions = []PlacementRestriction{
+	PlacementRestrictionFire, PlacementRestrictionEarth, PlacementRestrictionWater, PlacementRestrictionWind,
 }
 
 // 登録の直後の配置制限（無し）。共有のスライスを変えられないよう、呼ぶたびに作る
@@ -230,21 +251,21 @@ func DefaultPlacementRestrictions() PlacementRestrictions {
 }
 
 func NewPlacementRestrictions(values []string) (PlacementRestrictions, error) {
-	selected := map[element.Land]bool{}
+	selected := map[PlacementRestriction]bool{}
 	for _, value := range values {
-		land, err := element.NewLand(value)
-		if err != nil || !slices.Contains(canonicalPlacementRestrictions, land) {
-			return nil, fmt.Errorf("%w: %q", ErrPlacementRestrictionUnknown, value)
+		restriction, err := NewPlacementRestriction(value)
+		if err != nil {
+			return nil, err
 		}
-		if selected[land] {
+		if selected[restriction] {
 			return nil, fmt.Errorf("%w: %q", ErrPlacementRestrictionsDuplicated, value)
 		}
-		selected[land] = true
+		selected[restriction] = true
 	}
 	restrictions := make(PlacementRestrictions, 0, len(values))
-	for _, land := range canonicalPlacementRestrictions {
-		if selected[land] {
-			restrictions = append(restrictions, land)
+	for _, restriction := range canonicalPlacementRestrictions {
+		if selected[restriction] {
+			restrictions = append(restrictions, restriction)
 		}
 	}
 	return restrictions, nil
@@ -252,8 +273,8 @@ func NewPlacementRestrictions(values []string) (PlacementRestrictions, error) {
 
 func (r PlacementRestrictions) Strings() []string {
 	values := make([]string, len(r))
-	for i, land := range r {
-		values[i] = land.String()
+	for i, restriction := range r {
+		values[i] = restriction.String()
 	}
 	return values
 }

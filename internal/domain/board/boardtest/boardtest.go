@@ -6,7 +6,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
 )
 
 // テストでも値の型は生成関数で作る（検証を通らない値でテストしないため。factory_enforcer）。
@@ -91,9 +90,9 @@ func TileKind(t testing.TB, value string) board.TileKind {
 	return kind
 }
 
-func Element(t testing.TB, value string) element.Land {
+func Element(t testing.TB, value string) board.LandElement {
 	t.Helper()
-	element, err := element.NewLand(value)
+	element, err := board.NewLandElement(value)
 	require.NoError(t, err)
 	return element
 }

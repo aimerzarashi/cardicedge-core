@@ -147,7 +147,7 @@ func (e Effect) domain(field string) (effect.Effect, input.Errors) {
 		return e.gainMagicOnDestruction(field)
 	case EffectUseCreatureAsItem:
 		// 属性の誤り（空・知らない属性・重複）は、制約の属性と同じく elements の 1 つの誤りにする
-		elements, err := effect.NewCreatureElements(e.Elements)
+		elements, err := effect.NewTargetCreatureElements(e.Elements)
 		if err != nil {
 			return effect.Effect{}, input.Errors{&input.InvalidFormat{Field: field + ".elements"}}
 		}
@@ -237,7 +237,7 @@ func (c EffectConstraint) domain(field string) (effect.Constraint, input.Errors)
 	if c.Kind != EffectConstraintOpponentCreatureElement {
 		return effect.Constraint{}, input.Errors{&input.InvalidFormat{Field: field}}
 	}
-	elements, err := effect.NewCreatureElements(c.Elements)
+	elements, err := effect.NewTargetCreatureElements(c.Elements)
 	if err != nil {
 		return effect.Constraint{}, input.Errors{&input.InvalidFormat{Field: field + ".elements"}}
 	}
@@ -297,7 +297,7 @@ func constraintsOf(constraints effect.Constraints) []EffectConstraint {
 	return values
 }
 
-func creatureElementsOf(elements effect.CreatureElements) []string {
+func creatureElementsOf(elements effect.TargetCreatureElements) []string {
 	values := make([]string, len(elements))
 	for i, creatureElement := range elements {
 		values[i] = creatureElement.String()

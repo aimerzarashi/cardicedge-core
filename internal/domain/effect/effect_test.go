@@ -72,17 +72,17 @@ func TestNewPercents_RejectBelowOne(t *testing.T) {
 }
 
 // 制約の属性は無とほかを一緒に選べる（クリーチャー自身の属性の「無は無だけ」は当てない。core#178）
-func TestNewCreatureElements_SortsAcceptsNeutralWithOthersAndRejectsInvalidValues(t *testing.T) {
-	elements, err := effect.NewCreatureElements([]string{"neutral", "water", "fire"})
+func TestNewTargetCreatureElements_SortsAcceptsNeutralWithOthersAndRejectsInvalidValues(t *testing.T) {
+	elements, err := effect.NewTargetCreatureElements([]string{"neutral", "water", "fire"})
 	require.NoError(t, err)
-	require.Equal(t, effect.CreatureElements{element.CreatureFire, element.CreatureWater, element.CreatureNeutral}, elements)
+	require.Equal(t, effect.TargetCreatureElements{element.CreatureFire, element.CreatureWater, element.CreatureNeutral}, elements)
 
-	_, emptyErr := effect.NewCreatureElements(nil)
-	_, unknownErr := effect.NewCreatureElements([]string{"multi"})
-	_, duplicatedErr := effect.NewCreatureElements([]string{"fire", "fire"})
-	require.ErrorIs(t, emptyErr, effect.ErrCreatureElementsEmpty)
+	_, emptyErr := effect.NewTargetCreatureElements(nil)
+	_, unknownErr := effect.NewTargetCreatureElements([]string{"multi"})
+	_, duplicatedErr := effect.NewTargetCreatureElements([]string{"fire", "fire"})
+	require.ErrorIs(t, emptyErr, effect.ErrTargetCreatureElementsEmpty)
 	require.ErrorIs(t, unknownErr, effect.ErrCreatureElementUnknown)
-	require.ErrorIs(t, duplicatedErr, effect.ErrCreatureElementsDuplicated)
+	require.ErrorIs(t, duplicatedErr, effect.ErrTargetCreatureElementsDuplicated)
 }
 
 func TestConstraints_AreSatisfiedWhenAnyOpponentCreatureElementMatchesEveryConstraint(t *testing.T) {

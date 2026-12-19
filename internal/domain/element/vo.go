@@ -1,6 +1,7 @@
-// カードとボードが共に使う属性の語彙。属性 1 つの型だけを置き、集合の決まり（いくつ持てるか・組み合わせ）は持ち主の側に置く
-// （2026-11-15 オーナー。core#178。カードとボードは互いを読まないので、両方が使う語彙をこの段に降ろす）。
-// クリーチャーの属性と土地の属性は名前が似るが別の概念なので型を分ける（土地には複があり、比べ方（地形効果）は match の決まり）
+// 属性のうち、カードと効果が共に使うクリーチャーの属性だけを置く。カードは効果を持ち（card → effect）、効果もクリーチャーの属性で
+// 対象を決めるので、card に置くと循環する。属性 1 つの型だけを置き、集合の決まり（いくつ持てるか・組み合わせ）は持ち主の側に置く
+// （2026-11-15 オーナー。core#178）。土地の属性はマスの属性（board.LandElement）と配置制限（card.PlacementRestriction）で
+// 意味も値も違うので、ここで共有しない（2026-12-19 オーナー）
 package element
 
 import "fmt"
@@ -26,28 +27,4 @@ func NewCreature(value string) (Creature, error) {
 
 func (c Creature) String() string {
 	return string(c)
-}
-
-// 土地の属性 1 つ。火・地・水・風・無・複。複は火・地・水・風の 4 色のマークが描かれた特殊な土地を表す値の 1 つ（組み合わせは持たない）
-type Land string
-
-const (
-	LandFire    Land = "fire"
-	LandEarth   Land = "earth"
-	LandWater   Land = "water"
-	LandWind    Land = "wind"
-	LandNeutral Land = "neutral"
-	LandMulti   Land = "multi"
-)
-
-func NewLand(value string) (Land, error) {
-	switch land := Land(value); land {
-	case LandFire, LandEarth, LandWater, LandWind, LandNeutral, LandMulti:
-		return land, nil
-	}
-	return "", fmt.Errorf("%w: %q", ErrLandUnknown, value)
-}
-
-func (l Land) String() string {
-	return string(l)
 }

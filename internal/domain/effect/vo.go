@@ -154,16 +154,16 @@ func (d Destructions) Equal(other Destructions) bool {
 	return slices.Equal(d, other)
 }
 
-// 制約で比べるクリーチャーの属性の集合。1 つ以上（重複なし）で、無とほかを一緒に選べる（クリーチャー自身の属性の
+// 効果が対象にするクリーチャーの属性の集合（相手のクリーチャーの制約・援護で使えるクリーチャー）。1 つ以上（重複なし）で、無とほかを一緒に選べる（クリーチャー自身の属性の
 // 「無は無だけ」の決まりはカードのもので、ここには当てない）。並びは火・地・水・風・無に固定する。値の比較は Equal
-type CreatureElements []element.Creature
+type TargetCreatureElements []element.Creature
 
 // 保存の並び。入力の並びが違うだけの同じ集合を別の値にしない
-var canonicalCreatureElements = []element.Creature{element.CreatureFire, element.CreatureEarth, element.CreatureWater, element.CreatureWind, element.CreatureNeutral}
+var canonicalTargetCreatureElements = []element.Creature{element.CreatureFire, element.CreatureEarth, element.CreatureWater, element.CreatureWind, element.CreatureNeutral}
 
-func NewCreatureElements(values []string) (CreatureElements, error) {
+func NewTargetCreatureElements(values []string) (TargetCreatureElements, error) {
 	if len(values) == 0 {
-		return nil, ErrCreatureElementsEmpty
+		return nil, ErrTargetCreatureElementsEmpty
 	}
 	selected := map[element.Creature]bool{}
 	for _, value := range values {
@@ -172,12 +172,12 @@ func NewCreatureElements(values []string) (CreatureElements, error) {
 			return nil, fmt.Errorf("%w: %q", ErrCreatureElementUnknown, value)
 		}
 		if selected[creatureElement] {
-			return nil, fmt.Errorf("%w: %q", ErrCreatureElementsDuplicated, value)
+			return nil, fmt.Errorf("%w: %q", ErrTargetCreatureElementsDuplicated, value)
 		}
 		selected[creatureElement] = true
 	}
-	elements := make(CreatureElements, 0, len(values))
-	for _, creatureElement := range canonicalCreatureElements {
+	elements := make(TargetCreatureElements, 0, len(values))
+	for _, creatureElement := range canonicalTargetCreatureElements {
 		if selected[creatureElement] {
 			elements = append(elements, creatureElement)
 		}
@@ -185,7 +185,7 @@ func NewCreatureElements(values []string) (CreatureElements, error) {
 	return elements, nil
 }
 
-func (e CreatureElements) Equal(other CreatureElements) bool {
+func (e TargetCreatureElements) Equal(other TargetCreatureElements) bool {
 	return slices.Equal(e, other)
 }
 
@@ -198,10 +198,10 @@ type Constraint struct {
 }
 
 type OpponentCreatureElementConstraint struct {
-	Elements CreatureElements
+	Elements TargetCreatureElements
 }
 
-func NewOpponentCreatureElementConstraint(elements CreatureElements) Constraint {
+func NewOpponentCreatureElementConstraint(elements TargetCreatureElements) Constraint {
 	return Constraint{OpponentCreatureElement: &OpponentCreatureElementConstraint{Elements: slices.Clone(elements)}}
 }
 
@@ -348,7 +348,7 @@ type GainMagicOnDestructionEffect struct {
 
 // 属性の指定が無い援護も、すべての属性を並べて表す（空をすべてとみなす決まりを作らないため）
 type UseCreatureAsItemEffect struct {
-	Elements CreatureElements
+	Elements TargetCreatureElements
 }
 
 func NewAttackModifierEffect(value AttackModifier) Effect {
@@ -410,7 +410,7 @@ func NewGainMagicOnDestructionEffect(destructions Destructions, amount Destructi
 	return Effect{GainMagicOnDestruction: &GainMagicOnDestructionEffect{Destructions: destructions, Amount: amount}}
 }
 
-func NewUseCreatureAsItemEffect(elements CreatureElements) Effect {
+func NewUseCreatureAsItemEffect(elements TargetCreatureElements) Effect {
 	return Effect{UseCreatureAsItem: &UseCreatureAsItemEffect{Elements: slices.Clone(elements)}}
 }
 

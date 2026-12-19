@@ -10,7 +10,6 @@ import (
 
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/board"
-	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/element"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/master"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/domain/operator"
 	"gitlab.com/aimerzarashi/diecardomain/core/internal/platform/rdb"
@@ -647,9 +646,9 @@ func boardPublishProblems(problems []board.PublishProblem) []BoardPublishProblem
 }
 
 // 土地でないマスには属性が無い（空）
-func optionalTileElement(value string) (element.Land, error) {
+func optionalTileElement(value string) (board.LandElement, error) {
 	if value == "" {
 		return "", nil
 	}
-	return element.NewLand(value)
+	return board.NewLandElement(value)
 }

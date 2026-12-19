@@ -12,10 +12,11 @@ var (
 	// 登録していないボードを操作しようとした
 	ErrBoardNotFound = errors.New("board: not found")
 	// 削除したボードを操作しようとした（登録していないのとは分ける。画面が「もう消えた」と「そんな ID は無い」を出し分けるため）
-	ErrBoardDeleted    = errors.New("board: deleted")
-	ErrNameEmpty       = errors.New("board: name is empty")
-	ErrNameTooLong     = errors.New("board: name is too long")
-	ErrTileKindUnknown = errors.New("board: unknown tile kind")
+	ErrBoardDeleted       = errors.New("board: deleted")
+	ErrNameEmpty          = errors.New("board: name is empty")
+	ErrNameTooLong        = errors.New("board: name is too long")
+	ErrTileKindUnknown    = errors.New("board: unknown tile kind")
+	ErrLandElementUnknown = errors.New("board: unknown land element")
 	// 幅・高さが studio_rules の範囲の外
 	ErrSizeOutOfRange = errors.New("board: size is out of range")
 	// 範囲の下限・上限が 1 未満、または上限が下限未満
